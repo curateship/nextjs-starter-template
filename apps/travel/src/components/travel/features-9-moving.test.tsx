@@ -68,10 +68,15 @@ const row = (name: string) =>
 const rows = () => menuRows().map((each) => each.textContent)
 /** A row by how it starts, or by the whole of it when that is a row too. */
 const pick = (name: string) => act(async () => row(name)!.click())
+/** The fold of a card's right-click each of its rows is under (Travel trips 4, part 12). */
+const FOLDS: Record<string, string> = {
+  "Move to day": "Days", "Copy to days": "Days", "Set a time": "Times", "Set length": "Times", "Lock time": "Times", "Unlock time": "Times", "Split in two": "Times",
+}
 /** A card's right-click, and the view of it named, when one is. */
 async function rightClick(id: string, view?: string) {
   const on = panel().querySelector(`[data-activity-id="${id}"]`)!
   await act(async () => void on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })))
+  if (view && FOLDS[view]) await pick(FOLDS[view])
   if (view) await pick(view)
 }
 const pointer = (target: EventTarget, name: string, x: number, y: number) =>
@@ -83,6 +88,7 @@ describe("Delete in a card's right-click", () => {
     await rightClick("Lunch")
     expect(rows().at(-1)).toBe("Delete")
     expect(menuRows().map((each) => each.closest('[data-slot="scroll-area"]') === null).slice(-2)).toEqual([false, true])
+    await pick("Days")
     await pick("Move to day")
     expect(row("Delete")).toBeUndefined()
   })
@@ -197,6 +203,7 @@ describe("a card's right-click (parts 54 to 56, 62, 66 to 68 and 71)", () => {
     await rightClick("Museum", "Split in two")
     expect(splitTripActivity).toHaveBeenCalledWith({ activityId: "Museum", firstMinutes: 60, second: { startTime: "13:00", durationMinutes: 120 } })
     await rightClick("Tea")
+    await pick("Times")
     expect([row("Lock time"), row("Split in two")]).toEqual([undefined, undefined])
   })
 
@@ -337,11 +344,14 @@ describe("two cards, a whole day and the List (parts 57, 58, 63 and 73)", () => 
   it("locks a day's times until all of them are, and then unlocks them", async () => {
     openPanel([LUNCH, card("Tea", 1, { startTime: "15:00", locked: true }), card("Dinner", 2, { startTime: "19:00", locked: true }), card("Walk", 3)])
     await click("More for Day 1")
+    await click("Times")
     await click("Lock times")
     await click("More for Day 2")
+    await click("Times")
     await click("Unlock times")
     expect(vi.mocked(lockTripDayTimes).mock.calls).toEqual([["trip-1", 1, true], ["trip-1", 2, false]])
     await click("More for Day 3")
+    await click("Times")
     await click("Lock times")
     expect(said()).toEqual(["Day 3 has no times to lock."])
   })
@@ -349,6 +359,7 @@ describe("two cards, a whole day and the List (parts 57, 58, 63 and 73)", () => 
   it("asks before clearing a day's times, and says how many", async () => {
     openPanel([LUNCH, card("Tea", 1, { startTime: "15:00" }), card("Show", 1, { startTime: "20:00", locked: true }), card("Walk", 1)])
     await click("More for Day 1")
+    await click("Times")
     await click("Clear times")
     expect(clearTripDayTimes).not.toHaveBeenCalled()
     const dialog = document.body.querySelector('[role="dialog"]')!
@@ -358,16 +369,64 @@ describe("two cards, a whole day and the List (parts 57, 58, 63 and 73)", () => 
     expect(clearTripDayTimes).toHaveBeenCalledWith("trip-1", 1)
   })
 
-  it("changes a time from the List, the taken ones marked, and not a repeat's", async () => {
+  it("changes a time from the List, the taken ones marked", async () => {
     openPanel([LUNCH, card("Walk", 1)], { search: { view: "list" }, page: { repeats: [repeat("Video")] } })
     await act(async () => {
-      const cell = button("Time of Walk: No time. Change it")!
+      const cell = button("Time of Walk: None")!
       cell.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
     })
     expect(rows()).toContain("12:00 PMtaken")
     await pick("9:00 AM")
     expect(saves()).toEqual([{ activityId: "Walk", startTime: "09:00" }])
-    expect([...panel().querySelectorAll("button")].some((each) => each.getAttribute("aria-label")?.startsWith("Time of Video"))).toBe(false)
+  })
+
+  const box = () => document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')!
+
+  it("changes a name and a cost from the List", async () => {
+    openPanel([LUNCH], { search: { view: "list" } })
+    await click("Name of Lunch")
+    await type(box().querySelector("input")!, "Long lunch")
+    await press(box().querySelector("input")!, "Enter")
+    await settle()
+    expect(saves()).toEqual([{ activityId: "Lunch", title: "Long lunch" }])
+    await click("Cost of Lunch: None")
+    await type(box().querySelector("input")!, "1200")
+    await act(async () => void box().querySelector("input")!.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
+    expect(saves()[1]).toMatchObject({ activityId: "Lunch", costCents: expect.any(Number) })
+  })
+
+  it("asks which days a repeat's change is for, and only its time can differ on one day", async () => {
+    openPanel([], { search: { view: "list" }, page: { repeats: [repeat("Video")] } })
+    const choicesOf = async (name: RegExp) => {
+      const cell = [...panel().querySelectorAll("button")].find((each) => name.test(each.getAttribute("aria-label") ?? ""))!
+      await act(async () => cell.click())
+      const which = box().querySelector<HTMLElement>('[role="combobox"]')!
+      await press(which, "Enter")
+      await settle()
+      const found = [...document.body.querySelectorAll('[role="option"]')].map((each) => each.textContent)
+      await press(document.body.querySelector('[role="listbox"]')!, "Escape")
+      await settle()
+      return found
+    }
+    const whole = await choicesOf(/^Name of Video/)
+    expect(whole).toHaveLength(2)
+    expect(whole[0]).toMatch(/^Every/)
+    await act(async () => box().querySelector("input")!.focus())
+    await type(box().querySelector("input")!, "Film")
+    await press(box().querySelector("input")!, "Enter")
+    await settle()
+    expect(vi.mocked(saveRepeat).mock.calls).toEqual([[expect.objectContaining({ repeatId: "Video", fromDay: null, patch: { title: "Film" } })]])
+    expect(await choicesOf(/^Time of Video/)).toHaveLength(4)
+  })
+
+  it("steps through the List's rows with the arrow keys", async () => {
+    openPanel([LUNCH, card("Walk", 2)], { search: { view: "list" } })
+    const rows = [...panel().querySelectorAll<HTMLElement>("tr[data-activity-id]")]
+    await act(async () => rows[0].focus())
+    await press(rows[0], "ArrowDown")
+    expect(document.activeElement?.getAttribute("data-activity-id")).toBe("Walk")
+    await press(rows[1], "ArrowUp")
+    expect(document.activeElement?.getAttribute("data-activity-id")).toBe("Lunch")
   })
 })
 

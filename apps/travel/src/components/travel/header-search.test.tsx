@@ -4,7 +4,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { HeaderSearch } from "@/components/travel/header-search"
 
@@ -66,10 +66,34 @@ describe("the trip's search, in the header instead of the ⋮", () => {
     const source = read("schedule-panel.tsx")
     const menus = read("schedule-menus.tsx")
     const menu = menus.slice(menus.indexOf("function ScheduleMenu"))
-    expect(menu).toContain("Bin{binCount")
+    expect(menu).toContain("onBin()")
     expect(menu).not.toContain("Search activities")
     expect(menu).not.toContain("Mass select")
     const header = source.slice(source.indexOf("<HeaderSearch"), source.indexOf("<ScheduleMenu"))
     expect(header).toContain('aria-label={selecting ? "Hide select" : "Mass select"}')
   })
+})
+
+it("searches 300ms after the last letter, and at once when Escape clears it", () => {
+  vi.useFakeTimers()
+  const asked = vi.fn()
+  const draw = (value: string) =>
+    act(() => root.render(<HeaderSearch name="activity-search" label="Search activities" placeholder="Search activities…" value={value} onChange={asked} />))
+  draw("")
+  type("ra")
+  act(() => void vi.advanceTimersByTime(200))
+  type("ramen")
+  act(() => void vi.advanceTimersByTime(299))
+  expect(asked).not.toHaveBeenCalled()
+  act(() => void vi.advanceTimersByTime(1))
+  expect(asked.mock.calls).toEqual([["ramen"]])
+  draw("ramen")
+  // Clear filters empties the search from outside, and the box follows.
+  draw("")
+  expect(box().value).toBe("")
+  type("tea")
+  act(() => box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+  act(() => void vi.advanceTimersByTime(0))
+  expect(asked.mock.calls).toEqual([["ramen"], [""]])
+  vi.useRealTimers()
 })

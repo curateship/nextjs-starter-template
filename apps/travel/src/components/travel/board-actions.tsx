@@ -16,7 +16,7 @@ import {
   splitTripActivity,
 } from "@/lib/api/travel/days"
 import { saveManyAsPlaces, takeOffTrip } from "@/lib/api/travel/saved-places"
-import { binActivityList, markActivityListDone, placeActivity, saveActivity, type Activity } from "@/lib/api/travel/trips"
+import { binActivityList, changeActivityList, placeActivity, saveActivity, type Activity } from "@/lib/api/travel/trips"
 import { boardColumns } from "@/lib/travel/board"
 import { timeOfMinutes } from "@/lib/travel/day-hours"
 import { takenSpan } from "@/lib/travel/day-times"
@@ -31,7 +31,7 @@ import type { SplitActivityInput } from "@/lib/travel/schemas"
  * the success toasts go, Undo bars included).
  */
 export function useBoardActions() {
-  const { page, places, refresh, refreshTrip, list, openActivity, openActivityId } = useTrip()
+  const { page, places, refresh, refreshTrip, list, openActivity, openActivityId, onDashboard } = useTrip()
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const ask = useAskToCopy()
   const plan = useDayPlan()
@@ -90,7 +90,7 @@ export function useBoardActions() {
       const ok = await apply(async () => {
         id = (await duplicateTripActivity(activity.id, free === null ? undefined : timeOfMinutes(free))).id
       })
-      if (ok) openActivity(id)
+      if (ok && !onDashboard) openActivity(id)
       return ok
     },
     /** What Split in two would make of a card (Travel features 9, part 66). Null for one under an hour, and for a stay. */
@@ -105,13 +105,8 @@ export function useBoardActions() {
     copyDay: (from: number, to: number[]) => apply(() => copyTripDays(tripId, to.map((day) => ({ from, to: day })))),
     /** Best order for a day (Travel features part 5). */
     bestOrder: (day: number) => apply(() => orderTripDay(tripId, day)),
-    /** Mass select's Mark done or not done: one request, the same as the single tick. */
-    markDone: async (ids: string[], done: boolean) => {
-      return run(async () => {
-        await markActivityListDone(ids, done)
-        await refreshTrip()
-      })
-    },
+    /** Mass select's Mark done, Must do and Change type: one request for all of them. */
+    changeMany: (ids: string[], change: Parameters<typeof changeActivityList>[1]) => apply(() => changeActivityList(ids, change)),
     /** Take it off the trip: into Places if it isn't there, and off to the trip's bin (Travel features 11, part 14). */
     takeOff: async (activity: Activity) => {
       const next = nextAfter([activity.id])

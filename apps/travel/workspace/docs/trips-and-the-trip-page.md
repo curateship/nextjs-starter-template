@@ -15,7 +15,7 @@ They outrank the code.
   changes."
 - **A new trip** needs a name and a number of days. Dates are optional and can be added later.
 - **A card shows everything:** the photo, title, start time, type icon, cost and the Booked or To book mark.
-- **Activity types:** each person edits their own list in Settings → App settings.
+- **Activity types:** each person edits their own list in the left ⋮ on Trips.
 - **Pricing:** free for now.
 - **Sample trip:** Tokyo, 5 days.
 - **Pictures:** "Add unsplash for images for activities and cover photo."
@@ -39,7 +39,7 @@ They outrank the code.
 
 `/trips` is the Trips dashboard: Overview's widgets, the Trips table and
 Places, picked from the Dashboards block in its left panel. Its tabs, the Bin,
-New trip, the currency it starts on, and Copy trip are in
+New trip, the currency it starts on, and Duplicate are in
 [The Trips dashboard](trips-dashboard.md).
 
 ## The time zone of a new trip
@@ -152,15 +152,15 @@ Since 19 Dec 2026 the cover is the Cover photo every other page in the apps has
 pattern"), and a new trip still starts on "Photo of the place".
 
 - **Trip settings → Cover photo** shows tiles: None, Sky, the trip's own
-  pictures, then + to add one. Cover from Unsplash is under them, when Unsplash
-  is set up. Pictures added stay as tiles to switch between
+  pictures, then one button, Add a photo, which offers Upload or Unsplash.
+  Pictures added stay as tiles to switch between
   (`cover_images` on `travel_trips`,
   `drizzle/0137_travel_trip_cover_images.sql`).
 - **Sky** is the drawn sky the other pages have. A trip starts on it when it has
   no destination, there's no `UNSPLASH_ACCESS_KEY`, Unsplash finds nothing, or it
   doesn't answer. The trip is always made; a failed search never stops it.
 - **Trips made before then** keep the cover they had, None included.
-- **Copy trip** keeps the cover and its pictures, and the sample trip starts on
+- **Duplicate** keeps the cover and its pictures, and the sample trip starts on
   Sky.
 - **At most 30 covers in 10 minutes** per person, since Unsplash allows few
   searches an hour. A trip past that starts on Sky.
@@ -211,7 +211,7 @@ after the day it was made. It is given once, ever:
   rated. The last step keeps Back and says "6 rated, 2 skipped", or "All 8
   rated". With none left to rate it says "Every activity that can be rated has a
   rating.", and with none that can be rated yet, how a card gets there
-  (`src/components/travel/rate-trip-dialog.tsx`).
+  (`src/components/travel/rate-trip.tsx`).
 - **Opening an activity doesn't reload the trip.** The route's loader ignores
   the address's search, so only a saved change reloads it, or coming back to the
   page, next.

@@ -17,7 +17,7 @@ import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortabl
 import { ActivityCardContent, CARD_CLASS, RenameBox } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
 import { AddDayButton, AddToDayMenu, ClosedDayMove, GapLine, PhoneDayPager, PinIdeasButton } from "@/components/travel/day-board-parts"
-import type { SuggestAt } from "@/components/travel/suggest-time-dialog"
+import type { SuggestAt } from "@/components/travel/suggest-time"
 import { useSharedDescriptions } from "@/components/travel/use-shared-descriptions"
 import { useSaveDayHours } from "@/components/travel/day-hours-view"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
@@ -26,7 +26,7 @@ import { useDropped } from "@/components/travel/use-dropped"
 import { TimeBlockCards, type BlockPlace } from "@/components/travel/time-blocks"
 import { useNearDays } from "@/components/travel/use-near-days"
 import { BoardCard, DragCount } from "@/components/travel/board-card"
-import { CardMenu } from "@/components/travel/card-menu"
+import { useCardMenu } from "@/components/travel/card-menu"
 import { COLUMN_DRAG, COLUMN_GAP, DayColumn, FarDay } from "@/components/travel/day-column"
 import { FROM_TIME, type NewActivity } from "@/components/travel/new-activity"
 import { PartHeading, partWords, readPartDrag, usePartMenu } from "@/components/travel/day-parts"
@@ -224,7 +224,7 @@ export function DayBoard({
   const { trip } = page
   const [run] = useTripAction(getTravelErrorMessage)
   const { folded, ideasHidden, ideasPinned } = layout
-  const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
+  const cardMenu = useCardMenu(onMassSelect && { on: selecting, onToggle: onMassSelect })
   const [renaming, setRenaming] = React.useState<string | null>(null)
   const phone = usePhone()
   // Every card on the trip, the ones just dropped already in their new places.
@@ -732,7 +732,6 @@ export function DayBoard({
   }
 
   const dragging = Boolean(held || heldRepeat || heldPart)
-  const menuActivity = menu ? byId.get(menu.id) : undefined
   const heldActivity = held ? byId.get(held.id) : undefined
   // The times the place of what is held is shut on a day are faint (Travel features 9, part 51).
   const inHand = heldRepeat?.card ?? heldActivity
@@ -923,7 +922,7 @@ export function DayBoard({
                       selected={selected.has(card.id)}
                       onToggleSelected={() => onToggleSelected(card.id)}
                       onOpen={() => openActivity(card.id)}
-                      onMenu={readOnly ? undefined : (at) => setMenu({ id: card.id, at })}
+                      onMenu={cardMenu.openMenu && ((at) => cardMenu.openMenu!(card.id, at))}
                       onDone={readOnly ? undefined : () => actions.setField(card, { done: !card.done })}
                       {...renameProps(card)}
                       tallFooter={takenThere}
@@ -1009,7 +1008,7 @@ export function DayBoard({
                     onLockTimes={(lock) => (day === null ? undefined : void actions.lockDay(day, lock))}
                     onClearTimes={() => (day === null ? Promise.resolve(true) : actions.clearDay(day))}
                     dayDone={dayDone}
-                    onMarkDone={() => void actions.markDone(wholeDay.map((card) => card.id), !dayDone)}
+                    onMarkDone={() => void actions.changeMany(wholeDay.map((card) => card.id), { done: !dayDone })}
                     onBestOrder={() => (day === null ? undefined : void actions.bestOrder(day))}
                     onFillDay={() => (day === null ? undefined : onFillDay(day))}
                     onDayAdded={() => (day === null ? undefined : onDayAdded(day + 1))}
@@ -1248,20 +1247,9 @@ export function DayBoard({
           </div>
         ) : null}
       </DragOverlay>
-      {shared.dialog}
+      {shared.question}
       {repeatMenu}
-      {menu && menuActivity ? (
-        <CardMenu
-          key={menu.id + menu.at.x + menu.at.y}
-          at={menu.at}
-          activity={menuActivity}
-          days={trip.days}
-          startDate={trip.startDate}
-          actions={actions}
-          massSelect={onMassSelect ? { on: selecting, onToggle: () => onMassSelect(menuActivity.id) } : undefined}
-          onClose={() => setMenu(null)}
-        />
-      ) : null}
+      {cardMenu.menu}
     </DndContext>
   )
 }

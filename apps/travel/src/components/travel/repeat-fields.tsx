@@ -1,6 +1,7 @@
 import * as React from "react"
 
-import { useDayLabel } from "@/components/travel/use-day-label"
+import { DayField } from "@/components/travel/day-field"
+import { NeedsStartDate } from "@/components/travel/needs-start-date"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { NumberField } from "@/components/ui/number-field"
@@ -8,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { MAX_REPEAT_GAP, picksDays, WORKDAYS, type RepeatRule } from "@/lib/travel/repeat-rules"
 import { isWorkdays, WEEK, weekdayOf } from "@/lib/travel/repeat-words"
 import { dateOfDay } from "@/lib/travel/dates"
+import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -18,8 +20,8 @@ export type RepeatDays = Pick<RepeatRule, "kind" | "weekdays" | "everyOther" | "
 export const EVERY_DAY: RepeatDays = { kind: "daily", weekdays: [], everyOther: false, every: 2, perWeek: 3, from: null, to: null, after: null }
 
 const NONE = "none"
-const TRIP = "trip"
-const COUNT = "count"
+const TRIP = "trip" as const
+const COUNT = "count" as const
 
 type Choice = typeof NONE | "daily" | "workdays" | "pick" | "every" | "weekly" | "days"
 /** The most times a week, three a day. */
@@ -51,7 +53,6 @@ export function RepeatFields({
   /** How many of "A number of times" the trip has room for, once there is a repeat to count. */
   fits?: number
 }) {
-  const dayLabel = useDayLabel()
   const [picking, setPicking] = React.useState(false)
   const choice: Choice = !value
     ? NONE
@@ -89,16 +90,16 @@ export function RepeatFields({
           <SelectContent>
             {optional ? <SelectItem value={NONE}>Does not repeat</SelectItem> : null}
             <SelectItem value="daily">Every day</SelectItem>
-            {dated || choice === "workdays" ? <SelectItem value="workdays">Weekdays</SelectItem> : null}
+            {dated || choice === "workdays" ? <SelectItem value="workdays">Monday to Friday</SelectItem> : null}
             {dated || choice === "pick" ? <SelectItem value="pick">Pick weekdays</SelectItem> : null}
             <SelectItem value="every">Every few days</SelectItem>
-            <SelectItem value="weekly">So many times a week</SelectItem>
+            <SelectItem value="weekly">A few times a week</SelectItem>
             {/* What cards joined into one repeat are on. Nothing else starts as it. */}
             {choice === "days" ? <SelectItem value="days">Its own days</SelectItem> : null}
           </SelectContent>
         </Select>
         {value?.kind === "weekdays" && !dated ? (
-          <p className="text-xs text-muted-foreground">Add a start date to see this repeat.</p>
+          <NeedsStartDate />
         ) : null}
       </div>
       {value?.kind === "weekdays" ? (
@@ -113,7 +114,7 @@ export function RepeatFields({
                     onCheckedChange={(on) => {
                       const weekdays = on === true ? [...value.weekdays, each.value] : value.weekdays.filter((day) => day !== each.value)
                       if (weekdays.length) set({ weekdays })
-                      else showErrorToast("A repeat needs at least one weekday.")
+                      else showErrorToast(TRAVEL_ERRORS.repeatNoWeekday)
                     }}
                   />
                   <span aria-hidden>{each.short}</span>
@@ -165,47 +166,31 @@ export function RepeatFields({
           <div className="grid grid-cols-2 gap-3">
             <div className="grid min-w-0 gap-2">
               <Label htmlFor={`${id}-from`}>First day</Label>
-              <Select
-                value={value.from === null ? TRIP : String(value.from)}
-                onValueChange={(next) => {
-                  const from = next === TRIP ? null : Number(next)
+              <DayField
+                id={`${id}-from`}
+                value={value.from ?? TRIP}
+                others={[{ value: TRIP, label: "Trip start" }]}
+                days={days}
+                startDate={trip.startDate}
+                onPick={(next) => {
+                  const from = next === TRIP ? null : next
                   set({ from, to: from !== null && value.to !== null && value.to < from ? from : value.to })
                 }}
-              >
-                <SelectTrigger id={`${id}-from`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={TRIP}>Trip start</SelectItem>
-                  {days.map((day) => (
-                    <SelectItem key={day} value={String(day)}>
-                      {dayLabel(day, trip.startDate)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             </div>
             <div className="grid min-w-0 gap-2">
               <Label htmlFor={`${id}-to`}>Last day</Label>
-              <Select
-                value={value.after !== null ? COUNT : value.to === null ? TRIP : String(value.to)}
-                onValueChange={(next) =>
-                  next === COUNT ? set({ to: null, after: 10 }) : set({ to: next === TRIP ? null : Number(next), after: null })
-                }
-              >
-                <SelectTrigger id={`${id}-to`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={TRIP}>Trip end</SelectItem>
-                  <SelectItem value={COUNT}>A number of times</SelectItem>
-                  {days.slice((value.from ?? 1) - 1).map((day) => (
-                    <SelectItem key={day} value={String(day)}>
-                      {dayLabel(day, trip.startDate)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <DayField
+                id={`${id}-to`}
+                value={value.after !== null ? COUNT : (value.to ?? TRIP)}
+                others={[
+                  { value: TRIP, label: "Trip end" },
+                  { value: COUNT, label: "A number of times" },
+                ]}
+                days={days.slice((value.from ?? 1) - 1)}
+                startDate={trip.startDate}
+                onPick={(next) => (next === COUNT ? set({ to: null, after: 10 }) : set({ to: next === TRIP ? null : next, after: null }))}
+              />
             </div>
           </div>
           {value.after !== null ? (

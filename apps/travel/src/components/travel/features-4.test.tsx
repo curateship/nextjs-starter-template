@@ -6,25 +6,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toast } from "sonner"
 
 import { ActivityCardContent } from "@/components/travel/activity-card"
-import { BinDialog } from "@/components/travel/bin-dialog"
-import GoogleUseSettings from "@/components/travel/google-use-settings"
+import { BinDropdown } from "@/components/travel/bin-dropdown"
+import GoogleUseWidget from "@/components/travel/google-use-widget"
+import { moveOldFolds } from "@/components/travel/old-folds"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripNotesList } from "@/components/travel/trip-notes-list"
 import { TripsYearView } from "@/components/travel/trips-year-view"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { readLink } from "@/lib/api/travel/link-preview"
+import { widgetChoices } from "@/lib/admin-dashboard/overview-widgets"
+import { readLink } from "@/lib/api/notes/link-preview"
+import { appSettingsTabs } from "@/lib/app-options"
 import { purgeNote, removeNote, restoreNote } from "@/lib/api/travel/trip-notes"
 import type { Activity, TripListRow, TripNote, TripPage } from "@/lib/api/travel/trips"
 import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
+import { cleanNoteBody } from "@/lib/travel/note-blocks"
 import { DEFAULT_TRIP_HOURS } from "@/lib/travel/rules"
 
 // The screens' server calls, answered here; the server side has its own tests.
 vi.mock("@/lib/api/travel/services", () => ({
   loadTravelServices: vi.fn(async () => ({ google: false, unsplash: false, mapsKey: null })),
 }))
-vi.mock("@/lib/api/travel/link-preview", () => ({
+vi.mock("@/lib/api/notes/link-preview", () => ({
   readLink: vi.fn(async (url: string) => ({ url, title: "Best ramen in Tokyo", image: null, site: "Eat Japan" })),
 }))
 vi.mock("@/lib/api/travel/trip-notes", () => ({
@@ -260,6 +264,77 @@ describe("the Web page block, once Link (part 5)", () => {
   })
 })
 
+describe("notes saved before the shell's blocks came in (Travel trips 4, part 11)", () => {
+  const text = (words: string) => ({ type: "paragraph", content: [{ type: "text", text: words }] })
+  const credit = { name: "Ann", profileUrl: "https://unsplash.com/@ann", photoPageUrl: "https://unsplash.com/photos/one" }
+  /** One of everything a Travel note could hold on 31 Dec 2026, as it was stored. */
+  const SAVED = {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Day one" }] },
+      { type: "noteImage", attrs: { src: "https://images.unsplash.com/photo-1", alt: "Gate", credit } },
+      { type: "noteImage", attrs: { src: "https://media.example/a.jpg", alt: "", credit: null } },
+      { type: "noteVideo", attrs: { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" } },
+      {
+        type: "taskList",
+        content: [
+          { type: "taskItem", attrs: { checked: true, mark: "line-one" }, content: [text("Passport")] },
+          { type: "taskItem", attrs: { checked: false, mark: "line-two" }, content: [text("Rail pass")] },
+        ],
+      },
+      { type: "noteCallout", attrs: { kind: "decision" }, content: [text("We take the early train")] },
+      { type: "horizontalRule" },
+      { type: "noteFold", attrs: { id: "fold-one" }, content: [{ type: "text", text: "Hotels" }] },
+      text("Under the fold"),
+      { type: "noteLink", attrs: { url: "https://example.org/ramen", title: "Best ramen", image: null, site: "Eat Japan" } },
+      { type: "noteLinks", attrs: { links: [{ label: "Ryokan booking", url: "https://example.org/ryokan" }] } },
+      { type: "notePlace", attrs: { activityId: "a1" } },
+      { type: "notePlace", attrs: { savedPlaceId: "saved-1" } },
+      { type: "notePlace", attrs: { activityId: "gone" } },
+      { type: "noteMap", attrs: { activityIds: ["a1"] } },
+      { type: "noteMap", attrs: { activityIds: ["a1", "a2"] } },
+      { type: "noteBudget" },
+      { type: "noteNotes" },
+      { type: "notePlaces", attrs: { hidden: ["type-food"] } },
+      text("The end"),
+    ],
+  }
+
+  it("opens each block as it was, saves nothing by opening, and saves the same back with a word added", async () => {
+    const saved: string[] = []
+    const json = JSON.stringify(cleanNoteBody(SAVED))
+    // Nothing above is dropped by the check every save goes through.
+    expect(JSON.parse(json)).toEqual(SAVED)
+    act(() =>
+      root.render(withTrip(tripPage({ activities: [card()] }), <SavingDocument name="old" tripNotes value={json} onSave={async (words) => saved.push(words)} />))
+    )
+    const editor = await noteEditor()
+    await settle(800)
+    expect(saved).toEqual([])
+    expect(cleanNoteBody(editor.getJSON())).toEqual(SAVED)
+    for (const words of ["Yoyogi Park", "Removed: this activity is no longer on the trip.", "Ryokan booking", "Best ramen", "By type", "Ann"]) expect(host.textContent).toContain(words)
+    act(() => {
+      editor.chain().focus("end").insertContent("!").run()
+    })
+    await settle(800)
+    const after = JSON.parse(saved.at(-1)!) as typeof SAVED
+    expect(after.content.slice(0, -1)).toEqual(SAVED.content.slice(0, -1))
+    expect(after.content.at(-1)).toEqual(text("The end!"))
+  })
+
+  it("keeps folded what was folded under Travel's own list", () => {
+    window.localStorage.setItem("travel-note-folds", JSON.stringify(["fold-one"]))
+    window.localStorage.setItem("page-note-folds", JSON.stringify(["of the dashboard"]))
+    moveOldFolds()
+    expect(JSON.parse(window.localStorage.getItem("page-note-folds")!)).toEqual(["fold-one", "of the dashboard"])
+    expect(window.localStorage.getItem("travel-note-folds")).toBeNull()
+    // Opened since, it isn't folded again.
+    window.localStorage.setItem("page-note-folds", "[]")
+    moveOldFolds()
+    expect(window.localStorage.getItem("page-note-folds")).toBe("[]")
+  })
+})
+
 describe("the Budget block (Tyler, 7 Nov 2026: \"turn this bottom card into a budget block\")", () => {
   it("puts the trip's money in a note once, and saves it with no values of its own", async () => {
     // The test page can't scroll, and picking Budget again scrolls to the one already there.
@@ -312,7 +387,7 @@ describe("notes: pins and the bin (parts 6 and 7)", () => {
   it("marks pinned notes and offers Pin in the right-click menu", async () => {
     const page = tripPage({ notes: [note("n1", "Pinned plan", true), note("n2", "Loose ideas")] })
     act(() => root.render(withTrip(page, <TripNotesList />)))
-    const rows = [...host.querySelectorAll<HTMLButtonElement>("[data-note-id]")]
+    const rows = [...host.querySelectorAll<HTMLButtonElement>("[data-hold]")]
     expect(rows[0].querySelector('[aria-label="Pinned"]')).not.toBeNull()
     expect(rows[1].querySelector('[aria-label="Pinned"]')).toBeNull()
     act(() => {
@@ -326,7 +401,7 @@ describe("notes: pins and the bin (parts 6 and 7)", () => {
   it("deletes into the bin without asking, and nothing pops up", async () => {
     const page = tripPage({ notes: [note("n1", "Ramen list")] })
     act(() => root.render(withTrip(page, <TripNotesList />)))
-    const row = host.querySelector<HTMLButtonElement>("[data-note-id]")!
+    const row = host.querySelector<HTMLButtonElement>("[data-hold]")!
     act(() => {
       row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }))
     })
@@ -340,7 +415,7 @@ describe("notes: pins and the bin (parts 6 and 7)", () => {
   })
 
   it("lists a binned note in the trip's Bin, and puts it back", async () => {
-    act(() => root.render(withTrip(tripPage(), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)))
+    act(() => root.render(withTrip(tripPage(), <BinDropdown open onClose={() => {}} onPutBack={() => {}} />)))
     await settle()
     const text = document.body.textContent ?? ""
     expect(text).toContain("Ramen list")
@@ -352,7 +427,7 @@ describe("notes: pins and the bin (parts 6 and 7)", () => {
   })
 
   it("asks on the row before deleting a binned note for good", async () => {
-    act(() => root.render(withTrip(tripPage(), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)))
+    act(() => root.render(withTrip(tripPage(), <BinDropdown open onClose={() => {}} onPutBack={() => {}} />)))
     await settle()
     const trash = document.body.querySelector<HTMLButtonElement>('[aria-label="Delete Ramen list for good"]')!
     act(() => trash.click())
@@ -421,8 +496,13 @@ describe("the Year tab (part 9)", () => {
 })
 
 describe("Google use (part 4)", () => {
+  it("is a widget the Admin dashboard offers, and no longer a Settings tab", () => {
+    expect(widgetChoices("admin").at(-1)).toMatchObject({ id: "app:google-use", label: "Google use" })
+    expect(appSettingsTabs()).toEqual([])
+  })
+
   it("shows today, this month and who used the most", async () => {
-    act(() => root.render(<GoogleUseSettings />))
+    act(() => root.render(<GoogleUseWidget />))
     await settle()
     expect(host.textContent).toContain("Today12")
     expect(host.textContent).toContain("This month340")

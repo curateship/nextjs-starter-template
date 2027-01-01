@@ -1,6 +1,6 @@
-import { BookmarkPlusIcon, CheckIcon, Loader2Icon, StarIcon } from "lucide-react"
+import { BookmarkPlusIcon, CheckIcon, Loader2Icon } from "lucide-react"
 
-import { STAR_ON } from "@/components/travel/stars"
+import { StarPicker } from "@/components/travel/star-picker"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
 import { useShownValue } from "@/components/travel/use-shown-value"
 import { useTrip } from "@/components/travel/trip-context"
@@ -12,7 +12,6 @@ import { saveAsPlace } from "@/lib/api/travel/saved-places"
 import { dayHasPassed } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { isRepeatCard, type DrawnCard } from "@/lib/travel/repeat-cards"
-import { cn } from "@/lib/utils"
 
 /** Whether an activity can be rated yet: it's marked Done, or its day is over (task part 26). */
 export function canRate(activity: DrawnCard, trip: { startDate: string | null; timeZone: string | null }) {
@@ -37,28 +36,7 @@ export function ActivityRatingFields({ activity }: { activity: DrawnCard }) {
 
   return (
       <div className="grid gap-3">
-        <div className="flex items-center gap-0.5" role="group" aria-label="Rating">
-          {[1, 2, 3, 4, 5].map((stars) => (
-            <Button
-              key={stars}
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`${stars} of 5`}
-              aria-pressed={rating.value === stars}
-              onClick={() => rating.set(rating.value === stars ? null : stars)}
-            >
-              <StarIcon
-                className={cn(
-                  "size-5",
-                  rating.value !== null && stars <= rating.value
-                    ? STAR_ON
-                    : "text-muted-foreground"
-                )}
-              />
-            </Button>
-          ))}
-        </div>
+        <StarPicker label="Rating" value={rating.value} className="-ml-1.5" onPick={rating.set} />
         <div className="flex items-center gap-2">
           <Checkbox
             id={`${idBase}-again`}

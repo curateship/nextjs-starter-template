@@ -5,11 +5,15 @@ person edits"). Everyone starts with Flight, Hotel, Restaurant, Cafe, Sight, Tra
 Work and Other, each with an icon and a colour. The icon and colour show on every card
 of that type.
 
-- **Where:** Settings → App settings → Activity types
-  (`/admin/settings/activity-types`).
+- **Where:** the left ⋮ on Trips, Settings → Activity types (Tyler, 1 Jan 2027:
+  "move this to trips 3 dot dropdown"). The row says how many types there are, and
+  opens the list in the same box under a back arrow. It isn't in Settings any more.
 - **Saving:** a name saves 700ms after the last letter or when the field is
-  left. An icon, colour or move up or down saves the moment it's picked. The
-  page header says Saving…, Saved or why it wasn't saved.
+  left. An icon, a colour or a new order saves the moment it's picked. A refused
+  save puts the list back and says why. Escape in a name throws away what hasn't
+  saved yet and goes back.
+- **What is beside the ⋮ follows at once:** Overview's widgets, Places and the open
+  trip read again after each save.
 - **Add type** puts "New type" at the bottom, brings it into view and puts the
   cursor in its name with the words selected, so typing names it. Opening the
   page never moves the cursor. It starts as a star in the first colour none of
@@ -18,14 +22,16 @@ of that type.
 - **A name left blank goes back** to the saved one when the box is left, and so
   does a name the server refuses. While the cursor is in the box, what was
   typed stays and the error says why.
-- **Removing** asks "Move its 12 activities to", with Other picked and every other type in the
+- **Removing** asks in the same box: "Move its 12 activities to", with Other picked and every other type in the
   list (Travel features 9, part 146). Its repeats are counted with the activities, and saved places
   move too. With nothing using the type it asks only whether to remove it. A type that was removed on
   another device meanwhile is refused with the reason, and nothing moves. Other can't be removed, so
   every activity always has a home.
-  Its bin is greyed out, and pointing at it or tabbing to it says why: "Other
-  can't be removed. Every activity with a removed type goes there."
-- **The arrows and the bin** say Move up, Move down and Remove on hover.
+  It has no bin (Travel trips 4, part 22).
+- **The icon and the colour** are behind one button, which stays open so both can be picked.
+- **The order** is dragged by the handle at the left of a row. From the keyboard, Space on the
+  handle picks the row up, the arrow keys move it and Space puts it down. Escape puts it
+  back where it was, and the list stays open.
 - **At most 30 types.** Add type stays clickable at 30. A click then adds
   nothing and says "You can have at most 30 activity types. Remove one to add
   another."
@@ -62,13 +68,13 @@ Work is a built-in type since 27 Dec 2026 (Tyler: "Add a new type called
 
 ## Who can reach it
 
-The shell shows Settings → App settings to admins only, and people who sign
-up are members. So today only admins can edit their types. A member gets the
-eight built-in types and can't change them. This is still open: Tyler decides
-where members edit their types.
+Everyone who signs in, admin or member, since everyone has the Trips dashboard.
+Until 1 Jan 2027 the list was in Settings, which only admins can open. With no
+signal the ⋮ isn't there, so types can't be changed then.
 
 ## Where it lives
 
-`src/components/travel/activity-types-settings.tsx`, registered in
-`src/app/options.ts`. The server side is `src/server/travel/types.ts`. Types are
+`src/components/travel/activity-types-menu.tsx`, handed to the dashboard's ⋮ in
+`trips-dashboard.tsx`. `use-types-round.ts` is what tells the rest of the page to
+read types again. The server side is `src/server/travel/types.ts`. Types are
 made for a person the first time they're needed.

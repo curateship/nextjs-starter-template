@@ -7,7 +7,8 @@ import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import type { AskAi } from "@/server/travel/ai"
-import { addPlaceTips, notesWithTips, readTips } from "@/server/travel/place-tips"
+import { addPlaceTips, addRepeatPlaceTips, notesWithTips, readTips } from "@/server/travel/place-tips"
+import { createRepeat } from "@/server/travel/repeats"
 import { createActivity, createTrip, loadTripPage, updateActivity } from "@/server/travel/trips"
 
 let client: PGlite
@@ -71,6 +72,22 @@ describe("tips for a place, by AI (More Travel features part 5)", () => {
     expect(JSON.stringify(notes)).toContain("Bring water.")
     expect(JSON.stringify(notes)).toContain("Allow two hours.")
     await expect(addPlaceTips(ben.id, { activityId: id }, { database, ask })).rejects.toThrow(TRAVEL_ERRORS.activityNotFound)
+  })
+
+  it("saves a repeat's tips into the notes it has on every day, and only its owner can", async () => {
+    const { id: tripId } = await createTrip(
+      anna.id,
+      { name: "Kyoto", days: 3, currency: "JPY", startDate: null, destination: "Kyoto" },
+      database
+    )
+    const rule = { kind: "daily" as const, every: 2, perWeek: 3, weekdays: [], everyOther: false, from: null, to: null, after: null, times: [], byWeekday: [] }
+    const { id } = await createRepeat(anna.id, { tripId, title: "River walk", typeId: null, rule }, database)
+    const { ask, asked } = answering({ tips: TIPS })
+    await addRepeatPlaceTips(anna.id, { repeatId: id }, { database, ask })
+    expect(asked[0]).toContain("River walk")
+    expect(asked[0]).toContain("Kyoto")
+    expect(JSON.stringify((await loadTripPage(anna.id, tripId, database)).repeats?.[0]?.notes)).toContain("Allow two hours.")
+    await expect(addRepeatPlaceTips(ben.id, { repeatId: id }, { database, ask })).rejects.toThrow()
   })
 
   it("adds nothing when the tips would push the notes past what a save allows", async () => {

@@ -58,7 +58,7 @@ describe("the Itinerary, a week at a time", () => {
     expect(words()).toContain("Week 1 of 2")
     expect(tiles().map((tile) => tile.textContent)).toEqual(["TThu1", "FFri2", "SSat3", "SSun4"])
     expect(tiles()[0].style.gridColumnStart).toBe("4")
-    await click("A week on")
+    await click("Next week")
     expect(words()).toContain("Week 2 of 2")
     expect(tiles().map((tile) => tile.textContent)).toEqual(["MMon5", "TTue6", "WWed7", "TThu8", "FFri9"])
     expect(tiles()[0].style.gridColumnStart).toBe("1")
@@ -66,13 +66,13 @@ describe("the Itinerary, a week at a time", () => {
 
   it("keeps the weekday from week to week, never past the trip, and stops at both ends", async () => {
     show(9, "2099-01-01")
-    expect(button("A week back")!.disabled).toBe(true)
+    expect(button("Previous week")!.className).toContain("invisible")
     await click("Sun 4 Jan, Day 4, nothing planned")
-    await click("A week on")
+    await click("Next week")
     expect(picked()).toBe("Fri 9 Jan, Day 9, nothing planned")
-    expect(button("A week on")!.disabled).toBe(true)
+    expect(button("Next week")!.className).toContain("invisible")
     await click("Mon 5 Jan, Day 5, nothing planned")
-    await click("A week back")
+    await click("Previous week")
     expect(picked()).toBe("Thu 1 Jan, Day 1, nothing planned")
   })
 
@@ -97,7 +97,7 @@ describe("the Itinerary, a week at a time", () => {
     startPanel()
     show(7, null)
     expect(words()).not.toContain("Week")
-    expect(button("A week on")).toBeUndefined()
+    expect(button("Next week")).toBeUndefined()
   })
 
   it("reads today as on the Board, and any other day by its date", async () => {
@@ -128,11 +128,11 @@ describe("the Itinerary, a week at a time", () => {
 it("an open card's Day line has the Today chip in place of today's date, and the date on any other day", () => {
   const trip = { startDate: addDays(todayIn(null), -1) }
   const day = () => [...panel().querySelectorAll("button")].find((each) => each.textContent?.startsWith("Day"))!.textContent
-  openPanel([], { trip }, <ActivityDetails activity={card("Tea", 2)} />)
+  openPanel([], { trip }, <ActivityDetails activity={card("Tea", 2)} done={false} onDone={() => {}} />)
   expect(day()).toBe("DayDay 2Today")
   stopPanel()
   startPanel()
-  openPanel([], { trip }, <ActivityDetails activity={card("Tea", 1)} />)
+  openPanel([], { trip }, <ActivityDetails activity={card("Tea", 1)} done={false} onDone={() => {}} />)
   expect(day()).toMatch(/^DayDay 1 · \w{3} \d+ \w{3}$/)
 })
 
@@ -176,7 +176,7 @@ it("no right-click menu has Open, which a click does", async () => {
     await act(async () => void cardRow(id).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })))
     return [...document.body.querySelectorAll("[role=menuitem]")].map((each) => each.textContent)
   }
-  expect((await menuOf("Tea")).slice(0, 2)).toEqual(["Mass select", "Duplicate"])
+  expect((await menuOf("Tea")).slice(0, 2)).toEqual(["Mass select", "Mark done"])
   const work = panel().querySelector<HTMLElement>("li[data-repeat]")!.dataset.activityId!
   expect((await menuOf(work)).slice(0, 2)).not.toContain("Open")
 })

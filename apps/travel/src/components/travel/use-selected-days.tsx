@@ -1,7 +1,7 @@
 import * as React from "react"
 
 import { DayFinder } from "@/components/travel/day-finder"
-import { RemoveDaysDialog, type LostCards } from "@/components/travel/remove-days-dialog"
+import { RemoveDaysDropdown, type LostCards } from "@/components/travel/remove-days"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useTripAction } from "@/components/travel/use-trip-action"
@@ -132,8 +132,8 @@ export function useSelectedDays(showing: readonly number[]) {
       },
     }),
     /** Asks once where the cards on the days that go end up, as Remove this day does. */
-    window: (
-      <RemoveDaysDialog
+    question: (
+      <RemoveDaysDropdown
         open={removing}
         title={days.length === 1 ? `Remove Day ${days[0]}?` : `Remove ${days.length} days?`}
         count={cards}

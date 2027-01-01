@@ -34,7 +34,7 @@ export function placesFor(places: TripPlaces, day: number | null, words: string)
 }
 
 /**
- * Search your Places (Travel features 11, parts 5 and 11): his places by city,
+ * Your Places (Travel features 11, parts 5 and 11): his places by city,
  * and a pick puts one on the day, at the time clicked or the one it gets, and
  * opens it on the right. A hotel asks how many nights first. The keyboard stays
  * in the box: the arrow keys move through the list and Enter picks.
@@ -92,7 +92,7 @@ export function SearchPlaces({
   }
   return (
     <>
-      <ChoicesHeading onBack={onBack}>Search your Places</ChoicesHeading>
+      <ChoicesHeading onBack={onBack}>Your Places</ChoicesHeading>
       <div className="grid gap-3 p-1 pb-2">
         <Input
           ref={box}
@@ -137,8 +137,8 @@ export function SearchPlaces({
         </ScrollArea>
       ) : (
         <>
-          <p role="status" className="px-2.5 py-1.5 text-muted-foreground">
-            {words.trim() ? "Nothing in your Places matches" : NOTHING_LEFT}
+          <p role="status" className="px-2.5 py-1.5 break-words text-muted-foreground">
+            {words.trim() ? `No places match "${words.trim()}".` : NOTHING_LEFT}
           </p>
           {onNew ? (
             <button type="button" className={CHOICE_CLASS} onClick={() => onNew(words.trim())}>
@@ -152,9 +152,9 @@ export function SearchPlaces({
   )
 }
 
-const NOTHING_LEFT = "No saved places here that aren't on the trip yet"
+const NOTHING_LEFT = "No saved places here that aren't on the trip yet."
 
-/** Search your Places by itself, from a day's + or Ideas' (part 11). */
+/** Your Places by itself, from a day's + or Ideas' (part 11). */
 export function SearchPlacesAt({
   open,
   day,
@@ -170,7 +170,7 @@ export function SearchPlacesAt({
   return (
     <Popover open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <PopoverAnchor asChild>{children}</PopoverAnchor>
-      <PopoverContent align="end" aria-label="Search your Places" className={CHOICES_CLASS}>
+      <PopoverContent align="end" aria-label="Your Places" className={CHOICES_CLASS}>
         <SearchPlaces day={day} onAdded={onClose} />
       </PopoverContent>
     </Popover>

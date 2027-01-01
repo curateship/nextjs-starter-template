@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { DescriptionDialog, type DescriptionQuestion } from "@/components/travel/description-dialog"
+import { DescriptionQuestion, type AskedDescription } from "@/components/travel/description-question"
 import { useTrip } from "@/components/travel/trip-context"
 import type { useDropped } from "@/components/travel/use-dropped"
 import { useTripAction } from "@/components/travel/use-trip-action"
@@ -39,8 +39,7 @@ export function useSharedDescriptions(dayInfo: DayInfo[], hold: ReturnType<typeo
   const { page, refreshTrip } = useTrip()
   const tripId = page.trip.id
   const [run] = useTripAction(getTravelErrorMessage)
-  const [question, setQuestion] = React.useState<DescriptionQuestion | null>(null)
-  const [asking, setAsking] = React.useState(false)
+  const [question, setQuestion] = React.useState<AskedDescription | null>(null)
   const [pulled, setPulled] = React.useState<{ day: number; last: number } | null>(null)
 
   /** Drawn at once by the rule the server saves with, and back as it was if the save is refused. */
@@ -55,10 +54,6 @@ export function useSharedDescriptions(dayInfo: DayInfo[], hold: ReturnType<typeo
         )
       )
     )
-  const ask = (next: DescriptionQuestion) => {
-    setQuestion(next)
-    setAsking(true)
-  }
   const clear = (day: number, only: boolean) => save(describeDays(dayInfo, day, "", only), () => saveDayInfo({ tripId, day, note: "", only }))
 
   function stretch(day: number, last: number) {
@@ -67,7 +62,7 @@ export function useSharedDescriptions(dayInfo: DayInfo[], hold: ReturnType<typeo
     const share = () => save(stretchDescription(dayInfo, day, last, "held"), () => shareDayInfo({ tripId, day, last }))
     const lost = replacedBy(dayInfo, day, last)
     if (!lost.length) void share()
-    else ask({ kind: "replace", note: dayInfo[day - 1].note, lost: lost.map((each) => ({ day: each, note: dayInfo[each - 1].note })), onReplace: share })
+    else setQuestion({ kind: "replace", note: dayInfo[day - 1].note, lost: lost.map((each) => ({ day: each, note: dayInfo[each - 1].note })), onReplace: share })
   }
 
   const descriptions: DayDescriptions = {
@@ -82,7 +77,7 @@ export function useSharedDescriptions(dayInfo: DayInfo[], hold: ReturnType<typeo
           await refreshTrip()
         })
       }
-      ask({ kind: "clear", day, days, note: dayInfo[day - 1].note, onClear: (only) => clear(day, only) })
+      setQuestion({ kind: "clear", day, days, note: dayInfo[day - 1].note, onClear: (only) => clear(day, only) })
       return Promise.resolve(true)
     },
     stretch,
@@ -130,6 +125,6 @@ export function useSharedDescriptions(dayInfo: DayInfo[], hold: ReturnType<typeo
   return {
     info: pulled ? stretchDescription(dayInfo, pulled.day, pulled.last, "held") : dayInfo,
     descriptions,
-    dialog: question ? <DescriptionDialog question={question} open={asking} onClose={() => setAsking(false)} /> : null,
+    question: question ? <DescriptionQuestion question={question} onClose={() => setQuestion(null)} /> : null,
   }
 }

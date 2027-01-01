@@ -1,6 +1,9 @@
 import * as React from "react"
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, MinusIcon, type LucideIcon } from "lucide-react"
+import { CalendarCheckIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, MinusIcon, type LucideIcon } from "lucide-react"
 
+import { PanelCard } from "@/components/shared/panel-card"
+import { FewRows } from "@/components/travel/few-rows"
+import { NeedsStartDate } from "@/components/travel/needs-start-date"
 import { useRepeatActions } from "@/components/travel/repeat-actions"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayLabel } from "@/components/travel/use-day-label"
@@ -36,40 +39,40 @@ export function RepeatDaysPart({ card }: { card: RepeatCard }) {
   const ruleOf = (repeatId: string) => halves.find((half) => half.id === repeatId)!.rule
   const apart = plans.flatMap((half) => daysApart([half], ({ day, slot }) => ruleTime(ruleOf(half.id), day, slot, trip.startDate)))
   return (
-    <section aria-label="Its days" className="grid gap-3">
-      {days.all ? (
-        <div className="grid gap-0.5 text-sm tabular-nums">
-          <p>
-            Done on {days.done} of {days.all} {days.all === 1 ? "day" : "days"}
-            {hours ? (
-              <span className="text-muted-foreground">
-                {" · "}
-                {hoursDone(hours.done)} of {formatMinutes(hours.all)}
-              </span>
-            ) : null}
-          </p>
-          {week ? (
-            <p className="text-muted-foreground">
-              {week.name.charAt(0).toUpperCase() + week.name.slice(1)}: {hoursDone(week.done)} of {formatMinutes(week.all)}
-            </p>
-          ) : null}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">{whyNever(card.repeat.rule, trip.startDate)}</p>
-      )}
-      {marks.size ? <DaysCalendar key={trip.startDate ?? ""} marks={marks} open={card.run?.day ?? null} /> : null}
-      <DaysApart days={apart} />
-    </section>
+    <PanelCard icon={<CalendarCheckIcon />} storageId="travel-repeat-days" title="Days" meta={days.all ? `${days.done} of ${days.all} done` : undefined}>
+      <div className="grid gap-3">
+        {days.all ? (
+          hours || week ? (
+            <div className="grid gap-0.5 text-sm tabular-nums">
+              {hours ? (
+                <p>
+                  {hoursDone(hours.done)} of {formatMinutes(hours.all)}
+                </p>
+              ) : null}
+              {week ? (
+                <p className="text-muted-foreground">
+                  {week.name.charAt(0).toUpperCase() + week.name.slice(1)}: {hoursDone(week.done)} of {formatMinutes(week.all)}
+                </p>
+              ) : null}
+            </div>
+          ) : null
+        ) : (
+          <NoDays kind={card.repeat.rule.kind} />
+        )}
+        {marks.size ? <DaysCalendar key={trip.startDate ?? ""} marks={marks} open={card.run?.day ?? null} /> : null}
+        <DaysApart days={apart} />
+      </div>
+    </PanelCard>
   )
 }
 
 const hoursDone = (minutes: number) => (minutes ? formatMinutes(minutes) : "0h")
 
-/** A repeat that is on none of the trip's days says what would put it on one. */
-function whyNever({ kind }: RepeatRule, startDate: string | null) {
-  if (kind === "weekly") return "It is on no day yet. Drag it from Ideas onto a day, or right-click it there."
-  if (kind === "weekdays" && !startDate) return "Add a start date to see this repeat."
-  return "It is on no day of this trip."
+/** A repeat that is on none of the trip's days says why, with the start date's box where that is what it needs. */
+function NoDays({ kind }: Pick<RepeatRule, "kind">) {
+  const { trip } = useTrip().page
+  if (kind === "weekdays" && !trip.startDate) return <NeedsStartDate />
+  return <p className="text-sm text-muted-foreground">{kind === "weekly" ? "It waits in Ideas and is on no day yet." : "It is on no day of this trip."}</p>
 }
 
 /** A month at a time, or numbered days in rows of seven. Clicking a day opens it, and takes the Board there. */
@@ -90,10 +93,10 @@ function DaysCalendar({ marks, open }: { marks: ReadonlyMap<number, MarkedDay>; 
         {pages.length > 1 ? (
           <span className="flex">
             {/* Each keeps its place where there is nothing on its side. */}
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Earlier days" className={cn(at === 0 && "invisible")} onClick={() => setAt(at - 1)}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Previous days" className={cn(at === 0 && "invisible")} onClick={() => setAt(at - 1)}>
               <ChevronLeftIcon className="size-4" />
             </Button>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Later days" className={cn(at >= pages.length - 1 && "invisible")} onClick={() => setAt(at + 1)}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Next days" className={cn(at >= pages.length - 1 && "invisible")} onClick={() => setAt(at + 1)}>
               <ChevronRightIcon className="size-4" />
             </Button>
           </span>
@@ -165,40 +168,37 @@ function wayBack({ words }: DayApart): { label: string; patch: RepeatDayPatch } 
 function DaysApart({ days }: { days: readonly DayApart[] }) {
   const { readOnly } = useTrip()
   const actions = useRepeatActions()
-  const [all, setAll] = React.useState(false)
   if (!days.length) return null
-  const shown = all ? days : days.slice(0, SHOWN)
   return (
     <div className="grid gap-1">
       <h3 className="text-sm font-medium">Days that differ</h3>
-      <ul className="grid">
-        {shown.map((each) => {
-          const { label, patch } = wayBack(each)
-          const words = apartWords(each)
-          return (
-            <li key={`${each.day} ${each.slots.join()} ${each.words.is}`} className="flex min-h-8 items-center gap-2 text-sm">
-              <span className="min-w-0 flex-1 text-muted-foreground">{words}</span>
-              {readOnly ? null : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  aria-label={`${label}: ${words}`}
-                  disabled={actions.busy}
-                  onClick={() => void actions.setDays(each.repeatId, each.slots.map((slot) => ({ day: each.day, slot })), patch)}
-                >
-                  {label}
-                </Button>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      {days.length > SHOWN ? (
-        <Button type="button" variant="ghost" size="sm" className="justify-self-start px-2 text-muted-foreground" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `${days.length - SHOWN} more`}
-        </Button>
-      ) : null}
+      <FewRows rows={days} few={SHOWN}>
+        {(shown) => (
+          <ul className="grid">
+            {shown.map((each) => {
+              const { label, patch } = wayBack(each)
+              const words = apartWords(each)
+              return (
+                <li key={`${each.day} ${each.slots.join()} ${each.words.is}`} className="flex min-h-8 items-center gap-2 text-sm">
+                  <span className="min-w-0 flex-1 text-muted-foreground">{words}</span>
+                  {readOnly ? null : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      aria-label={`${label}: ${words}`}
+                      disabled={actions.busy}
+                      onClick={() => void actions.setDays(each.repeatId, each.slots.map((slot) => ({ day: each.day, slot })), patch)}
+                    >
+                      {label}
+                    </Button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </FewRows>
     </div>
   )
 }

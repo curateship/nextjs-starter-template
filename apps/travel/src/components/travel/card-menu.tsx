@@ -1,35 +1,34 @@
 import * as React from "react"
 import {
   ArrowLeftIcon,
-  BookmarkCheckIcon,
   BookmarkMinusIcon,
-  BookmarkPlusIcon,
   CalendarDaysIcon,
-  CalendarPlusIcon,
   CheckIcon,
   ChevronRightIcon,
-  CircleCheckIcon,
   ClockIcon,
-  CopyIcon,
   CopyPlusIcon,
   FlagIcon,
   HourglassIcon,
   ListChecksIcon,
+  Loader2Icon,
   LockIcon,
   LockOpenIcon,
-  RepeatIcon,
+  MapPinIcon,
+  SparklesIcon,
   SplitSquareVerticalIcon,
-  Trash2Icon,
 } from "lucide-react"
 
-import { AddToAnotherTrip } from "@/components/travel/add-to-trip"
-import type { BoardActions } from "@/components/travel/board-actions"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { useActivityActions, useAddTips } from "@/components/travel/activity-actions"
+import { useBoardActions } from "@/components/travel/board-actions"
+import { MenuFold } from "@/components/travel/menu-fold"
+import { reachActions } from "@/components/travel/place-reach"
 import { PointAnchor } from "@/components/travel/board-card"
 import { useTrip } from "@/components/travel/trip-context"
 import { DayFinder, typeToFind } from "@/components/travel/day-finder"
-import { goingCard } from "@/components/travel/place-actions"
 import { TAKE_OFF } from "@/components/travel/place-day"
-import { RepeatCardDialog } from "@/components/travel/repeat-card-dialog"
+import { repeatAction } from "@/components/travel/repeat-card"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDayPlan } from "@/components/travel/use-day-plan"
 import {
@@ -43,6 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { addTips } from "@/lib/api/travel/place-tips"
 import type { Activity } from "@/lib/api/travel/trips"
 import { formatMinutes, formatTime, minutesOf } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
@@ -68,50 +68,77 @@ const TITLES: Record<Exclude<View, "main">, string> = {
 /** A list of days, with the back row, the box to find one in and Copy around it. */
 const LIST_HEIGHT = "max-h-[min(20rem,calc(var(--radix-dropdown-menu-content-available-height)-9rem))]"
 
+type Fold = "days" | "times" | "place"
+
 /**
- * The right-click menu on a card (task part 15), copied from Project's
- * `task-right-click.tsx`: Mass select first, as Project's rows start (the
- * Admin 3 panel design, Tyler, 6 Nov 2026). The rows with an arrow open a list
- * of their own in the same menu, with a way back: Copy to days, Move to day,
- * Set a time and Set length (Travel features 9, stage 4). No row opens the
- * card, which a click does (Tyler, 28 Dec 2026: "remove the open link"). On a
- * phone a long press opens the menu too, which is how a card moves between
- * days there (task part 46). Delete is under the rows, not among them, so a
- * short window never hides it (Tyler, 27 Dec 2026: "right click is missing
- * delete").
+ * The right-click menu on an activity, the same on every tab and list that
+ * shows one (Travel trips 4, parts 6 and 12). It starts with what its panel's
+ * footer has (`useActivityActions`), then the quick changes only a right-click
+ * has. `openMenu` is undefined with no signal, when nothing in it could be saved.
  */
-export function CardMenu({
+export function useCardMenu(massSelect?: { on: boolean; onToggle: (activityId: string) => void }) {
+  const { page, readOnly } = useTrip()
+  const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
+  const activity = menu ? page.activities.find((each) => each.id === menu.id) : undefined
+  return {
+    openMenu: readOnly ? undefined : (id: string, at: { x: number; y: number }) => setMenu({ id, at }),
+    menu:
+      menu && activity ? (
+        <CardMenu
+          key={menu.id + menu.at.x + menu.at.y}
+          at={menu.at}
+          activity={activity}
+          massSelect={massSelect && { on: massSelect.on, onToggle: () => massSelect.onToggle(activity.id) }}
+          onClose={() => setMenu(null)}
+        />
+      ) : null,
+  }
+}
+
+/**
+ * The rows with an arrow to the right open a list of their own in the same
+ * menu, with a way back: Copy to days, Move to day, Set a time and Set length
+ * (Travel features 9, stage 4). Days, Times and Place fold, one open at a time.
+ * No row opens the card, which a click does (Tyler, 28 Dec 2026: "remove the
+ * open link"). On a phone a long press opens the menu too, which is how a card
+ * moves between days there (task part 46). Delete is under the rows, not among
+ * them, so a short window never hides it (Tyler, 27 Dec 2026: "right click is
+ * missing delete").
+ */
+function CardMenu({
   at,
   activity,
-  days,
-  startDate,
-  actions,
   massSelect,
   onClose,
 }: {
   at: { x: number; y: number }
   activity: Activity
-  days: number
-  startDate: string | null
-  actions: BoardActions
-  /** Turned on from here, this card starts ticked. Only where the board has Mass select. */
+  /** Turned on from here, this card starts ticked. Only where there is Mass select. */
   massSelect?: { on: boolean; onToggle: () => void }
   onClose: () => void
 }) {
-  const { page: trip, yours } = useTrip()
-  const placeSaved = trip.savedIds.includes(activity.id)
+  const { trip } = useTrip().page
+  const { startDate } = trip
+  const actions = useBoardActions()
+  const actionsOf = useActivityActions()
+  const [writeTips, writingTips] = useAddTips(() => addTips(activity.id))
   const [view, setView] = React.useState<View>("main")
-  // The window that asks which days, which the menu gives way to (part 108).
-  const [repeating, setRepeating] = React.useState(false)
-  // Add to another trip's box, which the menu gives way to as well.
-  const [sending, setSending] = React.useState(false)
+  const [unfolded, setUnfolded] = React.useState<Fold | null>(null)
+  // What a row asks first, which the menu gives way to.
+  const [asking, setAsking] = React.useState<RecordAction | null>(null)
   const [copyTo, setCopyTo] = React.useState<readonly number[]>([])
-  const everyDay = Array.from({ length: days }, (_, index) => index + 1)
+  const everyDay = Array.from({ length: trip.days }, (_, index) => index + 1)
   const halves = actions.halvesOf(activity)
+  const reach = reachActions(activity)
+  const repeat = repeatAction(activity)
+  const all = actionsOf(activity)
+  const rows = all.filter((action) => !action.destructive)
+  const remove = all.find((action) => action.destructive)
   const step = (next: View) => (event: Event) => {
     event.preventDefault()
     setView(next)
   }
+  const fold = (name: Fold) => ({ open: unfolded === name, onToggle: () => setUnfolded((was) => (was === name ? null : name)) })
 
   const tick = (day: number) => setCopyTo((was) => (was.includes(day) ? was.filter((each) => each !== day) : [...was, day]))
   /** The card's own day is ticked, not greyed, and picking it changes nothing (Travel polish 5, part 14). */
@@ -126,8 +153,26 @@ export function CardMenu({
     showErrorToast("Tick the days to copy it to first.")
   }
 
-  if (repeating) return <RepeatCardDialog activity={activity} onClose={onClose} />
-  if (sending) return <AddToAnotherTrip at={at} tripId={trip.trip.id} place={goingCard(activity)} onClose={onClose} />
+  if (asking?.view) return <ViewDropdown label={asking.label} width={asking.width} view={asking.view} onClose={onClose} />
+
+  const row = (action: RecordAction) => (
+    <DropdownMenuItem
+      key={action.tick}
+      variant={action.destructive ? "destructive" : "default"}
+      onSelect={(event) => {
+        if (action.refusal) showErrorToast(action.refusal)
+        else if (action.act) action.act()
+        else {
+          event.preventDefault()
+          setAsking(action)
+        }
+      }}
+    >
+      <action.icon className="size-4" />
+      <span className="truncate">{action.label}</span>
+    </DropdownMenuItem>
+  )
+
   return (
     // Not modal, so a right-click on another card moves the menu there in one go.
     <DropdownMenu open onOpenChange={(open) => (open ? undefined : onClose())} modal={false}>
@@ -194,7 +239,7 @@ export function CardMenu({
           <ScrollArea
             viewportClassName={
               view === "main"
-                ? "max-h-[calc(var(--radix-dropdown-menu-content-available-height)-3.5rem)]"
+                ? "max-h-[calc(var(--radix-dropdown-menu-content-available-height)-5.5rem)]"
                 : "max-h-[min(24rem,calc(var(--radix-dropdown-menu-content-available-height)-5.5rem))]"
             }
           >
@@ -225,71 +270,58 @@ export function CardMenu({
                     <DropdownMenuSeparator />
                   </>
                 ) : null}
-                <DropdownMenuItem onSelect={() => void actions.duplicate(activity)}>
-                  <CopyIcon className="size-4" />
-                  Duplicate
-                </DropdownMenuItem>
-                <StepItem icon={<CopyPlusIcon className="size-4" />} onSelect={step("copy")}>
-                  Copy to days
-                </StepItem>
-                <StepItem icon={<CalendarDaysIcon className="size-4" />} onSelect={step("days")}>
-                  Move to day
-                </StepItem>
-                {yours?.otherTrips ? (
-                  <DropdownMenuItem
-                    onSelect={(event) => {
-                      event.preventDefault()
-                      setSending(true)
-                    }}
-                  >
-                    <CalendarPlusIcon className="size-4" />
-                    Add to another trip
-                  </DropdownMenuItem>
-                ) : null}
-                {/* A stay is one card over its nights, so it never repeats. */}
-                {activity.nights ? null : (
-                  <DropdownMenuItem
-                    onSelect={(event) => {
-                      event.preventDefault()
-                      setRepeating(true)
-                    }}
-                  >
-                    <RepeatIcon className="size-4" />
-                    Repeat
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <StepItem icon={<ClockIcon className="size-4" />} onSelect={step("time")}>
-                  Set a time
-                </StepItem>
-                <StepItem icon={<HourglassIcon className="size-4" />} onSelect={step("length")}>
-                  Set length
-                </StepItem>
-                {activity.startTime ? (
-                  <DropdownMenuItem onSelect={() => void actions.setField(activity, { locked: !activity.locked })}>
-                    {activity.locked ? <LockOpenIcon className="size-4" /> : <LockIcon className="size-4" />}
-                    {activity.locked ? "Unlock time" : "Lock time"}
-                  </DropdownMenuItem>
-                ) : null}
-                {halves ? (
-                  <DropdownMenuItem onSelect={() => void actions.split(activity, halves)}>
-                    <SplitSquareVerticalIcon className="size-4" />
-                    Split in two
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => void actions.setField(activity, { done: !activity.done })}>
-                  <CircleCheckIcon className="size-4" />
-                  {activity.done ? "Mark not done" : "Mark done"}
-                </DropdownMenuItem>
+                {rows.map(row)}
                 <DropdownMenuItem onSelect={() => void actions.setField(activity, { mustDo: !activity.mustDo })}>
                   <FlagIcon className="size-4" />
-                  {activity.mustDo ? "Mark not must do" : "Mark must do"}
+                  Must do
+                  {activity.mustDo ? <CheckIcon className="ml-auto size-4" aria-label="Ticked" /> : null}
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled={placeSaved} onSelect={() => void actions.savePlaces([activity.id])}>
-                  {placeSaved ? <BookmarkCheckIcon className="size-4" /> : <BookmarkPlusIcon className="size-4" />}
-                  {placeSaved ? "Saved" : "Save to Places"}
+                {/* The AI takes a few seconds, so the menu stays and says so. */}
+                <DropdownMenuItem
+                  onSelect={async (event) => {
+                    event.preventDefault()
+                    if (!writingTips && (await writeTips())) onClose()
+                  }}
+                >
+                  {writingTips ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
+                  {writingTips ? "Writing tips…" : "Add tips"}
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <MenuFold icon={CalendarDaysIcon} label="Days" {...fold("days")}>
+                  <StepItem icon={<CalendarDaysIcon className="size-4" />} onSelect={step("days")}>
+                    Move to day
+                  </StepItem>
+                  <StepItem icon={<CopyPlusIcon className="size-4" />} onSelect={step("copy")}>
+                    Copy to days
+                  </StepItem>
+                  {/* A stay is one card over its nights, so it never repeats. */}
+                  {activity.nights ? null : row(repeat)}
+                </MenuFold>
+                <MenuFold icon={ClockIcon} label="Times" {...fold("times")}>
+                  <StepItem icon={<ClockIcon className="size-4" />} onSelect={step("time")}>
+                    Set a time
+                  </StepItem>
+                  <StepItem icon={<HourglassIcon className="size-4" />} onSelect={step("length")}>
+                    Set length
+                  </StepItem>
+                  {activity.startTime ? (
+                    <DropdownMenuItem onSelect={() => void actions.setField(activity, { locked: !activity.locked })}>
+                      {activity.locked ? <LockOpenIcon className="size-4" /> : <LockIcon className="size-4" />}
+                      {activity.locked ? "Unlock time" : "Lock time"}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {halves ? (
+                    <DropdownMenuItem onSelect={() => void actions.split(activity, halves)}>
+                      <SplitSquareVerticalIcon className="size-4" />
+                      Split in two
+                    </DropdownMenuItem>
+                  ) : null}
+                </MenuFold>
+                {reach.length ? (
+                  <MenuFold icon={MapPinIcon} label="Place" {...fold("place")}>
+                    {reach.map(row)}
+                  </MenuFold>
+                ) : null}
               </>
             )}
           </ScrollArea>
@@ -307,10 +339,7 @@ export function CardMenu({
                 </span>
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem variant="destructive" onSelect={() => void actions.remove([activity.id])}>
-              <Trash2Icon className="size-4" />
-              Delete
-            </DropdownMenuItem>
+            {remove ? row(remove) : null}
           </>
         ) : null}
         {view === "copy" ? (
@@ -324,7 +353,7 @@ export function CardMenu({
                 className="justify-center text-muted-foreground"
                 onSelect={(event) => {
                   event.preventDefault()
-                  setRepeating(true)
+                  setAsking(repeat)
                 }}
               >
                 Repeat instead

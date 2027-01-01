@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { cleanNoteBody, noteIsEmpty, notePictures, noteText, swapNoteCards } from "@/lib/travel/note-blocks"
 import { copiedNotes, readNotes, savedPlaceNotes, storedNotes } from "@/lib/travel/notes"
-import { readVideoLink, SHORT_TIKTOK_REFUSED, VIDEO_LINK_REFUSED, videoLinkProblem } from "@/lib/travel/video-links"
+import { readVideoLink, SHORT_TIKTOK_REFUSED, VIDEO_LINK_REFUSED, videoLinkProblem } from "@/lib/notes/video-links"
 
 const credit = { name: "Ana", profileUrl: "https://unsplash.com/@ana", photoPageUrl: "https://unsplash.com/photos/abc" }
 const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] })

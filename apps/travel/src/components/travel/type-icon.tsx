@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { TYPE_COLOR_CHIP, TYPE_COLOR_TEXT, type ActivityType, type TypeIcon } from "@/lib/travel/activity-types"
+import { TYPE_COLOR_CHIP, TYPE_COLOR_TEXT, type ActivityType, type TypeIcon, type TypeLook } from "@/lib/travel/activity-types"
 import { cn } from "@/lib/utils"
 
 export const TYPE_ICON_COMPONENT: Record<TypeIcon, LucideIcon> = {
@@ -66,7 +66,7 @@ export const TYPE_ICON_COMPONENT: Record<TypeIcon, LucideIcon> = {
 }
 
 /** A type's icon in its colour. An activity with no type shows a grey pin. */
-export function ActivityTypeIcon({ type, className }: { type: ActivityType | null | undefined; className?: string }) {
+export function ActivityTypeIcon({ type, className }: { type: TypeLook | null | undefined; className?: string }) {
   const Icon = TYPE_ICON_COMPONENT[type?.icon ?? "map-pin"]
   return (
     <Icon

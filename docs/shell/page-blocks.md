@@ -70,6 +70,11 @@ All of them are in `src/components/shared/notes/`, with their rules in
   while it can be written on. A fixed block (`blockView({ ..., fixed: true })`)
   has the moves but no Delete block. `BlockCard` on
   its own draws the same card outside a page, as the CRM's Contact card does.
+- **The basic blocks' own buttons** (`note-block-views.tsx`, 1 Jan 2027). Each has a bin in its corner, "Delete block",
+  the words a card's ⋮ uses. Links has a pencil beside it that opens its form, and a bin on each link there. A
+  Callout's menu shows each kind's icon in its colour. An app with a block of its own that isn't a card, such as
+  Travel's Place and Map, draws it with the same pieces: `BlockFrame`, `BlockTools`, `ChangeBlock` (the pencil),
+  `DeleteBlock` and `BLOCK_SELECTED`.
 - **`use-note-blocks.ts` and `note-blocks-menu.tsx`.** The "/" list. Basic
   blocks come first, then the app's under "Advanced blocks". An app block
   shows once per page. Picking it again only takes away the "/".

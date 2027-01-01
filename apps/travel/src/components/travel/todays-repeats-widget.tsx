@@ -1,5 +1,5 @@
-import { useShownValue } from "@/components/travel/use-shown-value"
-import { Checkbox } from "@/components/ui/checkbox"
+import { DoneTick } from "@/components/travel/done-tick"
+import { useDoneTick } from "@/components/travel/use-done-tick"
 import { saveRepeatDays } from "@/lib/api/travel/repeats"
 import type { TodaysRepeat, TodaysRepeats } from "@/lib/api/travel/trips-dashboard"
 import { formatMinutes, formatTime } from "@/lib/travel/board"
@@ -24,9 +24,9 @@ export function TodaysRepeatRows({
   // The trip's name only says something where two are on at once.
   const several = new Set(repeats.map((repeat) => repeat.tripId)).size > 1
   return repeats.map((repeat) => (
-    <div key={repeat.id} className="flex min-w-0 items-center gap-1 pl-1.5">
+    <div key={repeat.id} className="flex min-w-0 items-center gap-1 pl-1">
       <DoneBox repeat={repeat} readOnly={readOnly} onDone={(done) => onDone(repeat.id, done)} />
-      <div className={cn("min-w-0 flex-1", repeat.done && "text-muted-foreground")}>
+      <div className={cn("min-w-0 flex-1", repeat.done && "text-muted-foreground line-through")}>
         {row(
           repeat,
           [
@@ -44,13 +44,13 @@ export function TodaysRepeatRows({
 
 function DoneBox({ repeat, readOnly, onDone }: { repeat: TodaysRepeat; readOnly: boolean; onDone: (done: boolean) => void }) {
   const { repeatId, day, slot, title } = repeat
-  const shown = useShownValue(repeat.done, async (done) => {
+  const { press, ...tick } = useDoneTick(repeat.done, async () => {
     try {
-      await saveRepeatDays({ repeatId, days: [{ day, slot }], patch: { done } })
-      onDone(done)
+      await saveRepeatDays({ repeatId, days: [{ day, slot }], patch: { done: !repeat.done } })
+      onDone(!repeat.done)
     } catch (error) {
       showErrorToast(getTravelErrorMessage(error))
     }
   })
-  return <Checkbox aria-label={`${title} is done`} checked={shown.value} disabled={readOnly} onCheckedChange={(done) => shown.set(done === true)} />
+  return <DoneTick title={title} readOnly={readOnly} onPress={press} {...tick} />
 }

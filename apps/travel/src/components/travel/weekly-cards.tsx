@@ -20,7 +20,7 @@ export function WeeklyCards({
   const { page, repeats, typesById, openActivity, openActivityId, readOnly } = useTrip()
   const { trip } = page
   return (
-    <ul className="flex flex-col gap-2 border-b pb-2" aria-label="So many times a week">
+    <ul className="flex flex-col gap-2 border-b pb-2" aria-label="A few times a week">
       {cards.map((card) => (
         <BoardCard
           key={card.id}

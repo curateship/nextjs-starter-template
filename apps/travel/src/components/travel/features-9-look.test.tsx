@@ -87,7 +87,7 @@ describe("a heading for each part of a day (parts 87 and 88)", () => {
     await pickItem("Fold every morning")
     expect(rows(3)[0]).toBe("Morning, 2h free")
     await rightClick(heading(1, "morning"))
-    await pickItem("Open every morning")
+    await pickItem("Unfold every morning")
     expect([rows(1)[0], rows(2)[0], rows(3)[0]]).toEqual(["Morning", "Morning", "Morning"])
   })
 
@@ -217,6 +217,7 @@ describe("Compact cards and one day's times (part 91)", () => {
   it("hides or shows one day's times from its ⋮, until the header sets every day again", async () => {
     openPanel([LUNCH], { trip: TEN_TO_TWO })
     await click("More for Day 1")
+    await click("Times")
     await click("Hide times on this day")
     expect([rows(1), rows(2).length]).toEqual([["Lunch"], 6])
     reload()
@@ -226,6 +227,7 @@ describe("Compact cards and one day's times (part 91)", () => {
     await click("Hide times")
     expect([rows(1), rows(2)]).toEqual([["Lunch"], []])
     await click("More for Day 2")
+    await click("Times")
     await click("Show times on this day")
     expect([rows(1), rows(2).length]).toEqual([["Lunch"], 6])
   })
@@ -253,6 +255,7 @@ describe("finding a day (parts 96 and 97)", () => {
   it("moves a card to the day typed in its menu, from a letter typed on a row too", async () => {
     openPanel([LUNCH], { trip: { days: 20, startDate: "2027-02-01" } })
     await rightClick(column(1).querySelector("li[data-activity-id=Lunch]")!.firstElementChild!)
+    await pickItem("Days")
     await pickItem("Move to day")
     const row = [...document.body.querySelectorAll<HTMLElement>("[role=menuitem]")].find((each) => each.textContent?.startsWith("Day 2"))!
     row.focus()

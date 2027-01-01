@@ -6,17 +6,17 @@ import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { BoardActions } from "@/components/travel/board-actions"
-import ActivityTypesSettings from "@/components/travel/activity-types-settings"
-import { BinDialog } from "@/components/travel/bin-dialog"
-import { CalendarLinkDialog } from "@/components/travel/calendar-link-dialog"
+import { BinDropdown } from "@/components/travel/bin-dropdown"
+import { CalendarLinkDropdown } from "@/components/travel/calendar-link"
 import { DayBoard } from "@/components/travel/day-board"
-import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
-import GoogleUseSettings from "@/components/travel/google-use-settings"
-import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
+import { DraftPlan } from "@/components/travel/draft-plan"
+import GoogleUseWidget from "@/components/travel/google-use-widget"
+import { PasteBooking } from "@/components/travel/paste-booking"
 import { TripListView } from "@/components/travel/trip-list-view"
-import { TagsField } from "@/components/travel/trip-menu"
+import { TagTicks } from "@/components/travel/trip-tags"
 import { OpenTripNote } from "@/components/travel/trip-notes-panel"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
+import { showTypes, TypesMenu } from "@/components/travel/types-menu-test-support"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
 import { closedNewActivity, plainLayout } from "@/components/travel/board-test-support"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -36,7 +36,6 @@ import { getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { googleCountStartsAt } from "@/lib/travel/google-day"
 import { currencyLabel } from "@/lib/travel/rules"
 import { tickedRowRef } from "@/lib/travel/ticked-row"
-import { binTimeLeft } from "@/lib/travel/trip-bin"
 
 /** Travel polish 4 (Tyler's picks of 22 Dec 2026): the parts that change what a screen does. */
 
@@ -107,6 +106,7 @@ vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSa
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<object>()),
   Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+  createLink: () => ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => () => {},
   useRouter: () => ({ invalidate: async () => {} }),
 }))
@@ -282,6 +282,7 @@ describe("a day's ⋮ never greys a row, and says why instead (part 1)", () => {
   async function pick(page: TripPage, day: number, row: string) {
     draw(page, board(page.activities))
     await click(`More for Day ${day}`)
+    if (!button(row)) await click("Move or copy")
     expect(button(row)!.matches(":disabled")).toBe(false)
     await click(row)
     await settle()
@@ -426,7 +427,7 @@ describe("Draft a plan's Select all and a tick per day (part 6)", () => {
 
   it("ticks a day's rows only, shows a mix as half ticked, and Select all takes every row", async () => {
     vi.mocked(draftPlan).mockResolvedValue({ items: [item(1, "A"), item(1, "B"), item(2, "C")], days: [1, 2] })
-    draw(tripPage([]), <DraftPlanDialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    draw(tripPage([]), <DraftPlan open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
     await askForPlan()
     await settle()
     expect(rows()).toEqual(["true", "true", "true"])
@@ -437,7 +438,7 @@ describe("Draft a plan's Select all and a tick per day (part 6)", () => {
     expect(box("Day 1").getAttribute("aria-checked")).toBe("false")
     expect(box("Day 2").getAttribute("aria-checked")).toBe("true")
     expect(box("Select all").getAttribute("aria-checked")).toBe("mixed")
-    expect(text()).toContain("Create 1 activity")
+    expect(text()).toContain("Add 1 activity")
 
     await act(async () => box("Select all").click())
     expect(rows()).toEqual(["true", "true", "true"])
@@ -447,7 +448,7 @@ describe("Draft a plan's Select all and a tick per day (part 6)", () => {
 
   it("leaves Select all out of a plan for one day, where the day's own tick is the same thing", async () => {
     vi.mocked(draftPlan).mockResolvedValue({ items: [item(1, "A"), item(1, "B")], days: [1] })
-    draw(tripPage([]), <DraftPlanDialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    draw(tripPage([]), <DraftPlan open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
     await askForPlan()
     await settle()
     expect(text()).not.toContain("Select all")
@@ -475,7 +476,7 @@ describe("Paste a booking (parts 9 and 22)", () => {
     vi.mocked(readBooking).mockResolvedValueOnce(answer as never)
     draw(
       tripPage([]),
-      <PasteBookingDialog open onClose={() => {}} tripId="trip-1" days={3} startDate={null} today={null} types={types} currency="JPY" onCreated={() => {}} />
+      <PasteBooking open onClose={() => {}} tripId="trip-1" days={3} startDate={null} today={null} types={types} currency="JPY" onCreated={() => {}} />
     )
     typeInto(emailBox()!, "Your table is booked")
     await click("Read email")
@@ -487,7 +488,7 @@ describe("Paste a booking (parts 9 and 22)", () => {
     expect(document.body.querySelector("#paste-booking-nights")).toBeNull()
     act(() => root.render(null))
     await read(booking({ title: "Hotel Granvia", typeId: "type-hotel", nights: 2 }))
-    expect(document.body.querySelector<HTMLInputElement>("#paste-booking-nights")?.value).toBe("2")
+    expect(document.body.querySelector("#paste-booking-nights")?.textContent).toBe("2 nights")
   })
 
   it("goes back to the email with the pasted text still in it, and reads again", async () => {
@@ -543,9 +544,9 @@ describe("an open note's Pin, Duplicate and Delete (part 13)", () => {
 
 describe("Add to calendar on a trip with no dates (part 14)", () => {
   it("offers the start date right there, and asks for no link yet", async () => {
-    draw(tripPage([], { startDate: null }), <CalendarLinkDialog open onClose={() => {}} />)
+    draw(tripPage([], { startDate: null }), <CalendarLinkDropdown open onClose={() => {}} />)
     await settle()
-    expect(button("Add a start date")).toBeDefined()
+    expect(document.body.querySelector("#trip-calendar-start")).not.toBeNull()
     expect(text()).not.toContain("left panel")
     expect(getCalendarLink).not.toHaveBeenCalled()
   })
@@ -563,7 +564,8 @@ describe("Activity types say why (part 15)", () => {
 
   it("keeps Add type clickable at 30, and the click says why and adds nothing", async () => {
     vi.mocked(getActivityTypes).mockResolvedValue(full as never)
-    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
+    act(() => root.render(<TypesMenu />))
+    await showTypes()
     await settle()
     expect(button("Add type")!.disabled).toBe(false)
     await click("Add type")
@@ -571,34 +573,50 @@ describe("Activity types say why (part 15)", () => {
     expect(addActivityType).not.toHaveBeenCalled()
   })
 
-  it("lets a keyboard reach the reason on Other's bin", async () => {
+  it("has no bin on Other, which always stays", async () => {
     vi.mocked(getActivityTypes).mockResolvedValue(full.slice(0, 2) as never)
-    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
+    act(() => root.render(<TypesMenu />))
+    await showTypes()
     await settle()
-    const bin = button("Other can't be removed")!
-    expect(bin.disabled).toBe(true)
-    expect(bin.parentElement!.getAttribute("tabindex")).toBe("0")
-    expect(button("Remove Type 1")!.parentElement!.getAttribute("tabindex")).toBeNull()
+    expect(button("Remove Other")).toBeUndefined()
+    expect(button("Remove Type 1")).toBeDefined()
   })
 })
 
-describe("Tags offers the tags already in use (part 16)", () => {
-  it("lists the ones this trip lacks, adds a clicked one after what is in the box, and shows none to someone with none", async () => {
-    const onSave = vi.fn(async () => true)
-    act(() => root.render(<TagsField tags={["Beach"]} inUse={["Beach", "Family", "Food"]} onSave={onSave} />))
-    expect(button("Beach")).toBeUndefined()
-    await click("Family")
-    expect(onSave).toHaveBeenCalledWith(["Beach", "Family"])
-    act(() => root.render(<TagsField tags={[]} inUse={[]} onSave={onSave} />))
-    expect(text()).not.toContain("On your other trips")
+describe("Tags are ticked from the tags already in use (part 16, then trips 4, part 15)", () => {
+  const box = () => document.body.querySelector<HTMLInputElement>("#trip-tags")!
+  const ticks = () => [...document.body.querySelectorAll("label")].filter((each) => each.querySelector('[role="checkbox"]')).map((each) => [each.textContent, each.querySelector('[role="checkbox"]')!.getAttribute("aria-checked")])
+  const tick = (tag: string) => act(async () => [...document.body.querySelectorAll("label")].find((each) => each.textContent === tag)!.querySelector<HTMLElement>('[role="checkbox"]')!.click())
+  const enter = () => act(async () => void box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })))
+
+  it("lists every tag, this trip's ticked, and two quick ticks both stay", async () => {
+    // Slow, so the second tick lands while the first is still saving.
+    const onSave = vi.fn(() => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 20)))
+    act(() => root.render(<TagTicks tags={["Beach"]} inUse={["Beach", "Family", "Food"]} onSave={onSave} />))
+    expect(ticks()).toEqual([["Beach", "true"], ["Family", "false"], ["Food", "false"]])
+    await tick("Family")
+    await tick("Food")
+    await settle(60)
+    expect(onSave.mock.calls).toEqual([[["Beach", "Family"]], [["Beach", "Family", "Food"]]])
   })
 
-  it("keeps a tag being typed when one is clicked", async () => {
+  it("adds a typed tag, and takes the one already there in other capitals", async () => {
     const onSave = vi.fn(async () => true)
-    act(() => root.render(<TagsField tags={[]} inUse={["Family"]} onSave={onSave} />))
-    typeInto(document.body.querySelector<HTMLInputElement>("#trip-tags")!, "Beach")
-    await click("Family")
-    expect(onSave).toHaveBeenLastCalledWith(["Beach", "Family"])
+    act(() => root.render(<TagTicks tags={[]} inUse={["Family"]} onSave={onSave} />))
+    typeInto(box(), "family")
+    expect(text()).not.toContain("Add \u201c")
+    await enter()
+    expect(onSave).toHaveBeenLastCalledWith(["Family"])
+    typeInto(box(), "Sea, side")
+    await click("Add \u201cSea side\u201d")
+    expect(onSave).toHaveBeenLastCalledWith(["Sea side"])
+    expect(box().value).toBe("")
+  })
+
+  it("puts the tick back when the save is refused", async () => {
+    act(() => root.render(<TagTicks tags={["Beach"]} inUse={["Beach"]} onSave={async () => false} />))
+    await tick("Beach")
+    expect(ticks()).toEqual([["Beach", "true"]])
   })
 })
 
@@ -627,41 +645,29 @@ describe("the trip's Bin (parts 26 and 27)", () => {
   const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000 - 60_000).toISOString()
   const binned = (title: string, days: number) => ({ ...card(title), deletedAt: daysAgo(days) })
 
-  it("says how long a row has in its last 7 days only", () => {
-    const now = Date.parse("2099-03-31T12:00:00.000Z")
-    const ago = (days: number) => new Date(now - days * 24 * 60 * 60 * 1000).toISOString()
-    expect(binTimeLeft(ago(5), now)).toBeNull()
-    expect(binTimeLeft(ago(22), now)).toBeNull()
-    expect(binTimeLeft(ago(23), now)).toBe("7 days left")
-    expect(binTimeLeft(ago(27), now)).toBe("3 days left")
-    expect(binTimeLeft(ago(29), now)).toBe("1 day left")
-    expect(binTimeLeft(ago(30), now)).toBe("Goes today")
-  })
-
-  it("starts an old row's line with the time left", async () => {
+  it("starts an old row's line with the day it goes for good", async () => {
     vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 27), binned("Sake", 5)], notes: [], repeats: [] } as never)
-    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
+    draw(tripPage([]), <BinDropdown open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
-    expect(text()).toContain("3 days left · Day 1 · deleted 27 days ago")
-    expect(text()).not.toContain("25 days left")
+    expect(text()).toMatch(/Goes for good \d+ \w+.* · Day 1 · deleted 27 days ago/)
   })
 
   it("puts all back in one request, opens none of them, and empties the list", async () => {
     const openActivity = vi.fn()
     vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1), binned("Sake", 2)], notes: [], repeats: [] } as never)
-    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />, { openActivity })
+    draw(tripPage([]), <BinDropdown open onClose={() => {}} onPutBack={() => {}} />, { openActivity })
     await settle()
     await click("Put all back")
     expect(restoreWholeBin).toHaveBeenCalledWith("trip-1")
     expect(openActivity).not.toHaveBeenCalled()
-    expect(text()).toContain("The bin is empty.")
+    expect(text()).toContain("The Bin is empty.")
     expect(button("Put all back")).toBeUndefined()
   })
 
   it("leaves the Bin as it was, with the reason, when it is refused, and has no such button for one row", async () => {
     vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1), binned("Sake", 2)], notes: [], repeats: [] } as never)
     vi.mocked(restoreWholeBin).mockRejectedValueOnce(new Error(TRAVEL_ERRORS.tooManyActivities))
-    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
+    draw(tripPage([]), <BinDropdown open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     await click("Put all back")
     expect(said()).toBe(TRAVEL_ERRORS.tooManyActivities)
@@ -670,7 +676,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
 
     act(() => root.render(null))
     vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1)], notes: [], repeats: [] } as never)
-    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
+    draw(tripPage([]), <BinDropdown open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     expect(button("Put back")).toBeDefined()
     expect(button("Put all back")).toBeUndefined()
@@ -703,7 +709,7 @@ describe("Google use says when the count starts over (part 30)", () => {
       /^You've used today's 100 Google lookups\. They start again at \d{1,2}:00 PM\.$/
     )
     vi.mocked(getGoogleUse).mockResolvedValue({ googleOn: true, today: 7, month: 42, top: [] } as never)
-    act(() => root.render(<GoogleUseSettings />))
+    act(() => root.render(<GoogleUseWidget />))
     await settle()
     expect(text()).toMatch(/Each person gets 100 Google lookups a day\. The count starts again at \d{1,2}:00 PM\. Picking a place/)
     expect(text()).not.toContain("UTC")

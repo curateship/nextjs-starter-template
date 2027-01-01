@@ -2,15 +2,32 @@ import * as React from "react"
 
 import { useLongPress } from "@/components/travel/use-long-press"
 
-/** Goes inside a row, saying which place it is. */
+/** Goes inside a row, saying what it is a row of. */
 export const holdMark = (id: string) => ({ "data-hold": id })
 
+/** What the row under a click or a finger is, by the mark inside it. Null off the rows, and in a menu opened from one, which is drawn elsewhere on the page. */
+function markUnder(event: React.SyntheticEvent): string | null {
+  const target = event.target as Element
+  if (!event.currentTarget.contains(target)) return null
+  const row = target.closest("[data-hold], tr") ?? target.closest("button")
+  return row?.getAttribute("data-hold") ?? row?.querySelector("[data-hold]")?.getAttribute("data-hold") ?? null
+}
+
 /**
- * Press and hold on a row of the shell's table, which sends no such thing
- * itself (Travel features 11, part 22). Wraps the table, and finds the row a
- * finger rests on by the mark inside it.
+ * Press and hold on one of the shell's rows, which send no such thing
+ * themselves (Travel features 11, part 22). Wraps the table or the list. With
+ * `rightClick`, a right-click does the same, for rows that don't send that
+ * either, such as the shell's side rows.
  */
-export function HoldRows({ onHold, children }: { onHold: (at: { id: string; x: number; y: number }) => void; children: React.ReactNode }) {
+export function HoldRows({
+  onHold,
+  rightClick = false,
+  children,
+}: {
+  onHold: (at: { id: string; x: number; y: number }) => void
+  rightClick?: boolean
+  children: React.ReactNode
+}) {
   const row = React.useRef<string | null>(null)
   const { onTouchStart, ...hold } = useLongPress((at) => (row.current ? onHold({ id: row.current, ...at }) : undefined))
   return (
@@ -18,11 +35,14 @@ export function HoldRows({ onHold, children }: { onHold: (at: { id: string; x: n
       className="contents"
       {...hold}
       onTouchStart={(event) => {
-        const target = event.target as Element
-        // A menu or a dropdown opened from a row is drawn elsewhere on the page, and is no part of it.
-        const on = event.currentTarget.contains(target) ? target.closest("tr, [data-hold]") : null
-        row.current = on?.getAttribute("data-hold") ?? on?.querySelector("[data-hold]")?.getAttribute("data-hold") ?? null
+        row.current = markUnder(event)
         onTouchStart(event)
+      }}
+      onContextMenu={(event) => {
+        const id = rightClick ? markUnder(event) : null
+        if (!id) return
+        event.preventDefault()
+        onHold({ id, x: event.clientX, y: event.clientY })
       }}
     >
       {children}

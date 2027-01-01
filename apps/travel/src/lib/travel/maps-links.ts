@@ -1,6 +1,6 @@
 /**
  * Which web addresses are Google Maps links. Shared by the server, which only
- * ever fetches these, and the Paste Maps links window, which picks them out
+ * ever fetches these, and Google Maps link in "+ Add", which picks them out
  * of pasted text (Travel features part 6).
  */
 

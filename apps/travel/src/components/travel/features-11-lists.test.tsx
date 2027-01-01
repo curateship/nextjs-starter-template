@@ -7,11 +7,11 @@ import {
   button, card, click, openList, openPanel, panel, press, repeat, screenIs, settle, startPanel, stopPanel, type, types, type PanelOptions,
 } from "@/components/travel/panel-test-support"
 import { ActivityDetails } from "@/components/travel/activity-details"
-import { ActivityMenu } from "@/components/travel/activity-menu"
+import { ActivityPanel } from "@/components/travel/activity-panel"
 import { CopyQuestions, InPlacesQuestion } from "@/components/travel/copy-question"
 import { TripDetailsPanel } from "@/components/travel/trip-details-panel"
 import type { TripList } from "@/components/travel/trip-context"
-import { addGoAgain, addManyPlaces, addSavedPlace, changeInPlaces, changeSavedPlaceList, copyToTrip, loadSavedPlace, makeSavedPlace, saveManyAsPlaces, takeOffTrip } from "@/lib/api/travel/saved-places"
+import { addGoAgain, addManyPlaces, addSavedPlace, changeInPlaces, changeSavedPlaceList, copyToTrip, editSavedPlace, loadSavedPlace, makeSavedPlace, saveManyAsPlaces, takeOffTrip } from "@/lib/api/travel/saved-places"
 import { loadTrips, placeActivity, saveActivity, saveTrip, type Activity } from "@/lib/api/travel/trips"
 import { cityFields } from "@/lib/travel/city"
 import type { TripSearch } from "@/lib/travel/trip-search"
@@ -44,6 +44,7 @@ vi.mock("@/lib/api/travel/saved-places", () => ({
   changeSavedPlaceList: vi.fn(async () => undefined),
   takeOffTrip: vi.fn(async () => undefined),
   changeInPlaces: vi.fn(async () => undefined),
+  editSavedPlace: vi.fn(async () => undefined),
 }))
 vi.mock("@/lib/api/travel/services", () => ({ searchPlaces: vi.fn(async () => []) }))
 vi.mock("@/lib/api/travel/types", () => ({}))
@@ -282,12 +283,13 @@ describe("adding and moving from a list (parts 12, 13, 14 and 16)", () => {
     // The trip's own have no tick.
     expect(rowOf("Ichiran").querySelector('[role="checkbox"]')).toBeNull()
     for (const id of ["Fuunji", "Hoshi Ramen"]) await act(async () => rowOf(id).querySelector<HTMLElement>('[role="checkbox"]')!.click())
-    await click("Add 2 to a day")
+    await click("2 selected")
+    await click("Add to a day", popover())
     await pick("Day 3")
     expect(vi.mocked(addManyPlaces).mock.lastCall).toMatchObject([
       "trip-1", [{ id: "Fuunji", startTime: "12:00" }, { id: "Hoshi Ramen", startTime: "18:00" }], expect.anything(),
     ])
-    expect(text()).not.toContain("Add 2 to a day")
+    expect(text()).not.toContain("2 selected")
   })
 })
 
@@ -298,11 +300,11 @@ describe("New place, pictures, right-click and saving them all (parts 15, 20, 22
     const name = document.querySelector<HTMLInputElement>("#new-place-name")!
     await type(name, "% Arabica")
     await act(async () => void name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
-    await click("Create saved place")
+    await click("Create place")
     expect(vi.mocked(showErrorToast).mock.lastCall![0]).toMatch(/^Say which city it is in/)
     expect(makeSavedPlace).not.toHaveBeenCalled()
     await type(document.querySelector<HTMLInputElement>("#new-place-city")!, "kyoto")
-    await click("Create saved place")
+    await click("Create place")
     await settle()
     expect(makeSavedPlace).toHaveBeenCalledWith(expect.objectContaining({ title: "% Arabica", typeId: "type-cafe", foundCity: { name: "Kyoto", country: "JP" } }))
     expect(now.list.listOpen).toBe("made")
@@ -310,7 +312,9 @@ describe("New place, pictures, right-click and saving them all (parts 15, 20, 22
 
   it("shows as pictures, two groups, and is remembered in this browser", async () => {
     list(FOOD)
-    await more("Show as pictures")
+    await click("Show as pictures")
+    // The trip has a Map tab of its own.
+    expect(button("Show on a map")).toBeUndefined()
     expect(panel().querySelector("table")).toBeNull()
     expect([...panel().querySelectorAll("ul [data-hold]")].map((each) => each.getAttribute("data-hold"))).toEqual(["Lunch", "Ichiran", "Omen", "Fuunji", "Hoshi Ramen", "Menya"])
     expect(button("Mass select")).toBeUndefined()
@@ -319,11 +323,27 @@ describe("New place, pictures, right-click and saving them all (parts 15, 20, 22
 
   it("has the menu, the phone and the address of a place on its right-click, and Delete for a saved one", async () => {
     list(FOOD)
-    expect(await rightClick("Fuunji")).toEqual(["Mass select", "Google Maps", "Open menu", "Call +81 3-5550-0142", "Copy address", "Delete"])
+    expect(await rightClick("Fuunji")).toEqual(["Mass select", "Google Maps", "Open menu", "Call +81 3-5550-0142", "Copy address", "Add to a day", "Delete"])
     await press(document.body.querySelector('[role="menu"]')!, "Escape")
     await settle()
     await rightClick("Hoshi Ramen", "Delete")
     expect(changeSavedPlaceList).toHaveBeenCalledWith(["Hoshi Ramen"], "bin")
+  })
+
+  it("renames a card, a saved place and one from another trip from their rows", async () => {
+    list(FOOD)
+    for (const [id, now] of [["Ichiran", "Ichiran Gion"], ["Fuunji", "Fuunji Shinjuku"], ["Menya", "Menya Inoichi"]]) {
+      await click(`Name of ${id}`)
+      const name = popover().querySelector("input")!
+      await type(name, now)
+      await press(name, "Enter")
+      await settle()
+    }
+    expect(vi.mocked(saveActivity).mock.calls.map(([input]) => input)).toEqual([
+      { activityId: "Ichiran", title: "Ichiran Gion" },
+      { activityId: "Menya", title: "Menya Inoichi" },
+    ])
+    expect(vi.mocked(editSavedPlace).mock.calls).toEqual([[{ savedPlaceId: "Fuunji", title: "Fuunji Shinjuku" }]])
   })
 
   it("says why an address could not be copied", async () => {
@@ -334,7 +354,7 @@ describe("New place, pictures, right-click and saving them all (parts 15, 20, 22
 
   it("saves every place of the list that isn't in Places, never a name alone", async () => {
     list(FOOD)
-    await more("Save every place on the trip (2)")
+    await more("Save every place on the trip2")
     expect(vi.mocked(saveManyAsPlaces).mock.lastCall![0]).toEqual(["Ichiran", "Omen"])
   })
 })
@@ -380,10 +400,10 @@ describe("a place that is in Places too (part 29)", () => {
     openPanel([omen], { page: { savedIds }, value: { yours: YOURS, ...value } }, (
       <CopyQuestions openId={openId}>
         <InPlacesQuestion activityId="Omen" busy={false} run={async (change) => { await change(); return true }} />
-        <ActivityDetails activity={omen} />
+        <ActivityDetails activity={omen} done={false} onDone={() => {}} />
       </CopyQuestions>
     ))
-  const lineOf = (name: string) => [...panel().querySelectorAll<HTMLElement>('[class*="@container/details"] > *')].find((each) => each.textContent?.startsWith(name))
+  const lineOf = (name: string) => ["button", "> *"].flatMap((each) => [...panel().querySelectorAll<HTMLElement>(`[data-slot="property-rows"] ${each}`)]).find((each) => each.textContent?.startsWith(name))
   async function newType(answer: object) {
     vi.mocked(saveActivity).mockResolvedValueOnce(answer as never)
     await act(async () => void lineOf("Type")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
@@ -392,25 +412,26 @@ describe("a place that is in Places too (part 29)", () => {
     await settle()
   }
 
-  it("asks at the top of the panel, and changes Places with one click", async () => {
+  it("asks from the line that was changed, and changes Places with one click", async () => {
     draw(["Omen"])
     const copy = { savedPlaceId: "saved-omen", fields: ["typeId"] }
     await newType({ inPlaces: copy })
-    expect(text()).toContain("Type changed on this trip. Change it in Places too?")
+    expect(document.body.textContent).toContain("Type changed on this trip.")
+    expect(document.body.textContent).toContain("Change it in Places too?")
     await click("Change it too")
     expect(changeInPlaces).toHaveBeenCalledWith("Omen", copy)
-    expect(text()).not.toContain("changed on this trip")
+    expect(document.body.textContent).not.toContain("changed on this trip")
   })
 
   it("leaves Places alone with Only here, and drops the question once both say the same", async () => {
     draw(["Omen"])
     await newType({ inPlaces: { savedPlaceId: "saved-omen", fields: ["typeId"] } })
     await click("Only here")
-    expect(text()).not.toContain("changed on this trip")
+    expect(document.body.textContent).not.toContain("changed on this trip")
     await newType({ inPlaces: { savedPlaceId: "saved-omen", fields: ["typeId"] } })
-    expect(text()).toContain("changed on this trip")
+    expect(document.body.textContent).toContain("changed on this trip")
     await newType({ inPlaces: { savedPlaceId: "saved-omen", fields: [] } })
-    expect(text()).not.toContain("changed on this trip")
+    expect(document.body.textContent).not.toContain("changed on this trip")
     expect(changeInPlaces).not.toHaveBeenCalled()
   })
 
@@ -436,7 +457,7 @@ describe("Add to another trip (part 31)", () => {
     await rightClick("Ichiran", "Add to another trip")
     expect(popover().textContent).toContain("Osaka in May")
     expect(popover().textContent).not.toContain("Kyoto")
-    await click("Add to trip", popover())
+    await click("Add to a trip", popover())
     expect(copyToTrip).toHaveBeenCalledWith("osaka", "Ichiran", expect.objectContaining({ day: null }))
     expect(now.list.list).toBe("type-food")
     expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
@@ -453,10 +474,10 @@ describe("Add to another trip (part 31)", () => {
 
   it("is in the open activity's menu too", async () => {
     vi.mocked(loadTrips).mockResolvedValue(trips as never)
-    openPanel([on("Omen", 1, "type-food", "Kyoto")], { value: others }, <ActivityMenu activity={on("Omen", 1, "type-food", "Kyoto")} onNotesChanged={() => {}} />)
+    openPanel([on("Omen", 1, "type-food", "Kyoto")], { value: others }, <ActivityPanel activityId="Omen" />)
     await click("More for this activity")
     await click("Add to another trip")
-    await click("Add to trip")
+    await act(async () => document.body.querySelector<HTMLButtonElement>('button[type="submit"]')!.click())
     expect(copyToTrip).toHaveBeenCalledWith("osaka", "Omen", expect.objectContaining({ day: null }))
   })
 })

@@ -205,15 +205,15 @@ export const cardRow = (id: string) => host.querySelector<HTMLElement>(`li[data-
 
 /** The dropdown a clicked time opens (Travel features 11, part 5). */
 export const choices = () => document.body.querySelector<HTMLElement>('[data-slot="popover-content"][aria-label^="Day "]') ?? undefined
-/** Clicks a time, or the line of free time given, and opens Add a new one on it. */
+/** Clicks a time, or the line of free time given, and opens New activity on it. */
 export async function addNewOn(time: HTMLElement) {
   await act(async () => time.click())
   await settle()
-  await click("Add a new one", choices())
+  await click("New activity", choices())
 }
-/** Add a new one's boxes by the end of their id: "name", "type" or "nights". */
-export const newField = (name: string) => document.body.querySelector<HTMLInputElement>(`form[aria-label="Add a new one"] [id$="-${name}"]`) ?? undefined
-/** Sends Add a new one as Enter in its Name does. */
+/** Its boxes by the end of their id: "name", "type" or "nights". */
+export const newField = (name: string) => document.body.querySelector<HTMLInputElement>(`form[aria-label="New activity"] [id$="-${name}"]`) ?? undefined
+/** Sends it as Enter in its Name does. */
 export const sendNew = async () => {
   await act(async () => newField("name")!.form!.requestSubmit())
   await settle(40)

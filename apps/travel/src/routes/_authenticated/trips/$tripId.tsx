@@ -2,6 +2,7 @@ import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { routeErrorComponent } from "@/components/shell/route-error"
+import { ArrangedTravel } from "@/components/travel/arranged-travel"
 import { TripWorkspace } from "@/components/travel/trip-workspace"
 import { readOpenTrip } from "@/components/travel/use-caught-up"
 import { useHeldNotes } from "@/components/travel/use-held-notes"
@@ -40,5 +41,9 @@ function TripRoute() {
       }),
     [navigate]
   )
-  return <TripWorkspace key={loaded.page.trip.id} loaded={loaded} search={search} onSearch={onSearch} />
+  return (
+    <ArrangedTravel>
+      <TripWorkspace key={loaded.page.trip.id} loaded={loaded} search={search} onSearch={onSearch} />
+    </ArrangedTravel>
+  )
 }

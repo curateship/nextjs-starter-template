@@ -4,6 +4,7 @@ import { cleanWidgetLayout, type WidgetLayout } from "@/lib/admin-dashboard/over
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { repeatCosts } from "@/lib/travel/budget"
+import { readTypeColor, readTypeIcon, type TypeLook } from "@/lib/travel/activity-types"
 import type { CityRecord } from "@/lib/travel/city"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { placeNoteLine } from "@/lib/travel/notes"
@@ -140,7 +141,7 @@ export async function saveTripsWidgets(userId: string, layout: unknown, database
 }
 
 /** A card on one of the person's trips, for Must do and Ideas. */
-export type OverviewCard = { activityId: string; title: string; tripId: string; tripName: string; day: number | null }
+export type OverviewCard = { activityId: string; title: string; tripId: string; tripName: string; day: number | null; type: TypeLook | null }
 
 /** One trip's money: what its days add up to and its budget, in its own currency. */
 export type TripMoney = { tripId: string; currency: string; plannedCents: number; budgetCents: number | null }
@@ -186,12 +187,15 @@ export async function loadTripsOverview(userId: string, database: CustomShellDb 
     tripId: travelTrips.id,
     tripName: travelTrips.name,
     day: travelActivities.day,
+    icon: travelActivityTypes.icon,
+    color: travelActivityTypes.color,
   }
   const [mustDo, ideas, money, repeats] = await Promise.all([
     database
       .select(card)
       .from(travelActivities)
       .innerJoin(travelTrips, eq(travelTrips.id, travelActivities.tripId))
+      .leftJoin(travelActivityTypes, eq(travelActivityTypes.id, travelActivities.typeId))
       .where(and(live, eq(travelActivities.mustDo, true), eq(travelActivities.done, false)))
       .orderBy(asc(travelTrips.startDate), asc(travelActivities.day), asc(travelActivities.position))
       .limit(OVERVIEW_CARDS_MAX),
@@ -199,6 +203,7 @@ export async function loadTripsOverview(userId: string, database: CustomShellDb 
       .select(card)
       .from(travelActivities)
       .innerJoin(travelTrips, eq(travelTrips.id, travelActivities.tripId))
+      .leftJoin(travelActivityTypes, eq(travelActivityTypes.id, travelActivities.typeId))
       .where(and(live, isNull(travelActivities.day)))
       .orderBy(asc(travelTrips.startDate), asc(travelActivities.position))
       .limit(OVERVIEW_CARDS_MAX),
@@ -217,7 +222,11 @@ export async function loadTripsOverview(userId: string, database: CustomShellDb 
       .groupBy(travelTrips.id),
     repeatMoney(userId, database),
   ])
-  return { mustDo, ideas, money: money.map((trip) => ({ ...trip, plannedCents: trip.plannedCents + (repeats.get(trip.tripId) ?? 0) })) }
+  const withType = ({ icon, color, ...row }: (typeof mustDo)[number]): OverviewCard => ({
+    ...row,
+    type: icon && color ? { icon: readTypeIcon(icon), color: readTypeColor(color) } : null,
+  })
+  return { mustDo: mustDo.map(withType), ideas: ideas.map(withType), money: money.map((trip) => ({ ...trip, plannedCents: trip.plannedCents + (repeats.get(trip.tripId) ?? 0) })) }
 }
 
 /**

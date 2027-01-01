@@ -2,16 +2,17 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { CalendarPlusIcon, Loader2Icon } from "lucide-react"
 
-import { PointAnchor } from "@/components/crm/point-anchor"
+import { FormButtons } from "@/components/shared/clicked-dropdown"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import type { ActionView, RecordAction } from "@/components/shared/record-footer"
+import { DayField } from "@/components/travel/day-field"
 import { sharedCity, type GoingPlace } from "@/components/travel/place-actions"
 import { NightsField, TickRow } from "@/components/travel/place-choices"
 import { StartTimeField } from "@/components/travel/start-time-field"
-import { useDayLabel } from "@/components/travel/use-day-label"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { addGoAgain, addManyPlaces, addSavedPlace, copyToTrip } from "@/lib/api/travel/saved-places"
 import { loadTrip, loadTrips, type TripListRow, type TripPage } from "@/lib/api/travel/trips"
@@ -80,13 +81,13 @@ function hourApart(startTime: string, isHotel: readonly boolean[], end: number) 
 }
 
 /**
- * What Add to a trip's box holds, drawn afresh each time it opens. It starts on
+ * What Add to a trip's form holds, started afresh each time it opens. It starts on
  * the soonest upcoming trip that goes to the places' city, else on the trip last
  * added to, and always on that trip's Ideas (Travel features 11, part 30). On a
  * day the start time is the one the place gets by itself, and can be changed. A
  * hotel asks for its nights instead (part 10).
  */
-function AddBox({
+function useAddForm({
   idBase,
   trips,
   places,
@@ -103,9 +104,8 @@ function AddBox({
   /** He stays where he is, in place of going to the trip (part 31). */
   stay?: boolean
   onAdded: () => void
-}) {
+}): { fields: React.ReactNode; busy: boolean; add: (() => void) | null } {
   const navigate = useNavigate()
-  const dayLabel = useDayLabel()
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const city = sharedCity(places)
   const choices = tripChoices(trips, city, leaveOut)
@@ -127,7 +127,11 @@ function AddBox({
   const onDay = page && day !== null ? readDay(page, day, places) : null
 
   if (!trip) {
-    return <p className="text-sm text-muted-foreground">{`No trip to add ${places.length === 1 ? "it" : "them"} to yet. Make one with New trip in Trips.`}</p>
+    return {
+      fields: <p className="text-sm text-muted-foreground">{`No trip to add ${places.length === 1 ? "it" : "them"} to yet.`}</p>,
+      busy: false,
+      add: null,
+    }
   }
   const one = places.length === 1
   const asksNights = one && Boolean(onDay?.isHotel[0])
@@ -177,8 +181,7 @@ function AddBox({
     if (line) showErrorToast(line)
   }
 
-  const today = todaysDay(trip)
-  return (
+  const fields = (
     <>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <FieldLabel htmlFor={`${idBase}-trip`}>Trip</FieldLabel>
@@ -210,25 +213,18 @@ function AddBox({
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor={`${idBase}-day`}>Day</FieldLabel>
-        <Select
-          value={day === null ? IDEAS : String(day)}
-          onValueChange={(next) => {
-            setDay(next === IDEAS ? null : Number(next))
+        <DayField
+          id={`${idBase}-day`}
+          value={day ?? IDEAS}
+          others={[{ value: IDEAS, label: "Ideas" }]}
+          days={Array.from({ length: trip.days }, (_, index) => index + 1)}
+          startDate={trip.startDate}
+          today={todaysDay(trip)}
+          onPick={(next) => {
+            setDay(next === IDEAS ? null : next)
             if (typedTime === "") setTypedTime(null)
           }}
-        >
-          <SelectTrigger id={`${idBase}-day`} className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={IDEAS}>Ideas</SelectItem>
-            {Array.from({ length: trip.days }, (_, index) => (
-              <SelectItem key={index} value={String(index + 1)}>
-                {dayLabel(index + 1, trip.startDate, today)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       </div>
       {day === null ? null : asksNights && onDay ? (
         <NightsField id={`${idBase}-nights`} days={trip.days} day={day} value={nights} hotels={onDay.hotels} onChange={setNights} />
@@ -239,12 +235,9 @@ function AddBox({
         </div>
       )}
       <TickRow label="Must do" checked={mustDo} onChange={setMustDo} />
-      <Button type="button" className="justify-self-end" disabled={busy} onClick={() => void add()}>
-        {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
-        Add to trip
-      </Button>
     </>
   )
+  return { fields, busy, add: () => void add() }
 }
 
 /** Remembered once a place is on the trip, never from a trip only picked or an add refused. */
@@ -256,88 +249,69 @@ function rememberTrip(tripId: string) {
   }
 }
 
-// The column is held to the box, so a long trip name is cut short and never pushes Add past the edge.
-const boxClassName = "grid w-64 grid-cols-[minmax(0,1fr)] gap-4 p-3"
-
 /**
- * Add to a trip, from a place on the Trips dashboard (Tyler, 12 Nov 2026):
- * a small box under the button with the trip, the day, a start time and Must
- * do, then Add. The place is copied to that day, or into the trip's Ideas, and
- * the trip opens on the copy. A place already on the trip is skipped, and the
- * error says where the first one is.
- */
-export function AddToTrip({ trips, place }: { trips: readonly TripListRow[]; place: GoingPlace }) {
-  const [open, setOpen] = React.useState(false)
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button type="button" size="sm" variant="outline">
-          <CalendarPlusIcon className="size-4" />
-          Add to a trip
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className={boxClassName}>
-        <AddBox idBase="add-to-trip" trips={trips} places={[place]} onAdded={() => setOpen(false)} />
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-/** The same box where a row was right-clicked, from its menu's Add to a trip (Travel polish 7, part 23). */
-export function AddToTripAt({
-  at,
-  trips,
-  place,
-  onClose,
-}: {
-  at: { x: number; y: number }
-  trips: readonly TripListRow[]
-  place: GoingPlace
-  onClose: () => void
-}) {
-  return (
-    <BoxAt at={at} onClose={onClose}>
-      <AddBox idBase="add-to-trip" trips={trips} places={[place]} onAdded={onClose} />
-    </BoxAt>
-  )
-}
-
-/**
+ * Add to a trip, from a place on the Trips dashboard (Tyler, 12 Nov 2026), and
  * Add to another trip, on a trip's own activity or repeat (Travel features 11,
- * part 31): the same box without this trip in it. He stays on the trip he is
- * on, which isn't changed. The trips are read as the box opens.
+ * part 31): the trip, the day, a start time and Must do. The place is copied to
+ * that day, or into the trip's Ideas, and the trip opens on the copy. A place
+ * already on the trip is skipped, and the error says where the first one is.
+ *
+ * It hangs from the button or the right-click that asked for it, as every
+ * action's form does (`RecordAction.view`).
  */
-export function AddToAnotherTrip({ at, tripId, place, onClose }: { at: { x: number; y: number }; tripId: string; place: GoingPlace; onClose: () => void }) {
-  const { data, error, retry } = useLoad(loadTrips, getTravelErrorMessage)
+function AddView({
+  title,
+  dropdown,
+  ...form
+}: { title: string; dropdown: ActionView } & Omit<Parameters<typeof useAddForm>[0], "onAdded" | "idBase">) {
+  const { fields, busy, add } = useAddForm({ ...form, idBase: "add-to-trip", onAdded: dropdown.onClose })
   return (
-    <BoxAt at={at} onClose={onClose}>
-      {data ? (
-        <AddBox idBase="add-to-another-trip" trips={data.trips} places={[place]} leaveOut={tripId} stay onAdded={onClose} />
-      ) : error ? (
-        <ErrorRow message={error} onRetry={retry} className="py-0" />
-      ) : (
-        <LoadingRow label="Loading your trips…" className="py-0" />
-      )}
-    </BoxAt>
+    <DropdownView
+      title={title}
+      back={dropdown.back}
+      busy={busy}
+      onLeave={dropdown.onLeave}
+      onSubmit={add ?? undefined}
+      footer={add ? <FormButtons submitLabel="Add to a trip" busy={busy} onCancel={dropdown.onLeave} /> : undefined}
+    >
+      {fields}
+    </DropdownView>
   )
 }
 
-function BoxAt({ at, onClose, children }: { at: { x: number; y: number }; onClose: () => void; children: React.ReactNode }) {
+/** As an action of a place, for its footer and its row's right-click. */
+export const addToTripAction = (trips: readonly TripListRow[], place: GoingPlace): RecordAction => ({
+  tick: "add",
+  label: "Add to a trip",
+  short: "Add",
+  icon: CalendarPlusIcon,
+  primary: true,
+  view: (dropdown) => <AddView title="Add to a trip" dropdown={dropdown} trips={trips} places={[place]} />,
+})
+
+/** The same form without the trip he is on, which isn't changed: he stays there. The trips are read as it opens. */
+export const addToAnotherTripAction = (tripId: string, place: GoingPlace): RecordAction => ({
+  tick: "another-trip",
+  label: "Add to another trip",
+  short: "Another trip",
+  icon: CalendarPlusIcon,
+  view: (dropdown) => <AnotherTrip dropdown={dropdown} tripId={tripId} place={place} />,
+})
+
+function AnotherTrip({ dropdown, tripId, place }: { dropdown: ActionView; tripId: string; place: GoingPlace }) {
+  const title = "Add to another trip"
+  const { data, error, retry } = useLoad(loadTrips, getTravelErrorMessage)
+  if (data) return <AddView title={title} dropdown={dropdown} trips={data.trips} places={[place]} leaveOut={tripId} stay />
   return (
-    <Popover open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <PopoverAnchor asChild>
-        <PointAnchor x={at.x} y={at.y} />
-      </PopoverAnchor>
-      <PopoverContent align="start" className={boxClassName}>
-        {children}
-      </PopoverContent>
-    </Popover>
+    <DropdownView title={title} back={dropdown.back} onLeave={dropdown.onLeave}>
+      {error ? <ErrorRow message={error} onRetry={retry} className="py-0" /> : <LoadingRow label="Loading your trips…" className="py-0" />}
+    </DropdownView>
   )
 }
 
 /**
  * Add to a trip in "N selected" on Saved (Travel features 7, part 2): the same
- * box for every place ticked, in one request. Each gets a time of its own, or a
+ * form for every place ticked, in one request. Each gets a time of its own, or a
  * start time picked spaces them an hour apart. The trip opens on the first
  * copy, with a line when some were skipped. With every one already there
  * nothing is added, the line says so, and Places stays.
@@ -353,9 +327,22 @@ export function AddManyToTrip({
   /** The places are on the trip, which opens next. */
   onDone: () => void
 }) {
+  const { fields, busy, add } = useAddForm({ idBase: "add-many-to-trip", trips, places, onAdded: onDone })
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-2">
-      <AddBox idBase="add-many-to-trip" trips={trips} places={places} onAdded={onDone} />
-    </div>
+    <form
+      className="grid grid-cols-[minmax(0,1fr)] gap-3 p-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        add?.()
+      }}
+    >
+      {fields}
+      {add ? (
+        <Button type="submit" size="sm" className="justify-self-end" disabled={busy}>
+          {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
+          Add to a trip
+        </Button>
+      ) : null}
+    </form>
   )
 }

@@ -42,7 +42,7 @@ function typedPlace(text: string): PlaceDetails {
  * nothing is picked, the typed words are the place, handed over when the
  * field is left or Enter is pressed.
  *
- * A spinner turns while Google is asked, and "No places found" says it had no
+ * A spinner turns while Google is asked, and "No places match "kyoto"." says it had no
  * match (Travel polish 6, part 3). Escape puts back the place last saved, so a
  * stray letter never replaces it (part 13).
  *
@@ -275,8 +275,8 @@ export function PlaceSearchField({
         }}
       >
         {rows.length === 0 ? (
-          <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
-            No places found
+          <p role="status" className="px-3 py-2 text-sm break-words text-muted-foreground">
+            No places match "{text.trim()}".
           </p>
         ) : null}
         {/* The height goes on the scrolling box itself, or a long list spills past the dropdown. */}

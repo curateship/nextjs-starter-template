@@ -3,7 +3,7 @@ import * as React from "react"
 import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
+import { DraftPlan } from "@/components/travel/draft-plan"
 import { button, card, click, openPanel, repeat, screenIs, settle, startPanel, stopPanel, timeRow, type, types, type PanelOptions } from "@/components/travel/panel-test-support"
 import { createPlan, draftPlan, fillDay, fillGaps, suggestAtTime } from "@/lib/api/travel/trip-draft"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
@@ -43,7 +43,7 @@ vi.mock("@tanstack/react-router", async (original) => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({ invalidate: async () => {} }),
 }))
-vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
 vi.setConfig({ testTimeout: 30_000 })
 
 beforeEach(startPanel)
@@ -61,7 +61,7 @@ const tickDay = (day: string) =>
 type Window = { gaps?: boolean; day?: number; today?: number }
 function plan(cards: Parameters<typeof openPanel>[0], { gaps, day, today }: Window, options: PanelOptions = {}) {
   const onClose = vi.fn()
-  openPanel(cards, options, <DraftPlanDialog open tripId="trip-1" startDate={null} today={today ?? null} types={types} gaps={gaps} day={day ?? null} onClose={onClose} onMade={async () => {}} />)
+  openPanel(cards, options, <DraftPlan open tripId="trip-1" startDate={null} today={today ?? null} types={types} gaps={gaps} day={day ?? null} onClose={onClose} onMade={async () => {}} />)
   return onClose
 }
 
@@ -85,7 +85,7 @@ describe("Pick which days get filled (part 155)", () => {
     // The list folds to a line once there is a plan to read.
     expect(ticked().filter((each) => each === "Day 19")).toEqual([])
     expect(words()).toContain("12 of 29 ticked")
-    expect(words()).toContain("Create 12 activities")
+    expect(words()).toContain("Add 12 activities")
   })
 
   it("says to tick one with none ticked", async () => {
@@ -134,9 +134,9 @@ describe("Choose how many to add (part 154)", () => {
     await click("Fill Day 1")
     expect(fillDay).toHaveBeenCalledWith("trip-1", 1, 3)
     expect(words()).toContain("Only 1 of the 3 you asked for fit the free time.")
-    // Half past midnight shows as the browser's own time box can, and is added at the foot of the day.
-    expect(document.body.querySelector<HTMLInputElement>('input[aria-label="Start time of Lunch"]')!.value).toBe("00:30")
-    await click("Create 1 activity")
+    // Half past midnight at the foot of the day.
+    expect(document.body.querySelector<HTMLInputElement>('[id^="draft-time-"]')!.value).toBe("12:30 AM")
+    await click("Add 1 activity")
     expect(vi.mocked(createPlan).mock.calls[0][1]).toEqual([{ day: 1, title: "Lunch", typeId: null, startTime: "24:30", durationMinutes: 60, savedPlaceId: null }])
   })
 })

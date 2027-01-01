@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronRightIcon, MapPinnedIcon } from "lucide-react"
+import { BookmarkIcon, ChevronRightIcon } from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { useTrip } from "@/components/travel/trip-context"
@@ -28,7 +28,7 @@ export function TripPlacesCard({ row, onOpen }: { row: string; onOpen: (list: st
   }, [page.trip.description, places, types])
   if (!lines.length) return null
   return (
-    <PanelCard icon={<MapPinnedIcon />} storageId="trip-record-places" title="Places">
+    <PanelCard icon={<BookmarkIcon />} storageId="trip-record-places" title="Places">
       <ul className="-mx-4 grid grid-cols-[minmax(0,1fr)]" aria-label="Places on this trip">
         {lines.map(({ type, words }) => (
           <li key={type.id}>

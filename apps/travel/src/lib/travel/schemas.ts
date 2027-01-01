@@ -17,6 +17,7 @@ import {
   photoCreditSchema,
   placeSchema,
   TRAVEL_MODES,
+  ACTIVITY_NAME_MAX,
   TRIP_NAME_MAX,
   TRIP_STATUSES,
   tripHoursSchema,
@@ -122,7 +123,7 @@ const title = z
   .string()
   .trim()
   .min(1, "Give the activity a name.")
-  .max(200, "An activity's name can be at most 200 characters.")
+  .max(ACTIVITY_NAME_MAX, `An activity's name can be at most ${ACTIVITY_NAME_MAX} characters.`)
 
 const startTime = z.string().regex(CARD_TIME_PATTERN, "Pick a time.").nullable()
 

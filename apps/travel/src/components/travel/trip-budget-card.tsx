@@ -124,7 +124,7 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
             />
           </div>
           {/* Narrow, each day's name sits over its money, right-aligned; with room, side by side. */}
-          <dl className="m-0! grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs @[12rem]/budget:grid-cols-[minmax(0,1fr)_auto]">
+          <dl className="m-0! grid grid-cols-[minmax(0,1fr)] gap-x-3 text-sm @[12rem]/budget:auto-rows-[minmax(2.25rem,auto)] @[12rem]/budget:items-center @[12rem]/budget:grid-cols-[minmax(0,1fr)_auto]">
             {view === "day" ? (
               perDay.map((cents, index) => (
                 <React.Fragment key={index}>
@@ -133,7 +133,7 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
                       <span className="truncate">{dayLabel(index + 1, trip.startDate, today)}</span>
                     </CostLine>
                   </dt>
-                  <dd className="m-0! text-right tabular-nums">{cents ? money(cents) : "–"}</dd>
+                  <dd className={cn("m-0! text-right tabular-nums", !cents && "text-muted-foreground")}>{cents ? money(cents) : "None"}</dd>
                 </React.Fragment>
               ))
             ) : total === 0 ? (
@@ -143,7 +143,7 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
                 <React.Fragment key={type?.id ?? "other"}>
                   <dt className="min-w-0 text-muted-foreground">
                     <CostLine onPress={showCosts && (() => showCosts.type(type?.id ?? null))}>
-                      <ActivityTypeIcon type={type} className="size-3" />
+                      <ActivityTypeIcon type={type} />
                       <span className="truncate">{type?.name ?? "Other"}</span>
                     </CostLine>
                   </dt>
@@ -152,7 +152,7 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
                   {lines
                     .filter((line) => typeRow(line.typeId) === (type?.id ?? null))
                     .map((line) => (
-                      <dd key={line.id} className="col-span-full m-0! pl-4.5 text-muted-foreground tabular-nums">
+                      <dd key={line.id} className="col-span-full m-0! pl-5.5 text-xs text-muted-foreground tabular-nums">
                         {line.title}, {repeatCostWords(line, money)}
                       </dd>
                     ))}

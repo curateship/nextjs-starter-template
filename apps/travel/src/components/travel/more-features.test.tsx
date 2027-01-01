@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ActivityCardContent } from "@/components/travel/activity-card"
 import { DayOutlook } from "@/components/travel/day-weather"
-import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
+import { DraftPlan } from "@/components/travel/draft-plan"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -180,7 +180,7 @@ describe("a day's heading (More Travel features parts 7 and 8)", () => {
     }
     act(() => root.render(<DayOutlook weather={weather} day={2} />))
     expect(host.textContent).toContain("Culture Day")
-    expect(host.textContent).toContain("Usually 24° / 15° · rain on 8 of 30 days")
+    expect(host.textContent).toContain("Usually 24° / 15° · rain 8 of 30 days")
     act(() => root.render(<DayOutlook weather={weather} day={1} />))
     expect(host.textContent).toContain("18° / 9° · 70% rain")
     expect(host.textContent).not.toContain("Usually")
@@ -213,7 +213,7 @@ describe("Fill this day (More Travel features part 6)", () => {
   it("opens titled for its day and lists what fits", async () => {
     act(() =>
       root.render(
-        withTrip([], <DraftPlanDialog open tripId="trip-1" startDate="2099-11-02" today={null} types={types} day={2} onClose={() => {}} onMade={async () => {}} />)
+        withTrip([], <DraftPlan open tripId="trip-1" startDate="2099-11-02" today={null} types={types} day={2} onClose={() => {}} onMade={async () => {}} />)
       )
     )
     await settle()
@@ -222,6 +222,6 @@ describe("Fill this day (More Travel features part 6)", () => {
     await act(async () => [...document.querySelectorAll("button")].find((each) => each.textContent === "Fill Day 2")!.click())
     await settle()
     expect((document.querySelector('input[aria-label="Name"]') as HTMLInputElement).value).toBe("Lunch at Okutan")
-    expect(document.body.textContent).toContain("Create 1 activity")
+    expect(document.body.textContent).toContain("Add 1 activity")
   })
 })

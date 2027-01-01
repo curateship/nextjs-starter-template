@@ -63,6 +63,8 @@ export function TickRow({ label, checked, onChange, className }: { label: string
   )
 }
 
+const NO_NIGHTS = "none"
+
 /**
  * How many nights a hotel is for, from the day it is added to (Travel features
  * 11, part 10): up to the trip's last night, with a line when one already has
@@ -75,25 +77,34 @@ export function NightsField({
   value,
   hotels,
   onChange,
+  onNone,
 }: {
   id: string
   days: number
   day: number
-  value: number
+  /** Null only with `onNone`. */
+  value: number | null
   hotels: readonly (string | null)[]
   onChange: (nights: number) => void
+  /** Offers None, for an activity that need not be a stay. */
+  onNone?: () => void
 }) {
   const most = mostNights(days, day)
-  const nights = Math.min(value, most)
-  const taken = takenNightLine(hotels, day, nights)
+  const nights = value === null ? null : Math.min(value, most)
+  const taken = nights === null ? null : takenNightLine(hotels, day, nights)
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>Nights</Label>
-      <Select value={String(nights)} onValueChange={(next) => onChange(Number(next))}>
+      <Select value={String(nights ?? NO_NIGHTS)} onValueChange={(next) => (next === NO_NIGHTS ? onNone?.() : onChange(Number(next)))}>
         <SelectTrigger id={id} className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
+          {onNone ? (
+            <SelectItem value={NO_NIGHTS}>
+              <span className="text-muted-foreground">None</span>
+            </SelectItem>
+          ) : null}
           {Array.from({ length: most }, (_, index) => (
             <SelectItem key={index} value={String(index + 1)}>
               {nightsWords(index + 1)}

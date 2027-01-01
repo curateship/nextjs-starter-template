@@ -68,8 +68,8 @@ export type TripsSearch = {
   type?: string
   /** One trip's id: Places shows what is on it and what is in its cities, in two groups (Travel features 11, part 27). */
   trip?: string
-  /** "no": Saved shows only the places he hasn't been to (Travel features 11, part 28). */
-  been?: "no"
+  /** Saved shows only the places he has been to, or with "no" only the others (Travel features 11, part 28). */
+  been?: "yes" | "no"
   /** Places' folds. The Trips table reads "country" alone, on Past (Travel features 8, part 2). */
   group?: PlaceGroup
   sort?: PlaceSort
@@ -95,7 +95,7 @@ export function readTripsSearch(search: Record<string, unknown>): TripsSearch {
     tag: readSearchText(search.tag),
     type: readSearchText(search.type),
     trip: readSearchText(search.trip),
-    been: readOneOf(search.been, ["no"] as const),
+    been: readOneOf(search.been, ["yes", "no"] as const),
     group: readOneOf(search.group, PLACE_GROUPS),
     sort: readOneOf(search.sort, PLACE_SORTS),
     order: readOneOf(search.order, TRIP_ORDERS),

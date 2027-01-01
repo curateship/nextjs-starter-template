@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { NodeViewProps } from "@tiptap/react"
-import { EyeIcon, EyeOffIcon, MapPinIcon, MapPinnedIcon } from "lucide-react"
+import { BookmarkIcon, EyeIcon, EyeOffIcon, MapPinIcon } from "lucide-react"
 
 import { useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
@@ -76,7 +76,7 @@ function PlacesRows() {
   )
 }
 
-const PlacesCard = blockView({ kind: "notePlaces", title: "Places", icon: <MapPinnedIcon />, Draw: PlacesRows, fixed: true })
+const PlacesCard = blockView({ kind: "notePlaces", title: "Places", icon: <BookmarkIcon />, Draw: PlacesRows, fixed: true })
 
 export function PlacesBlockView(view: NodeViewProps) {
   const { editor, node, updateAttributes } = view

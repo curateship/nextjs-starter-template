@@ -1,45 +1,63 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { ArrowLeftIcon, BookmarkIcon, LightbulbIcon, LightbulbOffIcon, ListChecksIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  ArrowLeftRightIcon,
+  BookmarkIcon,
+  BookmarkPlusIcon,
+  CalendarDaysIcon,
+  CheckIcon,
+  CircleCheckIcon,
+  FlagIcon,
+  LightbulbIcon,
+  LightbulbOffIcon,
+  ListChecksIcon,
+  RepeatIcon,
+  ShapesIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { SectionTabs } from "@/components/travel/section-tabs"
-import { SuggestTimeDialog, type SuggestAt } from "@/components/travel/suggest-time-dialog"
+import { SuggestTime, type SuggestAt } from "@/components/travel/suggest-time"
 import { useSelectedDays } from "@/components/travel/use-selected-days"
-import { BinDialog } from "@/components/travel/bin-dialog"
+import { BinDropdown } from "@/components/travel/bin-dropdown"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { BoardCorner } from "@/components/travel/board-corner"
-import { CalendarLinkDialog } from "@/components/travel/calendar-link-dialog"
-import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
-import { PasteLinksDialog } from "@/components/travel/paste-links-dialog"
+import { CalendarLinkDropdown } from "@/components/travel/calendar-link"
+import { PasteBooking } from "@/components/travel/paste-booking"
+import { PasteLinks } from "@/components/travel/paste-links"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { RouteTime } from "@/components/travel/route-time"
 import { SearchedPlaces } from "@/components/travel/searched-places"
 import { TripDayView } from "@/components/travel/trip-day-view"
 import { TripMapView, type MapPick } from "@/components/travel/trip-map-view"
 import { TripPhotosView } from "@/components/travel/trip-photos-view"
-import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
+import { SuggestIdeas } from "@/components/travel/suggest-ideas"
 import { DayBoard } from "@/components/travel/day-board"
 import { DayFinder } from "@/components/travel/day-finder"
-import { JoinDialog } from "@/components/travel/join-dialog"
+import { JoinQuestion } from "@/components/travel/join-question"
 import { JumpToDay } from "@/components/travel/jump-to-day"
+import { HiddenLine } from "@/components/travel/hidden-line"
 import { useBoardLayout } from "@/components/travel/use-board-layout"
 import { useNewActivity } from "@/components/travel/new-activity"
 import { AddMenu, ScheduleMenu } from "@/components/travel/schedule-menus"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
 import { useTrip, type ShowCosts } from "@/components/travel/trip-context"
+import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { wantsDraftOnArrival } from "@/components/travel/draft-on-arrival"
 import { NoSignalLine } from "@/components/travel/no-signal-line"
 import { HeaderSearch } from "@/components/travel/header-search"
-import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
+import { DraftPlan } from "@/components/travel/draft-plan"
 import { TripFilter } from "@/components/travel/trip-filter"
 import { TripListView } from "@/components/travel/trip-list-view"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDayPlan } from "@/components/travel/use-day-plan"
 import { useKeepTodaysRain } from "@/components/travel/use-keep-todays-rain"
-import { WeekArrow } from "@/components/travel/week-arrows"
+import { StepArrow } from "@/components/travel/step-arrow"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
+import { BulkPickRows } from "@/components/shared/three-panel/records-list"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { SavedViewsControls, SaveViewDialog, type SavedViewsScreen } from "@/components/shared/saved-views"
 import { Button } from "@/components/ui/button"
@@ -129,10 +147,9 @@ export function SchedulePanel({
     () => (wantsDraftOnArrival(trip.id) ? "draft" : null)
   )
   const actions = useBoardActions()
-  // The day Fill this day is filling, from its day's menu (More Travel features part 6).
-  // The day stays set while the window closes, so its title doesn't change on the way out.
-  const [filling, setFilling] = React.useState<{ day: number; open: boolean }>({ day: 1, open: false })
-  const [suggesting, setSuggesting] = React.useState<{ at: SuggestAt; open: boolean }>({ at: { day: 1, startTime: "09:00" }, open: false })
+  // Fill this day, from a day's menu (More Travel features part 6), and Suggest something, from a time's.
+  const filling = useOnePer<number>(String)
+  const suggesting = useOnePer<SuggestAt>(({ day, startTime }) => `${day} ${startTime}`)
   // The tab is in the address; with none there, the one this browser used last.
   const [rememberedView, rememberView] = useRememberedChoice<TripView>(TRIP_VIEW_KEY, "board", TRIP_VIEWS)
   const view: TripView = search.view ?? rememberedView
@@ -195,6 +212,11 @@ export function SchedulePanel({
     return new Set([...described].filter((day) => !named.has(day)))
   }, [described, page.activities, page.types, repeats, search])
   const filtering = filterCount(search) > 0 || Boolean(search.q)
+  const nothingMatches =
+    filtering && shown.length === 0 && shownRepeats.length === 0 && foundDays.size === 0 && page.activities.length + repeats.cards.length > 0
+  const showAll = () => onSearch({ q: undefined, ...NO_FILTERS })
+  // The header's own line has Clear filters when nothing matches at all.
+  const onShowAll = nothingMatches ? undefined : showAll
   // Empty days (Travel features 8, part 8) is the Board's and the List's; the other tabs never leave a day out.
   const hideEmpty = search.empty === "hide" && listsDays(view)
   // So is Hide past days in the ⋮ (Tyler, 27 Dec 2026: "give me an ability to hide days that have passed").
@@ -223,7 +245,10 @@ export function SchedulePanel({
   const [one, other] = ticked.length === 2 && !ticked.some((card) => card.nights) && ticked.some((card) => card.startTime) ? ticked : []
   // The ticked copies being made into one repeat (part 109).
   const [joining, setJoining] = React.useState<Activity[] | null>(null)
-  const allDone = selectedIds.length > 0 && selectedIds.every((id) => shown.find((activity) => activity.id === id)?.done)
+  const everyTicked = (is: (activity: Activity) => boolean) =>
+    selectedIds.length > 0 && shown.every((activity) => !selectedIds.includes(activity.id) || is(activity))
+  const allDone = everyTicked((activity) => activity.done)
+  const allMust = everyTicked((activity) => activity.mustDo)
 
   // The view last opened is remembered per trip, so one opened on Tokyo doesn't open by itself on Paris.
   const here = React.useMemo<SavedViewsScreen>(
@@ -330,6 +355,10 @@ export function SchedulePanel({
   }
 
   /** Moves every ticked card to a day, or to Ideas. */
+  function changeTicked(close: () => void, change: Parameters<typeof actions.changeMany>[1]) {
+    close()
+    void actions.changeMany(selectedIds, change).then((ok) => (ok ? setSelected(new Set()) : undefined))
+  }
   function moveSelected(close: () => void, day: number | null) {
     close()
     void actions.moveMany(selectedIds, day).then((ok) => (ok ? setSelected(new Set()) : undefined))
@@ -415,18 +444,22 @@ export function SchedulePanel({
                     <>
                       {/* The most common change first (UI standard, mass select; More Travel features part 12). It reads
                           Mark not done when every ticked card is already done. */}
-                      <SelectedMenuRow
-                        onClick={() => {
-                          menu.close()
-                          void actions
-                            .markDone(selectedIds, !allDone)
-                            .then((ok) => (ok ? setSelected(new Set()) : undefined))
-                        }}
-                      >
+                      <SelectedMenuRow onClick={() => changeTicked(menu.close, { done: !allDone })}>
+                        <CircleCheckIcon className="size-4" />
                         {allDone ? "Mark not done" : "Mark done"}
                       </SelectedMenuRow>
+                      <SelectedMenuRow onClick={() => changeTicked(menu.close, { mustDo: !allMust })}>
+                        <FlagIcon className="size-4" />
+                        Must do
+                        {allMust ? <CheckIcon className="ml-auto size-4" aria-label="Ticked" /> : null}
+                      </SelectedMenuRow>
                       <SelectedMenuRow page="move" onClick={() => menu.step("move")}>
+                        <CalendarDaysIcon className="size-4" />
                         Move to day
+                      </SelectedMenuRow>
+                      <SelectedMenuRow page="type" onClick={() => menu.step("type")}>
+                        <ShapesIcon className="size-4" />
+                        Change type
                       </SelectedMenuRow>
                       {one && other ? (
                         <SelectedMenuRow
@@ -441,6 +474,7 @@ export function SchedulePanel({
                             }
                           }}
                         >
+                          <ArrowLeftRightIcon className="size-4" />
                           Swap times
                         </SelectedMenuRow>
                       ) : null}
@@ -451,6 +485,7 @@ export function SchedulePanel({
                             setJoining(ticked)
                           }}
                         >
+                          <RepeatIcon className="size-4" />
                           Make one repeat
                         </SelectedMenuRow>
                       ) : null}
@@ -460,8 +495,10 @@ export function SchedulePanel({
                           void actions.savePlaces(selectedIds).then((ok) => (ok ? setSelected(new Set()) : undefined))
                         }}
                       >
+                        <BookmarkPlusIcon className="size-4" />
                         Save to Places
                       </SelectedMenuRow>
+                      <SelectedMenuSeparator />
                       <SelectedMenuRow
                         className="text-destructive"
                         onClick={() => {
@@ -469,6 +506,7 @@ export function SchedulePanel({
                           void actions.remove(selectedIds).then((ok) => (ok ? setSelected(new Set()) : undefined))
                         }}
                       >
+                        <Trash2Icon className="size-4" />
                         Delete
                       </SelectedMenuRow>
                     </>
@@ -479,6 +517,25 @@ export function SchedulePanel({
               )}
               pages={{
                 ...tickedDays.pages(goToDay),
+                type: {
+                  title: "Change type",
+                  content: (menu) => (
+                    <BulkPickRows
+                      menu={menu}
+                      rows={[null, ...page.types].map((type) => ({
+                        key: type?.id ?? "none",
+                        value: type?.id ?? null,
+                        label: (
+                          <>
+                            <ActivityTypeIcon type={type} />
+                            <span className="truncate">{type?.name ?? "None"}</span>
+                          </>
+                        ),
+                      }))}
+                      onPick={(typeId) => changeTicked(menu.close, { typeId })}
+                    />
+                  ),
+                },
                 move: {
                   title: "Move to day",
                   content: (menu) => (
@@ -539,7 +596,7 @@ export function SchedulePanel({
           {view === "board" || view === "list" || view === "photos" || (view === "calendar" && trip.startDate) ? (
             <>
               {/* On a phone they are beside the day's name, where there is room (Travel features 9, part 94). */}
-              {view === "board" && !phone ? <WeekArrow way="back" onStep={stepWeek} /> : null}
+              {view === "board" && !phone ? <StepArrow by={-1} unit="week" onStep={stepWeek} /> : null}
               <JumpToDay
                 // A day Free time or Weekday hides is still there to go to, which turns them off.
                 days={hideEmpty ? daysWithSomething : daysShowing(trip.days, [], { ...onDays, picked: null, hideEmpty })}
@@ -547,7 +604,7 @@ export function SchedulePanel({
                 today={today}
                 onJump={goToDay}
               />
-              {view === "board" && !phone ? <WeekArrow way="on" onStep={stepWeek} /> : null}
+              {view === "board" && !phone ? <StepArrow by={1} unit="week" onStep={stepWeek} /> : null}
             </>
           ) : null}
           <TripFilter
@@ -620,10 +677,10 @@ export function SchedulePanel({
       {readOnly ? <NoSignalLine /> : null}
       {/* A search or filter that hides every card says so, with the way back (the Admin 3 panel design:
           "No tasks match "x"." with Clear filters, never a line telling the person what to do). */}
-      {filtering && shown.length === 0 && shownRepeats.length === 0 && foundDays.size === 0 && page.activities.length + repeats.cards.length > 0 ? (
+      {nothingMatches ? (
         <div className="border-b px-4 py-2">
           <NoMatchLine
-            onClear={() => onSearch({ q: undefined, ...NO_FILTERS })}
+            onClear={showAll}
           >
             {search.q ? `No activities match "${search.q}".` : "No activities match these filters."}
           </NoMatchLine>
@@ -641,16 +698,16 @@ export function SchedulePanel({
       {/* Past days that are hidden are said in the ⋮ instead (Tyler, 27 Dec 2026: "Move this into the 3 dot
           dropdown middle panel."). */}
       {leftOutDays ? (
-        <HiddenDaysLine label="Show every day" onShow={() => onSearch({ free: undefined, weekdays: undefined })}>
+        <HiddenLine label="Show every day" onShow={() => onSearch({ free: undefined, weekdays: undefined })}>
           {leftOutDays} {leftOutDays === 1 ? "day" : "days"} hidden by the filter
-        </HiddenDaysLine>
+        </HiddenLine>
       ) : null}
       {emptyDays ? (
-        <HiddenDaysLine label="Show empty days" onShow={() => onSearch({ empty: undefined })}>
+        <HiddenLine label="Show empty days" onShow={() => onSearch({ empty: undefined })}>
           {emptyDays === trip.days && !filtering
             ? "Every day is empty, so none show."
             : `${emptyDays} empty ${emptyDays === 1 ? "day" : "days"} hidden`}
-        </HiddenDaysLine>
+        </HiddenLine>
       ) : null}
       {view === "list" ? (
         <TripListView
@@ -699,12 +756,13 @@ export function SchedulePanel({
             setDayPick({ tripId: trip.id, day, landOn })
             setDayShown({ tripId: trip.id, day })
           }}
+          onShowAll={onShowAll}
           actions={actions}
         />
       ) : view === "map" ? (
-        <TripMapView activities={shown} repeats={shownRepeats} day={mapDay} onDay={(day) => setMapPick({ tripId: trip.id, day })} />
+        <TripMapView activities={shown} repeats={shownRepeats} day={mapDay} onDay={(day) => setMapPick({ tripId: trip.id, day })} onShowAll={onShowAll} />
       ) : view === "photos" ? (
-        <TripPhotosView activities={shown} repeats={shownRepeats} jump={dayJump} />
+        <TripPhotosView activities={shown} repeats={shownRepeats} jump={dayJump} onShowAll={onShowAll} />
       ) : (
         // The board fills the panel; its fold buttons float at its bottom right.
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -727,8 +785,8 @@ export function SchedulePanel({
             hideEmpty={hideEmpty}
             foundDays={foundDays}
             pickedDays={pickedDays}
-            onFillDay={(day) => setFilling({ day, open: true })}
-            onSuggest={(at) => setSuggesting({ at, open: true })}
+            onFillDay={filling.open}
+            onSuggest={suggesting.open}
             // The new day is empty, so it shows only once empty days do, and it can be a weekday that is left out.
             onDayAdded={(day) => {
               if (search.empty || search.weekdays) onSearch({ empty: undefined, weekdays: undefined })
@@ -770,9 +828,9 @@ export function SchedulePanel({
         </div>
       )}
       <SaveViewDialog open={savingView} here={everyTrip} filters={{ ...viewFilters, times: layout.timesHidden ? "hidden" : "shown" }} onClose={() => setSavingView(false)} />
-      {tickedDays.window}
+      {tickedDays.question}
       {joining ? (
-        <JoinDialog
+        <JoinQuestion
           cards={joining}
           onClose={() => setJoining(null)}
           onJoined={() => {
@@ -781,8 +839,8 @@ export function SchedulePanel({
           }}
         />
       ) : null}
-      <BinDialog open={windowOpen === "bin"} onClose={() => setWindowOpen(null)} onPutBack={showLanded} />
-      <PasteBookingDialog
+      <BinDropdown open={windowOpen === "bin"} onClose={() => setWindowOpen(null)} onPutBack={showLanded} />
+      <PasteBooking
         open={windowOpen === "paste"}
         onClose={() => setWindowOpen(null)}
         tripId={trip.id}
@@ -792,28 +850,27 @@ export function SchedulePanel({
         types={page.types}
         currency={trip.currency}
         onCreated={(id, day) => {
-          setWindowOpen(null)
           void refresh().then(() => {
             void openActivity(id)
             showLanded(day)
           })
         }}
       />
-      <PasteLinksDialog
+      <PasteLinks
         open={windowOpen === "links"}
         tripId={trip.id}
         onClose={() => setWindowOpen(null)}
         onLanded={showInIdeas}
         onOpenActivity={openActivity}
       />
-      <SuggestIdeasDialog
+      <SuggestIdeas
         open={windowOpen === "ideas"}
         tripId={trip.id}
         types={page.types}
         onClose={() => setWindowOpen(null)}
         onMade={showInIdeas}
       />
-      <DraftPlanDialog
+      <DraftPlan
         open={windowOpen === "draft"}
         tripId={trip.id}
         startDate={trip.startDate}
@@ -822,7 +879,7 @@ export function SchedulePanel({
         onClose={() => setWindowOpen(null)}
         onMade={refresh}
       />
-      <DraftPlanDialog
+      <DraftPlan
         open={windowOpen === "gaps"}
         tripId={trip.id}
         startDate={trip.startDate}
@@ -832,38 +889,48 @@ export function SchedulePanel({
         onClose={() => setWindowOpen(null)}
         onMade={refresh}
       />
-      <DraftPlanDialog
-        open={filling.open}
-        tripId={trip.id}
-        startDate={trip.startDate}
-        today={today}
-        types={page.types}
-        day={filling.day}
-        onClose={() => setFilling((was) => ({ ...was, open: false }))}
-        onMade={refresh}
-      />
-      <SuggestTimeDialog
-        open={suggesting.open}
-        at={suggesting.at}
-        onClose={() => setSuggesting((was) => ({ ...was, open: false }))}
-        onAdded={(id) => {
-          void openActivity(id)
-          showLanded(suggesting.at.day, true)
-        }}
-      />
-      <CalendarLinkDialog open={windowOpen === "calendar"} onClose={() => setWindowOpen(null)} />
+      {filling.each.map(({ key, what: day }) => (
+        <DraftPlan
+          key={key}
+          open={filling.now === key}
+          tripId={trip.id}
+          startDate={trip.startDate}
+          today={today}
+          types={page.types}
+          day={day}
+          onClose={filling.close}
+          onMade={refresh}
+        />
+      ))}
+      {suggesting.each.map(({ key, what: at }) => (
+        <SuggestTime
+          key={key}
+          open={suggesting.now === key}
+          at={at}
+          onClose={suggesting.close}
+          onAdded={(id) => {
+            void openActivity(id)
+            showLanded(at.day, true)
+          }}
+        />
+      ))}
+      <CalendarLinkDropdown open={windowOpen === "calendar"} onClose={() => setWindowOpen(null)} />
     </>
   )
 }
 
-/** Says how many days a filter leaves out, under the header, with the way to bring them back. */
-function HiddenDaysLine({ label, onShow, children }: { label: string; onShow: () => void; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 border-b px-4 py-2 text-sm text-muted-foreground">
-      <span>{children}</span>
-      <Button type="button" variant="ghost" size="sm" aria-label={label} onClick={onShow}>
-        Show
-      </Button>
-    </div>
-  )
+/** A dropdown each for what it was opened on, such as two days being filled at once, so opening one never drops what another still waits for. */
+function useOnePer<T>(keyOf: (what: T) => string) {
+  const [each, setEach] = React.useState<readonly { key: string; what: T }[]>([])
+  const [now, setNow] = React.useState<string | null>(null)
+  return {
+    each,
+    now,
+    open: (what: T) => {
+      const key = keyOf(what)
+      setEach((was) => (was.some((one) => one.key === key) ? was : [...was, { key, what }]))
+      setNow(key)
+    },
+    close: () => setNow(null),
+  }
 }

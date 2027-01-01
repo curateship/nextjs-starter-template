@@ -271,7 +271,7 @@ describe("the calendar link", () => {
       { name: "Kyoto", days: 3, currency: "JPY", startDate: null },
       database
     )
-    await expect(makeCalendarLink(anna.id, tripId, database)).rejects.toThrow(TRAVEL_ERRORS.needsStartDate)
+    await expect(makeCalendarLink(anna.id, tripId, database)).rejects.toThrow(TRAVEL_ERRORS.noStartDate)
     await updateTrip(anna.id, { tripId, startDate: "2026-04-01" }, database)
     await expect(makeCalendarLink(ben.id, tripId, database)).rejects.toThrow(TRAVEL_ERRORS.tripNotFound)
     await expect(resetCalendarLink(ben.id, tripId, database)).rejects.toThrow(TRAVEL_ERRORS.tripNotFound)

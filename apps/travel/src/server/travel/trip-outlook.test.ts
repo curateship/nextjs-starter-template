@@ -70,14 +70,14 @@ function stubServices({ holidays = 200 }: { holidays?: number } = {}) {
 }
 
 describe("what far-off days are usually like (More Travel features part 7)", () => {
-  it('reads "Usually 24° / 15° · rain on 10 of 30 days" for days past the forecast only', async () => {
+  it('reads "Usually 24° / 15° · rain 10 of 30 days" for days past the forecast only', async () => {
     const asked = stubServices()
     // 1 Sep to 20 Sep, made on 1 Sep: days 1 to 14 are inside the 14-day forecast, 15 to 20 aren't.
     const { id } = await createTrip(anna.id, { name: "Tokyo", days: 20, currency: "JPY", startDate: "2099-09-01", destination: "Tokyo" }, database)
     const { typical } = await loadTripOutlook(anna.id, id, database, AT)
     expect(typical.map((day) => day.day)).toEqual([15, 16, 17, 18, 19, 20])
     expect(typical[0]).toEqual({ day: 15, high: 24, low: 15, rainDays: 10 })
-    expect(typicalLine(typical[0])).toBe("Usually 24° / 15° · rain on 10 of 30 days")
+    expect(typicalLine(typical[0])).toBe("Usually 24° / 15° · rain 10 of 30 days")
     // One archive request for every day of the trip.
     expect(asked.filter((call) => call.startsWith("archive-api"))).toHaveLength(1)
   })

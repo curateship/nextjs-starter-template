@@ -1,6 +1,8 @@
 import * as React from "react"
 
 import { Input } from "@/components/ui/input"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useEscaped } from "@/lib/hooks/use-escaped"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
@@ -26,6 +28,8 @@ export function SavingInput({
   const [draft, setDraft] = React.useState<{ text: string; over?: string } | null>(null)
   // Saved text stays until the new value arrives, or the old one would show again for a moment.
   if (draft?.over !== undefined && draft.over !== value) setDraft(null)
+  // A box it stands in shuts on Escape before the field hears the key.
+  const escaped = useEscaped()
   // The save on its way. Enter then leaving the field is one save, and text typed meanwhile saves after it.
   const sending = React.useRef<{ draft: typeof draft; done: Promise<void> } | null>(null)
   function commit() {
@@ -50,7 +54,7 @@ export function SavingInput({
       {...props}
       value={draft?.text ?? value}
       onChange={(event) => setDraft({ text: event.target.value })}
-      onBlur={() => commit()}
+      onBlur={() => (escaped.current && draft?.over === undefined ? setDraft(null) : commit())}
       onKeyDown={(event) => {
         props.onKeyDown?.(event)
         if (event.key === "Enter") {
@@ -68,28 +72,31 @@ export function SavingInput({
 }
 
 /**
- * A name written in place, in the heading it stands in: the open activity's
- * and the trip's. It is as wide as its words and shortens with the heading,
- * or with `wrap` runs over as many lines as it needs. Click it and type: Enter
- * or leaving it saves, Escape puts it back, and an emptied name goes back to
- * the saved one. A refused save keeps what was typed and the error toast says
- * why.
+ * A name written in place, in the heading it stands in: the trip's, on its own
+ * page and on the Trips dashboard. It is as wide as its words and is cut with
+ * "…" where the heading runs out, and then says the whole of itself while
+ * pointed at. Click it and type: Enter or leaving it saves, Escape puts it
+ * back, and an emptied name goes back to the saved one. A refused save keeps
+ * what was typed and the error toast says why.
  */
 export function NameInPlace({
   value,
   maxLength,
   readOnly,
-  wrap = false,
+  className,
   onSave,
 }: {
   value: string
   maxLength: number
   readOnly: boolean
-  wrap?: boolean
+  className?: string
   /** Resolves false when the save was refused, so the typed name stays. */
   onSave: (name: string) => Promise<boolean>
 }) {
   const [draft, setDraft] = React.useState<string | null>(null)
+  const [telling, setTelling] = React.useState(false)
+  const box = React.useRef<HTMLInputElement>(null)
+  const cut = () => box.current !== null && box.current !== document.activeElement && box.current.scrollWidth > box.current.clientWidth
   async function commit() {
     const name = (draft ?? "").replace(/\s+/g, " ").trim()
     if (draft === null || !name || name === value) {
@@ -98,32 +105,39 @@ export function NameInPlace({
     }
     if (await onSave(name)) setDraft(null)
   }
-  const box = {
-    "aria-label": "Name",
-    value: draft ?? value,
-    maxLength,
-    readOnly,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(event.target.value),
-    onBlur: () => void commit(),
-    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      if (event.key === "Enter") {
-        event.preventDefault()
-        event.currentTarget.blur()
-      }
-      if (event.key === "Escape" && draft !== null) {
-        event.preventDefault()
-        event.stopPropagation()
-        setDraft(null)
-      }
-    },
-    // The heading's own words, not a box: grey while pointed at or typed in, as the details' lines are, with
-    // the keyboard ring drawn inside so the header never cuts it off.
-    className: cn(
-      "max-w-full min-w-0 rounded-md bg-transparent px-1.5 [font:inherit] [field-sizing:content] outline-none",
-      wrap ? "block resize-none py-0.5 break-words" : "h-8 truncate",
-      !readOnly && "hover:bg-muted focus:bg-muted",
-      focusRingInset
-    ),
-  }
-  return wrap ? <textarea {...box} rows={1} /> : <input {...box} />
+  return (
+    <Tooltip open={telling} onOpenChange={(next) => setTelling(next && cut())}>
+      <TooltipTrigger asChild>
+        <input
+          ref={box}
+          aria-label="Name"
+          value={draft ?? value}
+          maxLength={maxLength}
+          readOnly={readOnly}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => void commit()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              event.currentTarget.blur()
+            }
+            if (event.key === "Escape" && draft !== null) {
+              event.preventDefault()
+              event.stopPropagation()
+              setDraft(null)
+            }
+          }}
+          // The heading's own words, not a box: grey while pointed at or typed in, as the details' lines are, with
+          // the keyboard ring drawn inside so the header never cuts it off.
+          className={cn(
+            "h-8 max-w-full min-w-0 truncate rounded-md bg-transparent px-1.5 [font:inherit] [field-sizing:content] outline-none",
+            !readOnly && "hover:bg-muted focus:bg-muted",
+            focusRingInset,
+            className
+          )}
+        />
+      </TooltipTrigger>
+      <TooltipContent className="block max-w-64">{value}</TooltipContent>
+    </Tooltip>
+  )
 }

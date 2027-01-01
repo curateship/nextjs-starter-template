@@ -121,7 +121,8 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
   the left side as a block"), its types too.
 - **The ⋮ never holds a link that leaves it** (Tyler, 31 Dec 2026: "Never put direct
   redirect links in this 3 dot dropdown"). What somebody sets up once is a row in its
-  Settings tab (`settings`) and opens in the same box. Three or more that belong
+  Settings tab (`settings`). A few choices drop from the row (`MenuChoiceRow`), and only a
+  setting with a lot in it opens in the same box. Three or more that belong
   together, such as its plans, are a toggle there (`settingsToggles`).
 - **Each row in the ⋮ has an icon** and no arrow. One or two odd rows get no toggle over
   them (Tyler, 31 Dec 2026: "1 or 2 off fields should not be in a toggle").

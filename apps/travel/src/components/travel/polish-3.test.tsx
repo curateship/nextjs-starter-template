@@ -10,13 +10,12 @@ import { ActivityCardContent } from "@/components/travel/activity-card"
 import { ActivityPhotosRow } from "@/components/travel/activity-photos-row"
 import { ActivityPlaceFields } from "@/components/travel/activity-place-fields"
 import { ActivityRatingFields } from "@/components/travel/activity-rating-fields"
-import ActivityTypesSettings from "@/components/travel/activity-types-settings"
 import { DayBoard } from "@/components/travel/day-board"
 import { useNewActivity } from "@/components/travel/new-activity"
 import { ImageBlockView } from "@/components/travel/note-block-views"
 import { PlacesSection } from "@/components/travel/places-section"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
-import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
+import { SuggestIdeas } from "@/components/travel/suggest-ideas"
 import { ZoneChoices } from "@/components/travel/time-zone-select"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
 import { TripListView } from "@/components/travel/trip-list-view"
@@ -25,6 +24,7 @@ import { TripNotesList } from "@/components/travel/trip-notes-list"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripsTableSection } from "@/components/travel/trips-table-section"
 import { TripsYearView } from "@/components/travel/trips-year-view"
+import { showTypes, TypesMenu } from "@/components/travel/types-menu-test-support"
 import { closedNewActivity, plainLayout } from "@/components/travel/board-test-support"
 import { SideTogglesProvider } from "@/components/shared/three-panels"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -77,7 +77,7 @@ vi.mock("@/lib/api/travel/types", () => ({
   saveActivityType: vi.fn(async () => undefined),
 }))
 // The shell's reads a cookie on the server, where a test counts as running.
-vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => wide, recordShowsBesideList: () => beside }))
+vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => wide, recordShowsBesideList: () => wide || beside }))
 vi.mock("@/components/travel/use-is-admin", () => ({ useIsAdmin: () => true }))
 vi.mock("@/components/travel/use-travel-offline", () => ({ useTravelOffline: () => false }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => () => {} }))
@@ -85,6 +85,7 @@ const navigate = vi.hoisted(() => vi.fn())
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<object>()),
   Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+  createLink: () => ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: async () => {} }),
 }))
@@ -167,13 +168,6 @@ function button(name: string, within: ParentNode = document.body) {
 
 const menuItem = (name: string) =>
   [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === name)
-
-async function openMenu(trigger: Element) {
-  await act(async () => {
-    trigger.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
-  })
-  await settle()
-}
 
 function touch(element: Element, kind: "touchstart" | "touchmove" | "touchend") {
   act(() => {
@@ -310,6 +304,7 @@ describe("a day counts the cards a filter hides (parts 1 and 8)", () => {
     draw(tripPage(three()), board([]))
     await act(async () => button("More for Day 1")!.click())
     expect(button("Best order")!.disabled).toBe(false)
+    await act(async () => button("Move or copy")!.click())
     expect(button("Copy day to")!.matches(":disabled")).toBe(false)
     await act(async () => button("Remove this day")!.click())
     await settle()
@@ -410,7 +405,7 @@ describe("press and hold on a phone (part 5)", () => {
   it("opens a note's menu, and the tap that ends the hold doesn't open the note", async () => {
     const openTripNote = vi.fn()
     draw(tripPage([], { notes: [note] }), <TripNotesList />, { openTripNote })
-    const row = host.querySelector<HTMLButtonElement>("[data-note-id]")!
+    const row = host.querySelector<HTMLButtonElement>("[data-hold]")!
     touch(row, "touchstart")
     await settle(600)
     expect(menuItem("Pin")).toBeDefined()
@@ -422,7 +417,7 @@ describe("press and hold on a phone (part 5)", () => {
   it("opens nothing on a scroll, a tap, or with no signal", async () => {
     const openTripNote = vi.fn()
     draw(tripPage([], { notes: [note] }), <TripNotesList />)
-    const row = host.querySelector<HTMLButtonElement>("[data-note-id]")!
+    const row = host.querySelector<HTMLButtonElement>("[data-hold]")!
     touch(row, "touchstart")
     touch(row, "touchmove")
     await settle(600)
@@ -430,10 +425,11 @@ describe("press and hold on a phone (part 5)", () => {
     touch(row, "touchend")
     await settle(600)
     draw(tripPage([], { notes: [note] }), <TripNotesList />, { readOnly: true, openTripNote })
-    touch(row, "touchstart")
+    const offline = host.querySelector<HTMLElement>("[data-hold]")!
+    touch(offline, "touchstart")
     await settle(600)
     expect(menuItem("Pin")).toBeUndefined()
-    act(() => row.click())
+    act(() => offline.click())
     expect(openTripNote).toHaveBeenCalledWith("n1")
   })
 
@@ -467,7 +463,7 @@ describe("the Board on a phone (part 10)", () => {
 describe("the Calendar tab on a phone (part 7)", () => {
   it("keeps the week at a readable width inside a box that scrolls sideways", () => {
     const tea = card("Tea ceremony", { startTime: "09:00" })
-    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
+    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView newActivity={closedNewActivity} jump={null} activities={[tea]} />)
     const week = host.querySelector('[data-date="2099-01-19"]')!.closest(".min-w-\\[720px\\]")
     expect(week).not.toBeNull()
     expect(week!.closest("[data-radix-scroll-area-viewport]")).not.toBeNull()
@@ -475,7 +471,7 @@ describe("the Calendar tab on a phone (part 7)", () => {
 
   it("drags a card with a mouse, and never with a finger, so a finger scrolls", async () => {
     const tea = card("Tea ceremony", { startTime: "09:00" })
-    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
+    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView newActivity={closedNewActivity} jump={null} activities={[tea]} />)
     // The card's own name, and the copy that follows the pointer while it is dragged.
     // The span holding the words alone: the one around it also holds the Must do flag (Travel polish 4, part 21).
     const copies = () =>
@@ -503,7 +499,7 @@ describe("the Calendar tab on a phone (part 7)", () => {
 })
 
 describe("opening hours typed by hand (part 2)", () => {
-  const times = () => [...host.querySelectorAll<HTMLInputElement>('input[type="time"]')]
+  const times = () => [...host.querySelectorAll<HTMLInputElement>('input[id*="-opens-"], input[id*="-closes-"]')]
   const leave = async (input: HTMLInputElement) => {
     act(() => input.focus())
     await act(async () => input.blur())
@@ -541,29 +537,30 @@ describe("opening hours typed by hand (part 2)", () => {
     const dinner = { open: "17:00", close: "22:00" }
     const hours = Array.from({ length: 7 }, () => [lunch, dinner])
     await edit(card("Tea", { openingHours: hours }))
-    expect(times().slice(0, 4).map((input) => input.value)).toEqual(["11:00", "14:00", "17:00", "22:00"])
+    expect(times().slice(0, 4).map((input) => input.value)).toEqual(["11:00 AM", "2:00 PM", "5:00 PM", "10:00 PM"])
     await leave(times()[0])
     expect(saveActivity).not.toHaveBeenCalled()
     typeInto(times()[3], "23:00")
     await leave(times()[3])
     expect(saveActivity).toHaveBeenCalledWith({
       activityId: "Tea",
-      openingHours: [[lunch, { open: "17:00", close: "23:00" }], ...hours.slice(1)],
+      // Monday is the first row, and the second day saved.
+      openingHours: [hours[0], [lunch, { open: "17:00", close: "23:00" }], ...hours.slice(2)],
     })
   })
 
-  it("draws hours that arrive while it is open, and tries a refused save again", async () => {
+  it("draws hours that arrive while it is open, and goes back when a save is refused", async () => {
     await edit(card("Tea"))
     vi.mocked(saveActivity).mockRejectedValueOnce(new Error("no"))
     await act(async () => button("Open on Monday")!.click())
-    expect(times()).toHaveLength(2)
-    await leave(times()[0])
+    expect(times()).toHaveLength(0)
+    await act(async () => button("Open on Monday")!.click())
     expect(saveActivity).toHaveBeenCalledTimes(2)
     const google = Array.from({ length: 7 }, () => [{ open: "10:00", close: "18:00" }])
     const filled = card("Tea", { openingHours: google })
     draw(tripPage([filled]), <ActivityPlaceFields activity={filled} />)
     expect(times()).toHaveLength(14)
-    expect(times()[0].value).toBe("10:00")
+    expect(times()[0].value).toBe("10:00 AM")
   })
 })
 
@@ -614,27 +611,27 @@ describe("an activity's photos (parts 12 and 15)", () => {
     expect(host.textContent).toContain("Tea")
   })
 
-  it("asks before removing a photo, and Cancel, Escape or another photo drops the question", async () => {
+  it("asks before deleting a photo, and Cancel, Escape or another photo drops the question", async () => {
     const tea = card("Tea", { photoUrl: photo })
     const photos = [{ activityId: "Tea", url: "https://pictures.example/b.jpg", credit: null }] as unknown as TripPage["photos"]
     draw(tripPage([tea], { photos }), <ActivityPhotosRow activity={tea} />)
-    act(() => button("Open the card's picture")!.click())
+    act(() => button("Open the main photo")!.click())
     await settle()
-    const asked = () => document.body.textContent?.includes("Remove this photo?")
-    act(() => button("Remove")!.click())
+    const asked = () => document.body.textContent?.includes("Delete this photo?")
+    act(() => button("Delete")!.click())
     expect(asked()).toBe(true)
     act(() => button("Cancel")!.click())
     expect(asked()).toBe(false)
-    act(() => button("Remove")!.click())
+    act(() => button("Delete")!.click())
     press(document.activeElement ?? document.body, "Escape")
     expect(asked()).toBe(false)
     expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
-    act(() => button("Remove")!.click())
+    act(() => button("Delete")!.click())
     act(() => button("Next photo")!.click())
     expect(asked()).toBe(false)
     expect(saveActivityPhotos).not.toHaveBeenCalled()
-    act(() => button("Remove")!.click())
-    await act(async () => button("Remove")!.click())
+    act(() => button("Delete")!.click())
+    await act(async () => [...document.body.querySelectorAll("button")].filter((each) => each.textContent === "Delete").at(-1)!.click())
     expect(saveActivityPhotos).toHaveBeenCalledWith("Tea", [{ url: photo, credit: null }])
   })
 })
@@ -792,7 +789,7 @@ describe("the Trips table (parts 16, 17, 18 and 21)", () => {
     expect(row("Tokyo")).toBeUndefined()
     table([tokyo, seoul], { q: "zzz", tag: "family" })
     await settle()
-    expect(host.textContent).toContain("No trips match that search.")
+    expect(host.textContent).toContain('No trips match "zzz".')
     await act(async () => button("Clear filters")!.click())
     expect(row("Tokyo")).toBeDefined()
   })
@@ -801,7 +798,7 @@ describe("the Trips table (parts 16, 17, 18 and 21)", () => {
     table([tripRow("Rome", { startDate: "2020-01-01" })])
     expect(host.textContent).toContain("No upcoming trips.")
     table([])
-    expect(host.textContent).toContain("No trips yet. Make one with New trip.")
+    expect(host.textContent).toContain("No trips yet.")
   })
 })
 
@@ -841,7 +838,7 @@ describe("Places' filters (parts 9 and 17)", () => {
     vi.mocked(loadSavedPlaces).mockResolvedValue([held] as never)
     places({ q: "zzz", type: "none" })
     await settle()
-    expect(host.textContent).toContain("No places match that search.")
+    expect(host.textContent).toContain('No places match "zzz".')
     await act(async () => button("Clear filters")!.click())
     expect(host.textContent).toContain("Okutan")
   })
@@ -858,13 +855,11 @@ it("goes back to the year the Year widget opened on (part 25)", () => {
 it("keeps the Map tab's day while another tab shows, and not for another trip (part 19)", async () => {
   const schedule = (view: TripSearch["view"], trip: Partial<TripPage["trip"]> = {}) =>
     draw(tripPage([], {}, { days: 3, ...trip }), <SchedulePanel search={{ view } as TripSearch} onSearch={() => {}} />)
-  const day = () => document.getElementById("trip-map-day")
+  const day = () => document.getElementById("trip-tab-day")
   schedule("map")
   press(day()!, "Enter")
   await settle()
-  const second = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((each) => each.textContent === "Day 2")!
-  act(() => second.focus())
-  press(second, "Enter")
+  act(() => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === "Day 2")!.click())
   await settle()
   expect(day()?.textContent).toBe("Day 2")
   schedule("photos")
@@ -879,7 +874,7 @@ it("keeps the Map tab's day while another tab shows, and not for another trip (p
 
 it("ticks and unticks every suggested place at once (part 26)", async () => {
   vi.mocked(suggestIdeas).mockResolvedValue({ items: ["Temple", "Garden"].map((title) => ({ title, typeId: null, reason: "" })) } as never)
-  draw(tripPage([]), <SuggestIdeasDialog open tripId="trip-1" types={[]} onClose={() => {}} onMade={async () => {}} />)
+  draw(tripPage([]), <SuggestIdeas open tripId="trip-1" types={[]} onClose={() => {}} onMade={async () => {}} />)
   await settle()
   const all = () => [...document.body.querySelectorAll("label")].find((each) => each.textContent === "Select all")!.querySelector<HTMLElement>('[role="checkbox"]')!
   expect(all().getAttribute("aria-checked")).toBe("true")
@@ -903,7 +898,7 @@ describe("a note's picture that no longer loads (part 31)", () => {
     fail()
     act(() => button("Choose another")!.click())
     act(() => button("Cancel")!.click())
-    expect(host.textContent).toContain("This picture no longer loads.")
+    expect(host.textContent).toContain("This photo no longer loads.")
     expect(updateAttributes).not.toHaveBeenCalled()
     act(() => button("Choose another")!.click())
     typeInto(host.querySelector<HTMLInputElement>('input[placeholder="example.com/photo.jpg"]')!, "https://new.example/b.jpg")
@@ -914,7 +909,7 @@ describe("a note's picture that no longer loads (part 31)", () => {
   it("shows only the line where the note can't be written in", () => {
     block(false)
     fail()
-    expect(host.textContent).toBe("This picture no longer loads.")
+    expect(host.textContent).toBe("This photo no longer loads.")
   })
 })
 
@@ -924,8 +919,9 @@ it("says a new currency changes only the sign, on a trip with a cost or a budget
     draw(page, <TripMenu key={Math.random()} />)
     act(() => host.querySelector("button")!.click())
     await settle()
-    await openMenu([...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Currency"))!)
-    expect(menuItem("USD · US Dollar")).toBeDefined()
+    act(() => [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Currency"))!.click())
+    await settle()
+    expect([...document.body.querySelectorAll('[role="option"]')].map((each) => each.textContent)).toContain("USD · US Dollar")
     return document.body.textContent!.includes(line)
   }
   expect(await currencies(tripPage([card("Tea")]))).toBe(false)
@@ -934,12 +930,13 @@ it("says a new currency changes only the sign, on a trip with a cost or a budget
 })
 
 describe("Activity types' names (parts 27 and 28)", () => {
-  const names = () => [...host.querySelectorAll<HTMLInputElement>('input[aria-label="Type name"]')]
+  const names = () => [...document.body.querySelectorAll<HTMLInputElement>('input[aria-label="Type name"]')]
   const leave = () => act(async () => (document.activeElement as HTMLElement).blur())
 
   it("puts the cursor in a new type's name, selected, and never on opening the page", async () => {
     vi.mocked(addActivityType).mockResolvedValue({ id: "new", name: "New type", icon: "star", color: "pink", builtin: null, position: 1 } as never)
-    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
+    act(() => root.render(<TypesMenu />))
+    await showTypes()
     await settle()
     expect(names()).not.toContain(document.activeElement)
     await act(async () => button("Add type")!.click())
@@ -952,7 +949,8 @@ describe("Activity types' names (parts 27 and 28)", () => {
   })
 
   it("brings the saved name back when the box is left blank or the name is refused, never under the cursor", async () => {
-    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
+    act(() => root.render(<TypesMenu />))
+    await showTypes()
     await settle()
     const box = names()[0]
     act(() => box.focus())

@@ -52,10 +52,22 @@ piece reaches every dashboard.
 - **A form in it has the same toggles.** `MenuBand` with `form` gives boxes more room than
   rows need, and `openWhen` opens a folded one that holds a wrong box.
 - **Nothing in it leaves it** (Tyler, 31 Dec 2026: "Never put direct redirect links in this
-  3 dot dropdown"). Every row opens in the same box.
+  3 dot dropdown"). A row with a few choices drops them at its right edge
+  (`MenuChoiceRow`), and one with a lot in it, such as the cover photo, opens in the same
+  box under a back arrow (Tyler, 1 Jan 2027: "Those are reserved for settings with a lot
+  of options").
 - **The Dashboards block** has a row for each list and its count. Its ⋮ hides rows
   and drags them into order for the whole site. Overview is never hidden.
-- **Every dashboard drawn by this frame shares one saved width** for each side panel.
+- **Every dashboard drawn by this frame shares one saved width** for each side panel. One
+  that kept widths of its own before it moved here hands them over as `layoutKeys`.
+- **With no signal** a dashboard passes `readOnly`. The ⋮ and the + go, no block can be
+  moved or deleted, and the page only reads.
+- **Words whose save was refused** can be held by the app (`held`, a `HeldWords`). The panel
+  draws the held ones, and moving or deleting a block on a locked page keeps them.
+- **`countOverview={false}`** leaves out the number beside Overview, where it would read as
+  a number of records.
+- **A list that reads itself** calls `dash.setCounts` with the number it knows, such as after a
+  record is added. The row in the Dashboards block is then right before the next read.
 
 ## A list
 
@@ -70,6 +82,10 @@ piece reaches every dashboard.
   rearrange cols").
   - It is saved for the whole site, under the table's `name`. That name is never
     changed, or every site's choice is lost.
+  - A dashboard that members use as well goes inside an `ArrangedHereProvider`
+    (`shared/table-columns.tsx`). Its columns, and the footer buttons of its records, are
+    then kept for each person in their own browser, because only an admin can save
+    for the whole site. Its `storageKey` names the person and the site.
   - The name column is always first and can't be hidden.
   - Hiding the column the list is sorted by puts the list back in its usual order.
   - A column with no room keeps its tick and says "Needs more room".
@@ -78,6 +94,16 @@ piece reaches every dashboard.
 - **A row's icons, its right-click menu and the record's footer** take the same list
   of actions, so they never offer different things. On a phone the icons hide,
   and the actions are in the open record's ⋮.
+- **Headings across the table** (`groups`) can each hold more headings, one step in, such as
+  the cities of a country. With `repeats`, a row stands under every heading that
+  takes it. Folds are forgotten when the list is left, unless the dashboard passes
+  its own `folds`.
+- **Something else in the table's place** is `body`, such as the same rows as pictures or on
+  a map. The header stays, and a right-click opens the same menu through `list.setMenuAt`.
+- **A record with a page of its own** passes `onOpenAgain`, what a click on the row already
+  open does. The first click always shows the record: behind a shut right panel, or on
+  a phone, it takes one more.
+- **`rowButtons={false}`** leaves out the icons at a row's end.
 - **The keyboard:** Tab stops once in the list. Up and down move between rows, and
   Enter opens one.
 - **Shift and a click** while Select is on ticks every row in between.

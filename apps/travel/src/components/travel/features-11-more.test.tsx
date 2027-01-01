@@ -2,13 +2,14 @@
 import * as React from "react"
 import { act } from "react"
 import type { Editor } from "@tiptap/core"
+import { Trash2Icon } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
+import { DraftPlan } from "@/components/travel/draft-plan"
 import { button, card, click, openList, openPanel, panel, press, repeat, screenIs, settle, startPanel, stopPanel, type, types } from "@/components/travel/panel-test-support"
-import { PasteLinksDialog } from "@/components/travel/paste-links-dialog"
-import { SavedPlaceDetails } from "@/components/travel/place-details"
-import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
+import { PasteLinks } from "@/components/travel/paste-links"
+import { PlaceRecord } from "@/components/travel/place-record"
+import { RateTrip } from "@/components/travel/rate-trip"
 import { SavingDocument } from "@/components/travel/saving-document"
 import type { TripList } from "@/components/travel/trip-context"
 import { addActivityFromLink } from "@/lib/api/travel/maps-link"
@@ -84,7 +85,7 @@ afterEach(stopPanel)
 
 describe("Rate the trip's Save to Places (part 34)", () => {
   it("is ticked for a place that is there, saves and takes out, and isn't on a repeat", async () => {
-    openPanel([card("Tea", 1, { done: true }), card("Omen", 1, { done: true })], { page: { savedIds: ["Omen"], repeats: [repeat("Gym", {}, { days: [{ day: 1, slot: 0, done: true }] } as never)] } }, <RateTripDialog open onClose={() => {}} />)
+    openPanel([card("Tea", 1, { done: true }), card("Omen", 1, { done: true })], { page: { savedIds: ["Omen"], repeats: [repeat("Gym", {}, { days: [{ day: 1, slot: 0, done: true }] } as never)] } }, <RateTrip back={false} onLeave={() => {}} onClose={() => {}} />)
     expect(box("rate-trip-save-Tea").getAttribute("aria-checked")).toBe("false")
     await tick("rate-trip-save-Tea")
     expect(saveAsPlace).toHaveBeenCalledWith("Tea")
@@ -96,22 +97,24 @@ describe("Rate the trip's Save to Places (part 34)", () => {
     expect(box("rate-trip-save-Tea")).toBeTruthy()
     await click("Skip")
     await click("Skip")
-    expect(words()).toContain("Gym")
+    expect(document.body.textContent).toContain("Gym")
     expect(document.body.querySelector('[id^="rate-trip-save-"]')).toBeNull()
   })
 })
 
 describe("Pasted links go in Places too (part 35)", () => {
-  const paste = async (save: boolean) => {
-    openPanel([], {}, <PasteLinksDialog open tripId="trip-1" onClose={() => {}} onLanded={async () => {}} onOpenActivity={() => {}} />)
-    expect(box("paste-links-save").getAttribute("aria-checked")).toBe("false")
-    if (save) await tick("paste-links-save")
+  const typeLinks = () =>
     act(() => {
       const area = box("paste-links-text") as HTMLTextAreaElement
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "https://maps.app.goo.gl/a https://maps.app.goo.gl/b")
       area.dispatchEvent(new Event("input", { bubbles: true }))
     })
-    await click("Add places")
+  const paste = async (save: boolean) => {
+    openPanel([], {}, <PasteLinks open tripId="trip-1" onClose={() => {}} onLanded={async () => {}} onOpenActivity={() => {}} />)
+    expect(box("paste-links-save").getAttribute("aria-checked")).toBe("false")
+    if (save) await tick("paste-links-save")
+    typeLinks()
+    await click("Add to Ideas")
     await settle(20)
   }
 
@@ -129,6 +132,38 @@ describe("Pasted links go in Places too (part 35)", () => {
     expect(vi.mocked(addActivityFromLink).mock.calls.at(-1)![2]).toBe(true)
     expect(words()).toContain("Added 2 of 2")
     expect(words()).toContain(`1 place wasn't saved to Places. ${TRAVEL_ERRORS.tooManySavedPlaces}`)
+  })
+
+  it("goes on while it is shut, shows what landed when it opens again, and starts afresh after Done", async () => {
+    let land!: (value: unknown) => void
+    vi.mocked(addActivityFromLink)
+      .mockReturnValueOnce(new Promise((resolve) => (land = resolve)) as never)
+      .mockResolvedValueOnce({ id: "b", title: "Omen", photo: true } as never)
+    function Shown() {
+      const [open, setOpen] = React.useState(true)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen((was) => !was)}>
+            Open or shut
+          </button>
+          <PasteLinks open={open} tripId="trip-1" onClose={() => setOpen(false)} onLanded={async () => {}} onOpenActivity={() => {}} />
+        </>
+      )
+    }
+    openPanel([], {}, <Shown />)
+    typeLinks()
+    await click("Add to Ideas")
+    await click("Open or shut")
+    expect(box("paste-links-text")).toBeNull()
+    await act(async () => land({ id: "a", title: "Tea", photo: true }))
+    await settle(20)
+    await click("Open or shut")
+    await settle()
+    expect(words()).toContain("Added 2 of 2")
+    await click("Done")
+    await click("Open or shut")
+    await settle()
+    expect((box("paste-links-text") as HTMLTextAreaElement).value).toBe("")
   })
 })
 
@@ -186,14 +221,14 @@ describe("AI plans use his Places first (part 37)", () => {
   it("says which are from his Places, and one renamed is no longer that place", async () => {
     const item = { day: 1, typeId: null, startTime: "09:00", durationMinutes: 60 }
     vi.mocked(draftPlan).mockResolvedValue({ days: [1], items: [{ ...item, title: "Omen", savedPlaceId: "omen" }, { ...item, title: "Hoshi", savedPlaceId: "hoshi" }, { ...item, title: "Nijo", savedPlaceId: null }] })
-    openPanel([], {}, <DraftPlanDialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    openPanel([], {}, <DraftPlan open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
     await settle()
     await click(button("Draft 3 days") ? "Draft 3 days" : [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Draft "))!.textContent!.trim())
     expect(words().match(/From your Places/g)).toHaveLength(2)
     const hoshi = [...document.body.querySelectorAll<HTMLInputElement>('input[aria-label="Name"]')].find((each) => each.value === "Hoshi")!
     await type(hoshi, "Hoshi at night")
     expect(words().match(/From your Places/g)).toHaveLength(1)
-    await click("Create 3 activities")
+    await click("Add 3 activities")
     expect(vi.mocked(createPlan).mock.calls[0][1].map((each) => [each.title, each.savedPlaceId])).toEqual([["Omen", "omen"], ["Hoshi at night", null], ["Nijo", null]])
   })
 })
@@ -242,12 +277,12 @@ describe("Suggest more with AI (part 38)", () => {
     stopPanel()
     startPanel()
     openList(cards("Kyoto"), { list: "type-flight" }, { trip: JAPAN, value: { yours: yours() } })
-    await click("More for flights")
-    expect(button("Suggest more with AI")).toBeUndefined()
+    // Nothing to suggest and nothing to save, so it has no ⋮.
+    expect(button("More for flights")).toBeUndefined()
     stopPanel()
     startPanel()
     openList(cards("Kyoto"), { list: "type-cafe" }, { trip: JAPAN, value: { yours: yours(), readOnly: true } })
-    expect(await menu()).toBeUndefined()
+    expect(button("More for cafes")).toBeUndefined()
   })
 })
 
@@ -255,12 +290,26 @@ describe("Tips on a saved place (part 39)", () => {
   const TIPS = [{ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Tips" }] }, paragraph("Go early.")]
   function Place({ start }: { start: string }) {
     const [place, setPlace] = React.useState({ ...own("Omen", "Kyoto"), notes: start })
-    return <SavedPlaceDetails place={place as never} types={types} onChange={(_id, change) => setPlace((was) => ({ ...was, ...change }) as never)} />
+    return (
+      <PlaceRecord
+        row={{ kind: "saved", id: place.id, saved: { ...place, deletedAt: null } } as never}
+        types={types}
+        actions={[{ tick: "delete", label: "Delete", icon: Trash2Icon, destructive: true, act: () => {} }]}
+        onSavedChange={(_id, change) => setPlace((was) => ({ ...was, ...change }) as never)}
+        onRename={async () => null}
+        onCardChange={() => {}}
+        onTripsChanged={() => {}}
+      />
+    )
   }
 
-  it("adds them under the notes, and says why there are none", async () => {
+  it("adds them under the notes from the footer, over Delete, and says why there are none", async () => {
     openPanel([], {}, <Place start={doc(paragraph("Before"))} />)
     await editor()
+    expect(button("Add tips")!.closest("[data-record-footer]")).not.toBeNull()
+    await click("More for this place")
+    expect([...document.querySelectorAll("[data-action]")].map((each) => each.textContent).slice(-2)).toEqual(["Add tips", "Delete"])
+    await click("More for this place")
     vi.mocked(addSavedTips).mockRejectedValueOnce(new Error(TRAVEL_ERRORS.tipsFailed))
     await click("Add tips")
     expect(showErrorToast).toHaveBeenCalledWith(TRAVEL_ERRORS.tipsFailed)

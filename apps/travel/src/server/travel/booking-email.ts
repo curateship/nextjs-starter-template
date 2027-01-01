@@ -12,7 +12,7 @@ import { builtinTypeId } from "@/server/travel/types"
 /**
  * Paste a booking email (task part 44). The AI reads a confirmation email and
  * fills in a new activity for the person to check. Nothing is saved here: the
- * draft goes back to the window, and the person presses Create activity.
+ * draft goes back to the form, and the person presses Create activity.
  */
 
 /** The most of an email sent to the AI. A booking is near the top, and this keeps the cost down. */
@@ -42,7 +42,7 @@ export type BookingDraft = {
   address: string
   /** In the trip's money, in cents. Null when the email had no price or priced it in other money. */
   costCents: number | null
-  /** A price in other money, or with none named, kept so the window can say it wasn't copied. */
+  /** A price in other money, or with none named, kept so the form can say it wasn't copied. */
   otherCost: { amount: number; currency: string | null } | null
 }
 

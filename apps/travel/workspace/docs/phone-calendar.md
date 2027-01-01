@@ -7,18 +7,16 @@ calendar next checks the link.
 
 ## The link
 
-- **The window is "Add to phone calendar"**
-  (`src/components/travel/calendar-link-dialog.tsx`). It shows the link with
-  Copy, "Open in calendar" and Reset link, and ends with Done. Copy says nothing
+- **"+ Add" → Add to phone calendar** (`src/components/travel/calendar-link.tsx`) drops from the
+  button. It shows the link with Copy, "Open in calendar" and Reset link. Copy says nothing
   when it worked, only when it didn't.
 - **It says how many activities will show,** such as "4 activities will show
   in your calendar.", or "No activity has a start time yet, so the calendar
   will be empty." The count and the calendar file use one rule, `calendarSlot`
   in `src/lib/travel/phone-calendar.ts`.
 - **A trip with no start date has no link.** Its days have no dates to put
-  events on, so the window shows "Add a start date, and the link shows here."
-  with the same date picker the Calendar tab has. Picking a date saves it to
-  the trip, and the link appears in the same window. The server refuses to
+  events on, so it shows a Start date box. Picking a date saves it to the trip, and the link
+  appears in the same place. The server refuses to
   make a link for a trip with no start date too.
 - **The link is made the first time someone asks for it** and then stays the
   same, so a calendar already subscribed keeps working.
@@ -35,8 +33,7 @@ calendar next checks the link.
 - **Nobody signs in to read the calendar.** A phone's calendar can't sign in,
   so the long secret in the address stands in for one. The secret is 64
   random characters, kept on the trip (`calendar_token`).
-- **Anyone holding the link can see the trip's timed activities.** The window
-  says so.
+- **Anyone holding the link can see the trip's timed activities.** The "i" beside Link says so.
 - **Reset link asks first**, then swaps the secret. The old link stops working
   at once, and any calendar subscribed to it stops getting changes until it
   subscribes again with the new link.
@@ -74,15 +71,15 @@ calendar next checks the link.
     Google write themselves. A plain list of dates isn't used, because Apple Calendar
     ignores it.
   - Not checked yet on a real iPhone or in Google Calendar.
-- **Repeats can stay off the phone** (part 25). The window has a Repeats tick, on from
+- **Repeats can stay off the phone** (part 25). The dropdown has a Repeats tick, on from
   the start and only on a trip that has some, kept on the trip (`repeats_on_phone`).
   Each repeat has its own Phone calendar tick in the right panel. Either one off
-  leaves it out, and the window's count changes at once. The count has a repeat once.
-- **Types can stay off the phone** (Travel features 9, part 145). The window has a tick
+  leaves it out, and the count changes at once. The count has a repeat once.
+- **Types can stay off the phone** (Travel features 9, part 145). The dropdown has a tick
   for each type, all on at first. One that is unticked takes its activities and repeats out,
   the count changes at once, and the link stays the same. An activity with no type goes with
   Other. The trip keeps the types that are off (`phone_types_off`, migration 0147), so a type
-  added later starts on. Copy trip copies them.
+  added later starts on. Duplicate copies them.
 - **An event lasts the activity's length**, or an hour when none is set.
 - **The event's title is the activity's name.** Its location is the place's
   name and address.

@@ -13,21 +13,24 @@ export function SectionTabs({
   onValueChange,
   tabs,
   label,
+  roomy = false,
 }: {
   value: string
   onValueChange: (value: string) => void
   tabs: (DashboardTab & { label: string })[]
   /** What the dropdown picks, read out: "Which trips". */
   label: string
+  /** For a header with a control more than the others, whose tabs need a wider panel. */
+  roomy?: boolean
 }) {
   return (
     <>
       {/* `contents`, so the tabs sit straight in the header's row and their
           underline reaches the header's bottom line, as everywhere else. */}
-      <span className="hidden @2xl:contents">
+      <span className={roomy ? "hidden @5xl:contents" : "hidden @2xl:contents"}>
         <DashboardTabs value={value} onValueChange={onValueChange} tabs={tabs} />
       </span>
-      <span className="shrink-0 @2xl:hidden">
+      <span className={roomy ? "shrink-0 @5xl:hidden" : "shrink-0 @2xl:hidden"}>
         <ViewMenu value={value} onValueChange={onValueChange} choices={tabs} label={label} />
       </span>
     </>

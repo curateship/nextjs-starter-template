@@ -16,7 +16,7 @@ export const NOT_RATED = "Not rated"
 
 /** "★ 4.5" for a rating, or "Not rated", as one line a screen reader reads as "Rated 4.5 out of 5". */
 export function RatingValue({ rating, className }: { rating: number | null; className?: string }) {
-  if (rating === null) return <span className={cn("text-muted-foreground", className)}>{NOT_RATED}</span>
+  if (rating === null) return <span className={cn("truncate text-muted-foreground", className)}>{NOT_RATED}</span>
   const shown = rating.toLocaleString(undefined, { maximumFractionDigits: 1 })
   return (
     <span className={cn("inline-flex items-center gap-1 tabular-nums", className)} aria-label={`Rated ${shown} out of 5`}>

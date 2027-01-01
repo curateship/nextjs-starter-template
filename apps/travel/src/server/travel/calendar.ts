@@ -232,7 +232,7 @@ function linkFor(token: string): CalendarLink {
 /** The trip's calendar link, made the first time it's asked for. Needs a start date. */
 export async function makeCalendarLink(userId: string, tripId: string, database: CustomShellDb = db) {
   const trip = await requireTrip(userId, tripId, database)
-  if (!trip.startDate) throw new Error(TRAVEL_ERRORS.needsStartDate)
+  if (!trip.startDate) throw new Error(TRAVEL_ERRORS.noStartDate)
   if (trip.calendarToken) return linkFor(trip.calendarToken)
   const token = createSecretToken()
   await database.update(travelTrips).set({ calendarToken: token }).where(eq(travelTrips.id, trip.id))
@@ -242,7 +242,7 @@ export async function makeCalendarLink(userId: string, tripId: string, database:
 /** A new secret for the trip's calendar link. The old link stops working at once. */
 export async function resetCalendarLink(userId: string, tripId: string, database: CustomShellDb = db) {
   const trip = await requireTrip(userId, tripId, database)
-  if (!trip.startDate) throw new Error(TRAVEL_ERRORS.needsStartDate)
+  if (!trip.startDate) throw new Error(TRAVEL_ERRORS.noStartDate)
   const token = createSecretToken()
   await database.update(travelTrips).set({ calendarToken: token }).where(eq(travelTrips.id, trip.id))
   return linkFor(token)
