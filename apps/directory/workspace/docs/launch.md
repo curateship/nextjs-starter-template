@@ -116,9 +116,9 @@ menu down to this Mac. The deploy-app skill has the rest.
 
 ## Owed on the live site
 
-- **The map key:** the map is switched on for Eat Drink Toronto, but no Map
-  display key is saved, so visitors get the plain grid. It goes in Settings →
-  Directory → Map on the live site. Checked 21 Dec 2026.
+- **The map key:** the map is switched on for Eat Drink Toronto, but its
+  key isn't saved, so visitors get the plain grid. It goes in Map, in Listings'
+  left ⋮, on the live site. Checked 21 Dec 2026.
 - **Seven sample pins:** 11:59 Bar:Café, 12 Tables, 43 Down, 7 Numbers
   EGLINTON, 850 Degrees, 99 Sushi and TONO by Akira Back Toronto came to live
   with made-up pins, all at longitude -79.383. They are 0.4 to 15 km off, so
@@ -129,13 +129,13 @@ menu down to this Mac. The deploy-app skill has the rest.
   an alert or saves a property on the live site. Nobody can pay to feature a
   property until a plan "For Properties" is made in the Listings left page's
   ⋮ (`real-estate-featured.md`). No page shows a payment estimate until a
-  rate is typed into Settings → Directory → Real estate on the live site.
-  The Real estate page has no Map switch on live until the Map display key
+  rate is typed into Payment rate, in Real estate's left ⋮, on the live site.
+  The Real estate page has no Map switch on live until the map's key
   above is saved. The Real estate page and the Post a property page start
   switched off on every site, so no live site shows either after the deploy.
   Switch each one on in Admin → Pages, under System pages, on the sites that
   want it (`real-estate.md`). Nobody can pay to post a property
-  until a price is set in Settings → Directory → Real estate
+  until a price is set under Property fees, in Real estate's left ⋮
   (`real-estate-posting.md`).
 - **Junk emails:** run `npm run drop:junk-emails` against the live database,
   then again with `--write` (`junk-emails.md`).

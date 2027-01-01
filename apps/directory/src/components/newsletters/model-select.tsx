@@ -1,15 +1,13 @@
-import { Link } from "@tanstack/react-router"
-
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AI_MODEL_OPTIONS, AI_PROVIDER_NAMES, AI_TEXT_PROVIDERS } from "@/lib/ai/ai-models"
 import { loadAiKeyStatuses } from "@/lib/api/ai"
 import { useLoad } from "@/lib/hooks/use-load"
 import { modelLabel, readModel } from "@/lib/newsletters/settings"
 
-/** A Select item can't hold "", so "the one in Settings" travels as this. */
+/** A Select item can't hold "", so "the newsletters' model" travels as this. */
 const SETTINGS_MODEL = "settings"
 
-/** Which AI model writes, in Settings and on a block (task newsletters/01, Parts 35 and 37). */
+/** Which AI model writes, in the ⋮ and on a block (task newsletters/01, Parts 35 and 37). */
 export function ModelSelect({
   id,
   value,
@@ -17,9 +15,9 @@ export function ModelSelect({
   onChange,
 }: {
   id: string
-  /** "anthropic/claude-sonnet-5", or "" for the one in Settings. */
+  /** "anthropic/claude-sonnet-5", or "" for the newsletters' model. */
   value: string
-  /** The model in Settings, for a block that can follow it. */
+  /** The newsletters' model, for a block that can follow it. */
   settingsModel?: string
   onChange: (model: string) => void
 }) {
@@ -37,7 +35,7 @@ export function ModelSelect({
         <SelectContent>
           {settingsModel === undefined ? null : (
             <SelectItem value={SETTINGS_MODEL}>
-              The one in Settings{settingsModel ? `, ${modelLabel(settingsModel)}` : ""}
+              The newsletters&apos; model{settingsModel ? `, ${modelLabel(settingsModel)}` : ""}
             </SelectItem>
           )}
           {options.map((option) => (
@@ -50,11 +48,7 @@ export function ModelSelect({
       </Select>
       {missing ? (
         <p className="text-xs text-muted-foreground">
-          No {AI_PROVIDER_NAMES[provider]} key is saved.{" "}
-          <Link to="/admin/settings/$tab" params={{ tab: "ai" }} className="underline underline-offset-2 hover:text-foreground">
-            Add a key in Settings → AI
-          </Link>{" "}
-          first. Until then drafts use the site&apos;s own words.
+          No {AI_PROVIDER_NAMES[provider]} key is saved. It goes in Settings, AI. Until then drafts use the site&apos;s own words.
         </p>
       ) : null}
     </div>

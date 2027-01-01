@@ -8,7 +8,7 @@ const PLENTY = 2048 * MB
 describe("uploadRefusal", () => {
   it("names the size and the limit for a file over its kind's limit", () => {
     expect(uploadRefusal({ size: 150 * MB, type: "video/mp4" }, PLENTY)).toBe(
-      "This clip is 150 MB. Clips can be up to 100 MB."
+      "This video is 150 MB. Videos can be up to 100 MB."
     )
     expect(uploadRefusal({ size: 12 * MB, type: "image/png" }, PLENTY)).toBe(
       "This picture is 12 MB. Pictures can be up to 10 MB."
@@ -26,7 +26,7 @@ describe("uploadRefusal", () => {
 
   it("refuses a file bigger than the space left", () => {
     expect(uploadRefusal({ size: 50 * MB, type: "video/mp4" }, 40 * MB)).toBe(
-      "This clip is 50 MB and you have 40 MB of space left. Delete something you no longer use first."
+      "This video is 50 MB and you have 40 MB of space left. Delete something you no longer use first."
     )
   })
 

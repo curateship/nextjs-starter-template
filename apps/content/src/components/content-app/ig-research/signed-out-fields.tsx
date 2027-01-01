@@ -1,8 +1,6 @@
-import { Link } from "@tanstack/react-router"
 
-import { textLinkClassName } from "@/components/content-app/text-link"
 import type { SaveStatus } from "@/components/shell/sticky-header/sticky-header"
-import { FieldLabel } from "@/components/ui/field-label"
+import { FieldLabel, InfoTip } from "@/components/ui/field-label"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getIgResearchErrorMessage, saveSignedOutProxyFn, type SignedOutSettings } from "@/lib/api/content-app/ig-research"
@@ -16,7 +14,7 @@ const NO_PROXY = "none"
  * IG Account Tracker's reads with no Instagram account
  * (`workspace/docs/ig-account-tracker.md`; Tyler, 24 Dec 2026: "i dont think
  * we need to add an account for it to track"): the proxy they go out through
- * and how many posts a day, at the top of Settings → Behaviour's Instagram
+ * and how many posts a day, at the top of the ⋮ of Projects, under Behaviour's Instagram
  * card. Each saves itself. The number is saved by the card, beside its own two.
  */
 export function SignedOutFields({
@@ -58,9 +56,12 @@ export function SignedOutFields({
   return (
     <div className="grid gap-4">
       <div className="grid gap-1">
-        <p className="text-sm font-medium">Read with no account</p>
-        <p className="text-sm text-muted-foreground">
-          IG Account Tracker reads public accounts with nobody signed in. It uses a reading account only for what Instagram hides that way.
+        <p className="flex items-center gap-1.5 text-sm font-medium">
+          Read with no account
+          <InfoTip
+            about="Read with no account"
+            tip="IG Account Tracker reads public accounts with nobody signed in. It uses a reading account only for what Instagram hides that way."
+          />
         </p>
         <p className="text-xs text-muted-foreground tabular-nums">
           {value.postsToday} of {value.postsPerDay} posts today
@@ -75,7 +76,7 @@ export function SignedOutFields({
           Read Instagram through
         </FieldLabel>
         <Select value={picked} onValueChange={(proxy) => void pickProxy(proxy)}>
-          <SelectTrigger id="content-instagram-signed-out-proxy" className="w-full sm:w-fit sm:min-w-64">
+          <SelectTrigger id="content-instagram-signed-out-proxy" className="w-full">
             <SelectValue placeholder="Pick a proxy" />
           </SelectTrigger>
           <SelectContent>
@@ -87,13 +88,7 @@ export function SignedOutFields({
           </SelectContent>
         </Select>
         {value.proxies.length ? null : (
-          <p className="text-sm text-muted-foreground">
-            Add a proxy on the{" "}
-            <Link to="/admin/anti-detect" search={{ section: "proxies" }} className={textLinkClassName}>
-              Anti Detect dashboard&apos;s Proxies
-            </Link>
-            .
-          </p>
+          <p className="text-sm text-muted-foreground">Add a proxy in Anti Detect first.</p>
         )}
       </div>
       <NumberField
@@ -103,7 +98,7 @@ export function SignedOutFields({
         value={value.postsPerDay}
         min={SIGNED_OUT_POSTS_PER_DAY.min}
         max={SIGNED_OUT_POSTS_PER_DAY.max}
-        inputClassName="w-full sm:w-32"
+        inputClassName="w-full"
         onChange={onPostsChange}
         onCommit={onPostsCommit}
       />

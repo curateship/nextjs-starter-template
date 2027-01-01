@@ -54,7 +54,7 @@ import {
   takePostOutOfSeries,
   updatePostSeries,
 } from "@/server/posts/series"
-import { readPostSettings, savePostSettings } from "@/server/posts/settings"
+import { savePostSettings } from "@/server/posts/settings"
 import { postKinds } from "@/server/posts/schema"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
@@ -345,14 +345,6 @@ export function removePostTemplate(id: string) {
 }
 
 // How posts look to readers
-
-const settingsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .handler(async ({ context }): Promise<PostSettings> => readPostSettings(await workspaceIdForRequest(context.user.id)))
-
-export function loadPostSettings() {
-  return settingsFn()
-}
 
 const saveSettingsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])

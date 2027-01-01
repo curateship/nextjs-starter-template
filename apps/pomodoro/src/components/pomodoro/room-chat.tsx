@@ -8,16 +8,12 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { shortName } from "@/lib/pomodoro/short-name"
+import { CHAT_REPORT_NOTE_MAX, CHAT_REPORT_REASONS, chatReportWords } from "@/lib/pomodoro/chat-reports"
+import { ReportDialog } from "@/components/pomodoro/report-dialog"
+import { NameTag } from "@/components/pomodoro/name-tag"
+import { CharactersLeft } from "@/components/pomodoro/characters-left"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,11 +21,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { FieldLabel } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { usePrefersReducedMotion } from "@/lib/pomodoro/use-reduced-motion"
 import { formatClockIn } from "@/lib/format/calendar-day"
@@ -67,6 +61,9 @@ const CHAT_HEIGHT = "max-h-[19rem]"
 
 /** Within this many pixels of the bottom counts as reading the newest line. */
 const NEAR_BOTTOM_PX = 48
+
+/** The longest one line of chat may be. The server refuses a longer one. */
+const MESSAGE_MAX = 500
 
 /**
  * The room's chat and the host's moderation, ported from the old app: the
@@ -131,15 +128,11 @@ export function RoomMemberList({
                 {member.checkIn ? <RoomCheckInMark answer={member.checkIn} /> : null}
               </span>
               {member.role === "host" ? (
-                <b className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.1em] text-[var(--p-accent-2)]">
-                  HOST
-                </b>
+                <NameTag>Host</NameTag>
               ) : member.staff ? (
-                <StaffLabel />
+                <NameTag>Staff</NameTag>
               ) : member.mine ? (
-                <span className="shrink-0 font-mono text-[11px] tracking-[0.1em] text-muted-foreground">
-                  YOU
-                </span>
+                <NameTag>You</NameTag>
               ) : null}
               {isHost && member.role !== "host" ? (
                 <DropdownMenu>
@@ -209,6 +202,8 @@ export function RoomChatPanel({
 }) {
   const [draft, setDraft] = React.useState("")
   const [sending, setSending] = React.useState(false)
+  // Kept after the window closes, so its title stays while it fades out.
+  const [reportOpen, setReportOpen] = React.useState(false)
   const [reporting, setReporting] = React.useState<{
     id: string
     authorName: string
@@ -322,7 +317,7 @@ export function RoomChatPanel({
           className="flex flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-sm"
         >
           <span className="font-semibold">Flowfly</span>
-          <StaffLabel />
+          <NameTag>Staff</NameTag>
           <span className="basis-full break-words">{line.body}</span>
         </p>
       ))}
@@ -366,7 +361,7 @@ export function RoomChatPanel({
                               </span>
                             )}
                           </Hint>
-                          {entry.staff ? <StaffLabel /> : null}
+                          {entry.staff ? <NameTag>Staff</NameTag> : null}
                           <time dateTime={new Date(entry.createdAt).toISOString()}>
                             {formatClockIn(timezone, entry.createdAt)}
                           </time>
@@ -382,7 +377,7 @@ export function RoomChatPanel({
                                 key={reaction.emoji}
                                 type="button"
                                 aria-pressed={reaction.mine}
-                                aria-label={`${roomReactionLabel(reaction.emoji)}, ${reaction.count} ${reaction.count === 1 ? "reaction" : "reactions"}${reaction.mine ? ", including you. Press to remove your reaction" : ". Press to react"}`}
+                                aria-label={`${roomReactionLabel(reaction.emoji)}, ${reaction.count} ${reaction.count === 1 ? "reaction" : "reactions"}${reaction.mine ? ", including you. Click to remove your reaction" : ". Click to react"}`}
                                 disabled={reactionPending.has(
                                   `${entry.id}:${reaction.emoji}`
                                 )}
@@ -407,8 +402,8 @@ export function RoomChatPanel({
                         ) : null}
                       </div>
                       {/* The actions appear on hover, and stay put on a touch
-                          screen, which has no hover to reveal them with. */}
-                      <span className="ml-auto flex shrink-0 gap-0.5 opacity-0 focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100 max-md:opacity-100">
+                          screen of any width, which has no hover to reveal them with. */}
+                      <span className="ml-auto flex shrink-0 gap-0.5 opacity-0 focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100">
                         <ReactionPicker
                           messageId={entry.id}
                           activeEmojis={
@@ -429,12 +424,13 @@ export function RoomChatPanel({
                               size="icon-sm"
                               disabled={busy}
                               aria-label={`Report message from ${entry.authorName}`}
-                              onClick={() =>
+                              onClick={() => {
                                 setReporting({
                                   id: entry.id,
                                   authorName: entry.authorName,
                                 })
-                              }
+                                setReportOpen(true)
+                              }}
                             >
                               <FlagIcon aria-hidden="true" />
                             </Button>
@@ -461,7 +457,7 @@ export function RoomChatPanel({
             })}
             {!messages.length ? (
               <p className="text-sm text-muted-foreground">
-                Say hi - messages appear for everyone in the room.
+                Say hi. Messages appear for everyone in the room.
               </p>
             ) : null}
           </div>
@@ -495,7 +491,7 @@ export function RoomChatPanel({
         <Input
           id="room-chat-message"
           value={draft}
-          maxLength={500}
+          maxLength={MESSAGE_MAX}
           autoComplete="off"
           placeholder={chatPaused ? CHAT_PAUSED : "Send encouragement…"}
           onChange={(event) => setDraft(event.target.value)}
@@ -505,16 +501,22 @@ export function RoomChatPanel({
           Send
         </Button>
       </form>
-      <ReportMessageDialog
-        key={reporting?.id ?? "closed"}
-        slug={slug}
-        message={reporting}
-        onClose={() => setReporting(null)}
-        onDone={(notice) => {
-          setReporting(null)
-          onNotice(notice)
+      <CharactersLeft value={draft} max={MESSAGE_MAX} className="px-6 pb-2" />
+      {/* Private: the reporter and the admins see it, the room never does. */}
+      <ReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        title={`Report ${shortName(reporting?.authorName ?? "")}'s message`}
+        reasons={CHAT_REPORT_REASONS}
+        noteMax={CHAT_REPORT_NOTE_MAX}
+        send={async (reason, note) => {
+          if (!reporting) return
+          const { reported } = await reportMessage(slug, reporting.id, chatReportWords(reason, note))
+          onNotice(reported ? "Report sent. The Flowfly team will read it." : "You already reported this message.")
         }}
-      />
+      >
+        Only the Flowfly team reads it. The other people in the room never see it.
+      </ReportDialog>
     </div>
   )
 }
@@ -581,126 +583,5 @@ function ReactionPicker({
         })}
       </PopoverContent>
     </Popover>
-  )
-}
-
-// Reporting is private: the reporter and the operators see it, the room never
-// does. A second report of the same message says so instead of adding a row.
-function ReportMessageDialog({
-  slug,
-  message,
-  onClose,
-  onDone,
-}: {
-  slug: string
-  message: { id: string; authorName: string } | null
-  onClose: () => void
-  onDone: (notice: string) => void
-}) {
-  const [reason, setReason] = React.useState("")
-  const [sending, setSending] = React.useState(false)
-  const [error, setError] = React.useState("")
-
-  const submit = async () => {
-    if (!message) return
-    // Send report stays pressable while the box is short, and says why
-    // here (Tyler's rule: no greyed-out button with no reason).
-    if (reason.trim().length < 3) {
-      setError("Write at least 3 characters.")
-      return
-    }
-    setError("")
-    setSending(true)
-    try {
-      const { reported } = await reportMessage(slug, message.id, reason.trim())
-      onDone(
-        reported
-          ? "Report sent. A moderator will review it."
-          : "You already reported this message."
-      )
-    } catch (cause) {
-      const text = cause instanceof Error ? cause.message : ""
-      setError(
-        text.includes("RATE_LIMITED")
-          ? "You have sent too many reports recently. Try again later."
-          : "The report could not be sent. Try again."
-      )
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return (
-    <Dialog
-      open={Boolean(message)}
-      onOpenChange={(next) => {
-        if (!next && !sending) onClose()
-      }}
-    >
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Report message</DialogTitle>
-          <DialogDescription>
-            Tell us what is wrong with {message?.authorName}'s message. Reports
-            go to moderators only - other members never see them.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <form
-            id="report-message-form"
-            className="grid gap-2"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault()
-              void submit()
-            }}
-          >
-            <FieldLabel htmlFor="report-reason" hint="At least 3 characters.">
-              Reason
-            </FieldLabel>
-            <Textarea
-              id="report-reason"
-              required
-              minLength={3}
-              maxLength={300}
-              value={reason}
-              aria-invalid={Boolean(error) || undefined}
-              aria-describedby={error ? "report-reason-problem" : undefined}
-              placeholder="Harassment, spam, hateful content…"
-              onChange={(event) => setReason(event.target.value)}
-            />
-            {error ? (
-              <p id="report-reason-problem" role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-          </form>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="outline" disabled={sending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form="report-message-form"
-            disabled={sending}
-          >
-            {sending ? "Sending…" : "Send report"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-/**
- * An active admin, worked out by the server from the account's role on every
- * read (admin task 05). The same look as HOST.
- */
-function StaffLabel() {
-  return (
-    <b className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.1em] text-[var(--p-accent-2)]">
-      STAFF
-    </b>
   )
 }

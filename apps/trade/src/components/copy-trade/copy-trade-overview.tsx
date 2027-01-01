@@ -14,7 +14,7 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { getCopyTradeErrorMessage, loadCopyTradeOverview } from "@/lib/api/trade/copy-trade"
-import { copyNeedsYou } from "@/lib/copy-trade/copy-needs"
+import { copyNeedsYou, unpricedWords } from "@/lib/copy-trade/copy-needs"
 import { COPY_TRADE_WIDGET_OFFER, findCopyTradeWidget } from "@/lib/copy-trade/copy-trade-widgets"
 import { hearingWords } from "@/lib/copy-trade/listen-state"
 import { moveWords, type LatestMove } from "@/lib/copy-trade/trader-moves"
@@ -31,7 +31,8 @@ import { moneyTone } from "@/lib/trade/money-tone"
  * - **Needs you** is the copies that paused themselves and wait for an answer.
  * - **Best today** is the ranked traders who made the most percent today, out
  *   of Hyperliquid's hourly file, so it is as fresh as that file.
- * - **Your copies** is each copy that runs or is paused, with today's result.
+ * - **Your copies** is each copy that runs or is paused, with today's result,
+ *   the trades it still holds included.
  * - **Latest trades** is what your favorites opened and closed. A click opens
  *   the trade in the big window.
  */
@@ -83,6 +84,7 @@ export function CopyTradeOverview({
             rows={data.copies.map((copy) => ({
               key: copy.id,
               name: copy.status === "paused" ? `${traderName(copy)}, paused` : traderName(copy),
+              line: unpricedWords(copy) ?? undefined,
               value: formatChange(copy.today / 100),
               onPress: () => onOpenCopy(copy.id),
             }))}

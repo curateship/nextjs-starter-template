@@ -1,8 +1,6 @@
 import * as React from "react"
-import { HistoryIcon } from "lucide-react"
 
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { PanelCard } from "@/components/shared/panel-card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -188,17 +186,11 @@ export function ProfileHistory({ profileId }: { profileId: string }) {
     }
   }, [profileId, attempt])
 
-  // The card stays while the history is read, or could not be, as the right panel's other cards do.
-  const frame = (children: React.ReactNode, meta?: number) => (
-    <PanelCard icon={<HistoryIcon />} storageId="promo-profile-history" title="History" meta={meta}>
-      {children}
-    </PanelCard>
-  )
-  if (state.error) return frame(<ErrorRow message={state.error} onRetry={() => setAttempt((count) => count + 1)} />)
-  if (!state.entries) return frame(<LoadingRow label="Reading the history" />)
-  if (!state.entries.length) return frame(<p className="text-sm text-muted-foreground">This profile&apos;s browser has never been opened.</p>)
+  if (state.error) return <ErrorRow message={state.error} onRetry={() => setAttempt((count) => count + 1)} />
+  if (!state.entries) return <LoadingRow label="Reading the history" />
+  if (!state.entries.length) return <p className="text-sm text-muted-foreground">This profile&apos;s browser has never been opened.</p>
 
-  return frame(
+  return (
     <ol className="grid gap-3">
         {state.entries.map((entry) => (
           <li key={entry.id} className="grid gap-0.5 text-sm">
@@ -229,7 +221,6 @@ export function ProfileHistory({ profileId }: { profileId: string }) {
             ) : null}
           </li>
         ))}
-    </ol>,
-    state.entries.length
+    </ol>
   )
 }

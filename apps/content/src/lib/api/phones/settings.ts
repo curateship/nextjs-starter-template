@@ -19,7 +19,7 @@ export type PhoneSettingsPage = PhoneSettings & {
 }
 
 /**
- * The rack's settings, on the Phones tab of Settings. Admin-only. The numbers
+ * The rack's settings, under Phones in the ⋮ of Anti Detect. Admin-only. The numbers
  * are checked on the server as well as on the page, with plain words, so a
  * value out of range is refused saying what is allowed.
  */

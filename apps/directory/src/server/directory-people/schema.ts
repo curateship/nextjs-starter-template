@@ -193,7 +193,7 @@ export const directoryPeoplePages = pgTable("directory_people_pages", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 })
 
-/** Settings → Directory → People. A site with no row has the starting answers. */
+/** People's settings, in its left ⋮. A site with no row has the starting answers. */
 export const directoryPeopleSettings = pgTable("directory_people_settings", {
   workspaceId: varchar("workspace_id", { length: 36 })
     .primaryKey()

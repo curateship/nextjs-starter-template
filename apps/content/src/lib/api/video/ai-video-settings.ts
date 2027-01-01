@@ -19,7 +19,7 @@ import type { VideoKeyStatus } from "@/server/video/settings"
 export type { AiVideoSettings, VideoKeyStatus, VideoSpend }
 
 /**
- * Settings → AI video: the Wan and Seedance keys, which company new AI shots
+ * The ⋮ of Projects, under AI video: the Wan and Seedance keys, which company new AI shots
  * start on, and each company's starting size, length and sound. Admin only,
  * like the Pexels and YouTube keys.
  */

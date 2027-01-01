@@ -2,7 +2,7 @@ import { dollars } from "@/lib/jobs/job-fields"
 import { DEAL_LABELS, REAL_ESTATE_DAYS, type Deal } from "@/lib/real-estate/real-estate-fields"
 
 /**
- * Settings → Directory → Real estate (task real-estate/01, Parts 10 and 12),
+ * Properties from owners, in the left ⋮ of Real estate (task real-estate/01, Parts 10 and 12),
  * and the words a poster reads about what the next property costs. One file,
  * so the form, the card and the server say the same thing.
  */

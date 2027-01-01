@@ -9,6 +9,7 @@ import {
   OLD_ADMIN_PAGES,
   readFlowflySearch,
   sectionOfTab,
+  usualReportStatus,
   FLOWFLY_TABS,
 } from "@/lib/pomodoro/flowfly-search"
 
@@ -51,6 +52,25 @@ describe("readFlowflySearch", () => {
       access: "pro",
       tag: "rain",
     })
+  })
+
+  it("opens an old link to the made-up schedule or chat lines on its own tab", () => {
+    expect(readFlowflySearch({ section: "members", list: "madeup", part: "schedule" })).toEqual({ section: "members", list: "schedule" })
+    expect(readFlowflySearch({ section: "members", list: "madeup", part: "lines", lines: "3" })).toEqual({
+      section: "members",
+      list: "lines",
+      page: 3,
+    })
+  })
+
+  it("keeps a page size the site offers and drops any other", () => {
+    expect(readFlowflySearch({ section: "rooms", size: "50" })).toEqual({ section: "rooms", size: 50 })
+    expect(readFlowflySearch({ section: "rooms", size: "7" })).toEqual({ section: "rooms" })
+  })
+
+  it("starts Reports on the undecided ones, and on every one for one person", () => {
+    expect(usualReportStatus({})).toBe("pending")
+    expect(usualReportStatus({ person: "u1" })).toBe("all")
   })
 
   it("lands on Rooms from a bare address until the remembered place loads", () => {
@@ -99,7 +119,25 @@ describe("old /admin/pomodoro-* addresses", () => {
     expect(readFlowflySearch({ section: "members", list: "profiles", sort: "focus" })).toMatchObject({ sort: "focus" })
   })
 
+  it("name everything where the list now opens on less", () => {
+    expect(oldPageSearch("pomodoro-reports", {})).toMatchObject({ status: "all" })
+    expect(oldPageSearch("pomodoro-rooms", {})).toMatchObject({ phase: "all" })
+  })
+
   it("cover every old page", () => {
     expect(Object.keys(OLD_ADMIN_PAGES)).toHaveLength(25)
+  })
+
+  it("names what it does not understand as nothing, so an old link still opens", () => {
+    // The router lays the answer over the raw address.
+    const over = (address: Record<string, unknown>) => ({ ...address, ...readFlowflySearch(address) })
+    expect(flowflyTabOf(over({ section: "rooms", list: "chat" }))).toBe("rooms")
+    expect(flowflyTabOf(over({ section: "focus" }))).toBe("rooms")
+  })
+
+  it("opens a setting over Overview, and keeps the section when one is named", () => {
+    expect(readFlowflySearch({ settings: "pomodoro-seasons" })).toMatchObject({ section: "overview", settings: "pomodoro-seasons" })
+    expect(readFlowflySearch({ section: "library", settings: "pomodoro-pixabay" })).toMatchObject({ section: "library", settings: "pomodoro-pixabay" })
+    expect(readFlowflySearch({ section: "rooms", settings: "general" }).settings).toBeUndefined()
   })
 })

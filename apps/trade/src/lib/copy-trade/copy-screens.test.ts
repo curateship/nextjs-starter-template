@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest"
 
-import { COPY_DEFAULTS } from "@/lib/copy-trade/copy-defaults"
-import { copyChoicesOf, newCopyForm, typedNumber } from "@/lib/copy-trade/copy-form"
+import { copyChoicesOf, newCopyForm, rulesFormOf, rulesOf, rulesProblem, typedNumber } from "@/lib/copy-trade/copy-form"
 import type { CopyListRow, CopyWallet } from "@/lib/copy-trade/copies"
 import {
-  NEW_COPY_SETTINGS,
+  BUDGET_SETTING,
   LIST_SETTINGS,
-  newCopyProblem,
   readNumber,
   shownNumber,
   STYLE_SETTINGS,
 } from "@/lib/copy-trade/settings-fields"
 import { awayText, FIRST_COPY_ORDER, filterCopies, nextCopyOrder, sortCopies, speedText } from "@/lib/copy-trade/sort-copies"
+import { COPY_RULES, readCopyRules, type CopyRules } from "@/lib/copy-trade/rule-sets"
 import { DEFAULT_TRADER_RULES } from "@/lib/copy-trade/rules"
 
 const wallet = (over: Partial<CopyWallet>): CopyWallet => ({ id: "w", label: "W", money: "real", refusal: null, ...over })
@@ -24,6 +23,7 @@ const copy = (over: Partial<CopyListRow>): CopyListRow =>
     status: "active",
     why: null,
     pausedItself: false,
+    stillSells: false,
     traderLeft: null,
     walletLabel: "Main",
     money: "real",
@@ -40,7 +40,7 @@ const copy = (over: Partial<CopyListRow>): CopyListRow =>
   }) as CopyListRow
 
 const setting = (key: string) => {
-  const found = [...LIST_SETTINGS, ...STYLE_SETTINGS, ...NEW_COPY_SETTINGS].find((one) => one.key === key)
+  const found = [...LIST_SETTINGS, ...STYLE_SETTINGS, BUDGET_SETTING].find((one) => one.key === key)
   if (!found) throw new Error(`No setting called ${key}.`)
   return found
 }
@@ -48,15 +48,15 @@ const setting = (key: string) => {
 describe("the Copy dropdown's form", () => {
   it("starts on a real wallet that can take it, else a practice one", () => {
     const practice = wallet({ id: "p", money: "practice" })
-    expect(newCopyForm(COPY_DEFAULTS, [practice, wallet({ id: "r" })]).walletId).toBe("r")
-    expect(newCopyForm(COPY_DEFAULTS, [wallet({ id: "r", refusal: "Real-money copying is off." }), practice]).walletId).toBe("p")
+    expect(newCopyForm(COPY_RULES, [practice, wallet({ id: "r" })]).walletId).toBe("r")
+    expect(newCopyForm(COPY_RULES, [wallet({ id: "r", refusal: "Real-money copying is off." }), practice]).walletId).toBe("p")
   })
 
   it("reads what a person types, and gives the choices back as numbers", () => {
     expect(typedNumber("$1,250.5")).toBe(1250.5)
     expect(typedNumber("ten")).toBeNaN()
-    const form = newCopyForm(COPY_DEFAULTS, [wallet({})])
-    expect(copyChoicesOf(form)).toMatchObject({ walletId: "w", dollarsPerTrade: COPY_DEFAULTS.dollarsPerTrade })
+    const form = newCopyForm(COPY_RULES, [wallet({})])
+    expect(copyChoicesOf(form)).toMatchObject({ walletId: "w", dollarsPerTrade: COPY_RULES.dollarsPerTrade })
   })
 })
 
@@ -109,14 +109,6 @@ describe("the numbers in Settings", () => {
       const saved = DEFAULT_TRADER_RULES[one.key]
       expect(readNumber(one, shownNumber(one, saved))).toEqual({ value: saved })
     }
-    for (const one of NEW_COPY_SETTINGS) {
-      const saved = COPY_DEFAULTS[one.key]
-      expect(readNumber(one, shownNumber(one, saved))).toEqual({ value: saved })
-    }
-  })
-
-  it("takes the price move in dollars of every 100, and saves a share", () => {
-    expect(readNumber(setting("priceAllowance"), "0.5")).toEqual({ value: 0.005 })
   })
 
   it("refuses a number out of range, a part of one, and an empty box", () => {
@@ -128,9 +120,54 @@ describe("the numbers in Settings", () => {
   it("takes an empty box as no limit where there may be none", () => {
     expect(readNumber(setting("budgetUsd"), "")).toEqual({ value: null })
   })
+})
 
-  it("won't save a new copy that could never make a trade", () => {
-    expect(newCopyProblem(COPY_DEFAULTS)).toBeNull()
-    expect(newCopyProblem({ ...COPY_DEFAULTS, dollarsPerTrade: 500, maxOpenUsd: 100 })).toEqual(expect.any(String))
+describe("a set of trade rules", () => {
+  const everyChoice: CopyRules = {
+    dollarsPerTrade: 150,
+    percentPerTrade: 2.5,
+    adds: "again",
+    partSales: "keep",
+    sellsPaused: true,
+    maxOpenUsd: 900,
+    maxLeverage: 12,
+    coins: null,
+    coinsOut: ["DOGE", "xyz:GOOGL"],
+    side: "short",
+    minTraderUsd: 5_000,
+    priceAllowance: 0.005,
+    lossLimitUsd: 300,
+  }
+
+  it("fills the boxes and reads back the same, every choice of it", () => {
+    for (const rules of [COPY_RULES, everyChoice]) expect(rulesOf(rulesFormOf(rules))).toEqual(rules)
+  })
+
+  it("starts from the six numbers saved before there were sets, and stays the same on an add", () => {
+    const saved = { dollarsPerTrade: 75, maxOpenUsd: 600, maxLeverage: 3, priceAllowance: 0.02, lossLimitUsd: 50, budgetUsd: 2_000 }
+    const { budgetUsd: _budget, ...six } = saved
+    expect(readCopyRules(saved)).toEqual({ ...COPY_RULES, ...six })
+    expect(COPY_RULES).toMatchObject({ adds: "same", partSales: "share", percentPerTrade: null, sellsPaused: false })
+  })
+
+  it("keeps the other fields when one of them can't be read", () => {
+    expect(readCopyRules({ ...everyChoice, adds: "sometimes", coinsOut: [] })).toEqual({
+      ...everyChoice,
+      adds: "same",
+      coinsOut: null,
+    })
+  })
+
+  it("refuses rules that could never make a trade, and a percent that is none", () => {
+    expect(rulesProblem(COPY_RULES)).toBeNull()
+    expect(rulesProblem({ ...COPY_RULES, dollarsPerTrade: 500, maxOpenUsd: 100 })?.field).toBe("maxOpenUsd")
+    // A percent is no number of dollars to hold the most at once against.
+    expect(rulesProblem({ ...COPY_RULES, dollarsPerTrade: 500, maxOpenUsd: 100, percentPerTrade: 2 })).toBeNull()
+    expect(rulesProblem({ ...COPY_RULES, percentPerTrade: 0 })?.field).toBe("percentPerTrade")
+  })
+
+  it("never refuses the dollars box while the size is a percent", () => {
+    const form = { ...rulesFormOf(COPY_RULES), sizeIn: "percent" as const, percent: "2", dollars: "" }
+    expect(rulesOf(form)).toMatchObject({ percentPerTrade: 2, dollarsPerTrade: COPY_RULES.dollarsPerTrade })
   })
 })

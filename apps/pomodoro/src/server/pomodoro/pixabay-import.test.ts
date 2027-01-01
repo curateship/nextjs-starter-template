@@ -298,7 +298,7 @@ describe("the worker", () => {
     await processPixabayImports()
     expect(await row(refused)).toMatchObject({
       fileStatus: "failed",
-      fileError: "Pixabay's film is over 300 MB in every size it offers.",
+      fileError: "Pixabay's video is over 300 MB in every size it offers.",
     })
   })
 
@@ -330,7 +330,7 @@ describe("the worker", () => {
     await processPixabayImports()
     expect(await row(id)).toMatchObject({
       fileStatus: "failed",
-      fileError: "The Pixabay API key was refused. Check it in Settings → Pixabay.",
+      fileError: "The Pixabay API key was refused. Check it in Flowfly's left ⋮, on Pixabay key.",
     })
   })
 

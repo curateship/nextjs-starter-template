@@ -195,12 +195,12 @@ export function FeedbackTab({
   )
   const columns: TableHeaderColumn<FeedbackSortColumn>[] = [
     { key: "message", label: "Feedback", column: "main", className: "min-w-40" },
-    { key: "type", label: "Type", column: "preview" },
-    { key: "status", label: "Status", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
-    { key: "author", label: "Author", column: "preview", className: "hidden md:hidden @5xl:table-cell" },
-    { key: "created", label: "Created", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-    { key: "comments", label: "Replies", column: "meta" },
-    { key: "votes", label: "Votes", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
+    { key: "type", label: "Type", column: "meta", width: 140 },
+    { key: "status", label: "Status", column: "meta", width: 120 },
+    { key: "author", label: "Author", column: "meta", width: 130 },
+    { key: "created", label: "Created", column: "meta", width: 110 },
+    { key: "comments", label: "Replies", column: "meta", width: 90 },
+    { key: "votes", label: "Votes", column: "meta", width: 80 },
   ]
 
   const rowMenuItems = (item: FeedbackItem): RowMenuItem[] => [
@@ -301,7 +301,8 @@ export function FeedbackTab({
         <CrmTable<FeedbackSortColumn>
           name="feedback"
           listKey={listKey}
-          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+          usualSort={{ sort: "created", direction: "desc" }}
+          onSortReset={() => setListSearch({ sort: undefined, direction: undefined, page: undefined })}
           columns={columns}
           sort={sort}
           direction={direction}
@@ -360,7 +361,7 @@ export function FeedbackTab({
                   </span>
                 </span>
               </TableCell>
-              <TableCell column="preview">
+              <TableCell column="mutedMeta">
                 <span className="flex items-center gap-1 whitespace-nowrap">
                   <ChoiceCell
                     label={`Type of ${quoteOneLine(item.message)}: ${feedbackTypeLabels[item.type]}`}
@@ -377,7 +378,7 @@ export function FeedbackTab({
                   ))}
                 </span>
               </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
+              <TableCell column="mutedMeta">
                 <ChoiceCell
                   label={`Status of ${quoteOneLine(item.message)}: ${feedbackStatusLabels[item.status]}`}
                   value={item.status}
@@ -387,16 +388,16 @@ export function FeedbackTab({
                   {(status) => <Chip muted>{feedbackStatusLabels[status]}</Chip>}
                 </ChoiceCell>
               </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @5xl:table-cell">
+              <TableCell column="mutedMeta">
                 <span className="block max-w-48 truncate text-muted-foreground">{item.author_name}</span>
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
+              <TableCell column="mutedMeta">
                 {formatRelativeTime(item.created_at)}
               </TableCell>
               <TableCell column="mutedMeta">
                 <Count icon={<MessageSquareIcon />} value={item.comment_count} noun={["reply", "replies"]} />
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
+              <TableCell column="mutedMeta">
                 <Count icon={<ThumbsUpIcon />} value={item.vote_count} noun={["vote", "votes"]} />
               </TableCell>
             </CrmTableRow>

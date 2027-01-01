@@ -27,6 +27,8 @@ import { isNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { findProjectsWidget, PROJECTS_WIDGET_OFFER, type ProjectsWidgetId } from "@/lib/social/projects-dashboard-page"
 import { cn } from "@/lib/utils"
 import { ProjectPictureTile } from "@/components/content-app/record-picture"
+import { CONTENT_STATUS_LABELS } from "@/lib/video/project-videos"
+import { STATUS_DOT_COLOURS } from "@/lib/video/status-chip-colours"
 
 /**
  * The Projects dashboard's Overview (Tyler, 12 Nov 2026): the person's own
@@ -132,7 +134,7 @@ function Row({
   onPress,
 }: {
   title: string
-  line?: string | null
+  line?: React.ReactNode
   value?: string
   /** The project the row names, whose picture comes first. */
   project?: { id: string; name: string } | null
@@ -184,7 +186,6 @@ function FoundTodayWidget({ read }: { read: ContentRead }) {
   )
 }
 
-/** Each draft's kind, as its row's line says it: "Thumbnail · Launch". */
 /**
  * Drafts in progress: the videos, carousels and thumbnails still drafts, last
  * edited first, each opening its editor. Its id stays `videos-in-progress`, so a layout saved
@@ -202,7 +203,12 @@ function DraftsWidget({ read }: { read: ContentRead }) {
         <Row
           key={`${row.kind}:${row.id}`}
           title={row.name}
-          line={`${DRAFT_KIND_LABELS[row.kind]} · ${row.projectName}`}
+          line={
+            <>
+              <span aria-hidden className={cn("mr-1.5 inline-block size-1.5 rounded-full align-middle", STATUS_DOT_COLOURS[row.status])} />
+              {`${CONTENT_STATUS_LABELS[row.status]} · ${DRAFT_KIND_LABELS[row.kind]} · ${row.projectName}`}
+            </>
+          }
           // The draft's own picture, as its card on the project's Content shows it; its line names the project.
           lead={<SmallDraftPicture id={row.id} picture={row.picture} width={48} icon={DRAFT_ICONS[row.kind]} />}
           value={listTimeText(row.updatedAt)}

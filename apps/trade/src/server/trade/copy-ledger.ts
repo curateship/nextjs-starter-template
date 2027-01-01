@@ -3,13 +3,15 @@ import { randomUUID } from "node:crypto"
 import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 
 import type { WalletOrderFill } from "@/lib/protocols/contracts"
-import { marketKey as marketKeyOf } from "@/lib/protocols/contracts"
+import { marketKey as marketKeyOf, parseMarketKey } from "@/lib/protocols/contracts"
 import type { CopyNote } from "@/lib/trade/copy/copy-rules"
 import type { LiveTrade } from "@/lib/trade/live-trades"
 import type { TradeSide } from "@/lib/trade/paper"
+import { coinsOfCopy } from "@/lib/copy-trade/copies"
 import { shortAddress, traderName } from "@/lib/copy-trade/trader-names"
 import type { WatchPlan } from "@/lib/trade/watch-order"
 import type { TradeWallet } from "@/lib/trade/wallets"
+import { legKey, readLegFills } from "@/server/trade/copy-trade/leg-fills"
 import { db, type CustomShellDb } from "@/server/trade/db"
 import { recordEngineError } from "@/server/trade/engine-errors"
 import { bumpTradeHistory } from "@/server/trade/history-version"
@@ -17,6 +19,7 @@ import {
   tradeCopies,
   tradeCopyConfig,
   tradeCopyFills,
+  tradeCopyLegs,
   tradeCopyNotes,
   tradeCopyOrders,
   tradeLiveFills,
@@ -162,6 +165,49 @@ export async function recordCopiedFills(
 }
 
 /**
+ * A fill the exchange made by itself belongs to no order: it closed a position
+ * by force, or it settled a stock's market for a split. Where every coin of the
+ * position was a copy's, that is the copy's sale, or its result and its loss
+ * limit would never hear of it.
+ */
+async function claimForcedCloses(
+  userId: string,
+  wallet: TradeWallet,
+  fresh: readonly WalletOrderFill[]
+): Promise<void> {
+  const forced = fresh.filter((fill) => fill.liquidation || fill.dir === "Settlement")
+  if (forced.length === 0) return
+  const legs = await db
+    .select({ copyId: tradeCopyLegs.copyId, marketKey: tradeCopyLegs.marketKey })
+    .from(tradeCopyLegs)
+    .innerJoin(tradeCopies, eq(tradeCopies.id, tradeCopyLegs.copyId))
+    .where(
+      and(
+        eq(tradeCopies.copierUserId, userId),
+        eq(tradeCopies.copierWalletId, wallet.id),
+        eq(tradeCopyLegs.waiting, false)
+      )
+    )
+  for (const leg of legs) {
+    const marketId = parseMarketKey(leg.marketKey)?.marketId
+    const its = forced.filter((fill) => fill.marketId === marketId)
+    if (its.length === 0) continue
+    const since = Math.min(...its.map((fill) => fill.at))
+    const before = ((await readLegFills(leg)).get(legKey(leg)) ?? []).filter((fill) => fill.at < since)
+    const held = before.reduce((sum, fill) => sum + (fill.side === "buy" ? fill.sz : -fill.sz), 0)
+    const { coins } = coinsOfCopy(before, held)
+    if (coins === 0 || Math.abs(held) - coins > 1e-9 * Math.abs(held)) continue
+    await recordCopyOrders(db, {
+      userId,
+      wallet,
+      copyId: leg.copyId,
+      marketKey: leg.marketKey,
+      orderIds: [...new Set(its.map((fill) => fill.orderId))],
+    })
+  }
+}
+
+/**
  * Fresh fills of a real wallet, off the fills sweep: the ones a copy's order
  * made get their row. Never throws, because the fills themselves are saved.
  */
@@ -184,6 +230,8 @@ export async function recordFreshCopiedFills(
         }),
       }))
     )
+    // After those, because what the copy held is counted from its own rows.
+    await claimForcedCloses(userId, wallet, fresh)
   } catch (error) {
     recordEngineError("copy-ledger", "Recording copied fills failed", error)
   }

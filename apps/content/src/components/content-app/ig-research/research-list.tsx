@@ -9,6 +9,7 @@ import { useLocalList } from "@/components/content-app/local-list"
 import { pinAction } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { ProjectFilterMenu } from "@/components/content-app/project-filter-menu"
+import { ProjectPictureTile } from "@/components/content-app/record-picture"
 import { When } from "@/components/content-app/when"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord } from "@/components/crm/record-frame"
@@ -20,6 +21,7 @@ import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-p
 import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { RecordsList } from "@/components/shared/three-panel/records-list"
 import { MiddleHeading } from "@/components/shared/three-panels"
+import { NetworkIcon } from "@/components/social/network-icon"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -111,7 +113,7 @@ function Researches({
   const [creating, setCreating] = React.useState(false)
   const q = search.q ?? ""
   const projectFilter = search.project
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-ig-research-list", COLUMNS, { sort: "searched", direction: "desc" }, sortStartsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-ig-research-list", COLUMNS, { sort: "searched", direction: "desc" }, sortStartsOn)
 
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -203,6 +205,13 @@ function Researches({
         label: "Project",
         cell: (row) => ({
           name: row.name,
+          lead: row.contentProjectId ? (
+            <ProjectPictureTile projectId={row.contentProjectId} name={row.contentProjectName ?? row.name} size="sm" />
+          ) : (
+            <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-muted [&_svg]:size-4">
+              <NetworkIcon network="instagram" />
+            </span>
+          ),
           line: row.sample ? "Sample" : undefined,
           children: row.pinned ? <PinnedMark /> : null,
         }),
@@ -223,7 +232,8 @@ function Researches({
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("searched", "desc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       rowIcons={["pin"]}
       bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`)] }}

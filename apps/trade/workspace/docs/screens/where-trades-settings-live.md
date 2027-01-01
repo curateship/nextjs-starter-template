@@ -20,7 +20,7 @@ and destination with a simple dropdown is enough."
 | Dashboard | Row in the left ⋮, Settings tab |
 | --- | --- |
 | Trade | Hide empty blocks, Minimum volume, Trading engine (admins), Drawings, Trading rules, and the Sounds and alerts toggle |
-| Copy trade | The list, Style labels, New copies start with, Real-money copying. Listen to every coin is in the Listening tab |
+| Copy trade | The list, Rating, Style labels, Most money in all copies, Real-money copying, and Trade rules as a toggle. Listen to every coin is in the Listening tab |
 | All three | Cover photo, Lock blocks |
 
 - **The daily goal** is set from its own button in the top bar. It had a page in
@@ -33,7 +33,7 @@ and destination with a simple dropdown is enough."
   thing to type drops in a small box from the row. What it does is behind the
   "i" on the row, never a paragraph.
 - **A setting with many parts opens in the same box** under a back arrow: Trading
-  engine, Drawings, Trading rules, The list, Style labels, New copies start with
+  engine, Drawings, Trading rules, The list, Rating, Style labels, a set of Trade rules
   and Cover photo. The back arrow and Escape go back one step.
 - **Three or more rows that belong together fold** under a heading with an icon,
   such as Sounds and alerts.
@@ -56,8 +56,9 @@ one.
 - `src/components/trade/setting-rows.tsx`: the rows that change in place:
   `OnOffRow`, `ChoiceRow`, `BoxRow`, and `FactRow` for one that only says something.
 - `src/components/trade/notes/settings-rows.tsx`: Trade's rows.
-- `src/components/copy-trade/copy-trade-settings.tsx`: Copy trade's rows, and
-  `copy-trade-listening.tsx`, its Listening tab.
+- `src/components/copy-trade/copy-trade-settings.tsx`: Copy trade's rows,
+  `trade-rules-settings.tsx`, its Trade rules, and `copy-trade-listening.tsx`, its
+  Listening tab.
 - `src/components/trade/notes/open-trade-settings.ts`: what a button can open the
   ⋮ on.
 - `src/server/trade/dashboard-covers.ts`: one cover for the three dashboards.

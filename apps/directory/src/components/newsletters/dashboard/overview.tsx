@@ -38,7 +38,7 @@ export function NewslettersOverview({ layout, onChange }: { layout: WidgetLayout
           <NumberCard
             value={dollars(data.spentCents)}
             line={data.cap === null ? "No cap is set for the month" : `Of the $${data.cap.toLocaleString()} the AI may cost in a month`}
-            onOpen={() => void navigate({ to: "/admin/settings/$tab", params: { tab: "newsletters" } })}
+            onOpen={() => void navigate({ to: "/admin/newsletters", search: (now) => ({ ...now, setting: "cap" }) })}
           />
         ),
         "last-sent": ({ lastSent: last }) =>

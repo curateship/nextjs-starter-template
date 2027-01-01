@@ -5,7 +5,7 @@ import { wordFinder, type WordsToAvoid } from "@/lib/video/words-to-avoid"
 
 /**
  * The words to avoid (`workspace/docs/words-to-avoid.md`), read once per page
- * and held, so every place that marks them and the settings page agree, and a
+ * and held, so every place that marks them and the setting in the ⋮ agree, and a
  * change there shows at once. Nothing is marked until the read lands, or when
  * it fails, as the marks only tell.
  */

@@ -323,9 +323,9 @@ describe("AI and upload notices", () => {
     await takeOne(userId, "soundscape", 3, month)
 
     expect(await noticesFor(userId)).toMatchObject([
-      { message: "1 AI soundscape left this month.", href: "/uploads?kind=sound" },
+      { message: "1 AI sound left this month.", href: "/uploads?kind=sound" },
       {
-        message: "No AI soundscapes left this month.",
+        message: "No AI sounds left this month.",
         detail: "They come back on 1 November.",
       },
     ])

@@ -156,11 +156,11 @@ export function CrmLeadsTab({
   )
   const columns: TableHeaderColumn<LeadSort>[] = [
     { key: "name", label: "Lead", column: "main", className: "min-w-40" },
-    { key: "email", label: "Email", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-    { key: "company", label: "Company", column: "preview", className: "hidden md:hidden @4xl:table-cell" },
-    { key: "stage", label: "Status", column: "preview" },
-    { key: "value", label: "Value", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-    { key: "created", label: "Added", column: "meta" },
+    { key: "email", label: "Email", column: "meta", width: 170 },
+    { key: "company", label: "Company", column: "meta", width: 120 },
+    { key: "stage", label: "Status", column: "meta", width: 110 },
+    { key: "value", label: "Value", column: "meta", width: 85 },
+    { key: "created", label: "Added", column: "meta", width: 121 },
   ]
 
   const middle = (
@@ -278,10 +278,10 @@ export function CrmLeadsTab({
               onRightClick={(x, y) => setRightClick({ id: lead.id, x, y })}
             >
               <MainCell name={name} avatar={{ name: lead.name, email: lead.email }} lead={<Dot className={DOT.stage[lead.stage]} label={CRM_STAGE_LABELS[lead.stage]} />} />
-              <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+              <TableCell column="mutedMeta">
                 <span className="block max-w-64 truncate text-muted-foreground">{lead.email}</span>
               </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
+              <TableCell column="mutedMeta">
                 <TextCell
                   label={`Company of ${name}: ${lead.company || "None"}`}
                   name="Company"
@@ -291,10 +291,10 @@ export function CrmLeadsTab({
                   <span className="block max-w-48 truncate text-muted-foreground">{lead.company || "None"}</span>
                 </TextCell>
               </TableCell>
-              <TableCell column="preview">
+              <TableCell column="mutedMeta">
                 <LeadStatusCell who={name} stage={lead.stage} onPick={(stage) => change(lead.id, { stage })} />
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
+              <TableCell column="mutedMeta">
                 <TextCell
                   label={`Value of ${name}: ${lead.valueCents > 0 ? formatMoney(lead.valueCents) : "None"}`}
                   name="What the whole job is worth"

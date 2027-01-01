@@ -284,7 +284,7 @@ function sameIdeaInstead({ original, found, search }: SameIdea) {
       </div>
     )
   }
-  if (!found.view) return quiet("Not searched yet. Search asks the writer picked on Settings → AI writer for one search line, about 1¢, then reads it on a reading account.")
+  if (!found.view) return quiet("Not searched yet. Search asks the writer picked in the ⋮ of Projects, under AI writer, for one search line, about 1¢, then reads it on a reading account.")
   if (found.view.reading) return quiet(`Waiting for a reading account to search Instagram for "${found.view.searchLine}"…`)
   return undefined
 }

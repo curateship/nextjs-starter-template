@@ -6,7 +6,7 @@ import type { ProjectTimeline } from "./timeline-schema"
 /**
  * Smooth every cut (`workspace/docs/smooth-cuts.md`). Tyler, 8 Dec 2026: the
  * fades at each cut on the footage happen "On their own", with a switch in
- * Settings → YouTube to turn them off.
+ * The ⋮ of Projects, under Walk editing to turn them off.
  *
  * Nothing is saved on the clips. The editor's preview and the export draw
  * the timeline through this, so a cut made, moved or undone is smoothed the

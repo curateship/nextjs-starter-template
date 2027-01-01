@@ -69,7 +69,7 @@ export async function postComment(
       and(eq(promoAccounts.id, request.accountId), eq(promoAccounts.userId, request.userId))
     )
     .limit(1)
-  if (!account) throw new Error("Set up a Reddit account first, in Settings.")
+  if (!account) throw new Error("Set up a Reddit account first, under Accounts on the Projects dashboard.")
 
   const commentId = uuid()
 

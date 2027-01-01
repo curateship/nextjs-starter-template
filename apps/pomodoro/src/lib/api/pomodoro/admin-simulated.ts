@@ -18,19 +18,17 @@ import { giveMadeUpMembersFiles } from "@/server/pomodoro/simulated-shares"
 import {
   listSimulatedLines,
   listSimulatedWatch,
-  readSimulatedSummary,
   readTodaySchedule,
   setSimulatedPaused,
   type ScheduleHour,
   type SimulatedLineRow,
-  type SimulatedSummary,
   type SimulatedWatchRow,
 } from "@/server/pomodoro/simulated-watch"
 import { readDashboardRowsPerPage } from "@/server/shell-settings"
-import { ADMIN_PAGE_SIZE_MAX, SIMULATED_SORT_COLUMNS, SIMULATED_TABS } from "@/lib/pomodoro/admin-lists"
+import { ADMIN_PAGE_SIZE_MAX, LINE_SORT_COLUMNS, SIMULATED_SORT_COLUMNS, SIMULATED_TABS } from "@/lib/pomodoro/admin-lists"
 
 /**
- * The Made-up members tab under Settings → App settings, and the mark on the
+ * Made-up members in Flowfly's left ⋮, and the mark on the
  * admin lists. Every door is behind `adminGet` or `adminPost`. See
  * `workspace/docs/made-up-members.md`. How many, Hours a day and Pause
  * everything save through the ordinary setting door in `app-settings.ts`.
@@ -110,69 +108,58 @@ export const saveSimulatedPersonality = (userId: string, personality: string) =>
   saveVoiceFn({ data: { userId, personality } })
 
 // ---------------------------------------------------------------------------
-// The watch page, /admin/pomodoro-simulated (live activity task 05)
+// Members on the Flowfly dashboard: Made-up members, Made-up schedule and
+// Made-up chat lines (live activity task 05)
 // ---------------------------------------------------------------------------
 
-export type { ScheduleHour, SimulatedLineRow, SimulatedSummary, SimulatedWatchRow }
+export type { ScheduleHour, SimulatedLineRow, SimulatedWatchRow }
+
+const pageFields = {
+  direction: z.enum(["asc", "desc"]).default("desc"),
+  page: z.number().int().min(1).max(10_000).default(1),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
+}
 
 const watchQuerySchema = z.object({
   tab: z.enum(SIMULATED_TABS).default("today"),
   search: z.string().trim().max(120).default(""),
   sort: z.enum(SIMULATED_SORT_COLUMNS).default("hours"),
-  direction: z.enum(["asc", "desc"]).default("desc"),
-  page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  ...pageFields,
 })
 export type SimulatedWatchQuery = z.input<typeof watchQuerySchema>
 
-const linesQuerySchema = z.object({
-  page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
-})
+const linesQuerySchema = z.object({ sort: z.enum(LINE_SORT_COLUMNS).default("when"), ...pageFields })
 
-const watchFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(watchQuerySchema)
-  .handler(({ data }) => listSimulatedWatch(data))
-
-const linesFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(linesQuerySchema)
-  .handler(({ data }) => listSimulatedLines(data))
-
-/** The summary line and the schedule, read together and again every minute. */
-const overviewFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .handler(async () => {
-    const [summary, schedule] = await Promise.all([readSimulatedSummary(), readTodaySchedule()])
-    return { summary, schedule }
-  })
-
-/** Everything the page draws first, so it opens with no loading row. */
 const watchPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(watchQuerySchema.omit({ pageSize: true }).extend({ linesPage: z.number().int().min(1).max(10_000).default(1) }))
+  .inputValidator(watchQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
-    const { linesPage, ...watch } = data
-    const [list, lines, summary, schedule] = await Promise.all([
-      listSimulatedWatch({ ...watch, pageSize }),
-      listSimulatedLines({ page: linesPage, pageSize }),
-      readSimulatedSummary(),
-      readTodaySchedule(),
-    ])
-    return { list, lines, summary, schedule, pageSize }
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
+    return { list: await listSimulatedWatch({ ...data, pageSize }), pageSize }
   })
+
+const linesPageFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(linesQuerySchema)
+  .handler(async ({ data }) => {
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
+    return { list: await listSimulatedLines({ ...data, pageSize }), pageSize }
+  })
+
+const scheduleFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(() => readTodaySchedule())
 
 const setPausedFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(z.object({ userIds: z.array(z.string().trim().min(1).max(36)).min(1).max(200), paused: z.boolean() }))
   .handler(({ data, context }) => setSimulatedPaused({ ...data, actorUserId: context.user.id }))
 
-export const listSimulatedWatchRows = (data: SimulatedWatchQuery) => watchFn({ data })
-export const listSimulatedLineRows = (data: z.input<typeof linesQuerySchema>) => linesFn({ data })
-export const loadSimulatedOverview = () => overviewFn()
-export const loadSimulatedWatchPage = (data: Omit<SimulatedWatchQuery, "pageSize"> & { linesPage?: number }) =>
-  watchPageFn({ data })
+export const loadSimulatedWatchPage = (data: SimulatedWatchQuery) => watchPageFn({ data })
+export const loadSimulatedLinesPage = (data: z.input<typeof linesQuerySchema>) => linesPageFn({ data })
+export const loadSimulatedSchedule = () => scheduleFn()
 export const setSimulatedMembersPaused = (userIds: string[], paused: boolean) =>
   setPausedFn({ data: { userIds, paused } })

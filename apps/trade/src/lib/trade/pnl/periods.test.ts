@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  dayEnd,
+  isDayKey,
   dayKeyOf,
   dayStart,
   daysOfMonth,
@@ -24,6 +26,17 @@ describe("P&L day boundaries", () => {
     // 7 September 2026 is a Monday; 5 September is a Saturday.
     expect(weekdayColumn("2026-09-07")).toBe(0)
     expect(weekdayColumn("2026-09-05")).toBe(5)
+  })
+})
+
+describe("the end of a day", () => {
+  it("is the next midnight, an hour later or sooner on the two days the clock changes", () => {
+    const hours = (day: string) => (dayEnd(day) - dayStart(day)) / 3_600_000
+    expect([hours("2026-09-24"), hours("2026-11-01"), hours("2026-03-08")]).toEqual([24, 25, 23])
+  })
+
+  it("knows a real day from something that only looks like one", () => {
+    expect(["2026-09-24", "2024-02-29", "2026-02-29", "2026-13-01", "24-09-2026", 5].map(isDayKey)).toEqual([true, true, false, false, false, false])
   })
 })
 

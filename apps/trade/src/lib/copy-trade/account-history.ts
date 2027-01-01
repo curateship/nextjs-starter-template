@@ -79,6 +79,19 @@ function pointsIn(
   return history.slice(Math.max(0, first - 1))
 }
 
+/** The most dollars the owner had put in at once, and what came of them. */
+function madeOn(points: readonly AccountPoint[]): { made: number; most: number } {
+  let putIn = points[0].value
+  let most = putIn
+  for (let at = 1; at < points.length; at += 1) {
+    const grew = points[at].value - points[at - 1].value
+    const made = points[at].made - points[at - 1].made
+    putIn += grew - made
+    most = Math.max(most, putIn)
+  }
+  return { made: points[points.length - 1].made - points[0].made, most }
+}
+
 /**
  * Dollars made for every dollar the owner had put in at the most, as a
  * percent, or null when there was no money in the account to measure by.
@@ -90,16 +103,45 @@ export function madePercent(
 ): number | null {
   const points = pointsIn(history, period, now)
   if (points.length < 2) return null
-  let putIn = points[0].value
-  let most = putIn
-  for (let at = 1; at < points.length; at += 1) {
-    const grew = points[at].value - points[at - 1].value
-    const made = points[at].made - points[at - 1].made
-    putIn += grew - made
-    most = Math.max(most, putIn)
+  const { made, most } = madeOn(points)
+  return most > 0 ? (made / most) * 100 : null
+}
+
+export type AccountLine = {
+  /** Percent made since the period began. */
+  points: { at: number; percent: number }[]
+  /** The worst stretch, from its high to its low, or null when it never fell. */
+  worst: Stretch | null
+  /** Before this moment the points are days or weeks apart, or null when none are. */
+  roughUntil: number | null
+}
+
+const FAR_APART_MS = 4 * DAY_MS
+
+/**
+ * The account over a period as a line of percent made, or null with nothing to
+ * draw. It ends on `shown`, the percent the table and the right panel give,
+ * which for 30 days and All is Hyperliquid's own: the same dollars over a
+ * slightly different sum of money put in.
+ */
+export function accountLine(
+  history: readonly AccountPoint[],
+  period: TraderPeriod,
+  now: number,
+  shown: number | null
+): AccountLine | null {
+  const points = pointsIn(history, period, now)
+  if (points.length < 2) return null
+  const { made, most } = madeOn(points)
+  const over = shown !== null && shown * made > 0 ? (made / shown) * 100 : most
+  if (!(over > 0)) return null
+  const spread = points.filter((point, at) => at > 0 && point.at - points[at - 1].at > FAR_APART_MS)
+  const worst = worstStretch(points)
+  return {
+    points: points.map((point) => ({ at: point.at, percent: ((point.made - points[0].made) / over) * 100 })),
+    worst: worst.percent > 0 ? worst : null,
+    roughUntil: spread.at(-1)?.at ?? null,
   }
-  if (!(most > 0)) return null
-  return ((points[points.length - 1].made - points[0].made) / most) * 100
 }
 
 /**
@@ -114,20 +156,30 @@ export function worstStretchPercent(
   now: number
 ): number | null {
   const points = pointsIn(history, period, now)
-  if (points.length < 2) return null
+  return points.length < 2 ? null : worstStretch(points).percent
+}
+
+type Stretch = { percent: number; from: number; to: number }
+
+function worstStretch(points: readonly AccountPoint[]): Stretch {
   let level = 1
   let high = 1
-  let worst = 0
+  let highAt = points[0].at
+  let worst: Stretch = { percent: 0, from: highAt, to: highAt }
   for (let at = 1; at < points.length; at += 1) {
     const before = points[at - 1]
     const after = points[at]
     const made = after.made - before.made
     const base = Math.max(before.value, after.value - made)
     if (base > 0) level *= 1 + Math.max(-1, made / base)
-    high = Math.max(high, level)
-    worst = Math.max(worst, 1 - level / high)
+    if (level >= high) {
+      high = level
+      highAt = after.at
+    }
+    const fell = (1 - level / high) * 100
+    if (fell > worst.percent) worst = { percent: fell, from: highAt, to: after.at }
   }
-  return worst * 100
+  return worst
 }
 
 /** What the account was worth just before a moment, or null before its first. */

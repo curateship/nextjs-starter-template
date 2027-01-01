@@ -12,7 +12,7 @@ import {
 import { StripeSettings } from "@/components/settings/stripe-settings"
 import { CardGroup } from "@/components/ui/card"
 import { MOVED_SETTINGS_TAB_IDS } from "@/lib/admin-dashboard/moved-settings"
-import { appSettingsTabs } from "@/lib/app-options"
+import { appSettingsMoved, appSettingsTabs } from "@/lib/app-options"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import { cn } from "@/lib/utils"
@@ -222,19 +222,23 @@ export function SettingsPage({
           activeTab={activeTab}
         />
 
-        {/* The app's own card, always drawn so an admin can see at a glance
-            whether this app added any settings of its own.
+        {/* The app's own card, drawn with no rows too, so an admin can see at a
+            glance that this app added no settings. An app whose settings all
+            left for its dashboards (`settings.moved`) has no card: "no settings
+            of its own" would be wrong.
 
             Called "App settings" rather than the app's own name: the name is an
             editable field, so the card would rename itself the moment somebody
             changed it, and an admin already knows which app they are in. */}
-        <SettingsTabGroup
-          storageId="settings-rail-app"
-          title="App settings"
-          groups={appRows.length > 0 ? [{ tabs: appRows }] : []}
-          empty="This app has no settings of its own."
-          activeTab={activeTab}
-        />
+        {appRows.length > 0 || !appSettingsMoved() ? (
+          <SettingsTabGroup
+            storageId="settings-rail-app"
+            title="App settings"
+            groups={appRows.length > 0 ? [{ tabs: appRows }] : []}
+            empty="This app has no settings of its own."
+            activeTab={activeTab}
+          />
+        ) : null}
       </div>
 
       <div className="min-w-0 flex-1">

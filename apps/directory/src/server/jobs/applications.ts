@@ -277,6 +277,7 @@ async function readApplications(
       ...visitorOrder(options, {
         person: jobApplications.name,
         about: siteJobs.title,
+        place: jobPlaceName,
         stage: stageOrder(jobApplications.stage, STAGES),
         when: jobApplications.createdAt,
         id: jobApplications.id,

@@ -106,7 +106,7 @@ export default function AppearanceSettingsPanel() {
               ))}
             </SelectContent>
           </Select>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {current.help}
             {dark ? "" : " It shows once the theme is dark."}
           </p>

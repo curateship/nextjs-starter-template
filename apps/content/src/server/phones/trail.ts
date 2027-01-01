@@ -15,8 +15,8 @@ import { readPhoneSettings } from "./settings"
  * Kept privately in R2, never in the database and never at a public address:
  * each picture is encrypted with the server's key, the same key that keeps a
  * window password, and only an admin's request through `stepPictures` opens
- * it. A finished action's pictures go after the days set in Settings →
- * Phones; a failed action's stay until a person clears them, because those
+ * it. A finished action's pictures go after the days set in the ⋮ of Anti Detect,
+ * under Phones; a failed action's stay until a person clears them, because those
  * are the ones worth looking at.
  */
 
@@ -164,7 +164,7 @@ export async function clearStepPictures(
 
 /**
  * The pictures of actions that did not fail, once they are older than the
- * days set in Settings → Phones. Fifty actions a pass, so a long backlog is
+ * days set in the ⋮ of Anti Detect, under Phones. Fifty actions a pass, so a long backlog is
  * worked through over a few passes rather than in one go.
  */
 export async function tidyStepPictures(db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<number> {

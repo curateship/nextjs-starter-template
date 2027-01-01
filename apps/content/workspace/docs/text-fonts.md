@@ -86,7 +86,7 @@ a few KB each; the heaviest flag is about 250 KB.
 
 - A text clip in the video editor: the Font dropdown in the clip's "The words"
   card, `src/components/video-editor/studio-inspector.tsx`.
-- Captions: the Font pick in the caption look, on Settings, Captions and in
+- Captions: the Font pick in the caption look, in the ⋮ of Projects, under Captions, and in
   Tools → Captions ([caption-look.md](caption-look.md)).
 - Carousel text: the Font buttons in the text layer's inspector, and the Fonts
   shelf in the left panel that starts a new text layer in a face,

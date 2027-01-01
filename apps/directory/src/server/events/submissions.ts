@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm"
 
+import type { RequestSort } from "@/lib/directory/request-sort"
 import {
   EVENT_SUBMISSIONS_PER_HOUR,
   eventPhotoProblem,
@@ -445,8 +446,9 @@ function contentProblem(photo: EventSubmissionPhoto): string | null {
  */
 export async function listEventSubmissions(
   workspaceId: string,
-  options: {
-    status: EventSubmissionStatus
+  options: RequestSort & {
+    /** `all` is the waiting and the answered ones together. */
+    status: EventSubmissionStatus | "all"
     search?: string
     limit?: number
     offset?: number
@@ -460,7 +462,7 @@ export async function listEventSubmissions(
   // The site's own suggestions always. The search only narrows inside that.
   const where = and(
     eq(eventSubmissions.workspaceId, workspaceId),
-    eq(eventSubmissions.status, options.status),
+    options.status === "all" ? undefined : eq(eventSubmissions.status, options.status),
     pattern
       ? or(
           ilike(eventSubmissions.title, pattern),
@@ -471,13 +473,16 @@ export async function listEventSubmissions(
       : undefined
   )
 
+  const way = (options.direction ?? "desc") === "asc" ? asc : desc
+  const order = way(options.sort === "name" ? sql`lower(${eventSubmissions.title})` : eventSubmissions.createdAt)
+
   const [rows, [countRow]] = await Promise.all([
     database
       .select()
       .from(eventSubmissions)
       .where(where)
       // The id breaks ties so a page boundary never repeats or skips a row.
-      .orderBy(desc(eventSubmissions.createdAt), asc(eventSubmissions.id))
+      .orderBy(order, asc(eventSubmissions.id))
       .limit(limit)
       .offset(offset),
     database
@@ -495,7 +500,7 @@ export async function listEventSubmissions(
   }
 }
 
-/** How many are waiting, for the Pending tab to say so. */
+/** How many are waiting, for the number on Needs you. */
 export async function pendingEventSubmissionCount(
   workspaceId: string,
   database: CustomShellDb = db

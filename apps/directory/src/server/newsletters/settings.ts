@@ -11,7 +11,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { newsletterSettings } from "@/server/newsletters/schema"
 
-/** Settings → Newsletters. A site with no row has the starting answers. */
+/** The newsletters' settings, in the left ⋮ of Newsletters. A site with no row has the starting answers. */
 export async function readNewsletterSettings(
   workspaceId: string,
   database: Pick<CustomShellDb, "select"> = db

@@ -195,7 +195,7 @@ function JobsTable({
   const [leftOut, setLeftOut] = React.useState<string | null>(null)
   // The queue reads oldest first, the order it runs in; finished jobs newest first.
   const initial: TableSortDirection = tab === "active" ? "asc" : "desc"
-  const { sort, direction, toggleSort } = useRememberedTableSort<SortColumn>(`content-jobs-${tab}`, SORTS, { sort: "when", direction: initial })
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<SortColumn>(`content-jobs-${tab}`, SORTS, { sort: "when", direction: initial })
 
   const sorted = React.useMemo(() => {
     const factor = direction === "asc" ? 1 : -1
@@ -287,6 +287,8 @@ function JobsTable({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         select={tab === "done" ? null : { noun: "jobs", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) }}
         empty={jobs.length ? null : EMPTY_TEXT[tab]}
         after={more.after}

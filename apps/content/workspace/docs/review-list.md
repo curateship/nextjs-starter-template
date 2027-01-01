@@ -226,7 +226,7 @@ check", "to decide" and "not checked"; `toCheckWords` in
 
 ## Settings
 
-Settings → App settings → YouTube → **Walk editing**: each finder has a switch
+The ⋮ of Projects, under **Walk editing**: each finder has a switch
 and a level, "Only the worst", "Medium" or "Finds more", and Still has its
 seconds, 3 to 60, 6 to start with. **Shortest music listed** is 2 to 60
 seconds, 5 to start with. Saved as they change

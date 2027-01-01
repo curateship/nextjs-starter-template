@@ -7,9 +7,9 @@ describe("planCardFeatures", () => {
   it("lists every Pro perk with the old app's numbers when the plan names none", () => {
     expect(planCardFeatures(seededCatalog, {}, false, true)).toEqual([
       "All 8 sounds and 8 backgrounds, including the Pro ones",
-      "AI soundscapes, 20 a month",
+      "AI sounds, 20 a month",
       "AI backgrounds, 5 a month",
-      "Upload your own loops and clips, 2 GB",
+      "Upload your own sounds and backgrounds, 2 GB",
       "Host focus rooms, now or booked for later",
       "Focus history over 12 months and the whole year",
       "A public page for a group you made",
@@ -36,7 +36,7 @@ describe("planCardFeatures", () => {
   it("adds the plan's other features after the app's own, once", () => {
     const lines = planCardFeatures(seededCatalog, { support: "priority", monthlySoundscapes: 20 }, false, true)
     expect(lines.at(-1)).toBe("Priority support")
-    expect(lines.filter((line) => line.includes("soundscapes"))).toHaveLength(1)
+    expect(lines.filter((line) => line.includes("AI sounds"))).toHaveLength(1)
   })
 
   it("lists what every account gets on the free card", () => {

@@ -40,11 +40,10 @@ and one for sounds. Add ability to add sound and theme in admin dashboard
   where the worker cannot reach it, so `public/backgrounds/thumbs-lofi_girl.png`
   was replaced by hand with the frame at 30 seconds of its 60-second film. It
   used to be a 120 by 72 drawing.
-- **The record's ⋮ holds the details and credits** (Tyler, 15 Nov 2026: "the
-  details edit and the credit should be moved into the 3 dotted settings",
-  then "this is not following ui standard"). This replaces his 8 Oct rule
-  that the cog opens a window to edit. The ⋮ is the Admin 3 panel design's
-  record menu, and every row in it saves on its own.
+- **The details and credits are lines in the Details card.** Each changes by a
+  click and saves itself. His 8 Oct rule, that the cog opens a window to edit,
+  gave way on 15 Nov 2026 ("this is not following ui standard"), and on 1 Jan
+  2027 the lines moved out of the ⋮ into the card, as on every other dashboard.
 - **Backgrounds open as a grid** (Tyler, 15 Nov 2026: "add a list/grid
   option here", then "make grid the default view").
 - **A sound has no picture at all.** Tyler, 10 Oct 2026: "remove all the
@@ -95,61 +94,41 @@ and one for sounds. Add ability to add sound and theme in admin dashboard
 Flowfly → Library → Backgrounds and Sounds, one component
 (`admin-catalog-dashboard.tsx`). The old `/admin/pomodoro-themes`, `/admin/pomodoro-sounds` and `/admin/pomodoro-media` forward there.
 
-- **List or grid.** Backgrounds show as a grid of their pictures, four
-  across on a wide screen and two on a phone, each with its name and Draft
-  or Live. Two icons left of New background switch to the list and back.
-  The list is kept in the address as `?layout=list`; the grid is the
-  default, so it has no address value. Sounds have no pictures and are
-  always a list.
-  - **A tile** opens on the right when pressed. Pointed at, its film plays,
-    muted, and goes back to its still when the pointer leaves.
-  - **With Select on,** each tile has a tick box on its picture, and pressing
-    the tile ticks it. The grid has no tick-all box; that is in the list's
-    header.
-  - **Dragging into members' order** works in the list only.
-- **A row** shows the picture, the name, its kind, a sound's length, Free or
-  Pro, a note while a new file is being prepared, or "File refused:" with the
-  reason, "No licence set" on a Live item with none, Draft or Live, and how
-  many personal rooms and open rooms have it.
-- **The right panel** shows the open item in one Details card: its film
-  (playable, with the browser's own controls, muted), its still while the
-  film is not ready, or a sound's wave with Play. Under it are Status, Free
-  or Pro, the kind, a sound's length, tags, who chose it, when it was added
-  and the licence. There are no Preview, Files or Credits cards (Tyler, 15
-  Nov 2026: "the preview should also be playable", "Put the video in
-  details", "remove these 2 toggles"). The foot holds Make live or Back to
-  draft alone, with no Live or Draft word beside it ("remove this label").
-- **The record's ⋮** is a menu with one General tab:
-  - **Details:** Name, Hint, Tags, Kind, Free or Pro, Status.
-  - **Credits:** Artist, Source link, Licence, Licence note.
-  - **Then** Replace file, and Delete in red under a line.
-  - Each row saves the moment it changes, with no Save button. Going Live
-    still needs a picture, and a sound needs a file; a refused change shows
-    why and puts the row back.
-- **Replace file** opens the window on its Files card alone. New background
-  or New sound opens the whole window.
-- **A sound row has a play button** that plays in the page only and stops when
-  another plays.
-- **A tag filter** sits beside Draft or Live and Free or Pro once anything is
-  tagged.
-- **Ticked rows** get Delete, Free, Pro, Draft and Live. One press is one
-  request, and the line afterwards counts what changed, what was already that
-  way, and what could not go Live because it has no picture or no file.
+- **List or grid.** Backgrounds show as cards of their pictures, each with its
+  name and Draft or Live. Two icons left of New background switch to the list
+  and back. The list is kept in the address as `?layout=list`. Sounds have no
+  pictures and are always a list. A card pointed at plays its video, muted.
+- **The New button** holds New, Upload several, Import Pixabay links and, on
+  Backgrounds, Import a YouTube video. New asks only for the file and the name;
+  the rest is filled in on the right.
+- **Changed in the table:** the name, the status and Free or Pro.
+- **The open item has one Details card:** its video (playable, with the browser's
+  own controls, muted), its still while the video is not ready, or a sound's wave
+  with Play. Every line under it changes by a click and saves itself: Status,
+  Free or Pro, Hint, Tags, Kind, Artist, Source link, Licence and Licence note.
+  There are no Preview, Files or Credits cards (Tyler, 15 Nov 2026: "the preview
+  should also be playable", "Put the video in details", "remove these 2
+  toggles"). Going Live still needs a picture, and a sound needs a file; a
+  refused change shows why and puts the line back.
+- **The footer** holds Make live or Back to draft. Its ⋮ has Replace file, Open on
+  Pixabay when it came from there, and Delete last.
+- **A Live item with no licence** shows an orange None on that line, and its dot
+  is orange.
+- **Filter** has Status, Free or Pro, and Tag once anything is tagged.
+- **Ticked rows** get Make live, Back to draft, Free, Pro and Delete. What could
+  not go Live, because it has no picture or no file, is named.
 - **Rows drag into the order members see** while the list is in that order,
-  unfiltered and on one page. Otherwise a line under the table says so, with a
-  button back to members' order.
+  unfiltered and on one page. Otherwise Show members' order goes back to it.
 - **Upload several** takes up to 25 files. Each becomes a Draft named after
   its file. On Sounds, a file outside 2 to 5 minutes is left out and counted.
-  On Backgrounds, a picture becomes a still at once and a film is prepared by the
+  On Backgrounds, a picture becomes a still at once and a video is prepared by the
   worker.
 
 ## Import from Pixabay
 
-"Import from Pixabay" sits beside Upload several on both pages. On Sounds the
-button reads "Pixabay"; a screen reader hears "Import from Pixabay". On Backgrounds
-it is "Pixabay links" in the Import menu, which also holds "YouTube clip" (see
-[Make a background from a YouTube clip](#make-a-background-from-a-youtube-clip)). One
-button holding both keeps the toolbar on one line at 1440px. The admin
+Import Pixabay links is in the New button's menu on both pages, and on
+Backgrounds Import a YouTube video sits under it (see
+[Make a background from a YouTube clip](#make-a-background-from-a-youtube-clip)). The admin
 pastes up to 25 pixabay.com page links, one per line, and each good link
 becomes a Draft with its name, source link and the licence "Free to use"
 (note "Pixabay Content Licence") already filled in. Tyler asked for this on
@@ -183,11 +162,11 @@ from pixabay."
 - **The result line** copies Upload several: "18 backgrounds added as drafts. 2
   were refused: line 4 is not a pixabay.com link; line 9 is already in the
   catalogue as Forest fog." Sounds add "Each needs its file from Pixabay." With
-  more than three refusals, or none added, the window stays open holding only
+  more than three refusals, or none added, the form stays open holding only
   the refused lines, each reason under the box, and the toast gives counts.
-- **Backgrounds need the Pixabay API key**, saved on Settings → Pixabay (see
-  [Admin settings](admin-settings.md)). With none, the window opens and says
-  "Add the Pixabay API key in Settings → Pixabay first." with a button there.
+- **Backgrounds need the Pixabay API key**, saved in Flowfly's left ⋮ (see
+  [Admin settings](admin-settings.md)). With none, the form says
+  "Add the Pixabay API key in the left ⋮ first." with a button that opens it.
   Sounds never call Pixabay, so they need no key.
 - **Every import is one request** (`importFromPixabay` in
   `pixabay-import.ts`), one transaction, and one `catalog_import` audit row
@@ -214,7 +193,7 @@ from Pixabay" meanwhile.
   `src/lib/pomodoro/admin-catalog.ts`). It was 100 MB, which refused Pixabay's
   60-second snow film, 226 MB at 1440p and 158 MB at 1080p. Shrinking that
   film to 720p took 38 seconds on two cores of a Mac, well inside FFmpeg's
-  four minutes. A film past 300 MB in every size fails with "Pixabay's film is
+  four minutes. A film past 300 MB in every size fails with "Pixabay's video is
   over 300 MB in every size it offers."
 - **A film the admin uploads stays at 100 MB**, the same as a member's.
   pomoder.com sits behind Cloudflare, which turns away any upload past 100 MB
@@ -230,7 +209,7 @@ from Pixabay" meanwhile.
   while it arrives.
 - **When Pixabay says no.** An unknown id fails the row with "Pixabay has no
   item 195893", and a refused key with "The Pixabay API key was refused. Check
-  it in Settings → Pixabay.", neither tried again. Too many requests puts the
+  it in Flowfly's left ⋮, on Pixabay key.", neither tried again. Too many requests puts the
   row back without using one of its three tries and ends the pass. A failed
   download is tried three times, once a pass, then "Pixabay's file could not
   be fetched".
@@ -245,7 +224,7 @@ from Pixabay" meanwhile.
   link that opens in a new tab. The right panel shows the same link under the
   picture, and the window's Files card says the same, with the link, in place
   of "No file yet."
-- **Choose file in the window** is where the MP3 goes. Save queues it through
+- **Replace file** is where the MP3 goes. Save queues it through
   the usual 2-to-5-minute check and the worker. There is no upload button on
   the row; Replace file in the record's ⋮ is one click away.
 - **Live is refused until the file is ready**, by the check every sound
@@ -253,7 +232,7 @@ from Pixabay" meanwhile.
 
 ## Make a background from a YouTube clip
 
-"YouTube clip" in the Import menu on Backgrounds opens a window with a YouTube link
+Import a YouTube video, in the New button's menu on Backgrounds, drops a form with a YouTube link
 and a "Start at" time. Create background makes a Draft holding the 5 seconds from
 that start, with no sound. Tyler asked on 10 Oct 2026: "Is it possible to add a
 theme by enter in a youtube url and the app capture 5 seconds of that video and
@@ -333,7 +312,7 @@ queue (`link-imports.ts`).
   - no yt-dlp or no FFmpeg: "yt-dlp is not installed on this server", or the
     same for FFmpeg.
 - **Anything else is tried again**, once a pass, three times, then "The YouTube
-  clip could not be fetched". That covers a timeout, YouTube's "Too Many
+  video could not be fetched". That covers a timeout, YouTube's "Too Many
   Requests", and a stream it refused after naming the video (a 403).
 - **An old yt-dlp is refused by YouTube.** On 10 Oct 2026 version 2026.06.09
   got "HTTP Error 403: Forbidden" on every video, and 2026.08.19 worked. The
@@ -341,35 +320,22 @@ queue (`link-imports.ts`).
   repo's `docs/deployment.md`), so a rebuild picks up a newer one. A Mac
   running the dev server needs `brew upgrade yt-dlp` now and then.
 
-## The window
+## What an item holds
 
-`admin-catalog-dialog.tsx`. New background and New sound show all three
-cards. Replace file in the record's ⋮ shows Files alone, because the ⋮ holds
-the details and credits.
-
-The three cards:
-
-- **Details.** The name, the hint, the tags, the kind, Free or Pro, and Draft
-  or Live. Tags are what members filter the cards by, and tick to shuffle; see
+- **Free or Pro.** Making something Pro does not take it from a free member who
+  already has it; it is checked the next time they pick.
+- **Tags** are what members filter the cards by, and tick to shuffle; see
   [Shuffle and tags](shuffle-and-tags.md).
-  Making something Pro does not take it from a free member who already has it;
-  it is checked the next time they pick.
-- **Files.** For a sound, the card picture (the shared image field and media
-  library), then the sound file. For a background, its still, shown and never
-  chosen, then its film. A file is uploaded the moment it is chosen and
-  prepared after Save. A sound has a starting volume from 10 to 100,
-  multiplied into each member's own volume. A background's film can be replaced but
-  not dropped, because the still comes from it.
-  A background with a film shows a player under "Film" (the browser's own, as the
-  media library uses), the same size as the still, so the admin can watch the
-  film members get before making it Live. While a new film is being prepared
-  the player still plays the current one.
+- **Files.** A sound has a card picture and a sound file. A background has its
+  video, and a still taken from it that is never chosen. A file is uploaded the
+  moment it is chosen and prepared by the worker. A sound has a starting volume
+  from 10 to 100, multiplied into each member's own volume. A background's video
+  can be replaced but not dropped, because the still comes from it.
 - **Credits.** Artist, source link, licence and a note. Only admins see them.
 
-Delete sits hard left in the footer. It closes the window and asks in the
-page's own confirm, which says how many people and open rooms have the item and
-what they get instead. The item's uploaded files are removed from the bucket;
-the built-in files under `public/` never are.
+Delete asks first, and its question says how many people and open rooms have the
+item and what they get instead. The item's uploaded files are removed from the
+bucket; the built-in files under `public/` never are.
 
 Going Live needs a picture, and for a sound a file (or one on its way). A
 sound always has a picture, because one of the built-in graphics is picked
@@ -383,7 +349,7 @@ Member uploads has "Add to catalogue" in a shared file's sharing menu
 (uploads-and-sharing task 05, part 7). It copies the file into the catalogue
 as a Draft, with the file's name and tags, the artist "@handle", the file's
 page as the source and the licence "other" with a note that the member
-confirmed the right to share it. The background or sound window then opens on it.
+confirmed the right to share it. The new background or sound then opens on the right.
 The copy goes through the worker below like any upload, so a sound outside 2
 to 5 minutes is refused with the usual sentence.
 
@@ -402,7 +368,7 @@ holds theirs back.
   first frame instead.
 - **The item keeps its old file until the new one is ready.** A Live sound
   being replaced keeps playing; a refused replacement leaves the old one in
-  place and says why in the window.
+  place and says why on the item.
 - **A worker with no FFmpeg** marks the file refused with that reason rather
   than trying again.
 

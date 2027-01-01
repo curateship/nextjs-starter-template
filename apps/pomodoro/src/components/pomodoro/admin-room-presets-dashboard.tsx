@@ -1,163 +1,227 @@
 import * as React from "react"
-import { ListMusicIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
+import { ImageIcon, ListMusicIcon, MusicIcon, PlayIcon, PlusIcon, SettingsIcon, TimerIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { renameAction } from "@/components/pomodoro/flowfly/flowfly-forms"
+import { useFlowflyTab } from "@/components/pomodoro/flowfly/flowfly-context"
+import { deletesOf, FlowflyList, useFlowflyList } from "@/components/pomodoro/flowfly/flowfly-list"
+import { FlowflyRecord } from "@/components/pomodoro/flowfly/flowfly-record"
+import {
+  backgroundChoices,
+  LEFT_TO_HOST,
+  presetPayload,
+  PresetView,
+  roomErrorMessage,
+  soundChoices,
+} from "@/components/pomodoro/flowfly/room-forms"
+import { RHYTHM_MINUTES_MAX, RHYTHM_MINUTES_MIN } from "@/components/pomodoro/rhythm-minutes-fields"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { SelectedMenuRow } from "@/components/shared/mass-select"
-import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
-import { MainCell } from "@/components/crm/crm-table"
-import { AdminListTable, AdminRow, useAdminList } from "@/components/pomodoro/admin-list"
-import { AdminDeleteConfirm, useAdminDelete } from "@/components/pomodoro/admin-delete"
-import { RoomPresetDialog } from "@/components/pomodoro/admin-room-dialogs"
-import { DetailRecord, NoRecord } from "@/components/pomodoro/flowfly/detail-record"
-import { deletePomodoroRoomPresets, listPomodoroRoomPresets, type RoomPreset } from "@/lib/api/pomodoro/admin-rooms"
-import type { MediaCatalog } from "@/lib/pomodoro/catalog"
-import { soundLabelFor, themeLabelFor } from "@/lib/pomodoro/media-pair"
+import { PropertyBoxRow, PropertyMenuRow } from "@/components/shared/property-rows"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { NoneCell } from "@/components/shared/table-cells"
+import { NumberField } from "@/components/ui/number-field"
+import { deletePomodoroRoomPresets, savePomodoroRoomPreset, type RoomPreset, type RoomPresetPayload } from "@/lib/api/pomodoro/admin-rooms"
 import { plural } from "@/lib/format/plural"
-import { useSelection } from "@/lib/hooks/use-selection"
+import type { PresetSortColumn } from "@/lib/pomodoro/admin-lists"
+import type { FlowflyDataOf } from "@/lib/pomodoro/flowfly-load"
+import { soundLabelFor, themeLabelFor } from "@/lib/pomodoro/media-pair"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
-type Column = "name"
-
-const COLUMNS: TableHeaderColumn<Column>[] = [{ key: "name", label: "Preset", column: "main", sortable: false }]
+const PRESET_NAME_MAX = 60
+const MINUTES = [
+  ["focusMinutes", "Focus"],
+  ["shortBreakMinutes", "Short break"],
+  ["longBreakMinutes", "Long break"],
+] as const
 
 /**
- * Rooms → Presets on the Flowfly dashboard: house room setups (admin task
- * 04), a name, a rhythm and, if the admin wants, a sound and background.
- * Hosts see them first in the Rhythm picker when they open a room. A short
- * list, so it is one page in the order made, with no search. A preset opens
- * on the right; New preset and Change open the preset window, since a
- * preset asks for its rhythm, sound and background when it is made. See
+ * Rooms → Room presets: house room setups (admin task 04), a name, a rhythm
+ * and, if the admin wants, a sound and background. Hosts see them first in the
+ * Rhythm picker when they open a room. A short list, so it is one page with no
+ * search, in the order made until a heading is clicked. See
  * `workspace/docs/rooms-admin.md`.
  */
-export function AdminRoomPresetsDashboard({ initial, catalog }: { initial: RoomPreset[]; catalog: MediaCatalog }) {
-  // The preset window: a preset's id, "new", or shut.
-  const [windowFor, setWindowFor] = React.useState<string | undefined>(undefined)
-  const selection = useSelection()
-  const load = React.useCallback(async () => {
-    const rows = await listPomodoroRoomPresets()
-    return { rows, total: rows.length }
-  }, [])
-  const list = useAdminList({
-    initial: { rows: initial, total: initial.length },
-    initialPageSize: 100,
-    page: 1,
-    onPageChange: () => {},
-    load,
+export function AdminRoomPresetsDashboard({ data: { presets, catalog } }: { data: FlowflyDataOf<"presets"> }) {
+  const { adding, onAdding } = useFlowflyTab()
+  const soundOf = (row: RoomPreset) => (row.sound ? (soundLabelFor(catalog, row.sound) ?? "A sound that is gone") : null)
+  const backgroundOf = (row: RoomPreset) => (row.background ? (themeLabelFor(catalog, row.background) ?? "A background that is gone") : null)
+  const rows = useSorted(presets, { sound: soundOf, background: backgroundOf })
+  const state = useFlowflyList<RoomPreset>({
+    noun: { one: "preset", many: "presets" },
+    rows,
+    nameOf: (row) => row.name,
+    describeError: roomErrorMessage,
   })
-  const rowIds = React.useMemo(() => list.rows.map((row) => row.id), [list.rows])
-  const del = useAdminDelete({
-    one: "preset",
-    many: "presets",
+  const { list, work } = state
+  const deletes = deletesOf(state, {
     run: deletePomodoroRoomPresets,
-    keptReason: "already gone",
-    selection,
-    onDone: list.refresh,
+    describe: (_rows, count) =>
+      `Hosts stop seeing ${plural(count, "it", "them")} in the Rhythm picker. Rooms already made from ${plural(count, "it", "them")} are not changed.`,
   })
-  const rhythm = (row: RoomPreset) => `${row.focusMinutes} · ${row.shortBreakMinutes} · ${row.longBreakMinutes} min`
+  const save = (row: RoomPreset, part: Partial<RoomPresetPayload>) =>
+    work.work(row.id, () => savePomodoroRoomPreset({ ...presetPayload(row), ...part }))
+  const set = (row: RoomPreset, part: Partial<RoomPresetPayload>) => work.act(row.id, () => savePomodoroRoomPreset({ ...presetPayload(row), ...part }))
+
+  const actionsOf = (row: RoomPreset): RecordAction[] => [
+    {
+      tick: "change",
+      label: "Change preset",
+      short: "Change",
+      icon: SettingsIcon,
+      view: (dropdown) => <PresetView {...dropdown} preset={row} catalog={catalog} save={(payload) => save(row, payload)} />,
+    },
+    renameAction({ name: row.name, noun: "preset", max: PRESET_NAME_MAX, save: (name) => save(row, { name }), describeError: roomErrorMessage }),
+    deletes.one(row),
+  ]
 
   return (
-    <AdminListTable
-      noun="presets"
-      columns={COLUMNS}
-      sort="name"
-      direction="asc"
-      onSort={() => {}}
-      selection={{ noun: "presets", rowIds, state: selection }}
-      list={list}
-      page={1}
-      onPageChange={() => {}}
-      search={null}
-      primary={
-        <DashboardToolbarButton type="button" onClick={() => setWindowFor("new")}>
-          <PlusIcon className="size-4" />
-          <span className="@max-3xl:sr-only">New preset</span>
-        </DashboardToolbarButton>
-      }
-      bulk={(ids, menu) => (
-        <SelectedMenuRow
-          className="text-destructive"
-          onClick={() => {
-            menu.close()
-            del.ask(ids)
-          }}
-        >
-          <Trash2Icon className="size-4" />
-          Delete
-        </SelectedMenuRow>
-      )}
-      bulkBusy={del.deleting}
-      emptyText="No house presets yet. New preset makes one."
-      rowIds={rowIds}
-      record={{
-        label: "Preset",
-        content: (openId) => {
-          const row = list.rows.find((each) => each.id === openId)
-          if (!row) return <NoRecord title="Preset" icon={<ListMusicIcon aria-hidden />} line="No house presets yet." />
-          return (
-            <DetailRecord
-              key={row.id}
-              icon={<ListMusicIcon aria-hidden />}
-              title={row.name}
-              line={rhythm(row)}
-              hideLabel="Hide the preset"
-              facts={[
-                ["Focus", `${row.focusMinutes} min`],
-                ["Short break", `${row.shortBreakMinutes} min`],
-                ["Long break", `${row.longBreakMinutes} min`],
-                ["Starts by itself", row.autoStart ? "Yes" : "No"],
-                ["Sound", row.sound ? (soundLabelFor(catalog, row.sound) ?? "A sound that is gone") : "None"],
-                ["Background", row.background ? (themeLabelFor(catalog, row.background) ?? "A background that is gone") : "None"],
-              ]}
-              footer={
-                <>
-                  <Button type="button" variant="outline" onClick={() => setWindowFor(row.id)}>
-                    <SettingsIcon />
-                    Change
-                  </Button>
-                  <Button type="button" variant="outline" className="text-destructive" onClick={() => del.ask([row.id])}>
-                    <Trash2Icon />
-                    Delete
-                  </Button>
-                </>
+    <>
+      <FlowflyList<RoomPreset, PresetSortColumn>
+        state={state}
+        title="Preset"
+        icon={ListMusicIcon}
+        searchLabel={null}
+        primary={
+          <DashboardToolbarButton type="button" aria-label="New room preset" onClick={() => onAdding("presets")}>
+            <PlusIcon className="size-4" />
+            <span className="@max-3xl:sr-only">New preset</span>
+          </DashboardToolbarButton>
+        }
+        words={["name", "sound", "background"]}
+        main={{ key: "name", label: "Preset", cell: (row) => ({ name: row.name }) }}
+        columns={[
+          { key: "focus", label: "Focus", cell: (row) => `${row.focusMinutes} min` },
+          { key: "short", label: "Short break", className: "hidden md:hidden @lg:table-cell", cell: (row) => `${row.shortBreakMinutes} min` },
+          { key: "long", label: "Long break", className: "hidden md:hidden @2xl:table-cell", cell: (row) => `${row.longBreakMinutes} min` },
+          { key: "auto", label: "Starts by itself", className: "hidden md:hidden @4xl:table-cell", cell: (row) => (row.autoStart ? "Yes" : "No") },
+          {
+            key: "sound",
+            label: "Sound",
+            className: "hidden md:hidden @5xl:table-cell",
+            cell: (row) => <span className="block max-w-40 truncate">{soundOf(row) ?? <NoneCell />}</span>,
+          },
+          {
+            key: "background",
+            label: "Background",
+            className: "hidden md:hidden @6xl:table-cell",
+            cell: (row) => <span className="block max-w-40 truncate">{backgroundOf(row) ?? <NoneCell />}</span>,
+          },
+        ]}
+        actions={actionsOf}
+        bulk={{ actions: [deletes.ticked()] }}
+        record={(row) => (
+          <FlowflyRecord
+            key={row.id}
+            kind="preset"
+            noun="preset"
+            avatar={<ListMusicIcon aria-hidden />}
+            title={row.name}
+            defaults={["change"]}
+            actions={actionsOf(row)}
+            onRename={async (name) => {
+              try {
+                await save(row, { name })
+              } catch (error) {
+                showErrorToast(roomErrorMessage(error))
+                throw error
               }
-            />
-          )
-        },
-      }}
-      windows={
-        <>
-          <RoomPresetDialog
-            openId={windowFor}
-            presets={list.rows}
-            catalog={catalog}
-            onClose={() => setWindowFor(undefined)}
-            onSaved={list.refresh}
-            onDelete={(id) => {
-              setWindowFor(undefined)
-              del.ask([id])
             }}
-          />
-          <AdminDeleteConfirm
-            del={del}
-            title={`Delete ${del.ids.length} ${plural(del.ids.length, "preset", "presets")}?`}
-            description="Hosts stop seeing them in the Rhythm picker. Rooms already made from them are not changed."
-            confirmLabel={plural(del.ids.length, "Delete preset", "Delete presets")}
-          />
-        </>
-      }
-    >
-      {list.rows.map((row) => (
-        <AdminRow key={row.id} id={row.id} label={row.name} onDelete={() => del.ask([row.id])}>
-          <MainCell name={row.name}>
-            <span className="min-w-0 truncate text-xs text-muted-foreground">
-              {rhythm(row)}
-              {row.autoStart ? " · auto" : ""}
-              {row.sound ? ` · ${soundLabelFor(catalog, row.sound) ?? "a sound that is gone"}` : ""}
-              {row.background ? ` · ${themeLabelFor(catalog, row.background) ?? "a background that is gone"}` : ""}
-            </span>
-          </MainCell>
-        </AdminRow>
-      ))}
-    </AdminListTable>
+          >
+            {MINUTES.map(([key, label]) => (
+              <MinutesRow key={key} label={label} minutes={row[key]} onSave={(minutes) => set(row, { [key]: minutes })} />
+            ))}
+            <PropertyMenuRow
+              icon={<PlayIcon />}
+              label="Starts by itself"
+              value={row.autoStart ? "Yes" : "No"}
+              options={[
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ]}
+              selected={row.autoStart ? "yes" : "no"}
+              onPick={(next) => set(row, { autoStart: next === "yes" })}
+            />
+            <PropertyMenuRow
+              icon={<MusicIcon />}
+              label="Sound"
+              value={soundOf(row) ?? "None"}
+              tone={row.sound ? "plain" : "empty"}
+              options={[LEFT_TO_HOST, ...soundChoices(catalog)]}
+              selected={row.sound ?? "none"}
+              onPick={(next) => set(row, { sound: next === "none" ? null : next })}
+            />
+            <PropertyMenuRow
+              icon={<ImageIcon />}
+              label="Background"
+              value={backgroundOf(row) ?? "None"}
+              tone={row.background ? "plain" : "empty"}
+              options={[LEFT_TO_HOST, ...backgroundChoices(catalog)]}
+              selected={row.background ?? "none"}
+              onPick={(next) => set(row, { background: next === "none" ? null : next })}
+            />
+          </FlowflyRecord>
+        )}
+        empty="No presets yet."
+      />
+      {adding === "presets" ? (
+        <ViewDropdown
+          label="New room preset"
+          onClose={() => onAdding(null)}
+          view={(dropdown) => (
+            <PresetView
+              {...dropdown}
+              catalog={catalog}
+              save={async (payload) => {
+                const { id } = await savePomodoroRoomPreset(payload)
+                await work.refresh()
+                list.open(id)
+              }}
+            />
+          )}
+        />
+      ) : null}
+    </>
   )
+}
+
+/** One length of the rhythm, in a small box that saves as it shuts. */
+function MinutesRow({ label, minutes, onSave }: { label: string; minutes: number; onSave: (minutes: number) => void }) {
+  const [draft, setDraft] = React.useState(minutes)
+  const id = React.useId()
+  return (
+    <PropertyBoxRow
+      icon={<TimerIcon />}
+      label={label}
+      value={`${minutes} min`}
+      onOpenChange={(open) => {
+        if (open) setDraft(minutes)
+        else if (draft !== minutes) onSave(draft)
+      }}
+    >
+      <NumberField id={id} label={`${label} minutes`} value={draft} min={RHYTHM_MINUTES_MIN} max={RHYTHM_MINUTES_MAX} onChange={setDraft} />
+    </PropertyBoxRow>
+  )
+}
+
+/** The presets in the order of the heading clicked. The list is always whole, so it is sorted here. */
+function useSorted(presets: readonly RoomPreset[], words: { sound: (row: RoomPreset) => string | null; background: (row: RoomPreset) => string | null }) {
+  const { search } = useFlowflyTab()
+  if (!search.sort) return [...presets]
+  const valueOf = (row: RoomPreset): string | number | null =>
+    ({
+      name: row.name.toLowerCase(),
+      focus: row.focusMinutes,
+      short: row.shortBreakMinutes,
+      long: row.longBreakMinutes,
+      auto: row.autoStart ? 1 : 0,
+      sound: words.sound(row)?.toLowerCase() ?? null,
+      background: words.background(row)?.toLowerCase() ?? null,
+    })[search.sort as PresetSortColumn]
+  const turn = search.direction === "asc" ? 1 : -1
+  // An empty one comes last either way, as it does in the lists the server sorts.
+  return [...presets].sort((a, b) => {
+    const [one, other] = [valueOf(a), valueOf(b)]
+    if (one === null || other === null) return Number(one === null) - Number(other === null)
+    return (typeof one === "string" ? one.localeCompare(String(other)) : one - Number(other)) * turn
+  })
 }

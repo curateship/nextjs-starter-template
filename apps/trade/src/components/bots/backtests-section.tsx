@@ -312,6 +312,7 @@ export function BacktestsSection({
         initialPanelLayouts={opened.panelLayouts}
         heading={headingEnd}
         record={recordOf(row)}
+        onBack={() => go({ ...search, full: undefined, coin: undefined }, { push: true })}
         onCoin={(coin, push) => go({ ...search, coin }, { push })}
         frame={(panels) => frame({ ...panels, ids, openId, windows })}
       />

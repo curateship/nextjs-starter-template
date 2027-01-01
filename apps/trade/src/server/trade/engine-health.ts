@@ -32,7 +32,11 @@ type HealthNotice = {
   recipients: string[]
 }
 
-function durationText(milliseconds: number): string {
+/** "2:14 PM EST" */
+export const clockText = (at: Date | number): string => ENGINE_TIME.format(at)
+
+/** "1 hour 4 minutes 13 seconds" */
+export function durationText(milliseconds: number): string {
   const totalSeconds = Math.max(1, Math.round(milliseconds / 1_000))
   const hours = Math.floor(totalSeconds / 3_600)
   const minutes = Math.floor((totalSeconds % 3_600) / 60)
@@ -65,23 +69,23 @@ function shortDurationText(milliseconds: number): string {
 
 function outageWords(outageStartedAt: Date) {
   return {
-    title: `The trading engine stopped at ${ENGINE_TIME.format(outageStartedAt)}`,
+    title: `The trading engine stopped at ${clockText(outageStartedAt)}`,
     body: "Watched orders and ladder rungs will not fire until it is running again.",
     headline: "Trading engine stopped",
-    meta: [ENGINE_TIME.format(outageStartedAt), "down"],
+    meta: [clockText(outageStartedAt), "down"],
   }
 }
 
 function recoveryWords(outageStartedAt: Date, recoveredAt: Date) {
   const span = recoveredAt.getTime() - outageStartedAt.getTime()
   return {
-    title: `The trading engine came back at ${ENGINE_TIME.format(recoveredAt)}`,
+    title: `The trading engine came back at ${clockText(recoveredAt)}`,
     body: `It was unavailable for ${durationText(span)}. Watched orders and ladder rungs are working again.`,
     headline: `Trading engine was down ${shortDurationText(span)}`,
     // The window it was out for, said once rather than twice: the clock format
     // only prints its zone on the second time, where it covers both.
     meta: [
-      `${ENGINE_TIME.format(outageStartedAt).replace(/\s[A-Z]{2,5}$/, "")} – ${ENGINE_TIME.format(recoveredAt)}`,
+      `${clockText(outageStartedAt).replace(/\s[A-Z]{2,5}$/, "")} – ${clockText(recoveredAt)}`,
       "recovered",
     ],
   }

@@ -13,6 +13,7 @@ import {
   saveNewListingType,
 } from "@/lib/api/directory/listing-types"
 import { getTypeErrorMessage } from "@/lib/api/directory/type-doors"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import { LISTING_TYPE_NAME_MAX } from "@/lib/directory/listing-types"
 
 const TYPES: SiteTypes<ListingType> = {
@@ -27,7 +28,7 @@ const TYPES: SiteTypes<ListingType> = {
     label: "Listings",
     icon: StoreIcon,
     of: (type) => type.listingCount,
-    link: (type) => ({ to: "/admin/listings", search: { type: type.id } }),
+    link: (type) => ({ to: "/admin/listings", search: { status: ALL_TAB, type: type.id } }),
   },
   api: {
     load: loadListingTypes,

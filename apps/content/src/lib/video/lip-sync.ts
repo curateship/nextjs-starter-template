@@ -27,7 +27,7 @@ export const LIP_SYNC_MIN_MS = 1_000
 export type LipSyncStatus = "working" | "ready" | "failed"
 
 export const LIP_SYNC_KEY_MESSAGE =
-  "Add a Sync Labs key in Settings → Lip sync first"
+  "Add a Sync Labs key first, in the ⋮ of Projects, under Lip sync"
 export const LIP_SYNC_NOT_VIDEO_MESSAGE = "Only a video clip can have its lips matched"
 export const LIP_SYNC_SPEED_MESSAGE =
   "Set this clip back to normal speed first. Lips are matched at 1x."

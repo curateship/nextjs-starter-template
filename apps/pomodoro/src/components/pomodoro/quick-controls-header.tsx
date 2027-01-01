@@ -20,6 +20,9 @@ import {
 } from "lucide-react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
+import { SettingsLink } from "@/components/pomodoro/settings-link"
+import { NameTag } from "@/components/pomodoro/name-tag"
 import {
   openFloatingTimer,
   useFloatingTimerSupported,
@@ -89,9 +92,7 @@ import { browserTimezone, type TimerMode } from "@/lib/pomodoro/timer"
 import { usePomodoro } from "@/lib/pomodoro/use-pomodoro"
 import { useSoundPlayer } from "@/lib/pomodoro/use-sound-player"
 import { VolumeSlider } from "@/components/pomodoro/sound-player-row"
-import { TextLink } from "@/components/pomodoro/text-link"
 import { SignInButton } from "@/components/pomodoro/sign-in-button"
-import { plural } from "@/lib/format/plural"
 import { BackdropDimRow } from "@/components/pomodoro/backdrop-look-controls"
 
 type SoundPlayer = ReturnType<typeof useSoundPlayer>
@@ -174,7 +175,7 @@ const phoneHiddenClass = "max-md:hidden"
  */
 function QuickSectionHeading({ children }: { children: React.ReactNode }) {
   return (
-    <strong className="border-t pt-3.5 font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-muted-foreground">
+    <strong className="border-t pt-3.5 font-mono text-[11px] font-normal uppercase tracking-[0.2em] text-muted-foreground">
       {children}
     </strong>
   )
@@ -712,7 +713,7 @@ function RoomQuickPanel({
     try {
       applyRoomSnapshot(await setRoomStartCountdown(room.slug, seconds))
     } catch {
-      showErrorToast("The countdown could not be changed.")
+      showErrorToast("The countdown could not be changed. Try again.")
     } finally {
       setPending("")
     }
@@ -929,7 +930,7 @@ function SoundBarsButton({ player }: { player: SoundPlayer }) {
         </span>
         <VolumeSlider player={player} className="w-full" />
         <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-          Press the bars to {state.muted ? "unmute" : "mute"}.
+          Click the bars to {state.muted ? "unmute" : "mute"}.
         </p>
       </PopoverContent>
     </Popover>
@@ -1031,17 +1032,11 @@ function LeaderboardQuickControl() {
             }}
           />
         ) : !board ? (
-          <LoadingRow label="Loading this week's ranking" />
+          <LoadingRow label="Loading this week's ranking…" />
         ) : top.length === 0 ? (
           <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-            Nobody has opted in yet. Turn the leaderboard on in{" "}
-            <TextLink
-              to="/settings"
-              search={{ tab: "profile" }}
-              onClick={() => setOpen(false)}
-            >
-              Settings
-            </TextLink>{" "}
+            Nobody is on the leaderboard yet. Turn it on in{" "}
+            <SettingsLink tab="profile" onClick={() => setOpen(false)} />{" "}
             and pick a display name to be first.
           </p>
         ) : (
@@ -1057,23 +1052,24 @@ function LeaderboardQuickControl() {
                 name={leader.name ?? "?"}
                 className="size-7 ring-1 ring-foreground/10"
               />
-              <strong
-                className={cn(
-                  "mr-auto min-w-0 truncate text-[13.5px]",
-                  leader.isYou && "text-[var(--p-accent-2)]"
+              <span className="mr-auto flex min-w-0 items-center gap-2 text-[13.5px] font-semibold">
+                {leader.handle ? (
+                  <Link
+                    to="/u/$handle"
+                    params={{ handle: leader.handle }}
+                    onClick={() => setOpen(false)}
+                    className="min-w-0 truncate underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {leader.name ?? "Someone"}
+                  </Link>
+                ) : (
+                  <span className="min-w-0 truncate">{leader.name ?? "Someone"}</span>
                 )}
-              >
-                {leader.name ?? "Someone"}
                 {/* Your row is told apart by more than its colour. */}
-                {leader.isYou ? (
-                  <span className="font-normal text-muted-foreground">
-                    {" "}
-                    · you
-                  </span>
-                ) : null}
-              </strong>
+                {leader.isYou ? <NameTag>You</NameTag> : null}
+              </span>
               <b className="shrink-0 font-mono text-xs font-normal text-[var(--p-accent-2)]">
-                {leader.focusSessions} {plural(leader.focusSessions, "session")}
+                {formatFocusTime(leader.focusSeconds)}
               </b>
             </div>
           ))
@@ -1112,15 +1108,15 @@ function ThemeQuickControl() {
       <PopoverTrigger asChild>
         <button
           className={cn(quickPillClass, phoneHiddenClass)}
-          aria-label="Background quick controls"
+          aria-label="Sound and background"
         >
           <PaletteIcon className="size-[18px]" aria-hidden="true" />
-          <QuickPillLabel>Background</QuickPillLabel>
+          <QuickPillLabel>Sound and background</QuickPillLabel>
         </button>
       </PopoverTrigger>
       <PopoverContent className={cn("w-72 gap-3.5 p-4", quickPopoverGlassClass)}>
         <span className="flex flex-col gap-0.5">
-          <strong className="text-sm font-semibold">Background</strong>
+          <strong className="text-sm font-semibold">Sound and background</strong>
           <small className="text-xs text-muted-foreground">{owner}</small>
         </span>
         <div className="flex flex-col gap-1">

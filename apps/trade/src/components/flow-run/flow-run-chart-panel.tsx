@@ -1,4 +1,6 @@
 import * as React from "react"
+import { ArrowLeftIcon } from "lucide-react"
+
 import { BacktestGraph, GraphPresetTabs } from "@/components/backtest/backtest-graph"
 import { GraphMenu } from "@/components/backtest/graph-menu"
 import {
@@ -15,6 +17,7 @@ import { PaintToolbar } from "@/components/trade/paint/paint-toolbar"
 import { useChartDrawings } from "@/components/trade/paint/use-drawings"
 import { PriceChart } from "@/components/trade/price-chart"
 import { SmartLadderLayer } from "@/components/trade/smart-ladder-layer"
+import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { useErrorToast } from "@/lib/toast/error-toast"
 import type { CandleBar } from "@/lib/protocols/contracts"
@@ -68,6 +71,7 @@ export function FlowRunChartPanel({
   loading,
   error,
   walletLabel,
+  onBack,
   headerEnd,
   chartToolbarPosition,
   onChartToolbarPositionChange,
@@ -102,6 +106,8 @@ export function FlowRunChartPanel({
   error: string | null
   /** The wallet's name, for the ladder tag's tooltip. */
   walletLabel: string
+  /** Goes back to the Bots table. */
+  onBack: () => void
   /** The end of the header: the button that reopens a shut right panel. */
   headerEnd: React.ReactNode
   chartToolbarPosition?: ChartToolbarPosition | null
@@ -136,14 +142,16 @@ export function FlowRunChartPanel({
   return (
     <>
       {/* The middle's one header on the Bots dashboard, the same as an open
-          backtest's: the button that reopens a shut page panel, then the
-          Chart and Graph tabs (Tyler, 10 Nov 2026: "the chart and graph tab
-          needs to be applied to the bots dashboard too"), then the Graph's
-          window or the Chart's coin at the right. The Dashboards block's Bots
-          row goes back to the table; Pause and Stop are in the right panel's
+          backtest's: the button that reopens a shut page panel, the back
+          arrow, then the Chart and Graph tabs (Tyler, 10 Nov 2026: "the chart
+          and graph tab needs to be applied to the bots dashboard too"), then
+          the Graph's window or the Chart's coin at the right. Pause and Stop are in the right panel's
           footer. Graph is left out on a run with no line to draw. */}
       <DashboardCardHeader className="gap-2">
         <PanelReopenButton side="left" label="Show the page" />
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to the bots" onClick={onBack}>
+          <ArrowLeftIcon className="size-4" />
+        </Button>
         <DashboardTabs
           className="flex-none"
           value={showGraph ? "graph" : "chart"}

@@ -1,6 +1,14 @@
-import type { CopyDefaults } from "@/lib/copy-trade/copy-defaults"
 import type { CopyWallet } from "@/lib/copy-trade/copies"
-import type { CopySettings, CopySide } from "@/lib/trade/copy/copy-rules"
+import { COPY_RULES, type CopyRules } from "@/lib/copy-trade/rule-sets"
+import {
+  COPY_DOLLARS_MAX,
+  COPY_DOLLARS_MIN,
+  copySettingsProblem,
+  type CopyAdds,
+  type CopyPartSales,
+  type CopySettings,
+  type CopySide,
+} from "@/lib/trade/copy/copy-rules"
 
 /** Every coin, only the ones listed, or all but those. */
 export const COIN_CHOICES = ["every", "only", "not"] as const
@@ -11,10 +19,22 @@ export const COIN_CHOICE_LABELS: Record<CoinChoice, string> = {
   not: "All but these coins",
 }
 
-/** What the boxes hold while they are typed in: text, so a half-typed number stays put. */
-export type CopyForm = {
-  walletId: string
+/** What one buy is counted in. */
+export const SIZE_CHOICES = ["dollars", "percent"] as const
+export type SizeChoice = (typeof SIZE_CHOICES)[number]
+export const SIZE_CHOICE_LABELS: Record<SizeChoice, string> = {
+  dollars: "Dollars",
+  percent: "Percent of the wallet",
+}
+
+/** What a set of trade rules holds while it is typed in: text, so a half-typed number stays put. */
+export type RulesForm = {
+  sizeIn: SizeChoice
   dollars: string
+  percent: string
+  adds: CopyAdds
+  partSales: CopyPartSales
+  sellsPaused: boolean
   maxOpen: string
   maxLeverage: string
   side: CopySide
@@ -25,45 +45,46 @@ export type CopyForm = {
   lossLimit: string
 }
 
+/** The Copy form: the same boxes, and the wallet. */
+export type CopyForm = RulesForm & { walletId: string }
+
 const text = (value: number | null | undefined) => (value == null ? "" : String(value))
 /** 0.01 as the box writes it: 1 dollar in every 100. */
 const inHundred = (share: number) => String(Number((share * 100).toFixed(2)))
+
+/** A set of trade rules, or a copy's own choices, as the boxes show them. */
+export function rulesFormOf(rules: CopyRules | CopySettings): RulesForm {
+  return {
+    sizeIn: rules.percentPerTrade === null ? "dollars" : "percent",
+    dollars: text(rules.dollarsPerTrade),
+    percent: text(rules.percentPerTrade),
+    adds: rules.adds,
+    partSales: rules.partSales,
+    sellsPaused: rules.sellsPaused,
+    maxOpen: text(rules.maxOpenUsd),
+    maxLeverage: text(rules.maxLeverage),
+    side: rules.side ?? "both",
+    minTrader: text(rules.minTraderUsd),
+    coinChoice: rules.coins ? "only" : rules.coinsOut ? "not" : "every",
+    coins: (rules.coins ?? rules.coinsOut ?? []).join(", "),
+    allowance: inHundred(rules.priceAllowance),
+    lossLimit: text(rules.lossLimitUsd),
+  }
+}
 
 /**
  * A copy not started yet. It starts on a real wallet once real money is on,
  * because practice has a button of its own, and otherwise on a practice one.
  */
-export function newCopyForm(defaults: CopyDefaults, wallets: readonly CopyWallet[]): CopyForm {
+export function newCopyForm(rules: CopyRules | CopySettings, wallets: readonly CopyWallet[]): CopyForm {
   const usable = wallets.filter((wallet) => wallet.refusal === null)
   const wallet = usable.find((one) => one.money === "real") ?? usable[0] ?? wallets[0]
-  return {
-    walletId: wallet?.id ?? "",
-    dollars: text(defaults.dollarsPerTrade),
-    maxOpen: text(defaults.maxOpenUsd),
-    maxLeverage: text(defaults.maxLeverage),
-    side: "both",
-    minTrader: "",
-    coinChoice: "every",
-    coins: "",
-    allowance: inHundred(defaults.priceAllowance),
-    lossLimit: text(defaults.lossLimitUsd),
-  }
+  return { walletId: wallet?.id ?? "", ...rulesFormOf(rules) }
 }
 
 /** A running copy, as it is saved. */
 export function copyFormOf(settings: CopySettings): CopyForm {
-  return {
-    walletId: settings.walletId,
-    dollars: text(settings.dollarsPerTrade),
-    maxOpen: text(settings.maxOpenUsd),
-    maxLeverage: text(settings.maxLeverage),
-    side: settings.side ?? "both",
-    minTrader: text(settings.minTraderUsd),
-    coinChoice: settings.coins ? "only" : settings.coinsOut ? "not" : "every",
-    coins: (settings.coins ?? settings.coinsOut ?? []).join(", "),
-    allowance: inHundred(settings.priceAllowance),
-    lossLimit: text(settings.lossLimitUsd),
-  }
+  return { walletId: settings.walletId, ...rulesFormOf(settings) }
 }
 
 /** "$1,000" and "1000" are the same number. An empty box is not zero. */
@@ -76,19 +97,27 @@ const optional = (typed: string) => (typed.trim() === "" ? null : typedNumber(ty
 function coinList(typed: string): string[] {
   const seen = new Map<string, string>()
   for (const coin of typed.split(/[\s,]+/).filter(Boolean)) {
-    // Hyperliquid writes its coins in capitals, but for the k of kPEPE.
-    const name = coin === coin.toLowerCase() ? coin.toUpperCase() : coin
+    // Hyperliquid writes its coins in capitals, but for the k of kPEPE. The
+    // group in front of a hosted market, as in xyz:GOOGL, is in small letters,
+    // and saving puts either one in Hyperliquid's own spelling.
+    const name = coin === coin.toLowerCase() && !coin.includes(":") ? coin.toUpperCase() : coin
     if (!seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name)
   }
   return [...seen.values()]
 }
 
-/** What the form says, ready to check and to send. */
-export function copyChoicesOf(form: CopyForm): Required<CopySettings> {
+/** What the boxes say, ready to check and to save. */
+export function rulesOf(form: RulesForm): CopyRules {
   const coins = coinList(form.coins)
+  const dollars = typedNumber(form.dollars)
+  const inPercent = form.sizeIn === "percent"
   return {
-    walletId: form.walletId,
-    dollarsPerTrade: typedNumber(form.dollars),
+    // Out of sight while the size is a percent, so a bad one there is not refused.
+    dollarsPerTrade: inPercent && !(dollars >= COPY_DOLLARS_MIN && dollars <= COPY_DOLLARS_MAX) ? COPY_RULES.dollarsPerTrade : dollars,
+    percentPerTrade: inPercent ? typedNumber(form.percent) : null,
+    adds: form.adds,
+    partSales: form.partSales,
+    sellsPaused: form.sellsPaused,
     maxOpenUsd: typedNumber(form.maxOpen),
     maxLeverage: typedNumber(form.maxLeverage),
     side: form.side,
@@ -99,6 +128,14 @@ export function copyChoicesOf(form: CopyForm): Required<CopySettings> {
     lossLimitUsd: optional(form.lossLimit),
   }
 }
+
+export const copyChoicesOf = (form: CopyForm): Required<CopySettings> => ({
+  walletId: form.walletId,
+  ...rulesOf(form),
+})
+
+/** What is wrong with a set of trade rules, or null. A set has no wallet to check. */
+export const rulesProblem = (rules: CopyRules) => copySettingsProblem({ walletId: "any", ...rules })
 
 /** "Only BTC, ETH", "Not DOGE" or "Every coin", as a copy's facts say it. */
 export function coinWords(choices: Pick<CopySettings, "coins" | "coinsOut">): string {

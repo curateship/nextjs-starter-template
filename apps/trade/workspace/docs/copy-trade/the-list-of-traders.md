@@ -1,10 +1,11 @@
 # The list of traders
 
-Copy trade ranks Hyperliquid wallets by win rate. This says which wallets are
-read, which are ranked, and what the figures can and can't tell you. Every
-number below can be changed in The list, in Copy trade's left ⋮.
+Copy trade ranks Hyperliquid wallets by a Rating out of 100. This says which
+wallets are read, which are ranked, and what the figures can and can't tell you.
+Every number below can be changed in The list, Rating and Style labels, in Copy
+trade's left ⋮.
 
-## Tyler's rules (30 and 31 Dec 2026)
+## Tyler's rules (30 Dec 2026 to 1 Jan 2027)
 
 - **Source:** "Hyperliquid's file", read "Every hour".
 - **First cut:** "Active, ahead since start".
@@ -15,6 +16,13 @@ number below can be changed in The list, in Copy trade's left ⋮.
 - **Opens on:** "Last 90 days".
 - **Read every night:** "Top 500 + ones you touch".
 - **Vaults:** "Keep them, marked Vault".
+- **The Rating:** "A new col called "Rating" this col calculates amounts of
+  trades, win rate, account age and average win/loss and gives it a rating. So a
+  trader with 20/20 win rate is not ranked higher than a 700/1000 win rate because
+  the trade amounts is much greator".
+- **What the Rating is for:** it decides "Who is in the top 500", with "Win rate
+  and trades most", as "A number out of 100".
+- **Smallest trade that counts:** "$100".
 
 ## Hyperliquid's file
 
@@ -58,7 +66,52 @@ All of these, for the period picked:
 - The whole account made money in the period, trades still open included. It is
   the number in the Made column.
 
-The same win rate goes to the wallet with more trades.
+The best 500 by Rating are Winners.
+
+## The Rating
+
+Four parts, added up and rounded:
+
+| Part | Points | Full marks at |
+| --- | --- | --- |
+| Win rate | 40 | 100 of 100 won |
+| Trades | 30 | 1,000 finished in the period |
+| Win against loss | 20 | the average win is 2 times the average loss |
+| Account age | 10 | 730 days |
+
+- **700 won of 1,000**, with wins as big as the losses, on a one-year-old account,
+  is 28 + 30 + 10 + 5, a Rating of 73.
+- **20 won of 20**, never a loss, on a one-year-old account, is 40 + 0.6 + 10 + 5, a
+  Rating of 56.
+- **No losing trade gives half marks** for win against loss, because there is
+  nothing to measure the wins against. The table says "No losses" there, for a
+  trader with only wins and break-even trades too.
+- **The same Rating** goes to the higher win rate, then to more trades.
+- **The four points have to make 100.** They are saved once they do, and the row
+  says what they add up to until then.
+- **It is never saved.** It is worked out as the list is read, so a new weight
+  counts at once.
+- **Every trader with a finished trade that counts has one**, ranked or not. The
+  trader's Results show how many points each part gave.
+
+## The smallest trade that counts
+
+- **A trade under $100 is left out** of the win rate, the number of trades, the
+  averages and the Rating. So a hundred $5 trades can't make a good trader.
+- **A trade's size** is the most it was worth, which is the Size column of an opened
+  trader's trades. Small trades stay in that list, in grey, with "Not counted, under
+  $100".
+- **It still counts in the money:** Made / lost, fees, the best and worst trade,
+  Worst stretch and Months, and whether the trades made money in all. The style
+  labels and warning signs look at every trade too.
+- **The choices** are $0, 10, 25, 50, 100, 250, 500, 1,000, 2,500, 5,000 and 10,000.
+  Each day of a record keeps its small trades apart for every one of them, so a
+  new choice needs no wallet to be read again. The figures follow in the background.
+- **Wallets read before 1 Jan 2027** have no sizes. Each is read from its start
+  once. Until then all its trades count, and the header over the table says how
+  many are left to read.
+- **Days already saved are never changed or taken away by that.** Where Hyperliquid
+  no longer gives an old day, its totals stay as they were.
 
 ## What a trade is
 
@@ -95,6 +148,13 @@ while its account was down 32% over the same 90 days.
   minutes is a typical trade under 1 hour, and Holds for days over 24. Mostly
   long or short is 70 of 100 trades on one side. 2 to 5 coins comes before Many
   coins.
+- **Trades stocks** is 30 of 100 trades on a market that follows a stock or an
+  index, such as Tesla or the S&P 500. It has a group of its own, so a trader can
+  have it beside any other label. Which markets those are is asked from Hyperliquid
+  once a day at most, and the last good answer is kept when it refuses.
+- **Average win and Average loss** are in Results, and side by side in the table's
+  Win / loss column: "$50 / $190" is $50 made on a winning trade and $190 lost on a
+  losing one.
 
 ## Warning signs
 

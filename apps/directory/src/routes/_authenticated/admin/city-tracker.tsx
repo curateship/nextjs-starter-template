@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { loadTrackerSection } from "@/components/city-tracker/tracker-dashboard/load-section"
 import { TrackerDashboard } from "@/components/city-tracker/tracker-dashboard/tracker-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/admin/city-tracker")({
   validateSearch: readTrackerDashboardSearch,
   // Everything except `open`: a record loads itself, so opening one never
   // reads the list underneath again.
-  loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
+  loaderDeps: ({ search: { open: _open, setting: _setting, ...rest } }) => rest,
   loader: ({ deps }) => loadTrackerSection(deps),
   head: async ({ match, matches }) => ({ meta: [await dashboardTitle("City tracker", TRACKER_SECTION_LABELS[trackerSectionOf(match.search)], matches)] }),
   component: AdminCityTrackerRoute,
@@ -40,5 +41,9 @@ export const Route = createFileRoute("/_authenticated/admin/city-tracker")({
 })
 
 function AdminCityTrackerRoute() {
-  return <TrackerDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+  return (
+    <SiteSettingsProvider>
+      <TrackerDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+    </SiteSettingsProvider>
+  )
 }

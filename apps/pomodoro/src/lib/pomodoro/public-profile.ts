@@ -104,7 +104,7 @@ export const HANDLE_SHAPE_MESSAGE =
 export const HANDLE_RESERVED_MESSAGE =
   "That handle is kept for the app itself. Pick another one."
 export const HANDLE_TAKEN_MESSAGE =
-  "Somebody already has that handle. Pick another one."
+  "Someone already has that handle. Pick another one."
 
 /**
  * Lowercases and trims what somebody typed, so `Sarah` and ` sarah ` both

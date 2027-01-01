@@ -61,7 +61,7 @@ export const Route = createFileRoute("/deals")({
   head: ({ loaderData }) => {
     if (!loaderData) return {}
     return directoryHead(
-      directoryTitle("Deals", loaderData.site.name),
+      directoryTitle(loaderData.words.title, loaderData.site.name),
       directoryDescription(`Deals on now at ${loaderData.site.name}.`)
     )
   },
@@ -102,11 +102,12 @@ function DealsRoute() {
               inBand
               crumbs={[
                 { label: data.site.name, home: true },
-                { label: "Deals" },
+                { label: data.words.title },
               ]}
             />
           }
-          intro={`Current offers from places on ${data.site.name}.`}
+          title={data.words.title}
+          intro={data.words.intro}
           current={current}
           radius={current.radius ?? DEFAULT_DIRECTORY_NEAR_RADIUS_KM}
           onSearchChange={(value) => setSearch({ q: value || undefined })}

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import type { ListingHours } from "@/lib/directory/listing-details"
-import { LISTING_STATUS_FILTERS } from "@/lib/directory/listing-sort"
+import { LISTING_STATUS_FILTERS, type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
 import { timeZoneLabel } from "@/lib/events/event-time"
 import {
   MAX_PROMOTION_CODE,
@@ -30,15 +30,17 @@ import {
   findPromotion,
   listingHoursForDeal,
   listPromotions,
-  reopenPromotion,
-  setPromotionsStatus,
+  matchingPromotionIds,
   movePromotion,
-  updatePromotion,
+  promotionFilterCounts,
   type PromotionForEdit,
   type PromotionInput,
   type PromotionStatus,
   type PromotionSummary,
+  reopenPromotion,
+  setPromotionsStatus,
   type SitePromotion,
+  updatePromotion,
 } from "@/server/promotions/promotions"
 import { listClaims, type DealClaim } from "@/server/promotions/claims"
 import { sellsMemberships } from "@/server/promotions/members"
@@ -100,6 +102,7 @@ const loadPromotionsPageFn = createServerFn({ method: "GET" })
       status: z.enum(LISTING_STATUS_FILTERS).optional(),
       sort: z.enum(PROMOTION_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
+      days: viewRangeInput,
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
     })
@@ -113,6 +116,7 @@ const loadPromotionsPageFn = createServerFn({ method: "GET" })
       status: data.status,
       sort: data.sort,
       direction: data.direction,
+      viewDays: data.days,
       limit: pageSize,
       offset: (page - 1) * pageSize,
     })
@@ -124,10 +128,37 @@ export function loadPromotionsPage(input: {
   status?: PromotionStatus
   sort?: PromotionSortColumn
   direction?: "asc" | "desc"
+  days?: ListingViewRange
   page?: number
   limit?: number
 }) {
   return loadPromotionsPageFn({ data: input })
+}
+
+const matchingInput = z.object({
+  search: z.string().max(120).optional(),
+  status: z.enum(LISTING_STATUS_FILTERS).optional(),
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => matchingPromotionIds(await workspaceIdForRequest(context.user.id), data))
+
+/** Every deal these find, over all the pages. */
+export function loadMatchingPromotions(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => promotionFilterCounts(await workspaceIdForRequest(context.user.id), data))
+
+/** How many deals each of Filter's choices would leave. */
+export function loadPromotionFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 /**

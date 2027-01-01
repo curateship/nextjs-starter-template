@@ -62,7 +62,7 @@ it("opens what each Listings card counts", async () => {
 
 it("opens what each Events card counts", async () => {
   expect(await pressed(<EventsOverview layout={{} as never} onChange={vi.fn()} />)).toEqual([
-    ["0 | Nothing is waiting for your answer", { to: "/admin/event-submissions" }],
+    ["0 | Nothing is waiting for your answer", events({ section: "needs" })],
     ["7 | Last 7 days, the same as the week before", events({ sort: "views", days: 7 })],
     ["1,200 | Published events today or in the next six days", events({})],
     ["5 | Last 7 days, down 1 on the week before", events({ section: "signups" })],

@@ -58,7 +58,7 @@ export type UploadLibrary = {
   limitBytes: number
   /** The tags the upload window offers: the catalogue's, then the member's own. */
   knownTags: string[]
-  /** Whether the window asks AI for a name and tags (Settings → App settings). */
+  /** Whether the window asks AI for a name and tags (Flowfly's left ⋮). */
   suggestLabels: boolean
   /**
    * Space bought for a year (task 07): whether 10 GB more can be bought now,
@@ -87,7 +87,7 @@ const uploadErrorMessage = createErrorMessage(
     UPLOAD_NOT_FOUND: "That upload is no longer there.",
     UPLOAD_NOT_READY: "That upload is still being prepared.",
     STORAGE_NOT_CONFIGURED:
-      "Uploads are not switched on yet, so this file cannot be saved.",
+      "Uploads are not turned on yet, so this file cannot be saved.",
     RATE_LIMITED:
       "That is a lot of uploads at once. Please wait a few minutes and try again.",
     ...UPLOAD_LABEL_MESSAGES,

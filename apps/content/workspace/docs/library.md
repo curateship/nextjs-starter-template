@@ -65,7 +65,7 @@ have one type (`src/lib/viral/hook-types.ts`, `src/server/viral/hook-types.ts`).
 
 - **The fixed types.** Question, mistake, list, bold claim, story, shocking
   number and how-to. Everyone has these.
-- **Your own types.** Settings → Hook types adds more, such as "Callback". A
+- **Your own types.** The ⋮ of Projects, under Hook types, adds more, such as "Callback". A
   name already on the list, fixed or yours, is refused, and you can have up
   to 30. There is no Save button: Add adds it at once.
 - **Deleting one of yours.** It asks first, then the hooks of that type go
@@ -76,7 +76,7 @@ have one type (`src/lib/viral/hook-types.ts`, `src/server/viral/hook-types.ts`).
   which type the hook is, from the fixed list and yours, so no extra call
   runs. An answer that isn't on the list is ignored and the hook stays
   without a type. The newest analysis of a video wins.
-- **Old hooks: the Label button.** Settings → Hook types has a "Label old
+- **Old hooks: the Label button.** The ⋮ of Projects, under Hook types, has a "Label old
   hooks" card. It says how many hooks have no type, and what labelling them
   costs with the writer's name, such as "about 1 cent with Gemini Flash".
   Pressing "Label 34 hooks" sends the words of 25 hooks to a call, four calls
@@ -108,7 +108,7 @@ tab's header and opens the usual New dropdown
 - **Its type is yours to pick.** The dropdown has a Type list, the fixed
   types and yours, starting on No type. Saving never waits on an AI, so it
   never fails for want of a key. A hook left on No type is counted by the
-  Label button on Settings → Hook types and named there. This was the
+  Label button in the ⋮ of Projects, under Hook types, and named there. This was the
   agent's call, not Tyler's.
 - **Whose it is.** Yours, like a format, not one project's.
 - **Edit and delete.** The ⋮ on its right panel has Words, Link and Type,
@@ -126,8 +126,8 @@ like this ..." beside the AI's name in the narrowest panel (polish batch 9).
 - **The project.** A picker that starts as the project picked on the left,
   and moves when another is picked there with the hook still open, the way a
   format's does. Samples are left out.
-- **The press.** "Write 5 hooks" asks the writer picked on Settings → AI
-  writer for five new hooks in the same style, for the project's topic. The
+- **The press.** "Write 5 hooks" asks the writer picked in the ⋮ of Projects,
+  under AI writer, for five new hooks in the same style, for the project's topic. The
   price is on the button, "Write 5 hooks · about 1¢", as the editor's AI
   buttons carry theirs ([price-before-you-press.md](price-before-you-press.md));
   in the card's title it was cut to "Ab…" in a narrow panel. "Written by
@@ -157,8 +157,8 @@ like this ..." beside the AI's name in the narrowest panel (polish batch 9).
 - **Write a script.** The format's panel asks for the project it is written
   for, which starts as the project picked on the left and moves when another
   project is picked there with the format still open, and one line saying
-  what the video is about. One call to the writer picked on Settings → AI
-  writer (`ai-analysis.md`) writes a script in that structure
+  what the video is about. One call to the writer picked in the ⋮ of Projects,
+  under AI writer (`ai-analysis.md`) writes a script in that structure
   for the project's topic (`writeFromFormat` in
   `src/server/viral/formats.ts`). Its button carries the price, "Write · about
   1¢", and the card's title names the writer.

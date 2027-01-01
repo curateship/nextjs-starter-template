@@ -642,6 +642,8 @@ export const directorySettings = pgTable(
       .default("America/Toronto"),
     /** Whether a job must show its pay before it can be sent or published, from 0175. */
     jobPayRequired: boolean("job_pay_required").notNull().default(true),
+    /** The titles and intros typed for the pages in `lib/directory/page-words.ts`, from 0193. */
+    pageWords: jsonb("page_words").notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

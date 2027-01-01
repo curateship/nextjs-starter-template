@@ -9,6 +9,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { InlineError } from "@/components/ui/inline-error"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -111,7 +112,7 @@ export function TaskStepList({
       replaceStep(step.id, { ...step, done: !step.done })
       await updateStep({ stepId: step.id, done: !step.done }).catch(() => {
         replaceStep(step.id, step)
-        showErrorToast("The step could not be updated.")
+        showErrorToast("The step could not be updated. Try again.")
       })
     })
 
@@ -124,7 +125,7 @@ export function TaskStepList({
           step,
           ...current.slice(index),
         ])
-        showErrorToast("The step could not be removed.")
+        showErrorToast("The step could not be removed. Try again.")
       })
     })
 
@@ -134,7 +135,7 @@ export function TaskStepList({
       replaceStep(step.id, saved)
       setEditingId(null)
     } catch {
-      showErrorToast("The step could not be renamed.")
+      showErrorToast("The step could not be renamed. Try again.")
     }
   }
 
@@ -211,7 +212,7 @@ export function TaskStepList({
                   showErrorToast(
                     String(error).includes("TOO_MANY_STEPS")
                       ? `A task holds at most ${MAX_TASK_STEPS} steps.`
-                      : "The step could not be added."
+                      : "The step could not be added. Try again."
                   )
                   return false
                 }
@@ -250,16 +251,18 @@ function NewStepForm({
   const [title, setTitle] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
+  const box = React.useRef<HTMLInputElement>(null)
+  const problemId = React.useId()
   return (
     <form
-      className="relative"
+      className="flex flex-col gap-1"
       onSubmit={async (event) => {
         event.preventDefault()
         if (saving) return
         const clean = title.trim()
         if (!clean) {
           setInvalid(true)
-          showErrorToast("Type what the step is before pressing Enter.")
+          box.current?.focus()
           return
         }
         setSaving(true)
@@ -267,6 +270,7 @@ function NewStepForm({
         setSaving(false)
       }}
     >
+      <div className="relative flex items-center gap-2">
       {saving ? (
         <Loader2Icon
           aria-hidden="true"
@@ -279,17 +283,26 @@ function NewStepForm({
         />
       )}
       <Input
+        ref={box}
         value={title}
         onChange={(event) => {
           setTitle(event.target.value)
           setInvalid(false)
         }}
         aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? problemId : undefined}
         maxLength={STEP_TITLE_MAX_LENGTH}
-        placeholder="Add a step, press Enter…"
+        placeholder="Add a step"
         aria-label={`New step for ${taskTitle}`}
         className="pl-9"
       />
+      {/* Never greyed out while the box is empty: a click then says what is
+          missing, the same as Enter does. */}
+      <Button type="submit" variant="outline" size="sm" disabled={saving}>
+        Add step
+      </Button>
+      </div>
+      {invalid ? <InlineError id={problemId}>Type what the step is first.</InlineError> : null}
     </form>
   )
 }
@@ -306,15 +319,17 @@ function StepRenameForm({
   const [title, setTitle] = React.useState(step.title)
   const [saving, setSaving] = React.useState(false)
   const [invalid, setInvalid] = React.useState(false)
+  const box = React.useRef<HTMLInputElement>(null)
+  const problemId = React.useId()
   return (
     <form
-      className="flex items-center gap-2"
+      className="flex flex-wrap items-center gap-2"
       onSubmit={async (event) => {
         event.preventDefault()
         if (saving) return
         if (!title.trim()) {
           setInvalid(true)
-          showErrorToast("A step needs words before it can be saved.")
+          box.current?.focus()
           return
         }
         setSaving(true)
@@ -326,6 +341,7 @@ function StepRenameForm({
       }}
     >
       <Input
+        ref={box}
         autoFocus
         value={title}
         maxLength={STEP_TITLE_MAX_LENGTH}
@@ -334,8 +350,9 @@ function StepRenameForm({
           setInvalid(false)
         }}
         aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? problemId : undefined}
         aria-label={`New name for ${step.title}`}
-        className="flex-1"
+        className="min-w-0 flex-1"
       />
       <Button
         type="submit"
@@ -359,6 +376,11 @@ function StepRenameForm({
       >
         <XIcon aria-hidden="true" />
       </Button>
+      {invalid ? (
+        <InlineError id={problemId} className="basis-full">
+          Type what the step is first.
+        </InlineError>
+      ) : null}
     </form>
   )
 }

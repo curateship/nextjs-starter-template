@@ -25,6 +25,7 @@ vi.mock("@/lib/api/video/clip-preview", () => ({
 vi.mock("@/components/video-editor/use-preview-timestamps", () => ({ usePreviewTimestamps: () => undefined }))
 vi.mock("@/components/video-editor/sound-tool-store", () => ({ useMusicBeats: () => new Map() }))
 vi.mock("@tanstack/react-router", () => ({
+  getRouteApi: () => ({ useLoaderData: () => ({}) }),
   Link: ({ children, className }: { children: React.ReactNode; className?: string }) => <a className={className}>{children}</a>,
 }))
 

@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { writeNotices } from "@/server/pomodoro/notices"
 import { endActiveMemberships, phaseUpdate, roomHref } from "@/server/pomodoro/rooms"
 import { closeBookedRoom } from "@/server/pomodoro/scheduled-rooms"
@@ -289,6 +290,8 @@ export async function listAdminInvites(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
 }) {
   const filters: SQL[] = []
   const search = query.search.trim()
@@ -302,7 +305,7 @@ export async function listAdminInvites(query: {
     if (match) filters.push(match)
   }
   if (query.status !== "all") filters.push(eq(roomInvites.status, query.status))
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(roomInvites.id, query.id) : and(...filters)
   const direction = query.direction === "asc" ? asc : desc
   const sortColumn = {
     room: rooms.name,

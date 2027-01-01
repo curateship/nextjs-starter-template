@@ -21,7 +21,7 @@ export const PURCHASES = {
     credits: 5,
   },
   soundscapes_20: {
-    label: "20 AI soundscapes",
+    label: "20 AI sounds",
     amountCents: 300,
     kind: "soundscape",
     credits: 20,

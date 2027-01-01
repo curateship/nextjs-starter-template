@@ -1,8 +1,8 @@
 import { AI_MODEL_OPTIONS, isAiTextProvider, type AiTextProvider } from "@/lib/ai/ai-models"
 
 /**
- * Settings → Newsletters (task newsletters/01, Parts 10, 23, 31, 35, 43, 46 and
- * 54 to 56). Browser-safe: the settings tab, the server and the public pages
+ * The newsletters' settings, in the left ⋮ of Newsletters (task newsletters/01, Parts 10, 23, 31, 35, 43, 46 and
+ * 54 to 56). Browser-safe: the ⋮, the server and the public pages
  * read the same answers.
  */
 

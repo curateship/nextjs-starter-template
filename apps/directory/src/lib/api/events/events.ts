@@ -2,12 +2,14 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { EVENT_PEOPLE_MAX } from "@/lib/directory-people/person-fields"
+import { ALL_TAB, filledInput, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import { type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
 import {
   EVENT_SORT_COLUMNS,
   type EventSortColumn,
 } from "@/lib/events/event-sort"
 import type { RepeatRule } from "@/lib/events/event-repeat"
+import { EVENT_TABS } from "@/lib/events/events-dashboard-search"
 import {
   MAX_EVENT_SEATS,
   MAX_SIGN_UPS_CLOSE_HOURS,
@@ -15,7 +17,9 @@ import {
 } from "@/lib/events/sign-up-fields"
 import { TICKETS_URL_MAX } from "@/lib/events/tickets-url"
 import { SCHEDULE_STATUSES } from "@/lib/events/schedule-status"
-import { changeEventSchedule, peopleStillToCome, type ScheduleChange } from "@/server/events/schedule"
+import { EVENT_VISIBILITIES } from "@/lib/events/visibility"
+import { peopleOnTheList } from "@/lib/events/people-on-the-list"
+import { changeEventSchedule, peopleOnLists, peopleStillToCome, type ScheduleChange } from "@/server/events/schedule"
 import { cleanCustomValues, type CustomSection, type CustomValues } from "@/lib/directory/custom-fields"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import {
@@ -28,6 +32,7 @@ import { type BulkChange } from "@/lib/bulk-change"
 import { withoutType, type BulkRecordChange } from "@/lib/directory/bulk-record-change"
 import { eventPeopleForEdit } from "@/server/directory-people/event-people"
 import type { PickedPerson } from "@/server/directory-people/listing-people"
+import { db } from "@/server/db"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   activeEventSpot,
@@ -40,20 +45,22 @@ import {
   deleteEvents,
   duplicateEvent,
   eventCustomValues,
-  findEvent,
-  listEvents,
-  MAX_EVENT_SUMMARY,
-  seriesForEdit,
-  setEventsFeatured,
+  eventFilterCounts,
   type EventListTab,
   type EventSeries,
   type EventStatus,
   type EventSummary,
   type EventVisibility,
   type EventWhenInput,
+  findEvent,
+  listEvents,
+  matchingEventIds,
+  MAX_EVENT_SUMMARY,
+  seriesForEdit,
+  setEventsFeatured,
   type SiteEvent,
 } from "@/server/events/events"
-import { festivalsForEvent, type EventFestivals } from "@/server/events/festivals"
+import { addEventsToFestival, festivalsForEvent, type EventFestivals } from "@/server/events/festivals"
 import {
   changeEventsAndDates,
   saveEventAndDates,
@@ -85,8 +92,11 @@ export type { EventSeries, EventSignUp, EventSummary, EventWaitingPerson, SiteEv
  */
 export const getEventErrorMessage = getListingErrorMessage
 
+/** An event's row. `onTheList` says who would be moved with it, "12 people signed up", or is null. */
+export type EventInList = EventSummary & { onTheList: string | null }
+
 export type EventsPage = {
-  events: EventSummary[]
+  events: EventInList[]
   total: number
   page: number
   pageSize: number
@@ -94,9 +104,11 @@ export type EventsPage = {
   tabCounts: Record<EventListTab, number>
   /** The site's day, "2026-12-29", so a date in another year says so. */
   today: string
+  timeZone: string
 }
 
 const idInput = z.string().min(1).max(36)
+const visibilityInput = z.enum(EVENT_VISIBILITIES)
 
 /** Shapes are checked by `cleanEventWhen`, which says what is wrong in words. */
 const whenInput = z.object({
@@ -114,8 +126,11 @@ const loadEventsPageFn = createServerFn({ method: "GET" })
       sort: z.enum(EVENT_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
       days: viewRangeInput,
-      tab: z.enum(["upcoming", "past", "draft"]).optional(),
+      tab: z.enum([...EVENT_TABS, ALL_TAB]).optional(),
       categoryId: idInput.optional(),
+      festivalId: idInput.optional(),
+      visibility: visibilityInput.optional(),
+      filled: filledInput,
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
     })
@@ -124,17 +139,29 @@ const loadEventsPageFn = createServerFn({ method: "GET" })
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
-    const { events, total, tabCounts, today } = await listEvents(site, {
+    const { events, ...rest } = await listEvents(site, {
       search: data.search,
-      tab: data.tab,
+      tab: data.tab && oneTab(data.tab),
       categoryId: data.categoryId,
+      festivalId: data.festivalId,
+      visibility: data.visibility,
+      filled: data.filled,
       sort: data.sort,
       direction: data.direction,
       viewDays: data.days,
       limit: pageSize,
       offset: (page - 1) * pageSize,
     })
-    return { events, total, page, pageSize, tabCounts, today }
+    const lists = await peopleOnLists(events.map((event) => event.id))
+    return {
+      ...rest,
+      events: events.map((event) => {
+        const { signedUp, waiting } = lists.get(event.id) ?? { signedUp: 0, waiting: 0 }
+        return { ...event, onTheList: peopleOnTheList(signedUp, waiting) }
+      }),
+      page,
+      pageSize,
+    }
   })
 
 export function loadEventsPage(input: {
@@ -142,12 +169,45 @@ export function loadEventsPage(input: {
   sort?: EventSortColumn
   direction?: "asc" | "desc"
   days?: ListingViewRange
-  tab?: EventListTab
+  tab?: OrAll<EventListTab>
   categoryId?: string
+  festivalId?: string
+  visibility?: EventVisibility
+  filled?: string
   page?: number
   limit?: number
 }) {
   return loadEventsPageFn({ data: input })
+}
+
+const matchingInput = z.object({
+  search: z.string().max(120).optional(),
+  tab: z.enum([...EVENT_TABS, ALL_TAB]),
+  categoryId: idInput.optional(),
+  festivalId: idInput.optional(),
+  visibility: visibilityInput.optional(),
+  filled: filledInput,
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => matchingEventIds(await workspaceIdForRequest(context.user.id), { ...data, tab: oneTab(data.tab) }))
+
+/** Every event these find, over all the pages. */
+export function loadMatchingEvents(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => eventFilterCounts(await workspaceIdForRequest(context.user.id), { ...data, tab: oneTab(data.tab) }))
+
+/** How many events on this tab each of Filter's choices would leave. */
+export function loadEventFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 /**
@@ -247,16 +307,28 @@ const createEventFn = createServerFn({ method: "POST" })
       title: z.string().min(1).max(EVENT_TITLE_MAX),
       slug: z.string().max(160).optional(),
       when: whenInput,
+      categoryId: idInput.nullable().optional(),
+      festivalId: idInput.nullable().optional(),
     })
   )
-  .handler(async ({ data, context }): Promise<SiteEvent> => {
-    return createEvent(await workspaceIdForRequest(context.user.id), data)
+  .handler(async ({ data: { categoryId, festivalId, ...data }, context }): Promise<SiteEvent> => {
+    const site = await workspaceIdForRequest(context.user.id)
+    // All of it or none, or a festival that has just been deleted would leave an event nobody asked for.
+    return db.transaction(async (tx) => {
+      const event = await createEvent(site, data, tx)
+      if (categoryId) await saveEventAndDates(site, event.id, { categoryIds: [categoryId] }, tx)
+      if (festivalId) await addEventsToFestival(site, festivalId, [event.id], {}, tx)
+      return event
+    })
   })
 
+/** A new draft. The category and the festival are the ones its list is filtered to. */
 export function saveNewEvent(input: {
   title: string
   slug?: string
   when: EventWhenInput
+  categoryId?: string | null
+  festivalId?: string | null
 }) {
   return createEventFn({ data: input })
 }

@@ -48,7 +48,7 @@ export function DashboardOverview<Id extends string, Data>({
         if (!widget) return null
         const Icon = widget.icon
         return (
-          <WidgetCard title={widget.label} icon={<Icon />} menu={<WidgetMenu title={widget.label} />}>
+          <WidgetCard title={widget.label} tip={widget.tip} icon={<Icon />} menu={<WidgetMenu title={widget.label} />}>
             {body(id as Id)}
           </WidgetCard>
         )

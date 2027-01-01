@@ -5,10 +5,10 @@ import { readOneOf } from "@/lib/nav/list-search"
 /**
  * What the lists of messages from visitors are sorted by: enquiries, viewings,
  * rental applications and job applications. `about` is the property or the
- * job, and `when` the day they wrote, or a viewing's own time, which has
+ * job, `place` the job's, and `when` the day they wrote, or a viewing's own time, which has
  * `booked` beside it. Named once for the address, the door and the server.
  */
-export const VISITOR_SORT_COLUMNS = ["person", "about", "stage", "when", "booked"] as const
+export const VISITOR_SORT_COLUMNS = ["person", "about", "place", "stage", "when", "booked"] as const
 export type VisitorSortColumn = (typeof VISITOR_SORT_COLUMNS)[number]
 
 export type VisitorSort = { sort?: VisitorSortColumn; direction?: "asc" | "desc" }

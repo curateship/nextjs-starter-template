@@ -1140,11 +1140,29 @@ body:has(
       transparent
     );
   }
+  /* The second one: the next block is on the page but not drawn
+     (`HiddenBlocksContext`), and the one after it is. */
   [data-side-panel-body]
     .react-renderer:has(+ .react-renderer [data-block-card])
     [data-block-card][data-state="closed"]
+    > [data-fold-heading],
+  [data-side-panel-body]
+    .react-renderer:has(+ .react-renderer [data-block-hidden]):has(+ .react-renderer + .react-renderer [data-block-card])
+    [data-block-card][data-state="closed"]
     > [data-fold-heading] {
     border-bottom-color: transparent;
+  }
+  /* An open block has no line of its own under it: the next block's line above
+     is that line. The last block has no next one, so it draws it (Tyler,
+     1 Jan 2027: "Theres no bottom border for the last block"). */
+  [data-side-panel-body]
+    .react-renderer:not(:has(+ .react-renderer [data-block-card])):not(
+      :has(+ .react-renderer [data-block-hidden]):has(+ .react-renderer + .react-renderer [data-block-card])
+    )
+    [data-block-card][data-state="open"]::after {
+    content: "";
+    height: calc(var(--shell-panel-block-heading-line-top, 0) * 1px);
+    background: var(--shell-panel-card-heading-line-color, var(--border));
   }
   /* One line under a side panel's header, never two (Tyler, 20 Dec 2026:
      "there's a double border here"). The first card or block sits right

@@ -2,12 +2,13 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { EmptyLine } from "@/components/pomodoro/empty-line"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { InlineError } from "@/components/ui/inline-error"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { applyRoomSnapshot } from "@/lib/pomodoro/room-clock-store"
-import { OpenRoomCard, RoomGroupEmpty } from "@/components/pomodoro/room-card"
+import { OpenRoomCard } from "@/components/pomodoro/room-card"
 import { previewOf, useSwitchRoomConfirm } from "@/components/pomodoro/switch-room-confirm"
 import { joinRoom, listRooms, listRoomsForGuest } from "@/lib/api/pomodoro/rooms"
 import { useProductAuth } from "@/lib/pomodoro/auth-state"
@@ -203,7 +204,7 @@ export function OpenRoomsSection({
           <h3 className="text-3xl font-bold tracking-tight">Open to join</h3>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {open.slice(0, shown).map(card)}
-            {!rooms.length ? <RoomGroupEmpty>No rooms here yet.</RoomGroupEmpty> : null}
+            {!rooms.length ? <EmptyLine>No rooms here yet.</EmptyLine> : null}
           </div>
           {open.length > shown ? (
             <div className="flex justify-center">
@@ -212,7 +213,7 @@ export function OpenRoomsSection({
                 className="rounded-full px-6"
                 onClick={() => setShown((count) => count + OPEN_PAGE)}
               >
-                Load more
+                Show more
               </Button>
             </div>
           ) : null}

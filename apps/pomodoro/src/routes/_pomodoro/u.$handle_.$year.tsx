@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_pomodoro/u/$handle_/$year")({
     const { review } = loaderData
     return {
       meta: [
-        { title: `${review.name} in ${review.year}` },
+        { title: `${review.name} in ${review.year} - Flowfly` },
         {
           name: "description",
           content: review.tooEarly

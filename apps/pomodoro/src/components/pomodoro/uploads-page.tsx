@@ -1,8 +1,9 @@
 import * as React from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon, PlusIcon } from "lucide-react"
+import { PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { BackToMediaLink } from "@/components/pomodoro/back-link"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import {
@@ -19,10 +20,6 @@ import { pillTabsList, pillTabsTrigger } from "@/lib/pomodoro/pill-tabs"
 import type { PomodoroUploadPurpose } from "@/lib/pomodoro/media-limits"
 import { PreviewStatus } from "@/components/pomodoro/preview-status"
 import { MediaAddMenu } from "@/components/pomodoro/media-add-actions"
-import {
-  quickPillHoverClass,
-  quickPillSurfaceClass,
-} from "@/components/pomodoro/quick-controls-header"
 import { SoundWave } from "@/components/pomodoro/sound-wave"
 import { MediaUploadsSection } from "@/components/pomodoro/media-uploads-section"
 import { MediaGeneratorSection } from "@/components/pomodoro/media-generator-section"
@@ -54,7 +51,7 @@ export function UploadsPage({
   /** Stripe's session id, on the way back from buying more (task 07). */
   purchaseSession?: string
   /**
-   * The admin's "Show AI backgrounds and soundscapes" switch. Off, the page
+   * The admin's "Show AI backgrounds and sounds" switch. Off, the page
    * has no generator and no Generate with AI button.
    */
   aiShown: boolean
@@ -70,23 +67,13 @@ export function UploadsPage({
                 tab, Backgrounds from the others (Tyler, 15 Nov 2026: "Add a
                 back button to go back to the background page"). The header's
                 glass circle, like the menu button. */}
-            <Link
-              to={kind === "sound" ? "/sounds" : "/backgrounds"}
-              aria-label={kind === "sound" ? "Back to Sounds" : "Back to Backgrounds"}
-              className={cn(
-                "grid size-9 shrink-0 place-items-center text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                quickPillSurfaceClass,
-                quickPillHoverClass
-              )}
-            >
-              <ArrowLeftIcon className="size-[18px]" aria-hidden="true" />
-            </Link>
+            <BackToMediaLink kind={kind === "sound" ? "sound" : "background"} />
             <h2 className="text-4xl font-bold tracking-tight">My uploads</h2>
           </div>
           <p className="text-muted-foreground">
             {aiShown
-              ? "Your own backgrounds and sounds, uploaded or made with AI. Press + on one to add it to your personal room."
-              : "Your own backgrounds and sounds. Press + on one to add it to your personal room."}
+              ? "Your own backgrounds and sounds, uploaded or made with AI. Click + on one to add it to your personal room."
+              : "Your own backgrounds and sounds. Click + on one to add it to your personal room."}
           </p>
         </div>
         <Tabs
@@ -230,9 +217,9 @@ function BackgroundUploads({
         reloadToken={reloadToken}
         purpose="background"
         title="Your own"
-        uploadLabel="Upload clip"
+        uploadLabel="Upload video"
         onGenerate={aiShown ? goToGenerator : undefined}
-        description="Tap or hover over one to see it play, then press + to add it to your personal room."
+        description="Click or hover over one to see it play, then click + to add it to your personal room."
         isSelected={(upload) =>
           sameBackgroundReference(inUse, {
             type: "media",
@@ -311,7 +298,7 @@ function SoundUploads({
         title="Your own"
         uploadLabel="Upload sound"
         onGenerate={aiShown ? goToGenerator : undefined}
-        description="Press one to hear it, then press + to add it to your personal room."
+        description="Click one to hear it, then click + to add it to your personal room."
         isSelected={(upload) =>
           sameSoundReference(media.sound, {
             type: "media",

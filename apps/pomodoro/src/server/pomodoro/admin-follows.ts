@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "dr
 import { alias } from "drizzle-orm/pg-core"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { forgetFollowingFeed } from "@/server/pomodoro/following"
 import { forgetPublicProfile } from "@/server/pomodoro/public-profile"
 import { pomodoroAuditLogs, pomodoroCheers, pomodoroFollows, pomodoroProfiles } from "@/server/pomodoro/schema"
@@ -14,7 +15,7 @@ import type { FollowSortColumn } from "@/lib/pomodoro/admin-lists"
  * same as an unfollow. See `workspace/docs/admin-members.md`.
  */
 
-type Page = { page: number; pageSize: number }
+type Page = { page: number; pageSize: number; direction: "asc" | "desc"; sort: FollowSortColumn; id?: string }
 
 /**
  * Drops the held public pages of the people who just lost a follower, because
@@ -61,17 +62,23 @@ function personFilters(
  * biggest first, which is how a follow-spammer shows up at the top.
  */
 export async function listAdminFollows(
-  query: Page & { search: string; user?: string; sort: FollowSortColumn; direction: "asc" | "desc" }
+  query: Page & { search: string; user?: string }
 ) {
-  const where = personFilters(query, sql`${pomodoroFollows.followerUserId}`, sql`${pomodoroFollows.followedUserId}`)
+  const where = query.id
+    ? onlyRow(pomodoroFollows.id, query.id)
+    : personFilters(query, sql`${pomodoroFollows.followerUserId}`, sql`${pomodoroFollows.followedUserId}`)
   // Counted over every follow the follower has, not only the ones this search
   // matched, so the figure is the same whatever the filter.
   const followerFollows = sql<number>`(select count(*)::int from ${pomodoroFollows} as f2 where f2.follower_user_id = ${pomodoroFollows.followerUserId})`
   const direction = query.direction === "asc" ? asc : desc
-  const order =
-    query.sort === "most"
-      ? [direction(followerFollows), desc(pomodoroFollows.createdAt), asc(pomodoroFollows.id)]
-      : [direction(pomodoroFollows.createdAt), asc(pomodoroFollows.id)]
+  const sortColumn = {
+    from: fromUser.name,
+    to: toUser.name,
+    most: followerFollows,
+    // A heading only Cheers has.
+    cheer: pomodoroFollows.createdAt,
+    created: pomodoroFollows.createdAt,
+  }[query.sort]
   const [rows, [totalRow]] = await Promise.all([
     db
       .select({
@@ -89,7 +96,7 @@ export async function listAdminFollows(
       .innerJoin(fromUser, eq(fromUser.id, pomodoroFollows.followerUserId))
       .innerJoin(toUser, eq(toUser.id, pomodoroFollows.followedUserId))
       .where(where)
-      .orderBy(...order)
+      .orderBy(direction(sortColumn), desc(pomodoroFollows.createdAt), asc(pomodoroFollows.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db
@@ -104,12 +111,22 @@ export async function listAdminFollows(
 
 export type AdminFollowRow = Awaited<ReturnType<typeof listAdminFollows>>["rows"][number]
 
-/** Every cheer, newest first unless asked otherwise. */
+/** Every cheer. */
 export async function listAdminCheers(
-  query: Page & { search: string; user?: string; direction: "asc" | "desc" }
+  query: Page & { search: string; user?: string }
 ) {
-  const where = personFilters(query, sql`${pomodoroCheers.fromUserId}`, sql`${pomodoroCheers.toUserId}`)
+  const where = query.id
+    ? onlyRow(pomodoroCheers.id, query.id)
+    : personFilters(query, sql`${pomodoroCheers.fromUserId}`, sql`${pomodoroCheers.toUserId}`)
   const direction = query.direction === "asc" ? asc : desc
+  const sortColumn = {
+    from: fromUser.name,
+    to: toUser.name,
+    cheer: pomodoroCheers.cheerId,
+    // A heading only Follows has.
+    most: pomodoroCheers.createdAt,
+    created: pomodoroCheers.createdAt,
+  }[query.sort]
   const [rows, [totalRow]] = await Promise.all([
     db
       .select({
@@ -127,7 +144,7 @@ export async function listAdminCheers(
       .innerJoin(fromUser, eq(fromUser.id, pomodoroCheers.fromUserId))
       .innerJoin(toUser, eq(toUser.id, pomodoroCheers.toUserId))
       .where(where)
-      .orderBy(direction(pomodoroCheers.createdAt), asc(pomodoroCheers.id))
+      .orderBy(direction(sortColumn), desc(pomodoroCheers.createdAt), asc(pomodoroCheers.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db

@@ -193,7 +193,7 @@ describe("who uses a voice", () => {
 
   it("says what deleting does to them", () => {
     expect(voiceDeleteWords([{ platform: "reddit", handle: "a_persona" }])).toBe(
-      "Reddit u/a_persona loses it, and will draft plainly, never mentioning what you make, until given another voice in Settings."
+      "Reddit u/a_persona loses it, and will draft plainly, never mentioning what you make, until given another voice in its right panel."
     )
   })
 })

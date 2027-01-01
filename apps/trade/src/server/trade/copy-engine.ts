@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 
-import { and, eq, gt, gte, inArray, isNotNull, ne, sql, type SQL } from "drizzle-orm"
+import { and, eq, gt, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm"
 
 import { coinsOfCopy } from "@/lib/copy-trade/copies"
 import { copyHref } from "@/lib/copy-trade/copy-trade-search"
@@ -10,10 +10,13 @@ import {
   COPY_MAX_LATE_MS,
   COPY_MAX_SHARE_OF_DAILY_VOLUME,
   COPY_MIN_DAILY_VOLUME_USD,
+  COPY_SELLING_PAUSES,
   copyPauseWords,
   copySkipWords,
   decideCopy,
+  pausedPositionsWords,
   REAL_MONEY_COPY_PROTOCOLS,
+  sellsInPause,
   skipByChoice,
   type CopyPauseReason,
   type CopySkip,
@@ -24,27 +27,30 @@ import { checkOrderMinimum, orderMinimumRefusal } from "@/lib/trade/market-info"
 import type { TradeSide } from "@/lib/trade/paper"
 import type { WatchPlan } from "@/lib/trade/watch-order"
 import type { TradeWallet } from "@/lib/trade/wallets"
+import { hostOf, type TraderHoldings } from "@/server/protocols/hyperliquid/trader-reads"
 import { getProtocol } from "@/server/protocols/registry"
 import { db, hasWalletPlanWrite, withWalletPlanWrite } from "@/server/trade/db"
 import { realMoneyCopying, writeCopyNote } from "@/server/trade/copy-ledger"
-import { loadCopyDefaults } from "@/server/trade/copy-trade/settings"
+import { legKey, readLegFills } from "@/server/trade/copy-trade/leg-fills"
+import { loadCopyBudget } from "@/server/trade/copy-trade/settings"
 import { recordEngineError } from "@/server/trade/engine-errors"
 import { userMarketRules } from "@/server/trade/leverage-ceilings"
-import { liveHeldPositions } from "@/server/trade/live-orders"
+import { heldEngineAccount, nameMarketsInUse } from "@/server/trade/engine-exchange-reads"
+import { liveHeldPositions, liveWallet } from "@/server/trade/live-orders"
 import { writeTradeNotice } from "@/server/trade/notices"
-import { settleWallet } from "@/server/trade/paper"
+import { paperWalletFigures, settleWallet } from "@/server/trade/paper"
 import { openPartClose } from "@/server/trade/part-close"
 import {
   tradeCopies,
   tradeCopyFills,
   tradeCopyLegs,
   tradeCopyNotes,
-  tradeLiveFills,
-  tradePaperJournal,
+  tradeCopyOpen,
   tradeSmartLadders,
   tradeTraderListings,
   tradeWallets,
 } from "@/server/trade/schema"
+import { credentialFor } from "@/server/trade/wallet-auth"
 import { findWallet } from "@/server/trade/wallets"
 
 /**
@@ -63,7 +69,7 @@ import { findWallet } from "@/server/trade/wallets"
  * ## What it never does
  *
  * It never uses a market order, never touches a stop the copier set, never
- * sells coins the copier bought, and a pause never closes anything.
+ * sells coins the copier bought, and a pause by itself never closes anything.
  *
  * ## Who acts
  *
@@ -133,21 +139,33 @@ function plainError(error: unknown): string {
   return detail ?? "the exchange or the engine refused it."
 }
 
+/** A paused copy told to go on selling, while its wallet still can. */
+const sellingWhilePaused = and(
+  eq(tradeCopies.status, "paused"),
+  eq(tradeCopies.sellsPaused, true),
+  inArray(tradeCopies.pausedReason, [...COPY_SELLING_PAUSES])
+)
+
+/** Copies that act on what their trader does: the running ones, and the paused ones that still sell. */
+export const followsTheTrader = or(eq(tradeCopies.status, "active"), sellingWhilePaused)
+
 /**
- * Pauses copies and tells each copier why. A pause stops new copies and
- * following out alike, and closes nothing: every copied position stays as it
- * is until its copier decides.
+ * Pauses copies and tells each copier why. Nothing is closed: every copied
+ * position stays as it is until its copier decides, or its trader sells where
+ * the copy still sells while paused. One of those that can no longer sell is
+ * paused again for that, because a silent stop would leave it holding.
  */
 async function pauseCopies(
-  copies: readonly Pick<CopyRow, "id" | "copierUserId" | "status">[],
+  copies: readonly CopyRow[],
   reason: CopyPauseReason,
   /** The name or shortened address of the wallet copied. */
   trader: string
 ): Promise<void> {
-  const active = copies.filter((copy) => copy.status === "active")
-  if (active.length === 0) return
+  const pausable = COPY_SELLING_PAUSES.includes(reason)
+    ? eq(tradeCopies.status, "active")
+    : followsTheTrader
   const now = new Date()
-  await db
+  const paused = await db
     .update(tradeCopies)
     .set({
       status: "paused",
@@ -155,20 +173,17 @@ async function pauseCopies(
       pausedAt: now,
       updatedAt: now,
     })
-    .where(
-      and(
-        inArray(
-          tradeCopies.id,
-          active.map((copy) => copy.id)
-        ),
-        eq(tradeCopies.status, "active")
-      )
-    )
-  for (const copy of active) {
+    .where(and(inArray(tradeCopies.id, copies.map((copy) => copy.id)), pausable))
+    .returning({
+      id: tradeCopies.id,
+      copierUserId: tradeCopies.copierUserId,
+      sellsPaused: tradeCopies.sellsPaused,
+    })
+  for (const copy of paused) {
     await writeTradeNotice({
       userId: copy.copierUserId,
       title: `Copying ${trader} paused`,
-      body: `${copyPauseWords(reason, trader)} Your copied positions stay open until you close them.`,
+      body: `${copyPauseWords(reason, trader)} ${pausedPositionsWords(sellsInPause(reason, copy.sellsPaused))}`,
       level: "warning",
       href: copyHref(copy.id),
       noticeKey: `copy-paused:${copy.id}:${now.getTime()}`,
@@ -204,13 +219,29 @@ export async function whyCopierCannotTrade(
     }
   }
   if (copy.lossLimitUsd !== null) {
-    const made = await copyMadeUsd(copy.id)
-    if (made <= -copy.lossLimitUsd) return "loss-limit"
+    const [past] = await db
+      .select({ id: tradeCopies.id })
+      .from(tradeCopies)
+      .where(and(eq(tradeCopies.id, copy.id), pastItsLimit))
+    if (past) return "loss-limit"
   }
   return null
 }
 
-/** Pauses every running copy into a real wallet, once real-money copying is off. */
+/**
+ * The same for a sale. The loss limit stops a copy from buying, and one that
+ * still sells while paused follows its trader out all the same.
+ */
+async function whyCopierCannotSell(
+  copy: CopyRow,
+  wallet: TradeWallet | null,
+  now: number
+): Promise<CopyPauseReason | null> {
+  const stop = await whyCopierCannotTrade(copy, wallet, now)
+  return stop === "loss-limit" && copy.sellsPaused ? null : stop
+}
+
+/** Pauses every copy into a real wallet that still trades, once real-money copying is off. */
 export async function pauseRealCopies(): Promise<void> {
   const rows = await db
     .select({ copy: tradeCopies, name: tradeTraderListings.name })
@@ -225,7 +256,7 @@ export async function pauseRealCopies(): Promise<void> {
     .leftJoin(tradeTraderListings, eq(tradeTraderListings.address, tradeCopies.traderAddress))
     .where(
       and(
-        eq(tradeCopies.status, "active"),
+        followsTheTrader,
         isNotNull(tradeCopies.traderAddress),
         eq(tradeWallets.kind, "live")
       )
@@ -235,23 +266,70 @@ export async function pauseRealCopies(): Promise<void> {
   }
 }
 
-/** What a copy's trades have made or lost so far, after every fee. */
-async function copyMadeUsd(copyId: string): Promise<number> {
-  const [row] = await db
-    .select({
-      made: sql<number>`coalesce(sum(${tradeCopyFills.closedPnl} - ${tradeCopyFills.exchangeFee} - ${tradeCopyFills.feeUsd}), 0)`,
-    })
-    .from(tradeCopyFills)
-    .where(eq(tradeCopyFills.copyId, copyId))
-  return Number(row?.made ?? 0)
+/**
+ * The share of a measured trade a copy still holds. It is measured every few
+ * seconds, and a sale since then is already in the fills, so its part of the
+ * trade would count twice.
+ */
+const shareStillHeld = sql`coalesce((
+  select greatest(0, least(1,
+    sum(case when ${tradeCopyFills.side} = 'buy' then ${tradeCopyFills.sz} else -${tradeCopyFills.sz} end)
+      / nullif(${tradeCopyOpen.coins}, 0)))
+  from ${tradeCopyFills}
+  where ${tradeCopyFills.copyId} = ${tradeCopyOpen.copyId}
+    and ${tradeCopyFills.marketKey} = ${tradeCopyOpen.marketKey}
+    and ${tradeCopyFills.at} >= ${tradeCopyOpen.openedAt}
+), 1)`
+
+/**
+ * What a copy made or lost after every fee, with what it still holds at the
+ * last price heard (`copy-trade/open-trades.ts`). A trade no price was ever
+ * heard for is not in it.
+ */
+const copyMadeUsd = sql<number>`(
+  select coalesce(sum(${tradeCopyFills.closedPnl} - ${tradeCopyFills.exchangeFee} - ${tradeCopyFills.feeUsd}), 0)
+  from ${tradeCopyFills} where ${tradeCopyFills.copyId} = ${tradeCopies.id}
+) + (
+  select coalesce(sum(${tradeCopyOpen.openUsd} * ${shareStillHeld}), 0)
+  from ${tradeCopyOpen} where ${tradeCopyOpen.copyId} = ${tradeCopies.id}
+)`
+const pastItsLimit = sql`${copyMadeUsd} <= -${tradeCopies.lossLimitUsd}`
+
+/**
+ * Pauses the running copies that lost what they may lose. Looked at as prices
+ * move and not only when the trader trades, because a trade left open can lose
+ * it all in between.
+ */
+export async function pauseCopiesPastTheirLimit(): Promise<void> {
+  const rows = await db
+    .select({ copy: tradeCopies, name: tradeTraderListings.name })
+    .from(tradeCopies)
+    .leftJoin(tradeTraderListings, eq(tradeTraderListings.address, tradeCopies.traderAddress))
+    .where(and(eq(tradeCopies.status, "active"), isNotNull(tradeCopies.traderAddress), pastItsLimit))
+  for (const { copy, name } of rows) {
+    await pauseCopies([copy], "loss-limit", traderName({ address: copy.traderAddress ?? "", name }))
+  }
 }
 
-/** What the copier's wallet holds, market by market, signed coins. */
+/**
+ * What the copier's wallet holds, market by market, signed coins.
+ *
+ * The markets a real wallet's copies are in are named first, for the reason at
+ * `nameMarketsInUse`.
+ */
 async function copierPositions(
   userId: string,
-  wallet: TradeWallet
+  wallet: TradeWallet,
+  /** A market about to be bought, which no copy holds yet. */
+  about?: string
 ): Promise<Map<string, { szi: number; entryPx: number }>> {
   if (wallet.kind === "live") {
+    const legs = await db
+      .selectDistinct({ marketKey: tradeCopyLegs.marketKey })
+      .from(tradeCopyLegs)
+      .innerJoin(tradeCopies, eq(tradeCopies.id, tradeCopyLegs.copyId))
+      .where(and(eq(tradeCopies.copierUserId, userId), eq(tradeCopies.copierWalletId, wallet.id)))
+    nameMarketsInUse(wallet, [...legs.map((leg) => leg.marketKey), ...(about ? [about] : [])])
     const held = await liveHeldPositions(userId, wallet.id)
     return new Map(
       held.map((one) => [
@@ -286,8 +364,6 @@ export type HeardMove = TraderMove & {
    * and only its first piece is an add.
    */
   orderKeys: readonly string[]
-  /** On a market another group hosts on Hyperliquid, which is never copied. */
-  hosted?: boolean
 }
 
 type LegRow = typeof tradeCopyLegs.$inferSelect
@@ -323,7 +399,7 @@ async function actOnOneMove(
   const [copy] = await db
     .select()
     .from(tradeCopies)
-    .where(and(eq(tradeCopies.id, heard.id), eq(tradeCopies.status, "active")))
+    .where(and(eq(tradeCopies.id, heard.id), followsTheTrader))
   if (!copy || (copy.heardFrom !== null && move.at <= copy.heardFrom)) return
   const now = Date.now()
   const marketKey = copierMarketKey(traderMarketKey, copy)
@@ -339,20 +415,10 @@ async function actOnOneMove(
   const stop = await whyCopierCannotTrade(copy, wallet, now)
   if (stop) {
     await pauseCopies([copy], stop, trader)
-    return
+    if (stop !== "loss-limit" || !copy.sellsPaused) return
   }
   if (!wallet) return
-
-  if (move.hosted) {
-    const skip: CopySkip = { kind: "hosted-market" }
-    if (
-      move.heldBefore === 0 &&
-      !(await saidToday(copy.id, marketKey, copySkipWords(skip, trader, coin), now))
-    ) {
-      await note(skip)
-    }
-    return
-  }
+  const buys = copy.status === "active" && !stop
 
   const legRow = await legOf(copy.id, marketKey)
   // A leg of nothing is a trade the trader has left and the copy is still
@@ -366,6 +432,9 @@ async function actOnOneMove(
   )
   if (decision.kind === "ignore") return
   if (decision.kind === "skip") {
+    // Staying the same is the copier's own rule, and so is a pause, so an add
+    // is never a skipped trade.
+    if (copy.adds === "same" || !buys) return
     const skip: CopySkip = { kind: decision.reason }
     // One order can come in many pieces, and each would say it again.
     if (!(await saidToday(copy.id, marketKey, copySkipWords(skip, trader, coin), now))) {
@@ -374,9 +443,9 @@ async function actOnOneMove(
     return
   }
 
-  const positions = await copierPositions(copy.copierUserId, wallet)
+  const positions = await copierPositions(copy.copierUserId, wallet, marketKey)
   const szi = positions.get(marketKey)?.szi ?? 0
-  const { holds, settled } = await copyHolds(copy, wallet, legRow, szi)
+  const { holds, settled } = await copyHolds(copy, legRow, szi)
   const traderTrade = { at: move.at, px: move.px }
 
   if (decision.kind === "reduce") {
@@ -397,6 +466,9 @@ async function actOnOneMove(
 
   // ----- Opening or adding ----------------------------------------------
 
+  // A trade opened while it is paused is never followed, also after Resume.
+  if (!buys && !decision.adding && !legRow?.waiting) return
+
   const orderKeys = [
     ...new Set([
       ...(decision.adding || legRow?.waiting ? (legRow?.orderKeys ?? []) : []),
@@ -411,12 +483,19 @@ async function actOnOneMove(
     ...(legRow ? owedAfterAdd(legRow, decision.leg.traderSz) : {}),
   }
 
-  // The rest of an order the copy has already answered. The trader's size is
-  // followed, and the copier does not pay for the same order twice.
+  if (!buys) {
+    await saveLeg(copy.id, marketKey, { ...followed, waiting: legRow?.waiting ?? false })
+    return
+  }
+
+  // An add this copy does not follow, or the rest of an order it has already
+  // answered. The trader's size is kept either way, or a later part sale would
+  // be measured against the wrong one.
   if (
     decision.adding &&
-    move.orderKeys.length > 0 &&
-    move.orderKeys.every((key) => legRow?.orderKeys.includes(key))
+    (copy.adds === "same" ||
+      (move.orderKeys.length > 0 &&
+        move.orderKeys.every((key) => legRow?.orderKeys.includes(key))))
   ) {
     await saveLeg(copy.id, marketKey, followed)
     return
@@ -505,9 +584,14 @@ async function actOnOneMove(
     await skipOpen({ kind: "thin-market", volumeUsd })
     return
   }
+  const dollars = await dollarsOf(copy, wallet)
+  if (dollars === null) {
+    await skipOpen({ kind: "worth-unknown" })
+    return
+  }
   const copiedUsd = await copiedTodayUsd(marketKey, now)
   if (
-    copiedUsd + copy.dollarsPerTrade >
+    copiedUsd + dollars >
     volumeUsd * COPY_MAX_SHARE_OF_DAILY_VOLUME
   ) {
     await skipOpen({ kind: "market-share", copiedUsd, volumeUsd })
@@ -550,8 +634,7 @@ async function actOnOneMove(
     return
   }
   const wouldBeUsd =
-    (await copiedOpenUsd(copy, positions, { marketKey, mark })) +
-    copy.dollarsPerTrade
+    (await copiedOpenUsd(copy, positions, { marketKey, mark })) + dollars
   if (wouldBeUsd > copy.maxOpenUsd + 1e-9) {
     await skipOpen({ kind: "cap", wouldBeUsd, maxOpenUsd: copy.maxOpenUsd })
     return
@@ -563,20 +646,26 @@ async function actOnOneMove(
       minOrderSize: rules.minOrderSize ?? null,
     },
     mark,
-    copy.dollarsPerTrade / mark
+    dollars / mark
   )
   if (minimum.tooSmall) {
-    await skipOpen({
-      kind: "too-small",
-      detail: orderMinimumRefusal(protocol.label, minimum),
-    })
+    await skipOpen(
+      copy.percentPerTrade === null
+        ? { kind: "too-small", detail: orderMinimumRefusal(protocol.label, minimum) }
+        : {
+            kind: "small-percent",
+            percent: copy.percentPerTrade,
+            usd: dollars,
+            minUsd: minimum.minimumUsd,
+          }
+    )
     return
   }
 
   // The budget covers every wallet of the copier, and each wallet has a line of
   // its own, so counting it and buying are one step for all of them.
   await queued(`budget ${copy.copierUserId}`, async () => {
-    const budget = await overBudget(copy, wallet, positions, { marketKey, mark })
+    const budget = await overBudget(copy, wallet, positions, { marketKey, mark }, dollars)
     if (budget) {
       await skipOpen(budget)
       return
@@ -596,6 +685,25 @@ async function actOnOneMove(
   })
 }
 
+/** What one buy of this copy puts in, or null when its wallet could not be read. */
+async function dollarsOf(copy: CopyRow, wallet: TradeWallet): Promise<number | null> {
+  if (copy.percentPerTrade === null) return copy.dollarsPerTrade
+  const worth = await walletWorth(copy.copierUserId, wallet).catch((error) => {
+    recordEngineError("copy-engine", `Reading what copy ${copy.id}'s wallet is worth failed`, error)
+    return null
+  })
+  return worth !== null && worth > 0 ? (worth * copy.percentPerTrade) / 100 : null
+}
+
+/** What a wallet is worth right now, open trades included. */
+async function walletWorth(userId: string, wallet: TradeWallet): Promise<number | null> {
+  if (wallet.kind === "paper") {
+    return (await paperWalletFigures(userId, [wallet])).get(wallet.id)?.equity ?? null
+  }
+  const row = await liveWallet(userId, wallet.id)
+  return (await heldEngineAccount(row, () => credentialFor(row))).equity
+}
+
 /** A sale still owed stays owed after the trader adds, as the same share. */
 function owedAfterAdd(leg: LegRow, traderSz: number): Pick<LegToSave, "owedFrom" | "owedWaits"> {
   if (!leg.owedFrom || Math.abs(leg.traderSz) <= DUST) return {}
@@ -610,71 +718,12 @@ function owedAfterAdd(leg: LegRow, traderSz: number): Pick<LegToSave, "owedFrom"
  */
 async function copyHolds(
   copy: CopyRow,
-  wallet: TradeWallet,
   leg: LegRow | null,
   szi: number
 ): Promise<{ holds: number; settled: boolean }> {
   if (!leg || leg.waiting) return { holds: 0, settled: true }
-  const since = leg.openedAt ?? 0
-  const own = await db
-    .select({
-      id: tradeCopyFills.fillId,
-      side: tradeCopyFills.side,
-      sz: tradeCopyFills.sz,
-      at: tradeCopyFills.at,
-    })
-    .from(tradeCopyFills)
-    .where(
-      and(
-        eq(tradeCopyFills.copyId, copy.id),
-        eq(tradeCopyFills.marketKey, leg.marketKey),
-        gte(tradeCopyFills.at, since)
-      )
-    )
-  const all =
-    wallet.kind === "live"
-      ? await db
-          .select({
-            id: tradeLiveFills.fillId,
-            side: tradeLiveFills.side,
-            sz: tradeLiveFills.sz,
-            at: tradeLiveFills.at,
-          })
-          .from(tradeLiveFills)
-          .where(
-            and(
-              eq(tradeLiveFills.userId, copy.copierUserId),
-              eq(tradeLiveFills.walletId, wallet.id),
-              eq(tradeLiveFills.marketKey, leg.marketKey),
-              gte(tradeLiveFills.at, since)
-            )
-          )
-      : (
-          await db
-            .select({
-              id: tradePaperJournal.id,
-              side: tradePaperJournal.side,
-              sz: tradePaperJournal.sz,
-              at: tradePaperJournal.fillTime,
-            })
-            .from(tradePaperJournal)
-            .where(
-              and(
-                eq(tradePaperJournal.userId, copy.copierUserId),
-                eq(tradePaperJournal.walletId, wallet.id),
-                eq(tradePaperJournal.marketKey, leg.marketKey),
-                gte(tradePaperJournal.fillTime, new Date(since))
-              )
-            )
-        ).map((fill) => ({ ...fill, at: fill.at.getTime() }))
-  const ids = new Set(own.map((fill) => fill.id))
-  const { coins, settled } = coinsOfCopy(
-    [
-      ...own.map((fill) => ({ ...fill, sz: fill.sz ?? 0, byCopy: true })),
-      ...all.filter((fill) => !ids.has(fill.id)).map((fill) => ({ ...fill, byCopy: false })),
-    ],
-    szi
-  )
+  const fills = await readLegFills({ copyId: copy.id, marketKey: leg.marketKey })
+  const { coins, settled } = coinsOfCopy(fills.get(legKey(leg)) ?? [], szi)
   return { holds: coins, settled }
 }
 
@@ -713,6 +762,13 @@ async function followOut(
   const { legRow, traderSz, holds, settled, lastMoveAt } = input
   const { marketKey } = legRow
   const coin = marketSymbol(marketKey)
+  // This copy keeps all of its own until they are out, whatever it owed before
+  // it was told to. Its own buying goes on, because they are still in.
+  if (traderSz !== null && copy.partSales === "keep") {
+    const { waiting, orderKeys } = legRow
+    await saveLeg(copy.id, marketKey, { traderSz, waiting, orderKeys, lastMoveAt })
+    return
+  }
   // Anything of this copy still trying to buy on the coin stops first, or
   // it would keep buying into a position the trader has left.
   await stopCopyEntries(copy, marketKey)
@@ -784,30 +840,36 @@ async function followOut(
  * were not acted on: the copy was paused, a step failed, or the engine stopped
  * between hearing a trade and acting on it. It only ever takes off, never opens
  * or adds.
+ *
+ * **A group that was not read says nothing.** What the trader holds there is
+ * left as it was, because "not read" taken for "holds none" would sell it all.
+ * Each group was true at a moment of its own, and that is the one written down,
+ * or a trade between two of them would be sold twice.
  */
 export async function squareCopy(
   copy: CopyRow,
   trader: string,
-  held: ReadonlyMap<string, number>,
-  at: number
+  groups: ReadonlyMap<string, TraderHoldings>
 ): Promise<void> {
   await queued(`copier ${copy.copierUserId} ${copy.copierWalletId}`, async () => {
     const wallet = await findWallet(copy.copierUserId, copy.copierWalletId)
-    if (!wallet || (await whyCopierCannotTrade(copy, wallet, Date.now()))) return
+    if (!wallet || (await whyCopierCannotSell(copy, wallet, Date.now()))) return
     const legs = await db
       .select()
       .from(tradeCopyLegs)
       .where(eq(tradeCopyLegs.copyId, copy.id))
     const behind = legs.flatMap((leg) => {
-      if (Math.abs(leg.traderSz) <= DUST) return []
-      const now = held.get(leg.marketKey) ?? 0
+      const marketId = parseMarketKey(leg.marketKey)?.marketId
+      const group = marketId === undefined ? undefined : groups.get(hostOf(marketId))
+      if (marketId === undefined || !group || Math.abs(leg.traderSz) <= DUST) return []
+      const now = group.held.get(marketId)?.szi ?? 0
       const sameSide = Math.sign(now) === Math.sign(leg.traderSz)
       const left = sameSide ? Math.abs(now / leg.traderSz) : 0
-      return Math.abs(left - 1) <= 1e-6 ? [] : [{ leg, now, left }]
+      return Math.abs(left - 1) <= 1e-6 ? [] : [{ leg, now, left, at: group.at }]
     })
     if (behind.length === 0) return
     const positions = await copierPositions(copy.copierUserId, wallet)
-    for (const { leg, now, left } of behind) {
+    for (const { leg, now, left, at } of behind) {
       if (left > 1) {
         const { waiting, orderKeys } = leg
         await saveLeg(copy.id, leg.marketKey, {
@@ -825,7 +887,7 @@ export async function squareCopy(
         traderSz: left === 0 ? null : now,
         before: leg.traderSz,
         szi,
-        ...(await copyHolds(copy, wallet, leg, szi)),
+        ...(await copyHolds(copy, leg, szi)),
         lastMoveAt: at,
         traderTrade: { at, px: null },
       })
@@ -851,7 +913,7 @@ export async function finishLeaving(now = Date.now()): Promise<void> {
     .where(
       and(
         isNotNull(tradeCopies.traderAddress),
-        ne(tradeCopies.status, "paused"),
+        or(eq(tradeCopies.status, "stopped"), followsTheTrader),
         sql`abs(${tradeCopyLegs.traderSz}) <= ${DUST}`
       )
     )
@@ -865,9 +927,11 @@ export async function finishLeaving(now = Date.now()): Promise<void> {
       const szi =
         (await copierPositions(copy.copierUserId, wallet)).get(leg.marketKey)
           ?.szi ?? 0
-      const { holds, settled } = await copyHolds(copy, wallet, fresh, szi)
+      const { holds, settled } = await copyHolds(copy, fresh, szi)
       if (holds <= DUST) {
-        if (settled || Math.abs(szi) <= DUST || stoppedWaiting(fresh, now)) {
+        // Also with an empty wallet: the sale that emptied it may still be on its
+        // way, and one the exchange made itself finds its copy by this row.
+        if (settled || stoppedWaiting(fresh, now)) {
           await dropLeg(copy.id, leg.marketKey)
         }
         return
@@ -932,15 +996,15 @@ export async function sellWhatIsOwed(now = Date.now()): Promise<void> {
     .from(tradeCopyLegs)
     .innerJoin(tradeCopies, eq(tradeCopies.id, tradeCopyLegs.copyId))
     .leftJoin(tradeTraderListings, eq(tradeTraderListings.address, tradeCopies.traderAddress))
-    .where(and(eq(tradeCopyLegs.owedWaits, true), eq(tradeCopies.status, "active")))
+    .where(and(eq(tradeCopyLegs.owedWaits, true), followsTheTrader))
   for (const { copy, marketKey, name } of rows) {
     await queued(`copier ${copy.copierUserId} ${copy.copierWalletId}`, async () => {
       const leg = await legOf(copy.id, marketKey)
       if (!leg?.owedWaits || (await workingOrders(copy.id, marketKey))) return
       const wallet = await findWallet(copy.copierUserId, copy.copierWalletId)
-      if (!wallet || (await whyCopierCannotTrade(copy, wallet, now))) return
+      if (!wallet || (await whyCopierCannotSell(copy, wallet, now))) return
       const szi = (await copierPositions(copy.copierUserId, wallet)).get(marketKey)?.szi ?? 0
-      const { holds, settled } = await copyHolds(copy, wallet, leg, szi)
+      const { holds, settled } = await copyHolds(copy, leg, szi)
       if (!settled && !stoppedWaiting(leg, now)) return
       await followOut(copy, traderName({ address: copy.traderAddress ?? "", name }), wallet, {
         legRow: leg,
@@ -1080,9 +1144,11 @@ async function overBudget(
   copy: CopyRow,
   wallet: TradeWallet,
   positions: ReadonlyMap<string, { szi: number; entryPx: number }>,
-  here: { marketKey: string; mark: number }
+  here: { marketKey: string; mark: number },
+  /** What this buy puts in. */
+  dollars: number
 ): Promise<CopySkip | null> {
-  const { budgetUsd } = await loadCopyDefaults()
+  const budgetUsd = await loadCopyBudget()
   if (budgetUsd === null) return null
   const running = await db
     .select()
@@ -1095,7 +1161,7 @@ async function overBudget(
       )
     )
   const held = new Map([[wallet.id, positions]])
-  let total = copy.dollarsPerTrade
+  let total = dollars
   for (const one of running) {
     const its =
       one.copierWalletId === wallet.id
@@ -1128,7 +1194,7 @@ type LegToSave = {
 
 /**
  * Saves what the trader holds as the copy knows it, or answers false when the
- * copy is no longer running. The copy's row is held meanwhile, so a stop
+ * copy no longer follows them. The copy's row is held meanwhile, so a stop
  * lands before this or after it and never half way.
  */
 async function saveLeg(copyId: string, marketKey: string, leg: LegToSave): Promise<boolean> {
@@ -1144,7 +1210,7 @@ async function saveLeg(copyId: string, marketKey: string, leg: LegToSave): Promi
     const [running] = await tx
       .select({ id: tradeCopies.id })
       .from(tradeCopies)
-      .where(and(eq(tradeCopies.id, copyId), eq(tradeCopies.status, "active")))
+      .where(and(eq(tradeCopies.id, copyId), followsTheTrader))
       .for("update")
     if (!running) return false
     await tx

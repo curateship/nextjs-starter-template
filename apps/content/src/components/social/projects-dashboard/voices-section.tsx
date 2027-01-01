@@ -64,7 +64,7 @@ export function VoicesSection({
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-voices", COLUMNS, { sort: "name", direction: "asc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-voices", COLUMNS, { sort: "name", direction: "asc" }, directionFor)
   const [run, busy] = useAsyncAction(getVoiceErrorMessage)
   const [creating, setCreating] = React.useState(false)
   const [newName, setNewName] = React.useState("")
@@ -196,7 +196,8 @@ export function VoicesSection({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("name", "asc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`)] }}
         empty={

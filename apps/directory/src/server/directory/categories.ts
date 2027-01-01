@@ -17,6 +17,7 @@ import {
   type CategoryRow,
 } from "@/server/directory/schema"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
+import { categoryTree, TREE_ID, TREE_TOP } from "@/server/directory/category-tree"
 import { TRACKER_CONTENT_TYPE } from "@/server/city-tracker/schema"
 import { PERSON_CONTENT_TYPE } from "@/server/directory-people/schema"
 import { EVENT_CONTENT_TYPE } from "@/server/events/schema"
@@ -39,7 +40,7 @@ export type Category = {
   featuredImage: string
   parentId: string | null
   displayOrder: number
-  /** How many listings sit in this category (its own, not its children's). */
+  /** How many listings are in this category or in one under it, each counted once. */
   listingCount: number
   createdAt: Date
   updatedAt: Date
@@ -134,10 +135,11 @@ export async function listCategories(
     // category's own Listings card, which reads the listings, said 0.
     database
       .select({
-        categoryId: categoryRelationships.categoryId,
-        count: sql<number>`count(*)::int`,
+        categoryId: TREE_TOP,
+        count: sql<number>`count(distinct ${directoryListings.id})::int`,
       })
       .from(categoryRelationships)
+      .innerJoin(categoryTree(workspaceId), eq(TREE_ID, categoryRelationships.categoryId))
       .innerJoin(
         directoryListings,
         and(
@@ -151,7 +153,7 @@ export async function listCategories(
           eq(categoryRelationships.contentType, LISTING_CONTENT_TYPE)
         )
       )
-      .groupBy(categoryRelationships.categoryId),
+      .groupBy(TREE_TOP),
   ])
 
   const countFor = new Map(counts.map((row) => [row.categoryId, row.count]))

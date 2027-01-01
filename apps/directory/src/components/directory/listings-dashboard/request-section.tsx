@@ -1,5 +1,6 @@
 import type * as React from "react"
 
+import type { ListFilter } from "@/components/shared/list-filters"
 import { ListTabs } from "@/components/shared/three-panel/list-tabs"
 import type { ListColumn } from "@/components/shared/three-panel/records-list"
 import { EmptyRecord } from "@/components/crm/record-frame"
@@ -7,7 +8,7 @@ import { useRequestLinks } from "@/components/directory/listings-dashboard/recor
 import { ListingRequestRecord, ReadListingRequest } from "@/components/directory/listings-dashboard/records/request-record"
 import type { SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
-import { answerTickedAction, RequestsList, RequestStatusFilter, type Standing, useRequests } from "@/components/shared/three-panel/requests-list"
+import { answerTickedAction, RequestsList, requestStatusFilter, type Standing, useRequests } from "@/components/shared/three-panel/requests-list"
 import type { ListingRequest } from "@/lib/api/directory/listing-requests"
 import { type ListingRequestKind, REQUEST_STATUSES, requestStatus } from "@/lib/directory/listing-requests"
 import { requestSortOf } from "@/lib/directory/request-sort"
@@ -35,8 +36,7 @@ export function RequestSection<Row extends { id: string }>({
   main,
   columns,
   search: searchLabel,
-  filters,
-  filtersOn = 0,
+  filters = [],
   ticked,
   describeError,
   nothing,
@@ -59,13 +59,12 @@ export function RequestSection<Row extends { id: string }>({
   main: (row: Row) => { lead: React.ReactNode; line: string; children?: React.ReactNode }
   columns?: ListColumn<Row, string>[]
   search: string
-  /** Filter's other rows, and how many are set. */
-  filters?: React.ReactNode
-  filtersOn?: number
+  /** After Status. */
+  filters?: ListFilter[]
   /** What Select can do to the ticked rows. */
   ticked: Parameters<typeof answerTickedAction>[1][]
   describeError: (error: unknown) => string
-  nothing: string
+  nothing: React.ReactNode
   section: Pick<SectionProps<unknown>, "search" | "frame" | "onChanged">
 }) {
   const setListSearch = useListSearchNavigate()
@@ -89,7 +88,7 @@ export function RequestSection<Row extends { id: string }>({
   const { list } = requests
   const openId = search.open
   const openRow = rows.find((row) => row.id === openId)
-  const narrowed = Boolean(q.trim() || status || filtersOn)
+  const narrowed = Boolean(q.trim() || status || filters.some((filter) => filter.value !== undefined))
 
   return frame({
     ids: list.ids,
@@ -101,18 +100,18 @@ export function RequestSection<Row extends { id: string }>({
         requests={requests}
         tabs={<ListTabs value={kind} />}
         search={{ value: q, label: searchLabel }}
-        filter={
-          <RequestStatusFilter
-            id={`${kind}-status`}
-            value={status}
-            waiting={waiting}
-            options={REQUEST_STATUSES[kind]}
-            count={filtersOn}
-            onClear={() => setListSearch(NO_FILTERS)}
-          >
-            {filters}
-          </RequestStatusFilter>
-        }
+        filters={{
+          filters: [
+            requestStatusFilter({
+              value: status,
+              waiting,
+              options: REQUEST_STATUSES[kind],
+              onPick: (next) => setListSearch({ status: next, page: undefined }),
+            }),
+            ...filters,
+          ],
+          onClear: () => setListSearch(NO_FILTERS),
+        }}
         main={{ label, cell: (row) => ({ name: nameOf(row), ...main(row) }) }}
         columns={columns}
         actions={(row) => links(request(row))}

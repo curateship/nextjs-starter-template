@@ -27,8 +27,8 @@ import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-const NAME_MAX = 80
-const VISIBILITY = [
+export const NAME_MAX = 80
+export const SAVED_LIST_VISIBILITY = [
   { value: "public", label: "Public" },
   { value: "private", label: "Private" },
 ]
@@ -153,7 +153,7 @@ function SavedListForm({ list, actionsOf, onSaved }: SavedListRecordProps & { li
                   label="Visibility"
                   value={isPublic ? "Public" : "Private"}
                   tip="A public list has a page anybody can open. A private one is seen only by the person who made it, and by admins here."
-                  options={VISIBILITY}
+                  options={SAVED_LIST_VISIBILITY}
                   selected={isPublic ? "public" : "private"}
                   onPick={(next) => setVisibility(next === "public")}
                 />

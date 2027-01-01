@@ -4,7 +4,7 @@ Every account acts the way a person would, wherever it runs. It never searches,
 it visits Reddit around each comment instead of jumping straight to the post,
 it keeps waking hours, it warms up before its first comment, a young account
 has a pace limit, and its clicks and scrolls look like a hand. The numbers all
-live in Settings → Behaviour, which saves as it changes.
+live in the ⋮ of Projects, under Behaviour, which saves as it changes.
 
 ## Why
 
@@ -32,7 +32,7 @@ runs on browser profiles only.
 ## The reader browser
 
 The account Reddit sees commenting never searches. A browser profile signed in
-to nobody, the reader, does it instead, picked once in Settings → Behaviour.
+to nobody, the reader, does it instead, picked once in the ⋮ of Projects, under Behaviour.
 Make it in the Anti Detect dashboard's Profiles with a proxy of its own and leave it
 signed out.
 

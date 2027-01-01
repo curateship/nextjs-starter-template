@@ -1,5 +1,5 @@
 import type { ProtocolId } from "@/lib/protocols/contracts"
-import { formatPrice, formatWholeUsd } from "@/lib/trade/format"
+import { formatPrice, formatUsd, formatWholeUsd } from "@/lib/trade/format"
 
 /**
  * Copying a trader, in the app's own words. Browser-safe: the limits, the
@@ -41,6 +41,8 @@ export const COPY_MAX_LATE_MS = 5 * 60_000
 
 export const COPY_DOLLARS_MIN = 10
 export const COPY_DOLLARS_MAX = 100_000
+export const COPY_PERCENT_MIN = 0.1
+export const COPY_PERCENT_MAX = 100
 export const COPY_COINS_MAX = 50
 
 /** Which of the trader's trades are copied. */
@@ -52,14 +54,43 @@ export const COPY_SIDE_LABELS: Record<CopySide, string> = {
   short: "Shorts only",
 }
 
+/**
+ * What a copy does when the trader adds to a position. Stay the same buys once,
+ * as the trader opens (Tyler, 1 Jan 2027: "if a trader add more to position,
+ * my position stays the same").
+ */
+export const COPY_ADDS = ["same", "again"] as const
+export type CopyAdds = (typeof COPY_ADDS)[number]
+export const COPY_ADDS_LABELS: Record<CopyAdds, string> = {
+  same: "Stay the same",
+  again: "Buy again",
+}
+
+/** What a copy does when the trader sells part of a position. */
+export const COPY_PART_SALES = ["share", "keep"] as const
+export type CopyPartSales = (typeof COPY_PART_SALES)[number]
+export const COPY_PART_SALES_LABELS: Record<CopyPartSales, string> = {
+  share: "Sell the same share",
+  keep: "Keep all until they are out",
+}
+
 /** The most a copy can ask a trader to have put in before it copies them. */
-const COPY_MIN_TRADER_USD_MAX = 100_000_000
+export const COPY_MIN_TRADER_USD_MAX = 100_000_000
 
 /** What a copier chooses in the Copy window. */
 export type CopySettings = {
   /** One of the copier's own Hyperliquid wallets. */
   walletId: string
+  /** What one buy puts in, unless the size is a percent. */
   dollarsPerTrade: number
+  /** What one buy puts in as a percent of what the wallet is worth, or null for dollars. */
+  percentPerTrade: number | null
+  /** When the trader adds. */
+  adds: CopyAdds
+  /** When the trader sells part. */
+  partSales: CopyPartSales
+  /** Paused, it still sells when the trader sells. It never buys then. */
+  sellsPaused: boolean
   /** The most money in copied positions at once. */
   maxOpenUsd: number
   /** The highest leverage the copier accepts. */
@@ -84,9 +115,18 @@ export type CopyStatus = "active" | "paused" | "stopped"
 export function copySettingsProblem(
   settings: CopySettings
 ): { field: keyof CopySettings; message: string } | null {
-  const { dollarsPerTrade, maxOpenUsd, maxLeverage } = settings
+  const { dollarsPerTrade, percentPerTrade, maxOpenUsd, maxLeverage } = settings
   if (!settings.walletId) {
     return { field: "walletId", message: "Pick the wallet the copies go in." }
+  }
+  if (
+    percentPerTrade !== null &&
+    !(percentPerTrade >= COPY_PERCENT_MIN && percentPerTrade <= COPY_PERCENT_MAX)
+  ) {
+    return {
+      field: "percentPerTrade",
+      message: `The percent per trade must be between ${COPY_PERCENT_MIN} and ${COPY_PERCENT_MAX}.`,
+    }
   }
   if (
     !Number.isFinite(dollarsPerTrade) ||
@@ -98,11 +138,15 @@ export function copySettingsProblem(
       message: `Dollars per trade must be between ${formatWholeUsd(COPY_DOLLARS_MIN)} and ${formatWholeUsd(COPY_DOLLARS_MAX)}.`,
     }
   }
-  if (!Number.isFinite(maxOpenUsd) || maxOpenUsd < dollarsPerTrade) {
+  // A percent comes to another number of dollars each day, so there is none to compare with.
+  const oneTradeUsd = percentPerTrade === null ? dollarsPerTrade : COPY_DOLLARS_MIN
+  if (!Number.isFinite(maxOpenUsd) || maxOpenUsd < oneTradeUsd) {
     return {
       field: "maxOpenUsd",
       message:
-        "The most in copied positions at once must be at least one trade's dollars.",
+        percentPerTrade === null
+          ? "The most in copied positions at once must be at least one trade's dollars."
+          : `The most in copied positions at once must be at least ${formatWholeUsd(COPY_DOLLARS_MIN)}.`,
     }
   }
   if (maxOpenUsd > COPY_DOLLARS_MAX * 10) {
@@ -327,6 +371,14 @@ type TradeToCopy = {
 const listed = (list: readonly string[], marketId: string) =>
   list.some((coin) => coin.toLowerCase() === marketId.toLowerCase())
 
+/** "$200", or "2% of the wallet", as a copy's facts and a set's row say it. */
+export const copySizeWords = (
+  choices: Pick<CopySettings, "dollarsPerTrade" | "percentPerTrade">
+): string =>
+  choices.percentPerTrade === null
+    ? formatWholeUsd(choices.dollarsPerTrade)
+    : `${choices.percentPerTrade}% of the wallet`
+
 /**
  * Why the copier's own choices leave this trade out, or null. The engine asks
  * it before every copy, and "If you had copied" asks it of the past, so both
@@ -363,7 +415,6 @@ export type CopySkip =
   | { kind: "left-out" }
   | { kind: "side"; direction: "long" | "short" }
   | { kind: "small-trade"; traderUsd: number; minTraderUsd: number }
-  | { kind: "hosted-market" }
   | { kind: "thin-market"; volumeUsd: number }
   | { kind: "market-share"; copiedUsd: number; volumeUsd: number }
   | { kind: "leverage"; traderLeverage: number; maxLeverage: number }
@@ -379,6 +430,8 @@ export type CopySkip =
   | { kind: "still-selling" }
   | { kind: "copier-closed" }
   | { kind: "too-small"; detail: string }
+  | { kind: "small-percent"; percent: number; usd: number; minUsd: number }
+  | { kind: "worth-unknown" }
   | { kind: "no-price" }
   | { kind: "failed"; detail: string }
 
@@ -406,8 +459,6 @@ export function copySkipWords(
       return `This was a ${skip.direction}, and you copy ${skip.direction === "long" ? "shorts" : "longs"} only.`
     case "small-trade":
       return `${trader} had put ${formatWholeUsd(skip.traderUsd)} into ${coin}. You copy trades of ${formatWholeUsd(skip.minTraderUsd)} or more, so the copy starts if they add enough.`
-    case "hosted-market":
-      return `${coin} is on a market another group hosts on Hyperliquid. Copies are made on the main market only.`
     case "thin-market":
       return `${coin} traded ${formatWholeUsd(skip.volumeUsd)} in the last day. Copying needs a market that trades at least ${formatWholeUsd(COPY_MIN_DAILY_VOLUME_USD)} a day.`
     case "market-share":
@@ -438,6 +489,10 @@ export function copySkipWords(
       return `Your copy holds none of this ${coin} position any more, so ${trader}'s add is not copied.`
     case "too-small":
       return skip.detail
+    case "small-percent":
+      return `${skip.percent}% of your wallet is ${formatUsd(skip.usd)}, and the smallest order here is ${formatUsd(skip.minUsd)}.`
+    case "worth-unknown":
+      return `Trade could not read what your wallet is worth, so it could not work out the size of the ${coin} copy.`
     case "no-price":
       return `Trade could not read ${coin}'s price, so the copy did not start.`
     case "failed":
@@ -456,6 +511,19 @@ export type CopyPauseReason =
   | "real-money-off"
   | "wallet-gone"
   | "you-paused"
+
+/** The pauses a copy can go on selling through. In any other, its wallet can't trade. */
+export const COPY_SELLING_PAUSES: readonly CopyPauseReason[] = ["you-paused", "loss-limit"]
+
+/** Whether a copy paused for this reason goes on selling when its trader does. */
+export const sellsInPause = (reason: CopyPauseReason | null, sellsPaused: boolean) =>
+  sellsPaused && reason !== null && COPY_SELLING_PAUSES.includes(reason)
+
+/** What happens to a paused copy's positions, as its notice and its record say it. */
+export const pausedPositionsWords = (stillSells: boolean) =>
+  stillSells
+    ? "It still sells when the trader sells, and buys nothing."
+    : "Your copied positions stay open until you close them."
 
 /**
  * Why a copy paused, as the notice and Copying say it. Nothing pauses for the

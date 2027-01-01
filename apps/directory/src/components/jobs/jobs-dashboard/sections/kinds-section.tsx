@@ -13,6 +13,7 @@ import {
   saveJobKindOrder,
   saveNewJobKind,
 } from "@/lib/api/jobs/kinds"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import { JOB_KIND_NAME_MAX } from "@/lib/jobs/job-kinds"
 
 const TYPES: SiteTypes<JobKind> = {
@@ -27,7 +28,7 @@ const TYPES: SiteTypes<JobKind> = {
     label: "Jobs",
     icon: BriefcaseBusinessIcon,
     of: (type) => type.jobCount,
-    link: (type) => ({ to: "/admin/jobs", search: { kind: type.id } }),
+    link: (type) => ({ to: "/admin/jobs", search: { tab: ALL_TAB, kind: type.id } }),
   },
   api: {
     load: loadJobKinds,

@@ -153,7 +153,7 @@ describe("changing a project", () => {
     expect(await noticesFor(ana)).toEqual([
       {
         kind: "project_changed",
-        message: "The Flowfly team changed your project Thesis: it is now PhD, with a new target.",
+        message: "The Flowfly team changed your project Thesis: it is now PhD, with a new goal.",
       },
     ])
 
@@ -244,7 +244,7 @@ describe("the project notices", () => {
   it("are read back as their own kinds for the bell's first paint", () => {
     for (const message of [
       "The Flowfly team renamed your project A to B.",
-      "The Flowfly team changed the target on your project A.",
+      "The Flowfly team changed the goal on your project A.",
       "The Flowfly team archived your project A.",
       "The Flowfly team brought back your project A.",
     ])

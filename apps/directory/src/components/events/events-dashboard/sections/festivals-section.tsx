@@ -2,15 +2,14 @@ import * as React from "react"
 import { TentIcon } from "lucide-react"
 
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { deleteBulk, publishBulk } from "@/components/directory/record-bulk"
+import { deleteBulk, publishAsks, publishBulk } from "@/components/directory/record-bulk"
 import { type ActionFestival, FestivalRecord } from "@/components/events/events-dashboard/festival-record"
 import type { EventsLoaded, EventsSectionProps } from "@/components/events/events-dashboard/load-section"
 import { RowThumbnail } from "@/components/directory/row-thumbnail"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { oneName } from "@/components/shared/rename-box"
 import { StatusLabel } from "@/components/shared/status-label"
-import { ChoiceCell } from "@/components/shared/table-cells"
+import { LinkCell } from "@/components/shared/table-cells"
 import { makeRecordCache, NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { NewRecord, NewText } from "@/components/shared/three-panel/new-record"
 import {
@@ -27,13 +26,18 @@ import {
   copyFestival,
   type FestivalSummary,
   getFestivalErrorMessage,
+  loadFestivalFilterCounts,
   loadFestivalForEdit,
+  loadMatchingFestivals,
   removeFestivals,
+  saveFestival,
   saveNewFestival,
 } from "@/lib/api/events/festivals"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import type { EventsSearch } from "@/lib/events/events-dashboard-search"
 import {
   FESTIVAL_SORT_COLUMNS,
+  FESTIVAL_STATUSES,
   FESTIVAL_STATUS_LABELS,
   festivalDeleteWords,
   festivalShownText,
@@ -42,6 +46,7 @@ import {
   type FestivalStatus,
   MAX_FESTIVAL_TITLE,
 } from "@/lib/events/festivals"
+import { plural } from "@/lib/format/plural"
 import { readOneOf, useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 type Data = Extract<EventsLoaded, { section: "festivals" }>
@@ -54,6 +59,13 @@ const festivalCache = makeRecordCache((id: string) => loadFestivalForEdit(id))
 /** What Clear empties. */
 const NO_FILTERS = { status: undefined, page: undefined } satisfies EventsSearch
 
+/** "12 events", or "10 of 12 events shown" while some are hidden. */
+const eventsLine = ({ shown, events }: { shown: number; events: number }) => {
+  if (!events) return "No events yet"
+  const words = `${events} ${plural(events, "event", "events")}`
+  return shown === events ? words : `${shown} of ${words} shown`
+}
+
 /**
  * The Festivals row (task events/38, Part 1): each festival is one page for
  * many events. Select publishes, unpublishes and deletes. The open one saves
@@ -63,7 +75,7 @@ export function FestivalsSection({ data, search, frame, onChanged }: EventsSecti
   const setListSearch = useListSearchNavigate()
   const { page } = data
   const q = search.q ?? ""
-  const { status } = search
+  const status = readOneOf(search.status, FESTIVAL_STATUSES)
   const sort = readOneOf(search.sort, FESTIVAL_SORT_COLUMNS) ?? "dates"
   const direction = search.direction ?? festivalSortDirection(sort)
   const toggleSort = useListSort<FestivalSortColumn>({ sort, direction }, festivalSortDirection)
@@ -87,6 +99,7 @@ export function FestivalsSection({ data, search, frame, onChanged }: EventsSecti
     describeError: getFestivalErrorMessage,
   })
   const { ticked } = list
+  const found = { search: search.q, status }
   const narrowed = Boolean(q.trim() || status)
   // A festival keeps its events' titles and statuses, and those change under Events.
   React.useEffect(() => () => festivalCache.forget(), [])
@@ -122,18 +135,20 @@ export function FestivalsSection({ data, search, frame, onChanged }: EventsSecti
       rows={rows}
       heading={{ icon: TentIcon, label: "Festivals" }}
       search={{ value: q, label: "Search festivals by title or address" }}
-      filter={
-        <FilterPopover contentClassName="w-60" count={status ? 1 : 0} onClear={() => setListSearch(NO_FILTERS)} save={null}>
-          <FilterChoice
-            id="festivals-status"
-            label="Status"
-            value={status}
-            all="All statuses"
-            options={STATUS_OPTIONS}
-            onPick={(next) => setListSearch({ status: next, page: undefined })}
-          />
-        </FilterPopover>
-      }
+      filters={{
+        filters: [
+          {
+            id: "status",
+            label: "Status",
+            all: "All statuses",
+            value: status,
+            options: STATUS_OPTIONS,
+            onPick: (next) => setListSearch({ status: next as FestivalStatus | undefined, page: undefined }),
+          },
+        ],
+        onClear: () => setListSearch(NO_FILTERS),
+        counts: () => loadFestivalFilterCounts(found),
+      }}
       primary={
         <NewFestivalDropdown
           onCreated={async (id) => {
@@ -149,34 +164,49 @@ export function FestivalsSection({ data, search, frame, onChanged }: EventsSecti
           lead: <RowThumbnail url={festival.coverImage} icon={TentIcon} />,
           name: festival.title,
           narrow: festival.dates ?? "No dates yet",
-          line: `${festival.featured ? "Featured · " : ""}/festivals/${festival.slug}`,
+          ...(festival.featured
+            ? { line: "Featured" }
+            : { line: eventsLine(festival), lineFor: "events" }),
         }),
       }}
       columns={[
-        { key: "dates", label: "Dates", className: "hidden md:hidden @lg:table-cell", cell: (festival) => festival.dates ?? "No dates yet" },
+        { key: "dates", label: "Dates", width: 160, cell: (festival) => festival.dates ?? "No dates yet" },
         {
           key: "events",
           label: "Events",
-          className: "hidden md:hidden @xl:table-cell",
+          width: 110,
           cellClassName: "tabular-nums",
-          cell: (festival) => festivalShownText(festival.shown, festival.events),
+          cell: (festival) => {
+            const words = festivalShownText(festival.shown, festival.events)
+            // A date of a repeat has no row of its own on Events, so the list would be shorter than the count.
+            return festival.events && festival.listed === festival.events ? (
+              <LinkCell to="/admin/events" search={{ tab: ALL_TAB, festival: festival.id }} aria-label={`Open the ${festival.events} ${plural(festival.events, "event", "events")} in ${festival.title}`}>
+                {words}
+              </LinkCell>
+            ) : (
+              words
+            )
+          },
         },
         {
           key: "status",
           label: "Status",
-          className: "hidden md:hidden @2xl:table-cell",
-          cell: (festival) => (
-            <ChoiceCell
-              label={`Status of ${festival.title}`}
-              value={festival.status}
-              options={STATUS_OPTIONS}
-              onPick={(next) => work.saves(festival.id, () => setStatus(festival.id, next))}
-            >
-              {(shown) => <StatusLabel tone={shown === "published" ? "live" : "quiet"}>{FESTIVAL_STATUS_LABELS[shown]}</StatusLabel>}
-            </ChoiceCell>
-          ),
+          width: 120,
+          change: (festival) => ({
+            label: `Status of ${festival.title}`,
+            value: festival.status,
+            options: STATUS_OPTIONS,
+            ask: publishAsks(festival.title, "Visitors can see its page at once."),
+            onPick: (next) => work.saves(festival.id, () => setStatus(festival.id, next as FestivalStatus)),
+            children: (shown) => (
+              <StatusLabel tone={shown === "published" ? "live" : "quiet"}>{FESTIVAL_STATUS_LABELS[shown as FestivalStatus]}</StatusLabel>
+            ),
+          }),
         },
       ]}
+      rename={(festival) =>
+        oneName(festival.title, MAX_FESTIVAL_TITLE, (title) => work.saves(festival.id, () => saveFestival({ id: festival.id, title })))
+      }
       sort={sort}
       direction={direction}
       onSort={toggleSort}
@@ -185,11 +215,12 @@ export function FestivalsSection({ data, search, frame, onChanged }: EventsSecti
         actions: [
           ...publishBulk(
             list,
-            (next) => changeFestivalsStatus(ticked, next),
+            (ids, next) => changeFestivalsStatus(ids, next),
             "Visitors can see each of them at once. One with no event that is published and public stays a draft, and is named."
           ),
           deleteBulk(list, festivalDeleteWords(rows.filter((festival) => ticked.includes(festival.id))), () => removeFestivals(ticked)),
         ],
+        matching: () => loadMatchingFestivals(found),
       }}
       empty={
         narrowed ? (

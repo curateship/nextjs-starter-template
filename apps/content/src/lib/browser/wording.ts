@@ -1,5 +1,5 @@
 import { isNetwork, NETWORK_NAMES } from "@/lib/social/networks"
-import type { IdentityReading, ProxyKind, ProxyTestResult } from "@/lib/social/options"
+import type { IdentityReading, ProxyKind, ProxyProtocol, ProxyTestResult } from "@/lib/social/options"
 
 /**
  * The sentences the Proxies and Browser profiles dashboards put in front of a
@@ -18,6 +18,9 @@ export const PROXY_KIND_LABELS: Record<ProxyKind, string> = {
   datacenter: "Datacenter",
   isp: "ISP",
 }
+
+/** As people write them. What is saved stays in small letters. */
+export const PROXY_PROTOCOL_LABELS: Record<ProxyProtocol, string> = { http: "HTTP", https: "HTTPS", socks5: "SOCKS5" }
 
 /** A proxy's kind inside a sentence: "residential", but "ISP" kept in capitals (Polish/13 Part 18). */
 export function proxyKindWords(kind: ProxyKind): string {
@@ -206,7 +209,7 @@ export function deleteSignOutWords(
       : `${networkName(account.platform)} account`
   )
   const one = accounts.length === 1
-  return `The ${namesList(names, 5)} inside ${one ? "is" : "are"} signed out, and kept with no profile until one is picked in Settings.`
+  return `The ${namesList(names, 5)} inside ${one ? "is" : "are"} signed out, and kept with no profile until one is picked under Runs on, in its right panel.`
 }
 
 /**

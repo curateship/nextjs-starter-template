@@ -9,7 +9,7 @@ import { mediaStillInUse } from "@/server/viral/media-in-use"
 import { viralVaultItems, viralVideos } from "@/server/viral/schema"
 
 /**
- * Storage clean-up on Settings → Storage (`workspace/docs/storage.md`, task
+ * Storage clean-up in the ⋮ of Projects, under Storage (`workspace/docs/storage.md`, task
  * part 19). Tyler, 4 Nov 2026: "Button only". Every Analyse and Save keeps a
  * full copy of the video; the button deletes the copies nobody has opened
  * for 30 days. A file any vault idea points at is never touched, checked

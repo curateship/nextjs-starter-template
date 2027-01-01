@@ -181,7 +181,7 @@ export function AiClipPanel() {
   const [lengthSeconds, setLengthSeconds] = React.useState<ShotLengthSeconds>(8)
   // Which companies have a key, and what each one starts on.
   const [choices, setChoices] = React.useState<VideoChoices | null>(null)
-  // The model, size and sound picked, starting on Settings → AI video's.
+  // The model, size and sound picked, starting in the ⋮ of Projects, under AI video's.
   const [pick, setPick] = React.useState<ShotMakingPick | null>(null)
   // A first frame of this project the shot lands on, and a voiceover on the
   // timeline the person says, where the model takes them.

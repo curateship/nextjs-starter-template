@@ -7,8 +7,8 @@ sound ends. The idea is Tyler's own, from 8 Oct 2026.
 ## Tyler's rules
 
 - **"Add in app settings to checkbox shuffling sounds and themes for anon users
-  and users that have not set their own custom themes and sounds."** The switch
-  is on Settings → Backgrounds and sounds; see [Admin settings](admin-settings.md).
+  and users that have not set their own custom themes and sounds."** It is
+  the Shuffle row in Flowfly's left ⋮; see [Admin settings](admin-settings.md).
 - **"Add tag ability to sounds and themes and let user select tags as default
   first tab with another tab to select individual sound and theme. User can also
   select shuffle for both."** The tabs part was replaced on 9 Oct 2026 by the

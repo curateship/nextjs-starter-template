@@ -19,6 +19,7 @@ import { askAction } from "@/components/content-app/ask-action"
 import { bulkSorting } from "@/components/content-app/bulk-sorting"
 import { copyText } from "@/components/content-app/copy-text"
 import { DroppingBadges, NAME_ROOM } from "@/components/content-app/dropping-badges"
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { groupOptions, useListFilters } from "@/components/content-app/list-filters"
 import { useLocalList } from "@/components/content-app/local-list"
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -166,7 +167,7 @@ export function PhonesSection({
   const shownPage = { ...page, phones: phonesInView(page, search.rack, projectPhones), projects: [] }
 
   // In shelf-slot order until a heading is clicked, then by it inside each group.
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column | "slot">(
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column | "slot">(
     "content-phones",
     ["slot", ...COLUMNS],
     { sort: "slot", direction: "asc" },
@@ -486,7 +487,8 @@ export function PhonesSection({
           sort={sort}
           direction={direction}
           onSort={toggleSort}
-          onSortReset={() => pickSort("slot", "asc")}
+          usualSort={usualSort}
+          onSortReset={resetSort}
           actions={actionsOf}
           rowIcons={["hold"]}
           bulk={{
@@ -541,7 +543,9 @@ export function PhonesSection({
             ) : page.racks.length ? (
               "No phones here yet. Plug a phone into a rack, or add one with New phone."
             ) : (
-              "No phones yet. Make a rack with New rack in the ⋮, then plug a phone into it."
+              <InView>
+                <EmptyLine line="No racks yet. A phone plugs into one." action={<EmptyLineButton label="New rack" onClick={rackWindows.newRack} />} />
+              </InView>
             )
           }
           pager={pager}

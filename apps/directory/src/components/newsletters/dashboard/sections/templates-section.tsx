@@ -2,7 +2,7 @@ import { LayoutTemplateIcon, StarIcon } from "lucide-react"
 
 import { Chip, Dot, DOT } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import type { NewsletterLoaded, NewsletterSectionProps } from "@/components/newsletters/dashboard/load-section"
+import { templateSort, templateSortDirection, type NewsletterLoaded, type NewsletterSectionProps } from "@/components/newsletters/dashboard/load-section"
 import { NewTemplateDropdown } from "@/components/newsletters/dashboard/new-template-dropdown"
 import { deleteTemplateQuestion, MAIN_STAYS, TemplateRecord } from "@/components/newsletters/dashboard/template-record"
 import type { RecordAction } from "@/components/shared/record-footer"
@@ -15,7 +15,8 @@ import { getNewsletterErrorMessage } from "@/lib/api/newsletters/errors"
 import type { NewsletterJobRow } from "@/lib/api/newsletters/newsletters"
 import { addNewsletterTemplate, loadNewsletterTemplate, type NewsletterTemplateRow } from "@/lib/api/newsletters/templates"
 import { formatDate } from "@/lib/format/format-time"
-import { useListSearchNavigate } from "@/lib/nav/list-search"
+import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
+import type { TemplateSortColumn } from "@/lib/newsletters/dashboard-search"
 
 type Data = Extract<NewsletterLoaded, { tab: "templates" }>
 
@@ -24,6 +25,18 @@ const NOUN = { one: "template", many: "templates" }
 async function removeTemplate(id: string) {
   await deleteBroadcastTemplates([id])
   return { done: [id], kept: [] }
+}
+
+/** Every template is read at once, so they are put in order here. By name, the main one stays on top. */
+function sortTemplates(rows: NewsletterTemplateRow[], sort: TemplateSortColumn, direction: "asc" | "desc") {
+  const way = direction === "asc" ? 1 : -1
+  const by = (a: NewsletterTemplateRow, b: NewsletterTemplateRow) =>
+    sort === "blocks"
+      ? a.blocks - b.blocks
+      : sort === "used"
+        ? new Date(a.lastUsedAt ?? 0).getTime() - new Date(b.lastUsedAt ?? 0).getTime()
+        : a.name.localeCompare(b.name)
+  return [...rows].sort((a, b) => (sort === "name" ? Number(b.isMain) - Number(a.isMain) : 0) || way * by(a, b) || a.name.localeCompare(b.name))
 }
 
 /** The Templates tab (task newsletters/01, Part 11): the site's own newsletter templates, the main one first. */
@@ -38,10 +51,16 @@ export function TemplatesSection({
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
   const words = q.trim().toLowerCase()
-  const rows = data.templates.filter((template) => !words || template.name.toLowerCase().includes(words))
+  const { sort, direction } = templateSort(search)
+  const toggleSort = useListSort<TemplateSortColumn>({ sort, direction }, templateSortDirection)
+  const rows = sortTemplates(
+    data.templates.filter((template) => !words || template.name.toLowerCase().includes(words)),
+    sort,
+    direction
+  )
   const openId = search.open
   const work = useRecordWork({ describeError: getNewsletterErrorMessage, refresh: onChanged })
-  const list = useRecordsList({ noun: NOUN, rows, openId, filterKey: q, listKey: q, work, describeError: getNewsletterErrorMessage })
+  const list = useRecordsList({ noun: NOUN, rows, openId, filterKey: q, listKey: [q, sort, direction].join("|"), work, describeError: getNewsletterErrorMessage })
 
   const openNew = async (id: string) => {
     await onChanged()
@@ -68,7 +87,7 @@ export function TemplatesSection({
   ]
 
   const middle = (
-    <RecordsList<NewsletterTemplateRow, "name">
+    <RecordsList<NewsletterTemplateRow, TemplateSortColumn>
       name="newsletter-templates"
       list={list}
       rows={rows}
@@ -78,7 +97,6 @@ export function TemplatesSection({
       main={{
         key: "name",
         label: "Template",
-        sortable: false,
         cell: (template) => ({
           name: template.name,
           lead: <Dot className={DOT.quiet} />,
@@ -86,18 +104,18 @@ export function TemplatesSection({
         }),
       }}
       columns={[
-        { key: "blocks", label: "Blocks", sortable: false, cellClassName: "tabular-nums", cell: (template) => template.blocks },
+        { key: "blocks", label: "Blocks", width: 90, cellClassName: "tabular-nums", cell: (template) => template.blocks },
         {
           key: "used",
           label: "Last used",
-          sortable: false,
-          className: "hidden md:hidden @md:table-cell",
+          width: 120,
           cell: (template) => (template.lastUsedAt ? formatDate(template.lastUsedAt) : "Never"),
         },
       ]}
-      sort="name"
-      direction="asc"
-      onSort={() => undefined}
+      sort={sort}
+      direction={direction}
+      onSort={toggleSort}
+      usualSort={{ sort: "name", direction: "asc" }}
       actions={actionsOf}
       bulk={null}
       empty={words ? <NoMatches words={q} noun="templates" onClear={() => setListSearch({ q: undefined })} /> : "No templates yet. New template starts one."}

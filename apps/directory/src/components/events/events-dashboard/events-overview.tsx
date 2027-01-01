@@ -14,8 +14,7 @@ import { useLoad } from "@/lib/hooks/use-load"
 
 /**
  * The Events dashboard's Overview (task events/37, Part 1), on the shell's
- * shared page. Events has no requests tab, so Needs you counts the suggestions
- * waiting and opens them on their own page.
+ * shared page.
  */
 export function EventsOverview({ layout, onChange }: { layout: WidgetLayout; onChange: (layout: WidgetLayout) => void }) {
   const navigate = useNavigate()
@@ -30,7 +29,7 @@ export function EventsOverview({ layout, onChange }: { layout: WidgetLayout; onC
       read={read}
       draw={{
         "waiting-suggestions": (data) => (
-          <NeedsYouCard waiting={data.waiting} oldest={data.oldestWaiting} onOpen={() => void navigate({ to: "/admin/event-submissions" })} />
+          <NeedsYouCard waiting={data.waiting} oldest={data.oldestWaiting} onOpen={() => go({ section: "needs" })} />
         ),
         "views-this-week": (data) => (
           <NumberCard

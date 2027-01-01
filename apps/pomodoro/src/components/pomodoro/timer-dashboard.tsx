@@ -5,12 +5,13 @@ import {
   MaximizeIcon,
   MinusIcon,
   PauseIcon,
-  PencilIcon,
   PlayIcon,
   PlusIcon,
   RotateCcwIcon,
+  SettingsIcon,
 } from "lucide-react"
 
+import { SettingsLink } from "@/components/pomodoro/settings-link"
 import { useDiscardFocusConfirm } from "@/components/pomodoro/discard-focus-confirm"
 import { BreakCard } from "@/components/pomodoro/break-card"
 import { SessionNotePrompt } from "@/components/pomodoro/session-note-prompt"
@@ -48,7 +49,6 @@ import {
   usePomodoro,
 } from "@/lib/pomodoro/use-pomodoro"
 import { useSpaceToggle } from "@/lib/pomodoro/use-space-toggle"
-import { TextLink } from "@/components/pomodoro/text-link"
 import { plural } from "@/lib/format/plural"
 import { formatDuration } from "@/lib/format/format-time"
 import { cn } from "@/lib/utils"
@@ -183,7 +183,7 @@ const ringIconButtonClass =
   "bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground dark:border-border dark:bg-transparent dark:hover:bg-transparent"
 
 /**
- * The pencil beside the goal bar: how many focus sessions today is meant to
+ * The cog beside the goal bar: how many focus sessions today is meant to
  * hold. It is a stepper in a popover rather than a typed field, because the
  * number only ever moves by one and a typed field on the dashboard would
  * need its own saving and error line. Changing it saves straight away and
@@ -205,7 +205,7 @@ function DailyGoalEditor({
           className="-my-1 size-6 text-muted-foreground hover:text-foreground"
           aria-label="Edit the daily session goal"
         >
-          <PencilIcon className="size-3" aria-hidden="true" />
+          <SettingsIcon className="size-3" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="center" className="w-60 gap-3 p-4">
@@ -248,7 +248,7 @@ function DailyGoalEditor({
         </div>
         <p className="text-[11.5px] leading-relaxed text-muted-foreground">
           What the bars under Today count towards.{" "}
-          <TextLink to="/settings">Settings &rsaquo; Timer</TextLink> has the
+          <SettingsLink tab="timer" /> has the
           same number.
         </p>
       </PopoverContent>

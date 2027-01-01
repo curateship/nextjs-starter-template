@@ -24,7 +24,7 @@ export function CopyTradeListening() {
       <OnOffRow
         icon={<EarIcon />}
         label="Listen to every coin"
-        tip="Hears every trade on Hyperliquid's main market as it happens, and keeps the ones made by traders you copy or have as a favorite. Off, nothing is copied and favorites send no notices."
+        tip="Hears every trade on Hyperliquid as it happens, stocks included, and keeps the ones made by traders you copy or have as a favorite. Off, nothing is copied and favorites send no notices."
         on={data?.listen ?? null}
         busy={busy}
         onRetry={error ? retry : undefined}
@@ -70,6 +70,9 @@ function WhatItHears({ saved }: { saved: Listening }) {
           ) : null}
           <FactRow icon={<ActivityIcon />} label="Busiest second" value={figure(state.busiestSecond)} />
           <FactRow icon={<CoinsIcon />} label="Coins" value={figure(state.coins)} />
+          {state.unheard > 0 ? (
+            <FactRow icon={<CoinsIcon />} label="Not heard yet" value={figure(state.unheard)} tip="Hyperliquid refused these when the line opened. Trade asks again every 30 seconds." />
+          ) : null}
           <FactRow icon={<UsersIcon />} label="Copied" value={figure(state.copied)} />
           <FactRow icon={<UsersIcon />} label="Favorites" value={figure(state.followed)} />
           <FactRow icon={<RefreshCwIcon />} label="Reconnected" value={`${figure(state.drops)} ${state.drops === 1 ? "time" : "times"}`} />

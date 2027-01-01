@@ -160,7 +160,7 @@ function DraftView({ back, onLeave, onClose, item, projectId, onSent }: ActionVi
  * `price-before-you-press.md`): the AI writes a carousel from `words` into the
  * project, and it opens in the carousel editor. `cover` is a line the first
  * slide says word for word, such as a hook. The price is the carousel
- * writer's, read from Settings → AI writer, for the words sent and about seven
+ * writer's, read from the ⋮ of Projects, under AI writer, for the words sent and about seven
  * slides back.
  */
 export function useCarouselAction({

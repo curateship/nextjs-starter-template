@@ -16,8 +16,6 @@ import {
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
 import { PropertyButton, PropertyDate, PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
@@ -196,28 +194,24 @@ export function FeaturedSpots<Row extends FeaturedSpot>({
       rows={rows}
       tabs={<ListTabs value={tab} />}
       search={{ value: q, label: `Search ${many} by name` }}
-      filter={
-        <FilterPopover
-          contentClassName="w-60"
-          count={spots === "running" ? 0 : 1}
-          onClear={() => setListSearch({ spots: undefined, page: undefined })}
-          save={null}
-        >
-          <FilterChoice
-            id={`${name}-spots`}
-            label="Show"
-            value={spots === "all" ? "all" : undefined}
-            all="Running now"
-            options={[{ value: "all", label: "Ended ones too" }]}
-            onPick={(next) => setListSearch({ spots: next, page: undefined })}
-          />
-        </FilterPopover>
-      }
+      filters={{
+        filters: [
+          {
+            id: "spots",
+            label: "Show",
+            all: "Running now",
+            value: spots === "all" ? "all" : undefined,
+            options: [{ value: "all", label: "Ended ones too" }],
+            onPick: (next) => setListSearch({ spots: next, page: undefined }),
+          },
+        ],
+        onClear: () => setListSearch({ spots: undefined, page: undefined }),
+      }}
       main={{ key: "name", label: heading, cell: (row) => ({ name: row.title, line: wordsOf(row).line, narrow: endsText(row) }) }}
       columns={[
-        { key: "plan", label: "Plan", className: "hidden md:hidden @xl:table-cell", cell: spotPlanText },
-        { key: "ends", label: "Ends", className: "hidden md:hidden @md:table-cell", cell: endsCell },
-        { key: "paid", label: "Paid", className: "hidden md:hidden @2xl:table-cell", cellClassName: "tabular-nums", cell: paidText },
+        { key: "plan", label: "Plan", width: 140, cell: spotPlanText },
+        { key: "ends", label: "Ends", width: 130, cell: endsCell },
+        { key: "paid", label: "Paid", width: 100, cellClassName: "tabular-nums", cell: paidText },
       ]}
       sort={sort}
       direction={direction}

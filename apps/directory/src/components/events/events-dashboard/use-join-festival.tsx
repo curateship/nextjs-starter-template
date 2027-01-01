@@ -32,6 +32,11 @@ export function useJoinFestival({
 
   return {
     busy,
+    /** The same for a cell, which says itself that it was refused. Asked first where it has to be. */
+    put: async (festivalId: string, eventId: string) => {
+      const answer = await joinFestival({ festivalId, eventIds: [eventId], fromSelect })
+      if (answer.kind === "asks") setAsked(answer)
+    },
     join: (festivalId: string, eventIds: string[]) =>
       void run(async () => {
         const answer = await joinFestival({ festivalId, eventIds, fromSelect })

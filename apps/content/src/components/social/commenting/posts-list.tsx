@@ -1,8 +1,7 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { ExternalLinkIcon, EyeOffIcon } from "lucide-react"
 
-import { textLinkClassName } from "@/components/content-app/text-link"
+import { SettingLink } from "@/components/content-app/app-settings/open-setting"
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { useLocalList } from "@/components/content-app/local-list"
 import { PageList } from "@/components/content-app/page-list"
@@ -104,7 +103,7 @@ export function PostsList({
   const setListSearch = useListSearchNavigate()
   const key = `content-${def.network}-${today ? "today-posts" : "finds"}`
   const columns = React.useMemo(() => ["post", "project", "by", "posted", ...def.figures.map((figure) => figureKey(figure.label))], [def])
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<string>(key, columns, { sort: "post", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, pickSort, usualSort, resetSort } = useRememberedTableSort<string>(key, columns, { sort: "post", direction: "desc" }, directionFor)
   const q = search.q ?? ""
   const figureAt = (label: string) => def.figures.findIndex((figure) => figureKey(figure.label) === label)
   const sorted = sortRows(
@@ -204,7 +203,8 @@ export function PostsList({
         direction={direction}
         // Post is the best-fit order, which has no other way round.
         onSort={(column) => (column === "post" ? pickSort("post", "desc") : toggleSort(column))}
-        onSortReset={() => pickSort("post", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         // Only posts still to look at can be ticked: a skipped one is skipped already, and one answered never is.
         bulk={tab === "new" ? { actions: [skipFindsAction({ ids: list.ticked, leave: true, list, work, skip: onSkip })] } : null}
@@ -238,11 +238,11 @@ export function PostsList({
   })
 }
 
-/** "Settings → Behaviour", the page where a search account or Medium's reader is picked (Part 26). */
+/** "the ⋮ of Projects, under Behaviour", the page where a search account or Medium's reader is picked (Part 26). */
 export function BehaviourLink() {
   return (
-    <Link to="/admin/settings/$tab" params={{ tab: "behaviour" }} className={textLinkClassName}>
-      Settings → Behaviour
-    </Link>
+    <SettingLink setting="behaviour">
+      the ⋮ of Projects, under Behaviour
+    </SettingLink>
   )
 }

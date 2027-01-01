@@ -162,6 +162,7 @@ export function HelpPosts({ accountId, back, onLeave }: ActionView & { accountId
               {open ? (
                 <FindWords
                   find={open.find}
+                  title={open.find.title}
                   redditPaused={false}
                   onRead={async (findId) => {
                     try {

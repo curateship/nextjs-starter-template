@@ -5,14 +5,17 @@ import {
   type TraderOrder,
 } from "@/lib/copy-trade/filters"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
+import { isDayKey } from "@/lib/trade/pnl/periods"
 
 /**
  * The Copy trade dashboard's address.
  *
  * - `?view=` is the row picked in the left page's Dashboards block.
  * - `?open=` is the record on the right: a trader's address, or a copy's id.
- * - `?full=1` opens it in the middle: a trader's trades, or what a copy copied
- *   and skipped. `?tab=` is which of a copy's two shows.
+ * - `?full=1` opens it in the middle: a trader's trades and account, or what a
+ *   copy copied and skipped. `?tab=` is the second of those two.
+ * - `?day=` lists only the trades that finished that day, picked in the
+ *   trader's calendar.
  * - `?trade=` is the trade open in the big window, out of the list in the middle.
  * - The Traders table's period, filters and sort are the rest
  *   (`filters.ts`), so a reload and a pasted link show the same rows.
@@ -29,8 +32,8 @@ export const COPY_TRADE_VIEW_LABELS: Record<CopyTradeView, string> = {
   copying: "Copying",
 }
 
-const COPY_TABS = ["copied", "skipped"] as const
-type CopyTab = (typeof COPY_TABS)[number]
+/** The tab beside the one a record opens on: Account for a trader, Skipped for a copy. */
+type RecordTab = "account" | "skipped"
 
 /**
  * Slices of the Copying table, each a row under Filter. With none picked it
@@ -53,7 +56,9 @@ export type CopyTradeSearch = {
   view?: CopyTradeView
   open?: string
   full?: true
-  tab?: CopyTab
+  tab?: RecordTab
+  /** "2026-09-24" in Toronto. */
+  day?: string
   trade?: string
   copies?: CopyShow
   /** Copying's second tab: the copies that wait for an answer. */
@@ -82,7 +87,7 @@ export function readCopyTradeSearch(search: Record<string, unknown>): CopyTradeS
   if (view === "copying") {
     const open = matching(search.open, COPY_ID)
     const full = open ? readFlag(search.full) : undefined
-    const tab = full && readOneOf(search.tab, COPY_TABS) === "skipped" ? "skipped" : undefined
+    const tab = full && search.tab === "skipped" ? "skipped" : undefined
     return {
       view,
       open,
@@ -96,11 +101,14 @@ export function readCopyTradeSearch(search: Record<string, unknown>): CopyTradeS
   }
   const open = matching(typeof search.open === "string" ? search.open.toLowerCase() : undefined, ADDRESS)
   const full = open ? readFlag(search.full) : undefined
+  const tab = full && search.tab === "account" ? "account" : undefined
   return {
     view,
     open,
     full,
-    trade: full ? matching(search.trade, TRADE_ID) : undefined,
+    tab,
+    day: full && !tab && isDayKey(search.day) ? search.day : undefined,
+    trade: full && !tab ? matching(search.trade, TRADE_ID) : undefined,
     ...readTraderFilters(search),
     ...readTraderOrder(search),
   }
@@ -119,6 +127,9 @@ export function traderFiltersOf(search: CopyTradeSearch): TraderFilters {
 export function traderHref(address: string): string {
   return `/copy-trade?view=traders&open=${address}&full=1`
 }
+
+/** Where every copy is listed. */
+export const COPYING_HREF = "/copy-trade?view=copying"
 
 /** An address that opens one copy. */
 export function copyHref(id: string): string {

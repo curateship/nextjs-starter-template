@@ -3,7 +3,7 @@ import {
   type AccountPoint,
 } from "@/lib/copy-trade/account-history"
 import type { FinishedTrade } from "@/lib/copy-trade/round-trips"
-import { periodDays, type TraderPeriod } from "@/lib/copy-trade/rules"
+import { periodDays, TRADE_SIZE_STEPS, type TraderPeriod } from "@/lib/copy-trade/rules"
 import { dayKeyOf, dayStart } from "@/lib/trade/pnl/periods"
 import { windowStart } from "@/lib/free-tools/wallet-figures"
 
@@ -33,6 +33,17 @@ const DAYS_KEPT_APART = 100
 /** The key everything past `DAYS_KEPT_APART` is added up under. */
 export const OLDER = "older"
 
+/** The oldest day that still has a total of its own. */
+export const oldestDayApart = (now: number): string => dayKeyOf(windowStart(DAYS_KEPT_APART, now))
+
+/** Trades of one size, added up. */
+type SmallTrades = [trades: number, won: number, wonUsd: number, pnl: number, sizeUsd: number]
+
+/**
+ * One day, or everything older. Every number counts every trade, however
+ * small. `small` says how much of them came from trades under $10,000, so the
+ * ones under the smallest trade that counts can be taken off again.
+ */
 export type DayTotal = {
   /** "2026-12-30" in Toronto, or `OLDER`. */
   day: string
@@ -52,19 +63,33 @@ export type DayTotal = {
   held: number[]
   /** Per coin: finished trades and dollars after fees. */
   coins: Record<string, [trades: number, pnl: number]>
+  /**
+   * By the first of `TRADE_SIZE_STEPS` above the trade's size: under "25" is
+   * from $10 to just under $25. Not there on a day without one, or counted
+   * before 1 Jan 2027 and not read since; such a day's trades all count.
+   */
+  small?: Record<string, SmallTrades>
 }
 
 export type CoinFigure = { marketId: string; trades: number; pnl: number }
 
+/**
+ * `trades`, `won` and the averages leave out trades under the smallest that
+ * counts. Everything else is from every trade.
+ */
 export type PeriodFigures = {
   trades: number
   won: number
+  /** How many finished in all, the small ones too. */
+  everyTrade: number
   pnl: number
   fees: number
   /** The average dollars a trade held at its biggest. */
   averageUsd: number
   /** The average dollars a winning trade made. */
   averageWin: number
+  /** The average dollars a trade that did not win lost, or null when none lost money. */
+  averageLoss: number | null
   long: number
   addedWhileLosing: number
   bestTrade: number
@@ -76,6 +101,8 @@ export type PeriodFigures = {
   topCoins: CoinFigure[]
   /** The coin that made the most, for the "Mostly one coin" sign. */
   bestCoin: CoinFigure | null
+  /** Trades on stocks and stock indexes, or null when Trade could not tell which markets those are. */
+  stockTrades: number | null
 }
 
 function emptyDay(day: string): DayTotal {
@@ -101,6 +128,21 @@ function heldSlot(minutes: number): number {
   return slot < 0 ? HELD_EDGES.length : slot
 }
 
+type SizedTrade = Pick<FinishedTrade, "closedAt" | "usd" | "pnl">
+
+/** Notes a trade's size. One of $10,000 or more counts whatever the setting is. */
+function countSize(total: DayTotal, { usd, pnl }: SizedTrade): void {
+  const above = TRADE_SIZE_STEPS.find((step) => usd < step)
+  if (above === undefined) return
+  addSmall(total, String(above), pnl > 0 ? [1, 1, pnl, pnl, usd] : [1, 0, 0, pnl, usd])
+}
+
+function addSmall(total: DayTotal, step: string, more: SmallTrades): void {
+  total.small ??= {}
+  const now = total.small[step] ?? [0, 0, 0, 0, 0]
+  total.small[step] = now.map((value, at) => value + more[at]) as SmallTrades
+}
+
 function countTrade(total: DayTotal, trade: FinishedTrade): void {
   total.trades += 1
   total.pnl += trade.pnl
@@ -117,6 +159,7 @@ function countTrade(total: DayTotal, trade: FinishedTrade): void {
   total.held[heldSlot((trade.closedAt - trade.openedAt) / 60_000)] += 1
   const coin = total.coins[trade.marketId] ?? [0, 0]
   total.coins[trade.marketId] = [coin[0] + 1, coin[1] + trade.pnl]
+  countSize(total, trade)
 }
 
 /** Adds one total into another. The day's own key stays. */
@@ -138,6 +181,7 @@ function mergeInto(into: DayTotal, from: DayTotal): void {
     const coin = into.coins[marketId] ?? [0, 0]
     into.coins[marketId] = [coin[0] + trades, coin[1] + pnl]
   }
+  for (const [step, more] of Object.entries(from.small ?? {})) addSmall(into, step, more)
 }
 
 /** Puts newly finished trades into the days they closed on, oldest first. */
@@ -157,7 +201,7 @@ export function addTradesToDays(
     countTrade(total, trade)
   }
 
-  const oldest = dayKeyOf(windowStart(DAYS_KEPT_APART, now))
+  const oldest = oldestDayApart(now)
   const older = byDay.get(OLDER) ?? emptyDay(OLDER)
   for (const [key, total] of byDay) {
     if (key === OLDER || key >= oldest) continue
@@ -167,6 +211,34 @@ export function addTradesToDays(
   byDay.delete(OLDER)
   const kept = [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day))
   return older.trades > 0 ? [older, ...kept] : kept
+}
+
+/**
+ * The same days with the sizes of their trades filled in, from trades read
+ * again. No total changes, so nothing Trade showed or saved for a day moves. A
+ * day that would hold more small trades than trades was counted from something
+ * else, and keeps counting all of its own.
+ */
+export function sizeDays(days: readonly DayTotal[], trades: readonly SizedTrade[], now: number): DayTotal[] {
+  const sized = days.map(({ small: _, ...day }): DayTotal => day)
+  const byDay = new Map(sized.map((day) => [day.day, day]))
+  const oldest = oldestDayApart(now)
+  for (const trade of trades) {
+    const key = dayKeyOf(trade.closedAt)
+    const total = byDay.get(key) ?? (key < oldest ? byDay.get(OLDER) : undefined)
+    if (total) countSize(total, trade)
+  }
+  return sized.map((day) => {
+    const small = smallerThan(day, Infinity)
+    return small[0] <= day.trades && small[1] <= day.won ? day : { ...day, small: undefined }
+  })
+}
+
+/** What a total's trades under a size add up to. */
+function smallerThan(total: DayTotal, smallestUsd: number): SmallTrades {
+  return Object.entries(total.small ?? {})
+    .filter(([step]) => Number(step) <= smallestUsd)
+    .reduce<SmallTrades>((sum, [, more]) => sum.map((value, at) => value + more[at]) as SmallTrades, [0, 0, 0, 0, 0])
 }
 
 /** The middle trade's time open, read between the two edges it falls in. */
@@ -194,11 +266,19 @@ function typicalMinutes(held: readonly number[], trades: number): number | null 
 const byTradesThenPnl = (a: CoinFigure, b: CoinFigure) =>
   b.trades - a.trades || b.pnl - a.pnl || a.marketId.localeCompare(b.marketId)
 
+export type CountingRules = {
+  /** The smallest trade that counts, in dollars. */
+  smallestUsd: number
+  /** Every stock and stock index market, or null when they could not be read. */
+  stocks: ReadonlySet<string> | null
+}
+
 /** One period's figures, from one wallet's days or several wallets' together. */
 export function figuresFor(
   days: readonly DayTotal[],
   period: TraderPeriod,
-  now: number
+  now: number,
+  { smallestUsd, stocks }: CountingRules
 ): PeriodFigures {
   const length = periodDays(period)
   const since = length === null ? null : dayKeyOf(windowStart(length, now))
@@ -216,13 +296,21 @@ export function figuresFor(
     (top, coin) => (top === null || coin.pnl > top.pnl ? coin : top),
     null
   )
+  const [fewer, fewerWon, fewerWonUsd, fewerPnl, fewerSizeUsd] = smallerThan(total, smallestUsd)
+  const trades = total.trades - fewer
+  const won = total.won - fewerWon
+  const wonUsd = total.wonUsd - fewerWonUsd
+  const lostUsd = wonUsd - (total.pnl - fewerPnl)
   return {
-    trades: total.trades,
-    won: total.won,
+    trades,
+    won,
+    everyTrade: total.trades,
     pnl: total.pnl,
     fees: total.fees,
-    averageUsd: total.trades > 0 ? total.sizeUsd / total.trades : 0,
-    averageWin: total.won > 0 ? total.wonUsd / total.won : 0,
+    averageUsd: trades > 0 ? (total.sizeUsd - fewerSizeUsd) / trades : 0,
+    averageWin: won > 0 ? wonUsd / won : 0,
+    // Under a cent is what adding and taking off decimals leaves, not a loss.
+    averageLoss: trades > won && lostUsd >= 0.01 ? lostUsd / (trades - won) : null,
     long: total.long,
     addedWhileLosing: total.addedWhileLosing,
     bestTrade: total.bestTrade,
@@ -231,6 +319,8 @@ export function figuresFor(
     coinCount: coins.length,
     topCoins: [...coins].sort(byTradesThenPnl).slice(0, 5),
     bestCoin: best,
+    stockTrades:
+      stocks && coins.reduce((sum, coin) => (stocks.has(coin.marketId) ? sum + coin.trades : sum), 0),
   }
 }
 
@@ -265,14 +355,14 @@ export function dayResults(
   }
   return [...byDay.values()]
     .sort((left, right) => left.day.localeCompare(right.day))
-    .map((total) => {
-      const worth = worthBefore(history, dayStart(total.day))
-      return {
-        day: total.day,
-        pnl: total.pnl,
-        percent: worth && worth > 0 ? (total.pnl / worth) * 100 : null,
-        trades: total.trades,
-        won: total.won,
-      }
-    })
+    .map((total) => dayResult(total, history))
+}
+
+/** One day's totals with what they came to in percent. */
+export function dayResult(
+  { day, pnl, trades, won }: Omit<DayResult, "percent">,
+  history: readonly AccountPoint[]
+): DayResult {
+  const worth = worthBefore(history, dayStart(day))
+  return { day, pnl, percent: worth && worth > 0 ? (pnl / worth) * 100 : null, trades, won }
 }

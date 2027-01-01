@@ -145,7 +145,7 @@ function describeFailure(error: unknown): { retry: boolean; reason: string } {
   if (error instanceof ProviderKeyMissingError) {
     return {
       retry: false,
-      reason: "AI generation is not switched on yet.",
+      reason: "AI generation is not turned on yet.",
     }
   }
   if (error instanceof FfmpegMissingError) {

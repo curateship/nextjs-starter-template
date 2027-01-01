@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm"
 
+import { settingHref, settingWords } from "@/lib/content-app/app-settings"
 import { dollars, LOW_BALANCE_CENTS, NUMBER_SERVICE_NAMES, NUMBER_SERVICES, type NumberService } from "@/lib/phone-numbers/options"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
@@ -10,7 +11,7 @@ import { promoNumberServices } from "./schema"
 import { numberClient, type NumberClient, type ServiceCredentials } from "./services"
 
 /**
- * Settings → Numbers (Numbers task, parts 2 and 8): each service's API key,
+ * The ⋮ of Anti Detect, under Numbers (Numbers task, parts 2 and 8): each service's API key,
  * scrambled with the server's key, TextVerified's username, and each
  * balance as last read. A balance read under $5 rings the bell once, and
  * once more only after it has been back above $5.
@@ -27,7 +28,7 @@ export type NumberServiceSettings = {
   balanceReadAt: Date | null
 }
 
-const SETTINGS_PLACE = "Settings, Numbers"
+const SETTINGS_PLACE = settingWords("numbers")
 
 async function serviceRow(service: NumberService, db: CustomShellDb) {
   const [row] = await db.select().from(promoNumberServices).where(eq(promoNumberServices.service, service)).limit(1)
@@ -98,14 +99,14 @@ export async function saveTextVerifiedUsername(username: string, db: CustomShell
 export async function numberCredentials(service: NumberService, db: CustomShellDb = defaultDb): Promise<ServiceCredentials> {
   const row = await serviceRow(service, db)
   const name = NUMBER_SERVICE_NAMES[service]
-  if (!row?.keyEncrypted) throw new Error(`Paste your ${name} API key in ${SETTINGS_PLACE} first.`)
+  if (!row?.keyEncrypted) throw new Error(`Paste your ${name} API key first, in ${SETTINGS_PLACE}.`)
   let key: string
   try {
     key = decryptSecret(row.keyEncrypted)
   } catch {
     throw new Error(`The saved ${name} key can no longer be read. Paste it again in ${SETTINGS_PLACE}.`)
   }
-  if (service === "textverified" && !row.username) throw new Error(`Type the email your TextVerified account uses in ${SETTINGS_PLACE} first.`)
+  if (service === "textverified" && !row.username) throw new Error(`Type the email your TextVerified account uses first, in ${SETTINGS_PLACE}.`)
   return { username: row.username, key }
 }
 
@@ -140,7 +141,7 @@ export async function readBalance(
           targetId: `${service}:${userId}`,
           message: `${NOTICE_HEADINGS.number_balance} ${name} balance is ${dollars(cents)}. Top up.`,
           detail: `Top up on ${name} to keep buying numbers. The bell rings again only after the balance has been back above ${dollars(LOW_BALANCE_CENTS)}.`,
-          href: "/admin/settings/numbers",
+          href: settingHref("numbers"),
         },
         db,
         now

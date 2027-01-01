@@ -1,134 +1,29 @@
-import { describe, expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 
-import { countBulkChange, describeBulkRefusals, RECORD_IS_GONE } from "@/lib/bulk-change"
-import { statusOnly, withoutFeatured, withoutType } from "@/lib/directory/bulk-record-change"
-import { describeBulkResult } from "@/lib/format/bulk-result"
+import { BULK_LIMIT, inParts, type BulkChange } from "@/lib/bulk-change"
 
-/**
- * The three piles a bulk change comes back in, and the sentence they turn into.
- * A part-done run is the case that matters: the count has to be checkable
- * against the rows still on screen.
- */
+const ids = Array.from({ length: BULK_LIMIT * 2 + 3 }, (_, index) => `${index}`)
+const all = (done: string[]): BulkChange => ({ done, same: [], kept: [] })
 
-describe("counting a bulk change", () => {
-  it("calls an id that neither changed nor matched gone", () => {
-    const result = countBulkChange(["a", "b", "c"], ["a"], ["b"])
-    expect(result.done).toEqual(["a"])
-    expect(result.same).toEqual(["b"])
-    expect(result.kept).toEqual([{ id: "c", reason: RECORD_IS_GONE }])
-  })
-
-  it("has nothing to refuse when every id is accounted for", () => {
-    expect(countBulkChange(["a", "b"], ["a", "b"], []).kept).toEqual([])
-  })
+it("sends a long selection in parts, in order, and adds up what they say", async () => {
+  const send = vi.fn(async (part: string[]) => all(part))
+  const result = await inParts(ids, send, String)
+  expect(send.mock.calls.map(([part]) => part.length)).toEqual([BULK_LIMIT, BULK_LIMIT, 3])
+  expect(result.done).toEqual(ids)
 })
 
-describe("the result line", () => {
-  it("reads correctly when a batch only got part way", () => {
-    expect(
-      describeBulkResult({
-        done: 36,
-        same: 3,
-        kept: 1,
-        one: "listing",
-        many: "listings",
-        verb: "published",
-      })
-    ).toBe(
-      "36 listings published, 3 were already published, 1 could not be published."
-    )
+it("stops at a part that fails, and keeps it and the rest with the reason", async () => {
+  const send = vi.fn(async (part: string[]) => {
+    if (part[0] === `${BULK_LIMIT}`) throw new Error("The connection was lost.")
+    return all(part)
   })
-
-  it("says one thing when everything went through", () => {
-    expect(
-      describeBulkResult({
-        done: 1,
-        same: 0,
-        kept: 0,
-        one: "listing",
-        many: "listings",
-        verb: "published",
-      })
-    ).toBe("1 listing published.")
-  })
-
-  it("leads with the already-that-way pile when nothing needed changing", () => {
-    expect(
-      describeBulkResult({
-        done: 0,
-        same: 1,
-        kept: 0,
-        one: "post",
-        many: "posts",
-        verb: "unpublished",
-      })
-    ).toBe("1 post was already unpublished.")
-  })
-
-  it("still reads the old way for a delete, which has no already-that-way pile", () => {
-    expect(
-      describeBulkResult({
-        done: 2,
-        kept: 3,
-        one: "workspace",
-        many: "workspaces",
-        verb: "deleted",
-      })
-    ).toBe("2 workspaces deleted, 3 could not be deleted.")
-  })
-
-  it("keeps a nothing-went delete counting from zero, not from the wrong pile", () => {
-    expect(
-      describeBulkResult({
-        done: 0,
-        kept: 2,
-        one: "workspace",
-        many: "workspaces",
-        verb: "deleted",
-      })
-    ).toBe("0 workspaces deleted, 2 could not be deleted.")
-  })
+  const result = await inParts(ids, send, (error) => (error as Error).message)
+  expect(result.done).toHaveLength(BULK_LIMIT)
+  expect(result.kept).toHaveLength(BULK_LIMIT + 3)
+  expect(result.kept[0]).toEqual({ id: `${BULK_LIMIT}`, reason: "The connection was lost" })
+  expect(send).toHaveBeenCalledTimes(2)
 })
 
-describe("naming the refusals", () => {
-  it("groups the names under their one reason", () => {
-    const words = describeBulkRefusals(
-      [
-        { id: "a", reason: RECORD_IS_GONE },
-        { id: "b", reason: RECORD_IS_GONE },
-      ],
-      (id) => (id === "a" ? "Joe's Diner" : "Sea Breeze Cafe")
-    )
-    expect(words).toBe(
-      "Joe's Diner and Sea Breeze Cafe could not be changed: it no longer exists."
-    )
-  })
-
-  it("is empty when nothing was refused, so no failure is reported", () => {
-    expect(describeBulkRefusals([], () => "x")).toBe("")
-  })
-})
-
-describe("narrowing a change to what a screen offers", () => {
-  it("refuses a featured change anywhere but events", () => {
-    expect(() => withoutFeatured({ kind: "featured", featured: true })).toThrow(
-      "Only an event has a free featured flag"
-    )
-    expect(withoutFeatured({ kind: "status", status: "draft" })).toEqual({
-      kind: "status",
-      status: "draft",
-    })
-  })
-
-  it("refuses a type anywhere but listings", () => {
-    expect(() => withoutType({ kind: "type", typeId: null })).toThrow("Only a listing has a type")
-    expect(withoutFeatured({ kind: "type", typeId: "x" })).toEqual({ kind: "type", typeId: "x" })
-    expect(withoutType({ kind: "status", status: "draft" })).toEqual({ kind: "status", status: "draft" })
-  })
-
-  it("refuses anything but publishing on deals", () => {
-    expect(() =>
-      statusOnly({ kind: "category", categoryId: "x", mode: "add" })
-    ).toThrow("A deal has no categories")
-  })
+it("fails as a whole when nothing was changed yet", async () => {
+  await expect(inParts(ids, async () => Promise.reject(new Error("No")), String)).rejects.toThrow("No")
 })

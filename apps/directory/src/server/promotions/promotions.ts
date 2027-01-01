@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm"
 
+import type { ListingViewRange } from "@/lib/directory/listing-sort"
 import {
   readListingStatus,
   type ListingStatus,
@@ -44,6 +45,7 @@ import {
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { dealIsFeatured, fitDealSpotsToDeal } from "@/server/directory/featured"
+import { firstDayOf } from "@/server/directory/page-views"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { directoryListings } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
@@ -123,7 +125,7 @@ export type PromotionSummary = Omit<
 > & {
   listingTitle: string
   listingStatus: ListingStatus
-  /** People who opened its page, one a day each, over all time. */
+  /** People who opened its page, one a day each, over the days asked for. */
   views: number
   /**
    * People who tapped Show code, one a day each, over all time. Null for a
@@ -134,11 +136,13 @@ export type PromotionSummary = Omit<
   featuredNow: boolean
 }
 
-/** A deal's all-time total of one of its daily counts, for the list to sort on. */
+/** A deal's total of one of its daily counts over these days, for the list to sort on. */
 function dealCountTotal(
-  column: typeof promotionDailyCounts.views | typeof promotionDailyCounts.codeTaps
+  column: typeof promotionDailyCounts.views | typeof promotionDailyCounts.codeTaps,
+  days: ListingViewRange = "all"
 ) {
-  return sql<number>`(select coalesce(sum(${column}), 0)::int from ${promotionDailyCounts} where ${promotionDailyCounts.promotionId} = ${sitePromotions.id})`.mapWith(
+  const since = days === "all" ? sql`` : sql` and ${promotionDailyCounts.day} >= ${firstDayOf(days, now())}`
+  return sql<number>`(select coalesce(sum(${column}), 0)::int from ${promotionDailyCounts} where ${promotionDailyCounts.promotionId} = ${sitePromotions.id}${since})`.mapWith(
     Number
   )
 }
@@ -380,23 +384,10 @@ async function cleanValues(
   }
 }
 
-export async function listPromotions(
-  workspaceId: string,
-  options: {
-    search?: string
-    status?: PromotionStatus
-    sort?: PromotionSortColumn
-    direction?: "asc" | "desc"
-    limit?: number
-    offset?: number
-  } = {},
-  database: CustomShellDb = db
-): Promise<{ promotions: PromotionSummary[]; total: number; now: string }> {
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
-  const offset = Math.max(options.offset ?? 0, 0)
-  const search = options.search?.trim()
-
+/** Which deals a list shows: this site's, narrowed by the search and the filters. */
+function promotionListWhere(workspaceId: string, options: { search?: string; status?: PromotionStatus }): SQL | undefined {
   const filters = [eq(sitePromotions.workspaceId, workspaceId)]
+  const search = options.search?.trim()
   if (search) {
     const pattern = `%${search}%`
     const match = or(
@@ -408,13 +399,61 @@ export async function listPromotions(
     if (match) filters.push(match)
   }
   if (options.status) filters.push(eq(sitePromotions.status, options.status))
-  const where = and(...filters)
+  return and(...filters)
+}
+
+/** Every deal the search and the filters find, over all the pages, for Select. */
+export async function matchingPromotionIds(
+  workspaceId: string,
+  query: { search?: string; status?: PromotionStatus },
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const rows = await database
+    .select({ id: sitePromotions.id })
+    .from(sitePromotions)
+    .innerJoin(directoryListings, listingOfPromotion)
+    .where(promotionListWhere(workspaceId, query))
+  return rows.map((row) => row.id)
+}
+
+/** How many deals each of Filter's choices would leave. */
+export async function promotionFilterCounts(
+  workspaceId: string,
+  query: { search?: string },
+  database: CustomShellDb = db
+): Promise<Record<"status", Record<string, number>>> {
+  const rows = await database
+    .select({ status: sitePromotions.status, total: sql<number>`count(*)`.mapWith(Number) })
+    .from(sitePromotions)
+    .innerJoin(directoryListings, listingOfPromotion)
+    .where(promotionListWhere(workspaceId, { search: query.search }))
+    .groupBy(sitePromotions.status)
+  return { status: Object.fromEntries(rows.map((row) => [row.status, row.total])) }
+}
+
+export async function listPromotions(
+  workspaceId: string,
+  options: {
+    search?: string
+    status?: PromotionStatus
+    sort?: PromotionSortColumn
+    direction?: "asc" | "desc"
+    /** The days Views are counted over, all of them when left out. */
+    viewDays?: ListingViewRange
+    limit?: number
+    offset?: number
+  } = {},
+  database: CustomShellDb = db
+): Promise<{ promotions: PromotionSummary[]; total: number; now: string }> {
+  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
+  const offset = Math.max(options.offset ?? 0, 0)
+  const where = promotionListWhere(workspaceId, options)
 
   const sort = options.sort ?? DEFAULT_PROMOTION_SORT
   // With no direction given, each column runs the way the screen's arrow says.
   const order =
     (options.direction ?? promotionSortDirection(sort)) === "asc" ? asc : desc
-  const views = dealCountTotal(promotionDailyCounts.views)
+  const views = dealCountTotal(promotionDailyCounts.views, options.viewDays)
   const codeTaps = dealCountTotal(promotionDailyCounts.codeTaps)
   const column = {
     title: sitePromotions.title,

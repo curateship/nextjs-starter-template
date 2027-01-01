@@ -2,6 +2,7 @@ import type * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { COVER_EVERYWHERE, usePageOffNotice } from "@/components/directory/dashboard-extras"
+import { JobsSettings, JobsToggles } from "@/components/directory/dashboard-settings/small-settings"
 import { FieldsSection } from "@/components/directory/listings-dashboard/sections/fields-section"
 import { JobsOverview } from "@/components/jobs/jobs-dashboard/jobs-overview"
 import type { JobsLoaded } from "@/components/jobs/jobs-dashboard/load-section"
@@ -71,12 +72,14 @@ export function JobsDashboard({ loaded, search }: { loaded: JobsLoaded; search: 
       onPick={(row, filters) => goTo({ ...jobsSectionSearch(row as JobsSection), ...filters })}
       add={<NewJobDropdown left />}
       addLabel="New job"
+      settings={<JobsSettings />}
+      settingsToggles={<JobsToggles />}
       offer={JOBS_WIDGET_OFFER}
       coverEverywhere={COVER_EVERYWHERE}
       appBlocks={BLOCKS}
       overview={(layout, onChange) => <JobsOverview layout={layout} onChange={onChange} />}
       recordLabel="Job"
-      notice={usePageOffNotice("/jobs", "Jobs", loaded)}
+      notice={usePageOffNotice("/jobs", "Jobs")}
     >
       {middle}
     </ThreePanelDashboard>

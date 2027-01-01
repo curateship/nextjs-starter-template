@@ -20,6 +20,7 @@ import {
 import type { TrackerNeed } from "@/lib/city-tracker/tracker-needs"
 import { TRACKER_SORT_COLUMNS, TRACKER_TABS, type TrackerSortColumn, type TrackerTab } from "@/lib/city-tracker/tracker-sort"
 import type { StepBefore, TrackerStep } from "@/lib/city-tracker/tracker-timeline"
+import { ALL_TAB, filledInput, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { LISTING_VIEW_RANGES, type ListingViewRange } from "@/lib/directory/listing-sort"
 import { REQUEST_SORTS, type RequestSort, sortRequests } from "@/lib/directory/request-sort"
@@ -31,8 +32,10 @@ import {
   duplicateTrackerPlace,
   findTrackerPlace,
   listTrackerPlaces,
+  matchingPlaceIds,
   publishTrackerPlace,
   trackerGapsOf,
+  trackerFilterCounts,
   updateTrackerPlace,
   type TrackerArea,
   type TrackerBulkChange,
@@ -110,7 +113,8 @@ const loadPlacesFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(
     z.object({
-      tab: z.enum(TRACKER_TABS),
+      tab: z.enum([...TRACKER_TABS, ALL_TAB]),
+      filled: filledInput,
       q: z.string().max(200).optional(),
       status: z.enum(TRACKER_STATUSES).optional(),
       stage: z.enum(TRACKER_STAGES).optional(),
@@ -144,7 +148,7 @@ const loadPlacesFn = createServerFn({ method: "GET" })
       ...narrowing,
       sort: TRACKER_SORT_COLUMNS.find((each) => each === sort),
       direction,
-      state: tab,
+      state: oneTab(tab),
       views: LISTING_VIEW_RANGES.find((range) => range === views),
       limit: pageSize,
       offset,
@@ -153,7 +157,8 @@ const loadPlacesFn = createServerFn({ method: "GET" })
   })
 
 export function loadTrackerPlacesPage(input: {
-  tab: TrackerTab
+  tab: OrAll<TrackerTab>
+  filled?: string
   q?: string
   status?: TrackerStatus
   stage?: TrackerStage
@@ -168,6 +173,44 @@ export function loadTrackerPlacesPage(input: {
   limit?: number
 }) {
   return loadPlacesFn({ data: input })
+}
+
+const matchingInput = z.object({
+  tab: z.enum([...TRACKER_STATES, ALL_TAB]),
+  filled: filledInput,
+  q: z.string().max(200).optional(),
+  status: z.enum(TRACKER_STATUSES).optional(),
+  stage: z.enum(TRACKER_STAGES).optional(),
+  kindId: idInput.optional(),
+  neighbourhoodId: idInput.optional(),
+  gap: z.enum(["any", ...TRACKER_GAPS]).optional(),
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data: { q, tab, ...data }, context }) =>
+    matchingPlaceIds(await workspaceIdForRequest(context.user.id), { ...data, state: oneTab(tab), search: q })
+  )
+
+/** Every place these find, over all the pages. */
+export function loadMatchingPlaces(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data: { q, tab, ...data }, context }) => {
+    const site = await workspaceIdForRequest(context.user.id)
+    const areas = await siteNeighbourhoods(site)
+    return trackerFilterCounts(site, { ...data, state: oneTab(tab), search: q, neighbourhoodIds: areas.map((area) => area.id) })
+  })
+
+/** How many places on this tab each of Filter's choices would leave. */
+export function loadPlaceFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 export type TrackerPlaceForAdmin = {
@@ -247,6 +290,7 @@ const createFn = createServerFn({ method: "POST" })
       address: z.string().max(TRACKER_ADDRESS_MAX).optional(),
       standing: standingInput.optional(),
       listingId: idInput.nullable().optional(),
+      kindId: idInput.nullable().optional(),
     })
   )
   .handler(async ({ data, context }) =>
@@ -254,7 +298,7 @@ const createFn = createServerFn({ method: "POST" })
   )
 
 /** A new draft. Only a name is needed, or a listing to take one from. */
-export function saveNewTrackerPlace(input: { name: string; address?: string; standing?: StandingChange; listingId?: string | null }) {
+export function saveNewTrackerPlace(input: { name: string; address?: string; standing?: StandingChange; listingId?: string | null; kindId?: string | null }) {
   return createFn({ data: input })
 }
 
@@ -376,6 +420,7 @@ const changeFn = createServerFn({ method: "POST" })
       ids: bulkIdsInput,
       change: z.union([
         z.object({ kind: z.literal("state"), state: z.enum(TRACKER_STATES) }),
+        z.object({ kind: z.literal("standing"), standing: standingInput.extend({ status: z.enum(TRACKER_STATUSES) }) }),
         z.object({ kind: z.literal("kind"), kindId: idInput.nullable() }),
         z.object({ kind: z.literal("neighbourhood"), neighbourhoodId: idInput.nullable() }),
       ]),

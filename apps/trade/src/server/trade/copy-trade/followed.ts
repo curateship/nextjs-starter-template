@@ -11,6 +11,7 @@ import {
 } from "@/lib/copy-trade/trader-moves"
 import { traderName } from "@/lib/copy-trade/trader-names"
 import {
+  hostOf,
   isTraderReadRefused,
   READ_COST,
   readTraderHoldings,
@@ -31,6 +32,10 @@ import {
  *
  * What they hold is asked once, when following starts, and after that every
  * trade heard is added on top. So a trader's trades cost no reads at all.
+ *
+ * Each group that hosts its own markets is a question of its own, and is kept
+ * apart. A trade on one that has not answered yet waits for its answer, because
+ * without it a piece sold off an old long would read as a short being opened.
  */
 
 /** A trade heard later than this makes no notice: it is not news any more. */
@@ -40,6 +45,7 @@ const SHORT_GAP_MS = 10 * 60_000
 const READ_WAIT_MS = 5 * 60_000
 const MOVES_KEPT_MS = 31 * 86_400_000
 
+/** What one trader holds with one group, "" being the main market. */
 type Followed = {
   held: Map<string, WatchedPosition> | null
   /** When that was asked. A trade from before it is already counted. */
@@ -53,7 +59,8 @@ type Followed = {
 }
 
 export class FollowedTraders {
-  private readonly traders = new Map<string, Followed>()
+  private readonly traders = new Map<string, Map<string, Followed>>()
+  private hosts: readonly string[] = [""]
   /** Notices go out one after another, in the order the trades were heard. */
   private saying: Promise<void> = Promise.resolve()
 
@@ -71,40 +78,45 @@ export class FollowedTraders {
       if (!addresses.has(address)) this.traders.delete(address)
     }
     for (const address of addresses) {
-      if (!this.traders.has(address)) {
-        this.traders.set(address, {
-          held: null,
-          heldAt: 0,
-          early: [],
-          before: null,
-          droppedAt: 0,
-          loading: false,
-        })
+      if (!this.traders.has(address)) this.traders.set(address, new Map())
+    }
+    this.listenTo(this.hosts)
+  }
+
+  /** The groups whose trades are heard, as the line says when it opens. */
+  listenTo(hosts: readonly string[]): void {
+    this.hosts = hosts
+    for (const groups of this.traders.values()) {
+      for (const host of hosts) {
+        if (groups.has(host)) continue
+        groups.set(host, { held: null, heldAt: 0, early: [], before: null, droppedAt: 0, loading: false })
       }
     }
   }
 
   /** Asks what each trader holds, where it is not known. Safe to repeat. */
   load(): void {
-    for (const [address, trader] of this.traders) {
-      if (trader.held || trader.loading) continue
-      trader.loading = true
-      void this.loadOne(address, trader)
-        .catch((error) =>
-          recordEngineError(
-            "copy-trade",
-            `Reading what followed trader ${address} holds failed`,
-            error
+    for (const [address, groups] of this.traders) {
+      for (const [host, group] of groups) {
+        if (group.held || group.loading) continue
+        group.loading = true
+        void this.loadOne(address, host, group)
+          .catch((error) =>
+            recordEngineError(
+              "copy-trade",
+              `Reading what followed trader ${address} holds${host ? ` on ${host}` : ""} failed`,
+              error
+            )
           )
-        )
-        .finally(() => {
-          trader.loading = false
-        })
+          .finally(() => {
+            group.loading = false
+          })
+      }
     }
   }
 
-  private async loadOne(address: string, trader: Followed): Promise<void> {
-    const { at, held } = await askHyperliquid(() => readTraderHoldings(address), {
+  private async loadOne(address: string, host: string, trader: Followed): Promise<void> {
+    const { at, held } = await askHyperliquid(() => readTraderHoldings(address, host), {
       cost: READ_COST.positions,
       who: "background",
       waitMs: READ_WAIT_MS,
@@ -130,7 +142,7 @@ export class FollowedTraders {
   }
 
   hear(piece: HeardPiece): void {
-    const trader = this.traders.get(piece.address)
+    const trader = this.traders.get(piece.address)?.get(hostOf(piece.marketId))
     if (!trader) return
     if (!trader.held) {
       trader.early.push(piece)
@@ -144,7 +156,7 @@ export class FollowedTraders {
 
   /** Trades are being missed, so what they hold has to be asked again. */
   lineDropped(droppedAt: number): void {
-    for (const trader of this.traders.values()) {
+    for (const trader of [...this.traders.values()].flatMap((groups) => [...groups.values()])) {
       if (!trader.held) continue
       trader.before = trader.held
       trader.droppedAt = droppedAt

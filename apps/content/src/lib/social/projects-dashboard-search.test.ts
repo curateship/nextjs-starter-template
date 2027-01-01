@@ -23,6 +23,12 @@ describe("the Projects dashboard's address", () => {
     expect(sectionOf(readProjectsSearch({ section: "archive", project: "p1", kind: "video", bin: 1 }))).toBe("projects")
   })
 
+  it("reads a project's status on Projects, and an account's on Accounts", () => {
+    expect(readProjectsSearch({ status: "paused" })).toEqual({ status: "paused" })
+    expect(readProjectsSearch({ status: "ready" })).toEqual({})
+    expect(readProjectsSearch({ section: "accounts", status: "ready" })).toEqual({ section: "accounts", status: "ready" })
+  })
+
   it("starts a picked section afresh", () => {
     expect(sectionSearch("accounts")).toEqual({ section: "accounts" })
     expect(sectionSearch("projects")).toEqual({})

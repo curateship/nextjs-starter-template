@@ -2,7 +2,7 @@
 
 Four tools write words for carousels: a whole carousel, three stronger lines
 for the first slide, the post caption, and copies in other languages. Each
-uses the writer chosen in Settings, and each is charged on the AI meter under
+uses the writer picked in the ⋮ of Projects, and each is charged on the AI meter under
 its own name. None of them changes a carousel behind your back: a draft and a
 translation are new carousels, and the lines and the caption go in as an
 ordinary edit that Undo takes back out.

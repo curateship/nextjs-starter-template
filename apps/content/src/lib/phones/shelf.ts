@@ -1,6 +1,6 @@
 /**
  * The rack map's slots (part 60 of the phone farm). The shelf is `rows` by
- * `columns`, typed in Settings → Phones (Tyler, 18 Oct 2026), and slots are
+ * `columns`, typed in the ⋮ of Anti Detect, under Phones (Tyler, 18 Oct 2026), and slots are
  * numbered left to right, top to bottom: with two rows of five, slot 7 is the
  * second from the left on the lower row.
  */

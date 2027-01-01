@@ -62,7 +62,7 @@ export function MessagesSection({
   const [error, setError] = React.useState<string | null>(null)
   const q = search.q ?? ""
   const platform = search.platform ?? null
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-messages", COLUMNS, { sort: "when", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-messages", COLUMNS, { sort: "when", direction: "desc" }, directionFor)
 
   const refresh = React.useCallback(
     (): Promise<void> =>
@@ -179,7 +179,8 @@ export function MessagesSection({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("when", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{ actions: [skipThese(list.ticked)] }}
         empty={

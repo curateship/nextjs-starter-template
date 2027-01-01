@@ -32,7 +32,6 @@ export function skipAction({ ids, leave, list, work, owner }: { ids: readonly st
     tick: "skip",
     label: "Skip",
     icon: SkipForwardIcon,
-    primary: true,
     act: () =>
       void work.run(() =>
         list.changeMany(

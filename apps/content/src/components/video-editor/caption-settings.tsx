@@ -1,11 +1,10 @@
 import * as React from "react"
-import { RotateCcwIcon } from "lucide-react"
+import { CaptionsIcon, FrameIcon, RotateCcwIcon } from "lucide-react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CaptionLookFields } from "@/components/video-editor/caption-look-fields"
 import { Button } from "@/components/ui/button"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -119,7 +118,7 @@ function problemMessage(error: unknown, what: string) {
 }
 
 /**
- * Settings → Captions: the look every caption window starts from, and how
+ * Captions in the ⋮ of Projects, under Editors: the look every caption window starts from, and how
  * much of a tall frame each platform covers. One of each for the whole app.
  * Both save themselves as they change, with no button.
  */
@@ -151,7 +150,7 @@ export default function CaptionSettingsTab() {
 
   if (loadError) {
     return (
-      <CardGroup>
+      <>
         <ErrorRow
           message={loadError}
           onRetry={() => {
@@ -159,14 +158,14 @@ export default function CaptionSettingsTab() {
             setReloads((reload) => reload + 1)
           }}
         />
-      </CardGroup>
+      </>
     )
   }
   if (!settings) {
     return (
-      <CardGroup>
+      <>
         <LoadingRow label="Reading the caption settings" />
-      </CardGroup>
+      </>
     )
   }
   return <CaptionSettingsCards initial={settings} />
@@ -321,11 +320,13 @@ function CaptionSettingsCards({ initial }: { initial: CaptionSettings }) {
   }
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
+    <>
+      <MenuBand
+        form
         storageId="video-caption-look"
+        icon={<CaptionsIcon />}
         title="How captions look"
-        description="Every caption window in the editor starts from this look: Captions, Read a script with AI, Record a voiceover, Languages, the Voices panel and Brief to video. It only shapes captions as they are written; captions already on a project keep their own."
+        tip="Every caption window in the editor starts from this look: Captions, Read a script with AI, Record a voiceover, Languages, the Voices panel and Brief to video. It only shapes captions as they are written; captions already on a project keep their own."
       >
         <CaptionLookFields
           idPrefix="settings-captions"
@@ -333,12 +334,14 @@ function CaptionSettingsCards({ initial }: { initial: CaptionSettings }) {
           onChange={changeLook}
           safeBoxes={boxes}
         />
-      </CollapsibleSettingsCard>
+      </MenuBand>
 
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="video-caption-safe-boxes"
+        icon={<FrameIcon />}
         title="Platform safe boxes"
-        description="How far in from each edge each platform's own buttons, names and caption reach, in pixels on a 1080 by 1920 frame. The platforms don't publish these, so they start from figures gathered on 21 Oct 2026 and can be changed here."
+        tip="How far in from each edge each platform's own buttons, names and caption reach, in pixels on a 1080 by 1920 frame. The platforms don't publish these, so they start from figures gathered on 21 Oct 2026 and can be changed here."
       >
         <div className="grid gap-6">
           {SAFE_BOX_PLATFORMS.map((platform) => {
@@ -367,7 +370,7 @@ function CaptionSettingsCards({ initial }: { initial: CaptionSettings }) {
                     Starting numbers
                   </Button>
                 </div>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3">
                   {SAFE_BOX_EDGES.map((edge) => {
                     const id = `safe-box-${platform.id}-${edge}`
                     return (
@@ -399,7 +402,7 @@ function CaptionSettingsCards({ initial }: { initial: CaptionSettings }) {
             )
           })}
         </div>
-      </CollapsibleSettingsCard>
-    </CardGroup>
+      </MenuBand>
+    </>
   )
 }

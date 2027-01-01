@@ -50,7 +50,7 @@ proxies") is on Overview's Browsers and proxies widget.
 
 ## What a proxy costs
 
-The proxy on the right has a **Cost** card: a month's cost in dollars and the
+The proxy on the right has two cost lines in Details: a month's cost in dollars and the
 day it renews, both optional and both typed in by a person. A pasted list
 leaves them empty. Three days before the renewal the bell rings once, "Renews
 soon: US residential 3", saying the day, the proxy's grade, the bans through
@@ -64,7 +64,7 @@ and `renews_on`, added by `drizzle/0208_promo_new_features.sql`.
 
 ## Adding, editing and deleting
 
-- **The password never comes back out.** Its line on the proxy's Address card says
+- **The password never comes back out.** Its line on the proxy's Address tab says
   "Stored" and its box starts empty. Leaving it empty keeps the stored one;
   typing replaces it.
 - **A host inside the network is refused** on save, on paste and on test. Promo

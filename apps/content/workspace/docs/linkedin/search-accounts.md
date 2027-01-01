@@ -21,7 +21,7 @@ profile, its numbers and its messages.
 
 ## Adding one
 
-Settings → Behaviour, under LinkedIn: pick a browser profile from the list
+The ⋮ of Projects, under Behaviour, under LinkedIn: pick a browser profile from the list
 and it is added at once.
 Promo refuses a profile that holds an account of any network, the reader
 profile, and a profile that already searches X, because one profile is one
@@ -32,7 +32,7 @@ browser window in the Anti Detect dashboard's Profiles.
 
 LinkedIn limits how much one account may look at in a day. Each read counts
 the posts it put in front of the account, and a search account stops at the
-number in Settings → Behaviour, 300 a day to begin with (Tyler: "You set it,
+number in the ⋮ of Projects, under Behaviour, 300 a day to begin with (Tyler: "You set it,
 start at 300"). The day is counted in UTC, as X's is. The search account's
 row shows "212 of 300 views today", and so does a line under the module's
 notices.

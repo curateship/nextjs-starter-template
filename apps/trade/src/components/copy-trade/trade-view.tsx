@@ -132,10 +132,20 @@ export function CopiedTradeView({ trade }: { trade: CopiedTrade }) {
       figures={[
         ...(trade.yours === null ? [] : [madeFigure("Yours", trade.yours)]),
         ...(trade.trader === null ? [] : [madeFigure("The trader", trade.trader)]),
-        ...timeFigures(trade),
+        ...(trade.leftCopy
+          ? [
+              { label: "Opened", value: tradeTime(trade.openedAt) },
+              { label: "Closed", value: "Left the copy" },
+            ]
+          : timeFigures(trade)),
         ...(trade.laterMs === null ? [] : [{ label: "Later by", value: speedText(trade.laterMs) }]),
         ...(trade.priceAway === null ? [] : [{ label: "Price away", value: awayText(trade.priceAway) }]),
       ]}
+      note={
+        trade.leftCopy
+          ? "You closed this one yourself, or stopped the copy and kept it. What it made after that is not in the copy's result."
+          : null
+      }
     >
       <TradeOrdersChart trade={{ ...trade, made: trade.yours }} marks={marks} />
     </TradeWindowBody>

@@ -1,7 +1,7 @@
 # Where a file's address comes from
 
 Every address the video app hands to the browser is read, not built. The bucket
-that holds the file is saved in the database under Settings → Storage, so
+that holds the file is saved in the database under the ⋮ of Projects, under Storage, so
 working out where a picture or a clip lives means a read, and every caller waits
 for the answer.
 

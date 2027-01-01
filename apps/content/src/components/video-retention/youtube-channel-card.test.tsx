@@ -26,6 +26,7 @@ vi.mock("@/components/settings/use-reported-save-status", () => ({
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import type { YoutubeFailure } from "@/lib/content-app/app-settings"
 import type { YoutubeConnectionStatus } from "@/lib/video/retention"
 import { YOUTUBE_CLIENT_MISSING_MESSAGE } from "@/lib/video/retention"
 
@@ -55,11 +56,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function open(status: YoutubeConnectionStatus, address = "/admin/settings/youtube") {
-  window.history.replaceState(null, "", address)
+async function open(status: YoutubeConnectionStatus, failure?: YoutubeFailure) {
   api.loadYoutubeConnection.mockResolvedValue(status)
   // A fresh module each time, so the held copy from the last test is gone.
-  const { YoutubeChannelCard } = await import(
+  const { YoutubeChannelBand } = await import(
     "@/components/video-retention/youtube-channel-card"
   )
   host = document.createElement("div")
@@ -68,7 +68,7 @@ async function open(status: YoutubeConnectionStatus, address = "/admin/settings/
   await act(async () => {
     root!.render(
       <TooltipProvider>
-        <YoutubeChannelCard />
+        <YoutubeChannelBand failure={failure} />
       </TooltipProvider>
     )
   })
@@ -120,27 +120,21 @@ describe("the YouTube channel card", () => {
     expect(field("youtube-client-secret").type).toBe("password")
   })
 
-  it("names the connected channel, offers Disconnect, and says how the trip went", async () => {
+  it("names the connected channel, and offers Disconnect", async () => {
     await open(
       {
         ...EMPTY,
         clientId: "abc.apps",
         maskedSecret: "••••et-1",
         channel: { id: "UC1", title: "Barely Cooking", connectedAt: "2026-10-22T10:00:00Z" },
-      },
-      "/admin/settings/youtube?youtube=connected"
+      }
     )
     expect(host!.textContent).toContain("Connected to Barely Cooking")
     expect(button("Disconnect")).toBeDefined()
-    expect(toasts.success).not.toHaveBeenCalled()
-    // Taken out of the address, so a reload does not say it twice.
-    expect(window.location.search).toBe("")
   })
 
   it("says in words why a connect failed", async () => {
-    await open(EMPTY, "/admin/settings/youtube?youtube_error=scopes")
-    expect(toasts.showErrorToast).toHaveBeenCalledWith(
-      expect.stringContaining("Both boxes on Google's screen need a tick")
-    )
+    await open(EMPTY, "scopes")
+    expect(host!.querySelector('[role="alert"]')!.textContent).toContain("Both boxes on Google's screen need a tick")
   })
 })

@@ -3,14 +3,16 @@ import { toast } from "sonner"
 
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
+import { MenuBand } from "@/components/shared/notes/menu-views"
+import { NetworkIcon } from "@/components/social/network-icon"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import {
   disconnectYoutubeChannel,
   getRetentionErrorMessage,
@@ -20,18 +22,18 @@ import {
   saveYoutubeClientSecret,
   type YoutubeConnectionStatus,
 } from "@/lib/api/video/youtube-retention"
+import type { YoutubeFailure } from "@/lib/content-app/app-settings"
 import { formatDate } from "@/lib/format/format-time"
 import { YOUTUBE_CLIENT_MISSING_MESSAGE } from "@/lib/video/retention"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * Settings → YouTube, under the key: the one YouTube channel the retention
+ * YouTube in the ⋮ of Projects, under the key: the one YouTube channel the retention
  * curves are read from (`workspace/docs/retention-curve.md`).
  *
  * The Google client's id and secret save themselves as they are pasted, the
  * secret scrambled and shown again as dots. Connect YouTube sends the admin
- * to Google and back; the address the browser comes back to says how it
- * went, and this card says it in words.
+ * to Google and back, and why it failed is said here, in place.
  */
 
 const SAVE_DELAY_MS = 700
@@ -39,7 +41,7 @@ const SAVED_SENTINEL = "••••••••••••"
 const CONNECT_PATH = "/api/v1/video/youtube/connect"
 
 /** What the callback's `youtube_error` codes mean. */
-const CONNECT_FAILURES: Record<string, string> = {
+const CONNECT_FAILURES: Record<YoutubeFailure, string> = {
   denied: "Google's screen was closed, so no channel was connected.",
   failed:
     "Google did not finish the sign-in. Check the client ID, the secret and the return address in Google Cloud, then connect again.",
@@ -59,7 +61,7 @@ type Field = "clientId" | "clientSecret"
  */
 let held: YoutubeConnectionStatus | null = null
 
-export function YoutubeChannelCard() {
+export function YoutubeChannelBand({ failure }: { failure?: YoutubeFailure }) {
   const [status, setStatusState] = React.useState(held)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
@@ -74,21 +76,16 @@ export function YoutubeChannelCard() {
   )
   const [busy, setBusy] = React.useState(false)
   const setSaveStatus = useReportedSaveStatus()
-  const timers = React.useRef<Partial<Record<Field, ReturnType<typeof setTimeout>>>>(
-    {}
-  )
+  // One each, so leaving the box sends whichever is still waiting.
+  const typing: Record<Field, ReturnType<typeof useSaveAfterTyping>> = {
+    clientId: useSaveAfterTyping(SAVE_DELAY_MS),
+    clientSecret: useSaveAfterTyping(SAVE_DELAY_MS),
+  }
 
   const setStatus = (next: YoutubeConnectionStatus) => {
     held = next
     setStatusState(next)
   }
-
-  React.useEffect(() => {
-    const pending = timers.current
-    return () => {
-      for (const timer of Object.values(pending)) clearTimeout(timer)
-    }
-  }, [])
 
   React.useEffect(() => {
     let cancelled = false
@@ -106,21 +103,6 @@ export function YoutubeChannelCard() {
       cancelled = true
     }
   }, [reloads])
-
-  // How the trip to Google went, said once, then taken out of the address so
-  // a reload does not say it again.
-  React.useEffect(() => {
-    const url = new URL(window.location.href)
-    const failure = url.searchParams.get("youtube_error")
-    const connected = url.searchParams.get("youtube") === "connected"
-    if (!failure && !connected) return
-    if (failure) {
-      showErrorToast(CONNECT_FAILURES[failure] ?? CONNECT_FAILURES.failed)
-    }
-    url.searchParams.delete("youtube_error")
-    url.searchParams.delete("youtube")
-    window.history.replaceState(window.history.state, "", url.toString())
-  }, [])
 
   // `value` rides in as an argument, so the timer saves exactly what was
   // typed when it was scheduled.
@@ -156,14 +138,14 @@ export function YoutubeChannelCard() {
   }
 
   const scheduleSave = (field: Field, value: string) => {
-    clearTimeout(timers.current[field])
-    if (!value.trim()) return
-    timers.current[field] = setTimeout(() => void save(field, value), SAVE_DELAY_MS)
+    if (value.trim()) typing[field].later(() => void save(field, value))
+    else typing[field].cancel()
   }
 
   const flushSave = (field: Field) => {
-    clearTimeout(timers.current[field])
+    // While one is on its way, a newer edit keeps its own turn.
     if (saving === field) return
+    typing[field].cancel()
     void save(field, drafts[field])
   }
 
@@ -210,11 +192,19 @@ export function YoutubeChannelCard() {
 
   return (
     <>
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="video-youtube-channel"
+        icon={<NetworkIcon network="youtube" />}
         title="YouTube channel"
-        description="Connect your channel to see, on each export, where viewers stopped watching. The app reads figures only and can never post, edit or delete anything on the channel."
+        openWhen={failure !== undefined}
+        tip="Connect your channel to see, on each export, where viewers stopped watching. Content reads figures only and can never post, edit or delete anything on the channel."
       >
+        {failure ? (
+          <p role="alert" className="text-sm text-destructive">
+            {CONNECT_FAILURES[failure]}
+          </p>
+        ) : null}
         {loadError ? (
           <ErrorRow
             message={loadError}
@@ -226,7 +216,7 @@ export function YoutubeChannelCard() {
         ) : !status ? (
           <LoadingRow label="Checking the YouTube channel" />
         ) : (
-          <div className="grid gap-4">
+          <div className="grid gap-3">
             <p className="text-sm text-muted-foreground" role="status">
               {status.channel
                 ? `Connected to ${status.channel.title} since ${formatDate(status.channel.connectedAt)}.`
@@ -242,12 +232,12 @@ export function YoutubeChannelCard() {
               >
                 Return address
               </FieldLabel>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex gap-2">
                 <Input
                   id="youtube-redirect-uri"
                   readOnly
                   value={status.redirectUri}
-                  className="sm:flex-1"
+                  className="min-w-0 flex-1"
                   onFocus={(event) => event.target.select()}
                 />
                 <Button
@@ -366,9 +356,9 @@ export function YoutubeChannelCard() {
             </div>
           </div>
         )}
-      </CollapsibleSettingsCard>
+      </MenuBand>
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={confirm !== null}
         onOpenChange={(open) => {
           if (!open) setConfirm(null)

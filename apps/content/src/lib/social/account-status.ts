@@ -5,7 +5,7 @@ import type { PostingState } from "@/server/social/posting"
 /**
  * Where a Reddit account stands, in Tyler's four words of 12 Oct 2026.
  *
- * Warming up lasts the warm-up setting in Settings → Behaviour, counted from
+ * Warming up lasts the warm-up setting in the ⋮ of Projects, under Behaviour, counted from
  * the day Reddit made the account. After it, an account is Working if Promo
  * sent a comment from it in the last 7 days, and Ready otherwise. Banned is
  * Reddit marking it suspended, and is only shown: nothing is paused.

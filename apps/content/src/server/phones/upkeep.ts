@@ -15,7 +15,7 @@ let lastTidyAt = 0
 
 /**
  * Deletes the step pictures of actions that did not fail once they are older
- * than the days set in Settings → Phones, and chart readings older than four
+ * than the days set in the ⋮ of Anti Detect, under Phones, and chart readings older than four
  * weeks. A failed action's pictures stay until a person clears them.
  */
 export async function tidyPhoneRecords(db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {

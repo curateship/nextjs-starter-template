@@ -6,7 +6,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { viralSettings } from "@/server/viral/schema"
 
 /**
- * Viral's own settings row: the YouTube key (Settings → YouTube), and the
+ * Viral's own settings row: the YouTube key (the ⋮ of Projects, under YouTube), and the
  * Video app's address and key (Settings → Video connection). Keys are
  * scrambled the way the shell scrambles AI keys, and the browser only ever
  * sees their last four characters. SERVER ONLY.

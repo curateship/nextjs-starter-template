@@ -383,7 +383,7 @@ export function voiceUsersList(usedBy: ReadonlyArray<{ platform: string; handle:
 export function voiceDeleteWords(usedBy: ReadonlyArray<{ platform: string; handle: string }>): string {
   if (!usedBy.length) return "No account uses it, so nothing else changes."
   const list = voiceUsersList(usedBy)
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${usedBy.length === 1 ? "loses it" : "lose it"}, and will draft plainly, never mentioning what you make, until given another voice in Settings.`
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${usedBy.length === 1 ? "loses it" : "lose it"}, and will draft plainly, never mentioning what you make, until given another voice in its right panel.`
 }
 
 /** "1 post", "4 posts": the count a block or an unblock reports. */

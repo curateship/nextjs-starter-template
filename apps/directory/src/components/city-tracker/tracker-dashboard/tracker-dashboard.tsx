@@ -8,6 +8,7 @@ import { PlaceNeedsSection } from "@/components/city-tracker/tracker-dashboard/s
 import { PlacesSection } from "@/components/city-tracker/tracker-dashboard/sections/places-section"
 import { TrackerOverview } from "@/components/city-tracker/tracker-dashboard/tracker-overview"
 import { COVER_EVERYWHERE, usePageOffNotice } from "@/components/directory/dashboard-extras"
+import { TrackerSettingRows, TrackerToggles } from "@/components/directory/dashboard-settings/small-settings"
 import { FieldsSection } from "@/components/directory/listings-dashboard/sections/fields-section"
 import { ThreePanelDashboard, useDashboard, type DashboardApi } from "@/components/shared/three-panel/dashboard"
 import { dashboardsBlock } from "@/components/shared/three-panel/dashboards-block"
@@ -73,12 +74,14 @@ export function TrackerDashboard({ loaded, search }: { loaded: TrackerLoaded; se
       onPick={(row, filters) => goTo({ ...trackerSectionSearch(row as TrackerSection), ...filters })}
       add={<NewPlaceDropdown left />}
       addLabel="New place"
+      settings={<TrackerSettingRows />}
+      settingsToggles={<TrackerToggles />}
       offer={TRACKER_WIDGET_OFFER}
       coverEverywhere={COVER_EVERYWHERE}
       appBlocks={BLOCKS}
       overview={(layout, onChange) => <TrackerOverview layout={layout} onChange={onChange} />}
       recordLabel="Place"
-      notice={usePageOffNotice("/city-tracker", "City tracker", loaded)}
+      notice={usePageOffNotice("/city-tracker", "City tracker")}
     >
       {middle}
     </ThreePanelDashboard>

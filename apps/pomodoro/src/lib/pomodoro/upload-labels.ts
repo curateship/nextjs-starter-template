@@ -142,7 +142,7 @@ export function formatClock(ms: number) {
  */
 export function uploadedMessage(kind: PomodoroUploadKind, ahead: number) {
   if (kind === "image") return "Your picture is ready."
-  const noun = kind === "video" ? "clip" : "sound"
+  const noun = kind === "video" ? "video" : "sound"
   const seconds = (ahead + 1) * WORKER_PASS_SECONDS
   const when =
     seconds < 40
@@ -155,4 +155,12 @@ export function uploadedMessage(kind: PomodoroUploadKind, ahead: number) {
       ? `Nothing is ahead of it, so it should be ready ${when}.`
       : `${ahead} ${ahead === 1 ? "file is" : "files are"} ahead of it, so it should be ready ${when}.`
   return `Your ${noun} is being prepared. ${queue} The bell will tell you.`
+}
+
+/** How a file stands while it is made, the same for an upload and an AI file. */
+export const UPLOAD_STATE_WORDS = {
+  queued: "In line",
+  working: "Making it…",
+  ready: "Done",
+  failed: "It could not be made.",
 }

@@ -217,7 +217,7 @@ function KindSide({
           <p className="text-sm">
             {side.testPhone
               ? `Runs on ${side.testPhone.name}. ${side.lastAskedAt ? `Last asked for ${formatDateTime(side.lastAskedAt)}.` : "Not run yet."}`
-              : `No self-test ${kindWord} is picked. Pick a spare ${kindWord} with only its test account in Settings → Phones.`}
+              : `No self-test ${kindWord} is picked. Pick a spare ${kindWord} with only its test account in the ⋮ of Anti Detect, under Phones.`}
           </p>
           {side.checks.length ? (
             <ul className="grid gap-2 text-sm">

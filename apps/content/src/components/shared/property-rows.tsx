@@ -2,13 +2,13 @@ import * as React from "react"
 import { CheckIcon, SaveIcon } from "lucide-react"
 
 import { keepOpenForInnerBoxes } from "@/components/shared/notes/pick-rows"
+import { WholeWhenCut } from "@/components/shared/whole-when-cut"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { InfoTip } from "@/components/ui/field-label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatDate, formatDateTime, formatMonthDay, formatRecentDay } from "@/lib/format/format-time"
 import type { SaveState } from "@/lib/hooks/use-auto-save"
 import { focusRingInset } from "@/lib/layout/focus-ring"
@@ -27,13 +27,13 @@ import { cn } from "@/lib/utils"
  * edge with shorter dates, then no icons. What still doesn't fit is cut with "…".
  */
 const PROPERTY_ROW = cn(
-  "flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm",
+  "flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm",
   "@[14.75rem]/details:grid @[14.75rem]/details:grid-cols-[7.25rem_minmax(0,1fr)] @[16rem]/details:grid-cols-[8.5rem_minmax(0,1fr)] @[16rem]/details:gap-3"
 )
 
 /** A line that goes somewhere: its icon and its words, for a `Link`'s class. */
 export const PROPERTY_LINK = cn(
-  "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+  "flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
   focusRingInset
 )
 
@@ -61,22 +61,10 @@ export function PropertyRows({ children }: { children: React.ReactNode }) {
 
 /** Words on one line, which say the whole of themselves when they are cut and pointed at. */
 function OneLine({ full, children }: { full: string; children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(false)
-  const ref = React.useRef<HTMLSpanElement>(null)
-  const cut = () => {
-    const words = ref.current
-    // innerText leaves out what the panel's width has hidden, such as a time.
-    return words !== null && (words.scrollWidth > words.clientWidth || words.innerText !== full)
-  }
   return (
-    <Tooltip open={open} onOpenChange={(next) => setOpen(next && cut())}>
-      <TooltipTrigger asChild>
-        <span ref={ref} className="truncate">
-          {children}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{full}</TooltipContent>
-    </Tooltip>
+    <WholeWhenCut full={full}>
+      <span className="truncate">{children}</span>
+    </WholeWhenCut>
   )
 }
 

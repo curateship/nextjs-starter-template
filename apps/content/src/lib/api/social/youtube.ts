@@ -35,7 +35,7 @@ import { mainThumbnailForArchiveItem } from "@/server/video/thumbnails"
 export type { ShortsLongVideo, YoutubeChannel, YoutubeModuleView, YoutubePostRow, YoutubeSettings, YoutubeTemplateRow, YoutubeWords }
 
 /**
- * YouTube on a project's dashboard and in Settings → Behaviour (YouTube
+ * YouTube on a project's dashboard and in the ⋮ of Projects, under Behaviour (YouTube
  * task). Admin only, like every Promo endpoint that writes; a guest sent from
  * Project may look at the module. Write happens in the request, because an
  * AI call takes seconds and the person is watching the boxes; an upload goes
@@ -225,7 +225,7 @@ const settingsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(async ({ context }): Promise<YoutubeSettings> => readYoutubeSettings(context.user.id))
 
-/** YouTube's number in Settings → Behaviour. */
+/** YouTube's number in the ⋮ of Projects, under Behaviour. */
 export function loadYoutubeSettings() {
   return settingsFn()
 }

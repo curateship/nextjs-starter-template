@@ -1,6 +1,7 @@
 import * as React from "react"
 import { LockIcon } from "lucide-react"
 
+import { useProductAuth } from "@/lib/pomodoro/auth-state"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Tooltip,
@@ -51,7 +52,17 @@ import { useTappedCard } from "@/lib/pomodoro/tapped-card"
  * playing on hover. The theme of the room you are in is outlined in orange
  * and labelled "Currently selected".
  */
-export function BackgroundsPage() {
+export function BackgroundsPage({
+  view: asked,
+  onViewChange,
+}: {
+  /** The catalogue, or the files members share (task 03, part 3). */
+  view: MediaPageView
+  onViewChange: (view: MediaPageView) => void
+}) {
+  const { authenticated, known } = useProductAuth()
+  // Saved is a member's own, so a signed-out visitor with the link sees the catalogue.
+  const view = asked === "saved" && known && !authenticated ? "catalogue" : asked
   const media = useRoomMedia()
   const { signedIn, openPlans } = useOpenPlans()
   const themes = media.catalog.themes
@@ -60,8 +71,6 @@ export function BackgroundsPage() {
   )
   const filtered = filterByTags(themes, ticked)
   const { page, pages, first, shown, setPage } = useCatalogPage(filtered)
-  // The catalogue, or the files members share (task 03, part 3).
-  const [view, setView] = React.useState<MediaPageView>("catalogue")
   // The shared view's tag and the tags it offers, drawn where the
   // catalogue's filter is so the controls beside it never move.
   const [sharedTag, setSharedTag] = React.useState<string | null>(null)
@@ -86,7 +95,7 @@ export function BackgroundsPage() {
               they wrap under the tabs and line up on the left ("its still
               not aligned left on mobile"). */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-          <MediaViewTabs value={view} onChange={setView} />
+          <MediaViewTabs value={view} onChange={onViewChange} />
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto sm:justify-end">
             {view === "catalogue" ? (
               <MediaTagFilter
@@ -118,7 +127,7 @@ export function BackgroundsPage() {
             onTags={setSharedTags}
           />
         ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex scroll-mt-20 flex-col gap-6">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
             {shown.map((scene) => {
               const reference = {

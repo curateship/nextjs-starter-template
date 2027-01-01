@@ -9,7 +9,7 @@ row opens it. Guests never see the tab.
 
 | Account | Heading | Lines | Buttons |
 | --- | --- | --- | --- |
-| Free | Free plan | What Pro adds | Get Pro, to `/plans` |
+| Free | Free plan | What Pro adds | See Pro plans, to `/plans` |
 | Pro, paid by card | Pro, paid monthly (or yearly) | "Next payment: $9 on 12 November 2026." | Manage billing, Change plan |
 | Pro, set to end | Pro, paid yearly | "Pro ends on 9 October 2027. You won't be charged again." | Manage billing, Change plan |
 | Pro on a free trial | Pro, paid monthly | "Your free trial ends on 14 October 2026. Then $9 is charged." | Manage billing, Change plan |
@@ -19,13 +19,13 @@ row opens it. Guests never see the tab.
 | Plan on hold | Pro, paused | "Nothing is billed while it is paused." | Manage billing |
 
 - **Pro and admin accounts also get two more cards.** AI credits this month
-  shows "3 of 5 left" for backgrounds and for soundscapes, with any bought
+  shows "3 of 5 left" for backgrounds and for sounds, with any bought
   credits after it ("plus 5 bought") and the day the month's come back. Upload
   space shows "1.2 GB of 2.0 GB used" with a bar, which turns amber at 90%,
   and says when 10 GB bought runs out.
 - **Manage billing opens Stripe's billing page.** That is where a member
   updates the card, cancels, or finds receipts. Stripe's "return" link comes
-  back to this tab. The button is only there with payments switched on and a
+  back to this tab. The button is only there with payments turned on and a
   Stripe customer on the account.
 - **Change plan opens `/plans`**, where the monthly and yearly cards are.
 

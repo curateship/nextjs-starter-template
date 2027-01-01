@@ -116,7 +116,7 @@ export function PlacesList({
   const [tried, setTried] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const id = React.useId()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>(name, COLUMNS, { sort: "place", direction: "asc" }, (column) => (column === "read" ? "desc" : "asc"))
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>(name, COLUMNS, { sort: "place", direction: "asc" }, (column) => (column === "read" ? "desc" : "asc"))
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
   const found = sortRows(
@@ -225,7 +225,8 @@ export function PlacesList({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("place", "asc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={null}
         instead={error ? <ErrorRow message={`The ${noun.many} could not be read. ${error}`} onRetry={onRetry} className="p-4" /> : undefined}

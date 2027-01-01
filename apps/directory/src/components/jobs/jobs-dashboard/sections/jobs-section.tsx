@@ -1,21 +1,23 @@
 import * as React from "react"
-import { BriefcaseBusinessIcon, CircleXIcon, RefreshCwIcon, ShapesIcon } from "lucide-react"
+import { BriefcaseBusinessIcon, CircleXIcon, RefreshCwIcon } from "lucide-react"
 
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { ViewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
-import { ListingTypeChip } from "@/components/directory/listing-type-chip"
+import { allTab, filledFilter } from "@/components/directory/filled-filter"
+import { LastDayCell } from "@/components/directory/last-day-cell"
+import { viewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
 import { RowThumbnail } from "@/components/directory/row-thumbnail"
-import { deleteBulk } from "@/components/directory/record-bulk"
+import { deleteBulk, typeBulk } from "@/components/directory/record-bulk"
+import { typeChange, typeFilter, TypeValue } from "@/components/directory/type-choices"
+import { JobPayFields } from "@/components/jobs/job-form-fields"
 import { type ActionJob, closeJobsWords, JobRecord } from "@/components/jobs/jobs-dashboard/job-record"
 import type { JobsLoaded, JobsSectionProps } from "@/components/jobs/jobs-dashboard/load-section"
 import { NewJobDropdown } from "@/components/jobs/jobs-dashboard/new-job-dropdown"
 import { useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { ActionQuestion } from "@/components/shared/action-question"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
 import type { ActionView, RecordAction } from "@/components/shared/record-footer"
-import { ChoiceCell, NoneCell } from "@/components/shared/table-cells"
+import { oneName } from "@/components/shared/rename-box"
+import { FormCell, LinkCell, NoneCell } from "@/components/shared/table-cells"
 import { makeRecordCache, NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import {
   changeOne,
@@ -25,7 +27,7 @@ import {
   publishAction,
   useRecordWork,
 } from "@/components/shared/three-panel/record-actions"
-import { type BulkPick, BulkPickRows, RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
+import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { useKeptNotes } from "@/components/shared/three-panel/request-answer"
 import { WaitingLabel } from "@/components/shared/three-panel/requests-list"
 import {
@@ -35,16 +37,20 @@ import {
   type JobListRow,
   loadJob,
   loadJobDeleteImpact,
+  loadJobFilterCounts,
+  loadMatchingJobs,
   publishDraftJob,
   removeJobs,
+  saveJob,
   saveJobsKind,
   type SiteJob,
 } from "@/lib/api/jobs/jobs"
-import type { JobKind } from "@/lib/api/jobs/kinds"
-import { NO_KIND } from "@/lib/directory/listing-types"
+import { saveNewJobKind } from "@/lib/api/jobs/kinds"
+import { ALL_TAB, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
-import { payText } from "@/lib/jobs/job-fields"
+import { type JobDraft, jobDraft, readJobDraft } from "@/lib/jobs/job-draft"
+import { copyOfDetails, JOB_STATUS_LABELS, JOB_TITLE_MAX, type JobDetails, payText } from "@/lib/jobs/job-fields"
 import { JOB_SORT_COLUMNS, JOB_TAB_DATE_LABELS, JOB_TAB_LABELS, JOB_TABS, type JobSortColumn, jobSortDirection, type JobTab } from "@/lib/jobs/job-sort"
 import type { JobsSearch } from "@/lib/jobs/jobs-dashboard-search"
 import { readOneOf, useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
@@ -57,7 +63,7 @@ const NOUN = { one: "job", many: "jobs" }
 const jobCache = makeRecordCache((id: string) => loadJob(id))
 
 /** What Clear empties: the filters, and never the tab or the sort. */
-const NO_FILTERS = { kind: undefined, days: undefined, page: undefined } satisfies JobsSearch
+const NO_FILTERS = { kind: undefined, filled: undefined, days: undefined, page: undefined } satisfies JobsSearch
 
 /** What waits is for the admin to answer, or for the owner to pay. Only the first is counted. */
 const NEEDS_GROUPS = [
@@ -77,17 +83,17 @@ const NEEDS_GROUPS = [
  */
 export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps<Data>) {
   const setListSearch = useListSearchNavigate()
-  const { page, kinds } = data
+  const { page, kinds, sections } = data
   const { jobs, tabCounts } = page
   const q = search.q ?? ""
-  const tab: JobTab = search.tab ?? "open"
+  const tab: OrAll<JobTab> = search.tab ?? "open"
   const sort = readOneOf(search.sort, JOB_SORT_COLUMNS) ?? "date"
-  const startsWith = (column: JobSortColumn) => jobSortDirection(column, tab)
+  const startsWith = (column: JobSortColumn) => jobSortDirection(column, oneTab(tab) ?? "draft")
   const direction = search.direction ?? startsWith(sort)
   const toggleSort = useListSort<JobSortColumn>({ sort, direction }, startsWith)
 
   const openId = search.open
-  const filterKey = [tab, q, search.kind].join("|")
+  const filterKey = [tab, q, search.kind, search.filled].join("|")
   const work = useRecordWork({
     describeError: getJobErrorMessage,
     refresh: () => {
@@ -158,32 +164,8 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
   }
 
   const bulk = {
-    picks: tab === "waiting" ? [] : [
-      {
-        key: "kind",
-        label: "Set a type",
-        icon: ShapesIcon,
-        content: (menu) => (
-          <BulkPickRows
-            menu={menu}
-            none={NO_TYPES}
-            rows={kinds.length ? [...kinds, null].map((kind) => ({ key: kind?.id ?? "none", label: kind ? <ListingTypeChip type={kind} /> : NO_KIND, value: kind })) : []}
-            onPick={(kind) =>
-              list.rowActions.start(
-                list.ask({
-                  tick: "kind",
-                  label: "Set a type",
-                  icon: ShapesIcon,
-                  title: `Set ${these} to ${kind?.name ?? NO_KIND}?`,
-                  description: "It takes the place of the type each has now.",
-                  confirmLabel: `Set ${these}`,
-                  job: () => list.changeMany(ticked, () => saveJobsKind(ticked, kind?.id ?? null)),
-                })
-              )
-            }
-          />
-        ),
-      } satisfies BulkPick,
+    picks: tab === "waiting" || tab === ALL_TAB ? [] : [
+      typeBulk(list, kinds, saveJobsKind),
       newsletters.pick(ticked),
     ],
     actions: [
@@ -196,20 +178,18 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
               title: `Close ${these}?`,
               description: closeJobsWords(ticked.length),
               confirmLabel: `Close ${these}`,
-              job: () => list.changeMany(ticked, () => closeJobsNow(ticked)),
+              job: () => list.changeMany(ticked, closeJobsNow),
             }),
           ]
         : []),
       deleteBulk(list, () => goesWith(ticked), () => removeJobs(ticked)),
     ],
+    matching: () => loadMatchingJobs({ tab, kindId: search.kind, filled: search.filled, q: search.q }),
   }
 
-  const narrowed = Boolean(q.trim() || search.kind)
+  const narrowed = Boolean(q.trim() || search.kind || search.filled)
   const anyJobs = page.total > 0 || JOB_TABS.some((each) => tabCounts[each] > 0)
   const openRow = jobs.find((job) => job.id === openId)
-
-  // A list sorted by views always shows them. On a narrow one they take the place of Type, so the names can be read.
-  const byViews = sort === "views"
 
   const middle = (
     <RecordsList<JobListRow, JobSortColumn>
@@ -222,62 +202,79 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
           onValueChange={(value) =>
             setListSearch({ tab: value === "open" ? undefined : value, sort: undefined, direction: undefined, page: undefined })
           }
-          tabs={JOB_TABS.map((each) => ({ value: each, label: JOB_TAB_LABELS[each], count: tabCounts[each] }))}
+          tabs={[
+            ...JOB_TABS.map((each) => ({ value: each, label: JOB_TAB_LABELS[each], count: tabCounts[each] })),
+            ...allTab(tab, page.total).map(({ key, ...rest }) => ({ value: key, ...rest })),
+          ]}
         />
       }
       search={{ value: q, label: "Search jobs by title or place" }}
-      filter={
-        <FilterPopover contentClassName="w-60" count={[search.kind, search.days].filter(Boolean).length} onClear={() => setListSearch(NO_FILTERS)} save={null}>
-          <FilterChoice
-            id="jobs-kind"
-            label="Type"
-            value={search.kind}
-            all="All types"
-            options={kinds.map((kind) => ({ value: kind.id, label: kind.name }))}
-            onPick={(kind) => setListSearch({ kind, page: undefined })}
-          />
-          <ViewsFilter id="jobs-views" days={search.days} onPick={(days) => setListSearch({ days, page: undefined })} />
-        </FilterPopover>
-      }
-      primary={<NewJobDropdown />}
+      filters={{
+        filters: [
+          typeFilter("kind", kinds, search.kind, (kind) => setListSearch({ kind, page: undefined })),
+          ...filledFilter(sections, search.filled, (filled) => setListSearch({ filled, page: undefined })),
+          viewsFilter("days", search.days, (days) => setListSearch({ days, page: undefined })),
+        ],
+        onClear: () => setListSearch(NO_FILTERS),
+        counts: () => loadJobFilterCounts({ tab, filled: search.filled, q: search.q }),
+      }}
+      primary={<NewJobDropdown kinds={kinds} filtered={search.kind} />}
       main={{
         key: "title",
         label: "Job",
         cell: (job) => ({
           lead: <RowThumbnail url={job.place.image} icon={BriefcaseBusinessIcon} />,
           name: job.title,
-          narrow: payText(job, { tips: false }) || undefined,
-          line: [job.changesJobId ? "Change to a live job" : "", job.place.name || "No employer yet"].filter(Boolean).join(" · "),
+          line: [tab === ALL_TAB ? JOB_STATUS_LABELS[job.status] : "", job.changesJobId ? "Change to a live job" : "", job.place.name || "No employer yet"].filter(Boolean).join(" · "),
         }),
       }}
       columns={[
         {
           key: "kind",
           label: "Type",
-          className: byViews ? "hidden md:hidden @4xl:table-cell" : "hidden md:hidden @xl:table-cell",
-          cell: (job) =>
-            tab === "waiting" ? (
-              <TypeChip type={job.kind} />
-            ) : (
-              <ChoiceCell
-                label={`Type of ${job.title}`}
-                value={job.kindId ?? ""}
-                options={kinds.length ? [{ value: "", label: "None" }, ...kinds.map((kind) => ({ value: kind.id, label: kind.name }))] : []}
-                empty={NO_TYPES}
-                onPick={(kindId) => work.saves(job.id, () => changeOne(saveJobsKind([job.id], kindId || null)))}
-              >
-                {(kindId) => <TypeChip type={kinds.find((kind) => kind.id === kindId)} />}
-              </ChoiceCell>
-            ),
+          width: 150,
+          cell: (job) => <TypeValue type={job.kind} />,
+          change: (job) =>
+            canChange(job)
+              ? typeChange({
+                  of: job.title,
+                  kindId: job.kindId,
+                  kinds,
+                  onPick: (kindId) => work.saves(job.id, () => changeOne(saveJobsKind([job.id], kindId))),
+                  onMake: (name) =>
+                    work.saves(job.id, async () => {
+                      const kind = await saveNewJobKind({ name, color: "slate" })
+                      await changeOne(saveJobsKind([job.id], kind.id))
+                    }),
+                })
+              : null,
         },
-        { key: "pay", label: "Pay", className: "hidden md:hidden @2xl:table-cell", cell: (job) => payText(job, { tips: false }) || <NoneCell /> },
+        {
+          key: "pay",
+          label: "Pay",
+          width: 160,
+          narrow: true,
+          cell: (job) => (canChange(job) ? <PayCell job={job} onSave={(pay) => work.saves(job.id, () => saveJob(job.id, pay))} /> : payText(job, { tips: false }) || <NoneCell />),
+        },
         {
           key: "applications",
           label: "Applications",
-          className: "hidden md:hidden @4xl:table-cell",
+          width: 120,
           cellClassName: "tabular-nums",
           // A job with a link takes its applications on the employer's site, as its record says.
-          cell: (job) => (job.applyBy === "link" && !job.applications ? "Their site" : job.applications.toLocaleString()),
+          cell: (job) =>
+            job.applicationsKept ? (
+              <LinkCell to="/admin/jobs" search={{ section: "applications", job: job.id }} aria-label={`Open the ${job.applicationsKept} ${plural(job.applicationsKept, "application", "applications")} for ${job.title}`}>
+                {job.applicationsKept === job.applications ? job.applications.toLocaleString() : `${job.applicationsKept} of ${job.applications.toLocaleString()} kept`}
+              </LinkCell>
+            ) : job.applications ? (
+              // All of them were deleted 90 days after the job closed, so there is no list to open.
+              job.applications.toLocaleString()
+            ) : job.applyBy === "link" ? (
+              "Their site"
+            ) : (
+              "0"
+            ),
         },
         // Only a job that has, or had, a page on the site has views.
         ...(tab === "open" || tab === "closed"
@@ -285,7 +282,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
               {
                 key: "views" as const,
                 label: viewsHeading(search.days ?? "all"),
-                className: byViews ? "hidden md:hidden @xl:table-cell" : "hidden md:hidden @5xl:table-cell",
+                width: 120,
                 cellClassName: "tabular-nums",
                 cell: (job: JobListRow) => job.views.toLocaleString(),
               },
@@ -293,14 +290,26 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
           : []),
         {
           key: "date",
-          label: JOB_TAB_DATE_LABELS[tab],
-          className: "hidden md:hidden @lg:table-cell",
-          cell: (job) => <JobDate job={job} tab={tab} />,
+          label: tab === ALL_TAB ? "Updated" : JOB_TAB_DATE_LABELS[tab],
+          width: 135,
+          cell: (job) =>
+            tab === "open" && job.closesAt ? (
+              <LastDayCell
+                label={`Closing day of ${job.title}`}
+                at={job.closesAt}
+                note="Only this job's day changes. It stays open until the end of it."
+                onPick={(closesOn) => work.saves(job.id, () => saveJob(job.id, { closesOn }))}
+              />
+            ) : (
+              <JobDate job={job} tab={tab} />
+            ),
         },
       ]}
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: "date", direction: startsWith("date") }}
+      rename={(job) => (canChange(job) ? oneName(job.title, JOB_TITLE_MAX, (title) => work.saves(job.id, () => saveJob(job.id, { title }))) : null)}
       groups={tab === "waiting" ? NEEDS_GROUPS : undefined}
       actions={actionsOf}
       bulk={bulk}
@@ -310,7 +319,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
         ) : tab === "waiting" ? (
           "Nothing needs you. Jobs and changes that owners send land here."
         ) : anyJobs ? (
-          `No ${JOB_TAB_LABELS[tab].toLowerCase()} jobs.`
+          tab === ALL_TAB ? "No jobs." : `No ${JOB_TAB_LABELS[tab].toLowerCase()} jobs.`
         ) : (
           "No jobs yet. Make the first one with New job."
         )
@@ -360,16 +369,39 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
   })
 }
 
-const NO_TYPES = "Make a type first, under Job types on the left."
+/** One that waits was sent by somebody, and is answered in its record. */
+const canChange = (job: JobListRow) => job.status === "draft" || job.status === "open" || job.status === "closed"
 
-const TypeChip = ({ type }: { type: JobKind | SiteJob["kind"] | undefined }) => (type ? <ListingTypeChip small type={type} /> : <NoneCell />)
+/** Pay, in the boxes the open job has. */
+function PayCell({ job, onSave }: { job: JobListRow; onSave: (pay: Pick<JobDetails, "payFromCents" | "payToCents" | "payPer" | "payTips">) => Promise<unknown> }) {
+  const readOnly = copyOfDetails(job)
+  const draftOf = (pay: Partial<JobDraft>) => ({ ...jobDraft(readOnly), applyEmail: "", applyUrl: "", ...pay })
+  const { payFrom, payTo, payPer, payTips } = jobDraft(readOnly)
+  return (
+    <FormCell
+      label={`Pay of ${job.title}`}
+      value={{ payFrom, payTo, payPer, payTips }}
+      problem={(pay) => readJobDraft(draftOf(pay)).problem}
+      onSave={(pay) => {
+        const { details } = readJobDraft(draftOf(pay))
+        if (details) return onSave({ payFromCents: details.payFromCents, payToCents: details.payToCents, payPer: details.payPer, payTips: details.payTips })
+      }}
+      box={(pay, update) => <JobPayFields idPrefix={`pay-${job.id}`} draft={draftOf(pay)} update={update} />}
+    >
+      {(pay) => {
+        const { details } = readJobDraft(draftOf(pay))
+        return (details && payText(details, { tips: false })) || <NoneCell />
+      }}
+    </FormCell>
+  )
+}
 
 /**
  * The last column: when it closes, how long it has waited, when it closed, or
  * when it was last saved. One waiting for its owner to pay asks nothing of the
  * admin, so it gives the day it was approved and never turns orange.
  */
-function JobDate({ job, tab }: { job: SiteJob; tab: JobTab }) {
+function JobDate({ job, tab }: { job: SiteJob; tab: OrAll<JobTab> }) {
   if (job.status === "unpaid" && job.reviewedAt) return `Approved ${formatDate(job.reviewedAt)}`
   if (tab === "waiting") return <WaitingLabel since={job.submittedAt ?? job.createdAt} />
   const at = tab === "open" ? job.closesAt : tab === "closed" ? job.closedAt : job.updatedAt

@@ -91,7 +91,7 @@ export const X_SEARCH_EVERY_HOURS = 2
 export const X_TOP_REPLIES = 5
 
 /**
- * The numbers in Settings → Behaviour under X, with their bounds and where
+ * The numbers in the ⋮ of Projects, under Behaviour under X, with their bounds and where
  * they begin. Tyler, 21 Oct 2026: replies "100 a day (but I can set it to
  * what I like)", the search account's views "You set it, start at 500" and
  * follows "You set it, start at 5". The 10 an hour beside the 100 is the

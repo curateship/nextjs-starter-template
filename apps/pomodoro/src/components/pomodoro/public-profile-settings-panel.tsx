@@ -1,7 +1,9 @@
 import * as React from "react"
 import { getRouteApi, Link, useRouter } from "@tanstack/react-router"
-import { CheckIcon, CopyIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { PlusIcon, Trash2Icon } from "lucide-react"
 
+import { CopyLinkButton } from "@/components/pomodoro/copy-link-button"
+import { CharactersLeft } from "@/components/pomodoro/characters-left"
 import { ProfilePhoto } from "@/components/pomodoro/profile-photo"
 import { SocialMark } from "@/components/pomodoro/social-marks"
 import { Button } from "@/components/ui/button"
@@ -97,27 +99,6 @@ type UploadOption = { mediaId: string; name: string; url: string }
  */
 function PageAddress({ handle }: { handle: string }) {
   const address = `${globalThis.location?.origin ?? ""}/u/${handle}`
-  const [copied, setCopied] = React.useState(false)
-  const [copyFailed, setCopyFailed] = React.useState(false)
-  const copiedTimer = React.useRef<number | null>(null)
-  React.useEffect(
-    () => () => {
-      if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
-    },
-    []
-  )
-
-  const copy = async () => {
-    setCopyFailed(false)
-    try {
-      await navigator.clipboard.writeText(address)
-      setCopied(true)
-      if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
-      copiedTimer.current = window.setTimeout(() => setCopied(false), 2_000)
-    } catch {
-      setCopyFailed(true)
-    }
-  }
 
   return (
     <div className="grid grid-cols-1 gap-2">
@@ -125,24 +106,13 @@ function PageAddress({ handle }: { handle: string }) {
         {address}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
-          {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-          {copied ? "Copied" : "Copy address"}
-        </Button>
+        <CopyLinkButton link={address} size="sm" />
         <Button asChild variant="outline" size="sm">
           <Link to="/u/$handle" params={{ handle }}>
             Open my page
           </Link>
         </Button>
       </div>
-      <span className="sr-only" aria-live="polite">
-        {copied ? "Address copied" : ""}
-      </span>
-      {copyFailed ? (
-        <p className="text-xs text-muted-foreground">
-          Copying failed. The address is {address}
-        </p>
-      ) : null}
     </div>
   )
 }
@@ -241,7 +211,7 @@ export default function PublicProfileSettingsPanel() {
     }
     if (draft.profilePublic && !handleClean) {
       showErrorToast(
-        "Pick a handle before switching the page on. Without one there is no address for it to live at."
+        "Pick a handle before you turn the page on. Without one there is no address for it to live at."
       )
       return
     }
@@ -398,9 +368,7 @@ export default function PublicProfileSettingsPanel() {
                       placeholder="Two lines about what you are working on."
                       onChange={(event) => change({ bio: event.target.value })}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      {BIO_MAX_LENGTH - draft.bio.length} characters left
-                    </p>
+                    <CharactersLeft value={draft.bio} max={BIO_MAX_LENGTH} />
                   </div>
 
                   <SocialLinksField
@@ -410,8 +378,8 @@ export default function PublicProfileSettingsPanel() {
                 </section>
 
                 <section className="grid grid-cols-1 gap-2">
-                  <FieldLabel hint="The picture on your account is the one your page shows. With no picture your page draws your coloured initials, exactly as the leaderboard does.">
-                    Your picture
+                  <FieldLabel hint="The photo on your account is the one your page shows. With no photo your page draws your coloured initials, exactly as the leaderboard does.">
+                    Your photo
                   </FieldLabel>
                   <div className="flex items-center gap-3">
                     <ProfilePhoto
@@ -447,7 +415,7 @@ export default function PublicProfileSettingsPanel() {
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-6">
                 <section className="grid grid-cols-1 gap-3">
-                  <FieldLabel hint="A new account starts with every one on. Switch off any you would rather keep to yourself.">
+                  <FieldLabel hint="A new account starts with every one on. Turn off any you would rather keep to yourself.">
                     What your page shows
                   </FieldLabel>
                   {PROFILE_SECTIONS.map((section) => (
@@ -492,14 +460,12 @@ export default function PublicProfileSettingsPanel() {
                       checked={draft.listed}
                       onCheckedChange={(checked) => change({ listed: checked })}
                     />
-                    <div className="grid grid-cols-1 gap-0.5">
-                      <Label htmlFor="profile-listed">List me on /users</Label>
-                      <span className="text-xs text-muted-foreground">
-                        A second switch on purpose. Having a page and being in a
-                        directory other people browse are different wishes, and
-                        only a listed profile is offered to search engines.
-                      </span>
-                    </div>
+                    <FieldLabel
+                      htmlFor="profile-listed"
+                      hint="It is apart from having a page on purpose. Having a page and being in a directory other people browse are different wishes, and only a listed page is offered to search engines."
+                    >
+                      List me on the Users page
+                    </FieldLabel>
                   </div>
                   <div className="flex items-start gap-2">
                     <Switch
@@ -510,14 +476,12 @@ export default function PublicProfileSettingsPanel() {
                         change({ cheersEnabled: checked })
                       }
                     />
-                    <div className="grid grid-cols-1 gap-0.5">
-                      <Label htmlFor="profile-cheers">Let people cheer me on</Label>
-                      <span className="text-xs text-muted-foreground">
-                        A short line from a fixed list, from somebody who follows
-                        you. Nothing is typed, and three a day is the most one
-                        person can send you.
-                      </span>
-                    </div>
+                    <FieldLabel
+                      htmlFor="profile-cheers"
+                      hint="A short line from a fixed list, from someone who follows you. Nothing is typed, and three a day is the most one person can send you."
+                    >
+                      Let people cheer me on
+                    </FieldLabel>
                   </div>
                 </section>
             </CardContent>
@@ -821,7 +785,7 @@ function saveMessage(cause: unknown) {
   if (text.includes("HANDLE_TAKEN")) return HANDLE_TAKEN_MESSAGE
   if (text.includes("INVALID_HANDLE")) return HANDLE_SHAPE_MESSAGE
   if (text.includes("HANDLE_REQUIRED"))
-    return "Pick a handle before switching the page on."
+    return "Pick a handle before you turn the page on."
   if (text.includes("UPGRADE_REQUIRED")) return BANNER_UPLOAD_LOCKED_REASON
   return "Your public page could not be saved."
 }

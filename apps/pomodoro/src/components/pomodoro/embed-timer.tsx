@@ -121,7 +121,7 @@ export function EmbedTimerOff() {
       className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--p-canvas)] p-4 text-center text-foreground"
     >
       <p className="text-sm text-muted-foreground">
-        This timer is switched off for now.
+        This timer is turned off for now.
       </p>
       <a
         href="/timer"

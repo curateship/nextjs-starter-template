@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
- * The admin's "Show AI backgrounds and soundscapes" switch, on the three
+ * The admin's "Show AI backgrounds and sounds" switch, on the three
  * screens it hides AI from: the plans page, Settings → Plan and My uploads.
  * Tyler, 15 Nov 2026: "Can you add a setting to hides it from pricing and
  * dashboards". See `workspace/docs/ai-generation.md`.
@@ -121,7 +121,7 @@ describe.each([
     expect(text()).toContain("Pro adds every sound and background,")
     expect(text()).toContain("Host focus rooms")
     expect(text().includes("AI backgrounds")).toBe(aiShown)
-    expect(text().includes("AI soundscapes, 20 a month")).toBe(aiShown)
+    expect(text().includes("AI sounds, 20 a month")).toBe(aiShown)
   })
 
   it("on Settings → Plan", async () => {
@@ -143,7 +143,7 @@ describe.each([
     })
     await draw(<PlanSettingsPanel />)
     expect(text()).toContain("Pro adds every sound and background,")
-    expect(text().includes("AI backgrounds and soundscapes")).toBe(aiShown)
+    expect(text().includes("AI backgrounds and sounds")).toBe(aiShown)
   })
 
   it.each(["background", "sound"] as const)("on My uploads, %s tab", async (kind) => {

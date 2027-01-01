@@ -181,47 +181,25 @@ export async function copyDirectoryWorkspace({
   // empty and vanish off the page.
   await repointFrontPageRows(newWorkspaceId, categoryIds, roleIds, database)
 
-  // The browse page's own row of category cards, and which category names a
-  // neighbourhood. Only this app's category-shaped columns are carried: the
-  // rest of `directory_settings` has never been copied, and its two encrypted
-  // Google keys deliberately must not be — a key belongs to the site whose
-  // admin pasted it.
+  // Every directory setting: the page's words, its order, claims, badges, the
+  // time zone and the rest, with the other pages' titles and intros. Only the
+  // two encrypted Google keys stay behind, because a key belongs to the site
+  // whose admin pasted it.
   const [sourceSettings] = await database
-    .select({
-      browseCategoriesEnabled: directorySettings.browseCategoriesEnabled,
-      browseCategorySource: directorySettings.browseCategorySource,
-      browsePickedCategoryIds: directorySettings.browsePickedCategoryIds,
-      neighbourhoodCategoryId: directorySettings.neighbourhoodCategoryId,
-    })
+    .select()
     .from(directorySettings)
     .where(eq(directorySettings.workspaceId, sourceWorkspaceId))
     .limit(1)
-
-  // Re-pointed at the copy's own category, the same as every other id here. An
-  // id left pointing at the original would label nothing on the copy.
-  const copiedNeighbourhood = sourceSettings?.neighbourhoodCategoryId
-    ? (categoryIds.get(sourceSettings.neighbourhoodCategoryId) ?? null)
-    : null
-
-  if (sourceSettings?.browseCategoriesEnabled || copiedNeighbourhood) {
+  if (sourceSettings) {
+    const { geocodingApiKeyEncrypted: _town, mapDisplayKeyEncrypted: _map, ...settings } = sourceSettings
     await database
       .insert(directorySettings)
       .values({
+        ...settings,
         workspaceId: newWorkspaceId,
-        browseCategoriesEnabled: Boolean(
-          sourceSettings?.browseCategoriesEnabled
-        ),
-        browseCategorySource:
-          sourceSettings?.browseCategorySource ?? "top-level",
-        browsePickedCategoryIds: sourceSettings?.browseCategoriesEnabled
-          ? cleanPickedCategoryIds(
-              sourceSettings.browsePickedCategoryIds
-            ).flatMap((id) => {
-              const copied = categoryIds.get(id)
-              return copied ? [copied] : []
-            })
-          : [],
-        neighbourhoodCategoryId: copiedNeighbourhood,
+        // Each category as the copy's own, the same as every other id here.
+        browsePickedCategoryIds: cleanPickedCategoryIds(settings.browsePickedCategoryIds).flatMap((id) => categoryIds.get(id) ?? []),
+        neighbourhoodCategoryId: settings.neighbourhoodCategoryId ? (categoryIds.get(settings.neighbourhoodCategoryId) ?? null) : null,
         createdAt: at,
         updatedAt: at,
       })

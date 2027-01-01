@@ -28,13 +28,13 @@ export const PRO_PERKS = {
     key: "longRangeReports",
     label: "Long history ranges",
     lockedReason:
-      "Stats beyond two weeks are a Pro perk. Upgrade to see the long ranges.",
+      "Stats beyond 30 days are a Pro perk. Upgrade to see 12 months and the whole year.",
   },
   aiCredits: {
     key: "aiCredits",
     label: "AI credits",
     lockedReason:
-      "AI generation is a Pro perk. Upgrade to get monthly credits.",
+      "AI generation is a Pro perk. Upgrade to make your own.",
   },
   // Tyler's call on 12 Oct 2026 (public profile task 05): only an owner on
   // Pro can give a focus group a public page.
@@ -53,13 +53,13 @@ export type ProPerk = keyof typeof PRO_PERKS
  * page, its link preview and Settings → Plan. The three said three different
  * things until 12 Oct 2026, when Tyler approved this wording.
  *
- * `ai` is the admin's "Show AI backgrounds and soundscapes" switch. Off, the
+ * `ai` is the admin's "Show AI backgrounds and sounds" switch. Off, the
  * sentence only loses that clause (Tyler, 15 Nov 2026: hide the AI features
  * until they are ready to go live).
  */
 const proAdds = (ai: boolean) =>
   ai
-    ? "every sound and background, AI backgrounds and soundscapes, hosting rooms, your own uploads and your full history"
+    ? "every sound and background, AI backgrounds and sounds, hosting rooms, your own uploads and your full history"
     : "every sound and background, hosting rooms, your own uploads and your full history"
 
 export const proSummary = (ai: boolean) => `Pro adds ${proAdds(ai)}.`

@@ -13,7 +13,7 @@ These outrank the code.
   phone, picked when it is added. An important channel still runs on a phone
   only.
 - **"Start at 3 a day."** Each channel may upload 3 videos a day, Shorts
-  included, his to change in Settings → Behaviour.
+  included, his to change in the ⋮ of Projects, under Behaviour.
 - **"I want to have discription templates so we can use similiar structure
   every time for certain video."** Templates are "Inside each project", and
   each is "A list of sections".

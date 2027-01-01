@@ -29,7 +29,7 @@ export const Route = createFileRoute("/awards")({
   head: ({ loaderData }) => {
     if (!loaderData) return {}
     return directoryHead(
-      directoryTitle("Awards", loaderData.site.name),
+      directoryTitle(loaderData.words.title, loaderData.site.name),
       directoryDescription(`Readers' choice awards from ${loaderData.site.name}.`)
     )
   },
@@ -41,13 +41,14 @@ export const Route = createFileRoute("/awards")({
 const STAGE_WORD = { upcoming: "Coming up", open: "Voting now", closed: "Results" } as const
 
 function AwardsRoute() {
-  const { site, awards } = Route.useLoaderData()
+  const { site, awards, words } = Route.useLoaderData()
   return (
     <DirectoryFrame
       hero={
         <PublicTitleBand
-          crumbs={<DirectoryBreadcrumbs crumbs={[{ label: site.name, home: true }, { label: "Awards" }]} inBand />}
-          title="Awards"
+          crumbs={<DirectoryBreadcrumbs crumbs={[{ label: site.name, home: true }, { label: words.title }]} inBand />}
+          title={words.title}
+          intro={words.intro || undefined}
         />
       }
     >

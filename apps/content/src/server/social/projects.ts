@@ -3,11 +3,11 @@ import { and, asc, count, eq, isNull } from "drizzle-orm"
 import { projectBanCounts } from "@/server/bans/dashboard"
 import { uuid } from "@/server/auth/security"
 import { promoArchiveItems } from "@/server/archive/schema"
+import { contentCounts } from "@/server/content-app/content-counts"
 import { deleteProjectParts, ensureProjectParts, syncProjectParts } from "@/server/content-app/projects"
-import { videoCarouselProjects, videoCarousels, videoProjectVideos } from "@/server/video/schema"
+import { videoCarouselProjects } from "@/server/video/schema"
 import { refuseProxyOtherProject } from "@/server/browser/proxy-hold"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import type { ArchiveSource } from "@/lib/archive/items"
 import type { AccountImportance } from "@/lib/social/importance"
 import { postPhone, type PostPhone } from "@/server/phones/phones"
 import { promoProfiles } from "@/server/browser/schema"
@@ -709,11 +709,9 @@ export type ProjectView = {
     commentingNetworks: CommentingNetwork[]
     /** Its accounts a counted ban hit in the last 30 days (Bans task, part 18). */
     bannedRecently: number
-    /** Exports kept in its Content, not counting the Bin: Exported on the preview's Content card. */
+    /** What its Content lists as Exported, Uploaded and Draft (`content-counts.ts`). */
     exportCount: number
-    /** Files uploaded to its Content, not counting the Bin: Uploaded on that card. */
     uploadCount: number
-    /** Its videos and carousels still in their editors, not archived: Drafts on the preview's Content card. */
     draftCount: number
     /** The monthly AI spend cap in whole cents, or null for none (`spend-cap.ts`). */
     aiCapCents: number | null
@@ -813,8 +811,7 @@ export async function readProjectView(
       pausedCommenting: project.pausedCommenting.filter(isNetwork),
       commentingNetworks: project.commentingNetworks.filter(isCommentingNetwork),
       bannedRecently: (await projectBanCounts(userId, db)).get(project.id) ?? 0,
-      ...(await finishedCounts(userId, project.id, db)),
-      draftCount: await draftCount(userId, project.id, db),
+      ...(await contentCounts(userId, project.id, db)),
       aiCapCents: project.aiCapCents,
       aiSpentCents: await projectMonthSpendCents(userId, project.id, db),
     },
@@ -941,41 +938,6 @@ export async function accountForFind(
     throw new Error("That account is not in this post's project. Pick one of the project's accounts under Comment as.")
   }
   return account
-}
-
-/** The exports and the uploads in a project's Content that are not in its Bin (`content-status.md`). */
-async function finishedCounts(userId: string, projectId: string, db: CustomShellDb): Promise<{ exportCount: number; uploadCount: number }> {
-  const rows = await db
-    .select({ source: promoArchiveItems.source, n: count() })
-    .from(promoArchiveItems)
-    .where(
-      and(
-        eq(promoArchiveItems.userId, userId),
-        eq(promoArchiveItems.projectId, projectId),
-        isNull(promoArchiveItems.deletedAt)
-      )
-    )
-    .groupBy(promoArchiveItems.source)
-  const of = (source: ArchiveSource) => rows.find((row) => row.source === source)?.n ?? 0
-  return { exportCount: of("video"), uploadCount: of("upload") }
-}
-
-/**
- * A project's videos and carousels still in their editors, as Content's Status
- * Draft lists them: hidden and Archived ones left out.
- */
-async function draftCount(userId: string, projectId: string, db: CustomShellDb): Promise<number> {
-  const [[videos], [carousels]] = await Promise.all([
-    db
-      .select({ n: count() })
-      .from(videoProjectVideos)
-      .where(and(eq(videoProjectVideos.userId, userId), eq(videoProjectVideos.projectId, projectId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.markedArchivedAt), isNull(videoProjectVideos.deletedAt))),
-    db
-      .select({ n: count() })
-      .from(videoCarousels)
-      .where(and(eq(videoCarousels.userId, userId), eq(videoCarousels.carouselProjectId, projectId), isNull(videoCarousels.archivedAt), isNull(videoCarousels.deletedAt))),
-  ])
-  return (videos?.n ?? 0) + (carousels?.n ?? 0)
 }
 
 /** What the AI is told about what you make: the project's description as plain words, or nothing. */

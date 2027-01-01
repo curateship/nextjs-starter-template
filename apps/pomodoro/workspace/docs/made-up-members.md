@@ -32,10 +32,10 @@ His decisions, 9 Oct 2026. They outrank the code.
   never see any mark.**
 - No line about them on the Terms page (declined, 9 Oct 2026).
 
-## The tab
+## The settings
 
-Settings → App settings → Made-up members, at
-`/admin/settings/pomodoro-made-up-members`. Like every Pomoder settings tab it
+Made-up members in Flowfly's left ⋮, which opens a view with a back arrow. A link
+to it is `/admin/flowfly?settings=pomodoro-made-up-members`. Everything in it
 saves itself with no Save button ([Admin settings](admin-settings.md)).
 
 - **The count line** says "6 made, 2 focusing now". While a batch is being
@@ -50,7 +50,7 @@ saves itself with no Save button ([Admin settings](admin-settings.md)).
   controls"), which is why it moves in quarter hours.
 - **Pause everything** stops the worker starting new sessions and stops new
   faces arriving. Sessions already running finish. Make them now still works.
-  It outranks the five switches under it (see "Your controls").
+  It outranks the five rows under What they do (see "Your controls").
 - **Make them now** queues the work and answers at once. The worker makes up
   to ten accounts every 15 seconds until the count is met, so forty take
   about a minute and a half-made batch is harmless. Measured locally on 9 Oct
@@ -425,13 +425,13 @@ under 140 characters, one line, no link, no email address, no @ except a
 handle of somebody in the room, nothing on the never-say list, and no blocked
 word. An AI line that fails is written once more with the reason named in the
 request; a second failure uses a fixed line. A made-up line is therefore never
-held for review. After the checks: lowercase and no emoji when the card says
+held for review. After the checks: lowercase and no emoji when the settings say
 so, and the typo chance, which swaps two letters in one word that is not a
 name.
 
-### The voice card
+### How they sound
 
-"How they sound", under Made-up members on Settings → App settings, saved as
+A group in the Made-up members view, saved as
 `simulated.voice` and auto-saving like every setting.
 
 - **Style brief**, in Tyler's own words. The default is the task's: "casual,
@@ -446,12 +446,11 @@ name.
   "!".
 - **Preview** writes five lines (room opens, focus starts, break starts,
   someone joins, a reply to "anyone else dying") for one made-up member picked
-  at random, with the card as it stands, and sends them to no room. With no
+  at random, with the settings as they stand, and sends them to no room. With no
   key it says so and shows the fixed lines. It spends real money, so it is
-  held to twenty in ten minutes per admin, and each press is a
+  held to twenty in ten minutes per admin, and each one is a
   `simulated_preview` audit row.
-- **Each account's personality line** is edited on a "Voice" card in its member
-  window, 160 characters at most, a `simulated_voice` audit row on save.
+- **Each account's personality line** is edited on the Voice tab of its record, 160 characters at most, a `simulated_voice` audit row on save.
 
 ### Every line is traceable
 
@@ -598,43 +597,37 @@ not hidden, and not made up.
 
 Task 05, built 11 Oct 2026. Tasks 01 to 04 make the app look busy; these make
 sure Tyler is the one person not fooled by it. The code is
-`src/server/pomodoro/simulated-controls.ts`; the watch page reads are in
+`src/server/pomodoro/simulated-controls.ts`; the lists' reads are in
 `src/server/pomodoro/simulated-watch.ts`.
 
-### The watch page
+### The three lists
 
-Flowfly → Members → Made-up, since 13 Nov 2026 one list with a view dropdown:
-Members (every account with its pause switch, opening the member on the
-right), Schedule (today's plan, an hour opening on the right) and Lines (every
-line, opening on the right with the brief behind it). The line under each list
-is the summary that used to sit across the top.
+Flowfly → Members has three tabs for them. Their day's numbers are on Overview's
+Made-up members widget: how many focused today, rooms open, what their chat cost
+against the limit (UTC day), when somebody real was last on the site, and
+anything turned off.
 
-- **The line across the top**: how many focused today, made-up rooms open,
-  lines said and what they cost against the chat cap (UTC day), how many are
-  paused, when somebody real was last on the site, and any switch that is off.
-  Read again every minute.
-- **Today's schedule**: the next 24 hours by hour, in your own time. Who starts
+- **Made-up schedule**: the next 24 hours by hour, in your own time. Who starts
   a focus in each hour by their own day, and which rooms open: a host's room at
   the start of its working day, and the weekly bookings. It only reads; nothing
   is written. Paused accounts are left out, and rooms opened to keep Open to
   join full depend on the moment, so they are not in it.
-- **The accounts**: tabs Today (focused, talked or in a room today), Paused,
-  All. Each row has the name, handle, local time, today's hours on its own
-  calendar day, its room, lines today and their cost, a pause switch, and the
-  cog that opens the member window. Ticked rows pause or unpause in one
-  request; each change is a `simulated_pause_account` or
-  `simulated_unpause_account` audit row.
+- **Made-up members**: Filter picks Busy today (focused, talked or in a room
+  today), Paused or Any. Each row has the name, local time, today's focus on its
+  own calendar day, its room, lines today and their cost in dollars, and Pause.
+  A click opens the member. Ticked rows pause or unpause in one request; each
+  change is a `simulated_pause_account` or `simulated_unpause_account` audit row.
 - **A paused account** finishes the session it is in, leaves its room at the
   next break, and starts nothing new. A paused host closes its room at the next
   break, unless somebody real is in it: that rule outranks the pause.
-- **Lines** at the foot: every line attempt newest first, with who, which
+- **Made-up chat lines**: every line attempt newest first, with who, which
   room, the moment, AI or fixed, the cost, and why it was not sent. Clicking a
   line opens the brief the AI was sent, so a bad line is traced to the setting
   that made it.
 
 ### Real members stay on top
 
-- **Keep real members above**, 8 hours a week to start. Once any real member on
+- **Real members above**, 8 hours a week to start. Once any real member on
   the global board passes it in the board's week (the last 7 days, UTC days, as
   the admin board counts), no made-up member's week is let past the top real
   member's, less a quarter of an hour. Every made-up session, its own or a room
@@ -646,13 +639,14 @@ is the summary that used to sit across the top.
 - **The fade.** On the first pass after Monday 00:00 UTC, when real members
   together focused more than **Fade after** hours (100 to start) in the week
   before, Hours a day drops a quarter of an hour, never under one hour, once a
-  week. The card says when it did and why. Raising the dial again is allowed; it
+  week. The view says when it did and why. Raising the dial again is allowed; it
   fades again the next week if real hours are still over.
 - **The leaderboard never hides them**: they are trimmed, never taken off.
 
 ### The chat cap
 
-- **Chat cap, cents a day** on the voice card, 50 to start. The day runs
+- **Chat limit a day** under How they sound, $0.50 to start. It is typed in
+  dollars and stored in cents. The day runs
   midnight to midnight UTC. Over it, every line is a fixed one until midnight;
   checked line by line, so it holds to the cent.
 - **Counted from `pomodoro_simulated_lines`**, which keeps each line's cost to
@@ -700,18 +694,18 @@ says "Made up" beside the name.
 - **A signed-out visitor is not counted.** Only a signed-in member's timer or
   room says somebody is here. See "What is left and what to watch".
 
-### One switch per behaviour
+### One row per behaviour
 
-Five switches on the Made-up members card, saved as `simulated.switches`:
-Sessions, Rooms, Chat, Follows and cheers, Join real rooms. Off stops that
+Five rows under What they do, saved as `simulated.switches`:
+Focus sessions, Rooms, Chat, Follows and cheers, Visit real rooms. Off stops that
 behaviour on the next pass and leaves the others alone. Pause everything still
 outranks all five.
 
 - **Chat off**: rooms keep running, silent.
 - **Rooms off**: open rooms finish as planned, no room opens, no weekly rule is
   booked, nobody new sits in one.
-- **Sessions off**: nobody starts a focus, on its own day or with a room.
-- **Join real rooms off**: nobody walks into a real room; those inside leave on
+- **Focus sessions off**: nobody starts a focus, on its own day or with a room.
+- **Visit real rooms off**: nobody walks into a real room; those inside leave on
   time.
 
 ### Kept out of search engines
@@ -741,8 +735,8 @@ the room clock reads `phase_ends_at` and `starting_at` from the database every
 
 - **"Made up" beside the name** on every Pomoder admin list that shows a
   member's name (Profiles, Projects, Sessions, Rooms and
-  the rest, through `MemberName` in `admin-member-name.tsx`) and in the member
-  window's title. The list of made-up ids is read once per page and again
+  the rest, through `MemberName` in `admin-member-name.tsx`) and in the member's
+  record. The list of made-up ids is read once per page and again
   after a minute.
 - **The shell's own admin pages do not carry the mark**: the Users list, the
   admin dashboard's member counts and the AI usage page count them as members.

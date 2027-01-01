@@ -11,7 +11,7 @@ import { chosenWriter, getSavedWriter, saveWriter } from "@/server/viral/writer-
 
 /**
  * Pick the writer (more-features task part 9): every words call goes to the
- * writer picked on Settings → AI writer and lands on the meter under its
+ * writer picked in the ⋮ of Projects, under AI writer and lands on the meter under its
  * provider and model, with the feature's own name. The three providers are
  * stubbed; nothing leaves the machine. Keys come from the shell's env
  * fallback (`getAiKey`), so no key is saved.

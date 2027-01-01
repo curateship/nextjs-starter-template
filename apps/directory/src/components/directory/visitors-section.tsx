@@ -5,8 +5,7 @@ import { toast } from "sonner"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { RefusalQuestion } from "@/components/directory/refusal-question"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
+import type { ListFilter } from "@/components/shared/list-filters"
 import { PropertyMenuRow } from "@/components/shared/property-rows"
 import type { RecordAction } from "@/components/shared/record-footer"
 import { STATUS_DOT, StatusLabel, type StatusTone } from "@/components/shared/status-label"
@@ -97,10 +96,10 @@ export function VisitorsSection<Row extends Visitor, Stage extends string = neve
   /** What an email to them is about. */
   subject: (row: Row) => string
   stages?: Stages<Row, Stage>
-  /** The kind's own filter, beside Stage. `on` is whether it narrows the list. */
-  filter?: { on: boolean; control: React.ReactNode; clear: Record<string, undefined> }
+  /** The kind's own filter, beside Stage. */
+  filter?: ListFilter & { clear: Record<string, undefined> }
   /** Only one property's or one job's, from its record. */
-  narrowed: { words: string; clear: Record<string, undefined> } | null
+  narrowed: { label: string; title: string; clear: Record<string, undefined> } | null
   /** `withIt` is what goes too: "The résumé is deleted too." */
   remove?: { run: (ids: string[]) => Promise<{ done: string[]; kept: string[] }>; withIt: (many: boolean) => string }
   /** The record's own lines in Details, with its Stage line to put first. */
@@ -115,7 +114,8 @@ export function VisitorsSection<Row extends Visitor, Stage extends string = neve
   const q = search.q ?? ""
   const { sort, direction } = visitorSortOf(search, soonestFirst)
   const onSort = useListSort<VisitorSortColumn>({ sort, direction }, visitorSortDirection)
-  const filterKey = [q, stages?.filter, filter?.on, narrowed?.words].join("|")
+  const filtered = Boolean(stages?.filter || filter?.value || narrowed)
+  const filterKey = [q, stages?.filter, filter?.value, narrowed?.title].join("|")
   const work = useRecordWork({ describeError, refresh: onChanged })
   const list = useRecordsList({
     noun,
@@ -155,14 +155,13 @@ export function VisitorsSection<Row extends Visitor, Stage extends string = neve
       : []),
   ]
 
-  const filterCount = (stages?.filter ? 1 : 0) + (filter?.on ? 1 : 0) + (narrowed ? 1 : 0)
   const noFilters = { ...(stages ? { stage: undefined } : {}), ...filter?.clear, ...narrowed?.clear, page: undefined }
   const stageColumn: ListColumn<Row, VisitorSortColumn>[] = stages
     ? [
         {
           key: "stage",
           label: "Stage",
-          className: "hidden md:hidden @xl:table-cell",
+          width: 145,
           cell: (row) => (
             <ChoiceCell<Stage>
               label={`Stage of ${row.name}`}
@@ -185,22 +184,37 @@ export function VisitorsSection<Row extends Visitor, Stage extends string = neve
       tabs={tabs}
       heading={heading}
       search={{ value: q, label: searchLabel }}
-      filter={
-        <FilterPopover contentClassName="w-60" count={filterCount} onClear={() => setListSearch(noFilters)} save={null}>
-          {stages ? (
-            <FilterChoice
-              id={`${name}-stage`}
-              label="Stage"
-              value={stages.filter}
-              all="All stages"
-              options={stageOptions}
-              onPick={(stage) => setListSearch({ stage, page: undefined })}
-            />
-          ) : null}
-          {filter?.control}
-          {narrowed ? <p className="text-sm text-muted-foreground">{narrowed.words}</p> : null}
-        </FilterPopover>
-      }
+      filters={{
+        filters: [
+          ...(stages
+            ? [
+                {
+                  id: "stage",
+                  label: "Stage",
+                  all: "All stages",
+                  value: stages.filter,
+                  options: stageOptions,
+                  onPick: (stage: string | undefined) => setListSearch({ stage, page: undefined }),
+                },
+              ]
+            : []),
+          ...(filter ? [filter] : []),
+          ...(narrowed
+            ? [
+                {
+                  id: "about",
+                  label: narrowed.label,
+                  all: "",
+                  value: narrowed.title,
+                  options: [],
+                  onPick: () => setListSearch({ ...narrowed.clear, page: undefined }),
+                  own: { box: <p className="text-sm text-muted-foreground">{narrowed.title}</p>, words: narrowed.title },
+                },
+              ]
+            : []),
+        ],
+        onClear: () => setListSearch(noFilters),
+      }}
       main={{
         key: "person",
         label: "Person",
@@ -226,7 +240,7 @@ export function VisitorsSection<Row extends Visitor, Stage extends string = neve
                         .filter((option) => option.value !== stages.refusal?.stage)
                         .map((option) => ({ key: option.value, label: option.label, value: option.value }))}
                       onPick={(stage) =>
-                        void work.run(() => list.changeMany(list.ticked, () => stages.change(list.ticked, stage), { leave: leaves(stage) }))
+                        void work.run(() => list.changeMany(list.ticked, (ids) => stages.change(ids, stage), { leave: leaves(stage) }))
                       }
                     />
                   ),
@@ -248,7 +262,7 @@ export function VisitorsSection<Row extends Visitor, Stage extends string = neve
           : null
       }
       empty={
-        q.trim() || filterCount ? (
+        q.trim() || filtered ? (
           <NoMatches words={q} noun={noun.many} onClear={() => setListSearch({ q: undefined, ...noFilters })} />
         ) : (
           empty
@@ -296,7 +310,7 @@ export function VisitorsSection<Row extends Visitor, Stage extends string = neve
         <EmptyRecord
           title={title}
           icon={<Icon aria-hidden />}
-          line={q.trim() || filterCount ? NO_MATCH_LINE : empty}
+          line={q.trim() || filtered ? NO_MATCH_LINE : empty}
           hideLabel={`Hide the ${noun.one}`}
         />
       ),

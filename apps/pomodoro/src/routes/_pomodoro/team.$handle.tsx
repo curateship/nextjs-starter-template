@@ -24,13 +24,13 @@ export const Route = createFileRoute("/_pomodoro/team/$handle")({
     return { team }
   },
   errorComponent: routeErrorComponent(
-    () => "This team page could not be loaded. Reload to try again."
+    () => "This group page could not be loaded. Reload to try again."
   ),
   component: TeamPageRoute,
   head: ({ loaderData }) => {
     if (!loaderData) return {}
     const { team } = loaderData
-    const title = `${team.name} · Team`
+    const title = `${team.name} - Flowfly`
     const description = `The focus hours of the people in ${team.name}, as each of them chose to publish them.`
     return {
       meta: [

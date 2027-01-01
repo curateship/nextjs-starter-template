@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ChevronDownIcon, ChevronUpIcon, Loader2Icon } from "lucide-react"
 
+import { EmptyLine } from "@/components/pomodoro/empty-line"
 import {
   formatLongWeekday,
   formatSpokenDay,
@@ -44,7 +45,7 @@ function noonOf(date: string) {
 }
 
 const archiveStatusLabels: Record<string, string> = {
-  completed: "Completed",
+  completed: "Done",
   abandoned: "Abandoned",
 }
 
@@ -102,11 +103,17 @@ function useOlderArchive(firstPage: ArchivedTask[], firstHasOlder: boolean) {
  * copied onto today by the load itself (the rollover), so the archive only
  * ever shows settled rows.
  */
-export function TasksPage() {
+export function TasksPage({
+  tag,
+  onTagChange,
+}: {
+  /** The tag in the address, or null for every task. */
+  tag: string | null
+  onTagChange: (tag: string | null) => void
+}) {
   const pomodoro = usePomodoro()
   const { authenticated } = useProductAuth()
   const [chosenDay, setChosenDay] = React.useState<string | null>(null)
-  const [chosenTag, setChosenTag] = React.useState(ALL_TAGS)
   const completed = pomodoro.tasks.filter((task) => task.completed).length
 
   // Planning ahead needs the server's today, so a guest, who has none, sees
@@ -131,7 +138,7 @@ export function TasksPage() {
     ]),
   ].sort()
   const tagFilter =
-    chosenTag !== ALL_TAGS && tagOptions.includes(chosenTag) ? chosenTag : null
+    tag !== null && tagOptions.includes(tag) ? tag : null
   const archive = useOlderArchive(pomodoro.archive, pomodoro.archiveHasOlder)
   // A carried row's copy is already in Today, or further on in the archive,
   // so listing it as well showed one task twice. Its focus still counts in
@@ -172,10 +179,14 @@ export function TasksPage() {
             </p>
           </div>
           {tagOptions.length ? (
-            <Select value={tagFilter ?? ALL_TAGS} onValueChange={setChosenTag}>
+            <Select value={tagFilter ?? ALL_TAGS} onValueChange={(value) => onTagChange(value === ALL_TAGS ? null : value)}>
               <SelectTrigger
                 size="default"
-                className="rounded-full"
+                // Orange while it hides tasks, so a short list explains itself.
+                className={cn(
+                  "rounded-full text-sm",
+                  tagFilter && "border-[color:var(--p-accent)] text-foreground"
+                )}
                 aria-label="Show tasks with this tag"
               >
                 <SelectValue />
@@ -328,13 +339,13 @@ export function TasksPage() {
             <LoadingRow label="Loading past days…" className="py-4" />
           ) : null}
           {!pomodoro.loading && !pomodoro.loadFailed && !archiveItems.length ? (
-            <p className="text-sm text-muted-foreground">
+            <EmptyLine>
               {/* Past days that only held unfinished tasks: those moved on,
                   so there is nothing of theirs left to list. */}
               {archive.tasks.length
                 ? "Nothing was finished or abandoned on these days. Unfinished tasks moved on to Today."
                 : "Past days will show up here once a task list rolls over."}
-            </p>
+            </EmptyLine>
           ) : null}
           {pastOpen
             ? archiveGroups.map(([date, tasks]) => (
@@ -359,7 +370,7 @@ export function TasksPage() {
                       <span className="flex-1 truncate">{task.title}</span>
                       <small className="font-mono text-xs text-muted-foreground">
                         {task.pomodoroCount}{" "}
-                        {plural(task.pomodoroCount, "session")}
+                        {plural(task.pomodoroCount, "pomo")}
                       </small>
                       <b
                         className={cn(

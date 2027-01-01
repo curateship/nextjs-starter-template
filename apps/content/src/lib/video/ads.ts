@@ -98,7 +98,7 @@ export function adReadWords(seconds: AdReadSeconds) {
 
 /**
  * How many ads a video gets for its length, and when the Ads panel warns that
- * there are too many. Settings → App settings → Ads; Tyler, 4 Nov 2026: "I set
+ * there are too many. the ⋮ of Projects, under Ads; Tyler, 4 Nov 2026: "I set
  * them in settings" and "I set it in settings".
  */
 export const adRulesSchema = z

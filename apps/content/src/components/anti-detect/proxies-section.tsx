@@ -123,7 +123,7 @@ export function ProxiesSection({
   const [proxies, setProxies] = useSyncedDraft(initial)
   const [error, setError] = React.useState<string | null>(null)
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-proxies", COLUMNS, { sort: "name", direction: "asc" })
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-proxies", COLUMNS, { sort: "name", direction: "asc" })
   const [importing, setImporting] = React.useState(false)
   const [testingIds, setTestingIds] = React.useState<ReadonlySet<string>>(new Set())
   const [checking, setChecking] = React.useState<string | null>(null)
@@ -487,7 +487,8 @@ export function ProxiesSection({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("name", "asc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={["check"]}
         bulk={{

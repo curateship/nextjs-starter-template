@@ -45,6 +45,12 @@ function createNotices() {
   }
 }
 
+/**
+ * Brings the place a notice is said in into view: the tab of Details it is in
+ * (`RecordTabs`). Null where it is never out of sight.
+ */
+export const NoticePlaceContext = React.createContext<(() => void) | null>(null)
+
 const NoticesContext = React.createContext<ReturnType<typeof createNotices> | null>(null)
 
 /** Around a record and its header: gathers what its notices say for the dot. `RecordFrame` has one. */
@@ -60,10 +66,23 @@ export function RecordStatusProvider({ children }: { children: React.ReactNode }
  */
 export function RecordNotice({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) {
   const notices = React.useContext(NoticesContext)
+  const show = React.useContext(NoticePlaceContext)
   const id = React.useId()
   // Told afresh on every render, so the dot's words and buttons are never old ones.
   React.useLayoutEffect(() => {
-    notices?.put({ id, children, onClick })
+    // Words alone are a button to their tab. What has a button of its own can't be one.
+    const goes = show && (onClick || typeof children === "string")
+    notices?.put({
+      id,
+      children,
+      onClick: goes
+        ? () => {
+            show()
+            // Once the tab is drawn, or a box in it can't take the keyboard.
+            if (onClick) requestAnimationFrame(onClick)
+          }
+        : onClick,
+    })
   })
   React.useLayoutEffect(() => () => notices?.take(id), [notices, id])
   if (notices) return null

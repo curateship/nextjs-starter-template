@@ -285,6 +285,70 @@ export function DealHeadlineCard(props: React.ComponentProps<typeof DealHeadline
   )
 }
 
+/** The first day and the optional last one. */
+export function DealDaysFields({
+  idPrefix,
+  fields,
+  update,
+  disabled,
+  problems = {},
+}: Omit<CardProps, "fields" | "update"> & {
+  fields: Pick<DealContentFields, "startDate" | "endDate">
+  update: <Key extends "startDate" | "endDate">(key: Key, value: DealContentFields[Key]) => void
+}) {
+  return (
+    <>
+      <div className="grid gap-2 @md:flex-1">
+        <FieldLabel htmlFor={`${idPrefix}-start`}>Start day</FieldLabel>
+        <DatePicker
+          id={`${idPrefix}-start`}
+          value={dayForPicker(fields.startDate)}
+          disabled={disabled}
+          aria-invalid={Boolean(problems.startDate)}
+          onChange={(date) =>
+            update("startDate", dayFromPicker(date))
+          }
+        />
+        <BoxProblem id={`${idPrefix}-start`} words={problems.startDate} />
+      </div>
+      <div className="grid gap-2 @md:flex-1">
+        <FieldLabel
+          htmlFor={`${idPrefix}-end`}
+          hint="The last day the deal is on. Leave it empty for a deal that runs until you end it."
+        >
+          End day
+        </FieldLabel>
+        <div className="flex gap-2">
+          <DatePicker
+            id={`${idPrefix}-end`}
+            value={dayForPicker(fields.endDate)}
+            placeholder="No end date"
+            // Shares the row with Clear, so it gives way on a phone.
+            className="min-w-0 flex-1"
+            disabled={disabled}
+            aria-invalid={Boolean(problems.endDate)}
+            onChange={(date) =>
+              update("endDate", dayFromPicker(date))
+            }
+          />
+          {fields.endDate ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="shrink-0"
+              disabled={disabled}
+              onClick={() => update("endDate", "")}
+            >
+              Clear
+            </Button>
+          ) : null}
+        </div>
+        <BoxProblem id={`${idPrefix}-end`} words={problems.endDate} />
+      </div>
+    </>
+  )
+}
+
 /** The first day and the optional last day, by the site's own clock. */
 export function DealDaysCard({
   idPrefix,
@@ -307,53 +371,7 @@ export function DealDaysCard({
         }
         className="flex flex-col gap-4 @md:flex-row @md:items-start"
       >
-          <div className="grid gap-2 @md:flex-1">
-            <FieldLabel htmlFor={`${idPrefix}-start`}>Start day</FieldLabel>
-            <DatePicker
-              id={`${idPrefix}-start`}
-              value={dayForPicker(fields.startDate)}
-              disabled={disabled}
-              aria-invalid={Boolean(problems.startDate)}
-              onChange={(date) =>
-                update("startDate", dayFromPicker(date))
-              }
-            />
-            <BoxProblem id={`${idPrefix}-start`} words={problems.startDate} />
-          </div>
-          <div className="grid gap-2 @md:flex-1">
-            <FieldLabel
-              htmlFor={`${idPrefix}-end`}
-              hint="The last day the deal is on. Leave it empty for a deal that runs until you end it."
-            >
-              End day
-            </FieldLabel>
-            <div className="flex gap-2">
-              <DatePicker
-                id={`${idPrefix}-end`}
-                value={dayForPicker(fields.endDate)}
-                placeholder="No end date"
-                // Shares the row with Clear, so it gives way on a phone.
-                className="min-w-0 flex-1"
-                disabled={disabled}
-                aria-invalid={Boolean(problems.endDate)}
-                onChange={(date) =>
-                  update("endDate", dayFromPicker(date))
-                }
-              />
-              {fields.endDate ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="shrink-0"
-                  disabled={disabled}
-                  onClick={() => update("endDate", "")}
-                >
-                  Clear
-                </Button>
-              ) : null}
-            </div>
-            <BoxProblem id={`${idPrefix}-end`} words={problems.endDate} />
-          </div>
+        <DealDaysFields idPrefix={idPrefix} fields={fields} update={update} disabled={disabled} problems={problems} />
         </DealCard>
   )
 }
@@ -367,7 +385,9 @@ export function DealTimesFields({
   problems = {},
   copying,
   onCopyHours,
-}: CardProps & {
+}: Omit<CardProps, "fields" | "update"> & {
+  fields: Pick<DealContentFields, "times">
+  update: (key: "times", value: DealContentFields["times"]) => void
   copying: boolean
   onCopyHours: () => void
 }) {

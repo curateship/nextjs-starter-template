@@ -22,6 +22,8 @@ const good: RankFacts = {
   allTrades: 100,
   trades: 20,
   won: 13,
+  averageWin: 1,
+  averageLoss: 1,
   pnl: 0.01,
   made: 0.01,
 }
@@ -38,9 +40,9 @@ describe("whyNotRanked", () => {
     expect(why({ firstDay: now - 40 * DAY })).toBe(
       "Account is 40 days old. Ranking needs 180."
     )
-    expect(why({ allTrades: 99 })).toBe("Finished 99 trades. Ranking needs 100.")
+    expect(why({ allTrades: 99 })).toBe("Finished 99 trades of $100 or more. Ranking needs 100.")
     expect(why({ trades: 1 })).toBe(
-      "Finished 1 trade in the last 90 days. Ranking needs 20."
+      "Finished 1 trade of $100 or more in the last 90 days. Ranking needs 20."
     )
     expect(why({ accountValue: 4_200.9 })).toBe(
       "Account holds $4,200. Ranking needs $10,000."

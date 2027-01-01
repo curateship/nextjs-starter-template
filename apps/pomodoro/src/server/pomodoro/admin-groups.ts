@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { writeNotices } from "@/server/pomodoro/notices"
 import { forgetTeamPages } from "@/server/pomodoro/teams"
 import { pomodoroAuditLogs, pomodoroGroupMembers, pomodoroGroups } from "@/server/pomodoro/schema"
@@ -23,6 +24,8 @@ export async function listAdminGroups(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
 }) {
   const filters: SQL[] = []
   const search = query.search.trim()
@@ -45,7 +48,7 @@ export async function listAdminGroups(query: {
     )
     if (inGroup) filters.push(inGroup)
   }
-  const where = and(...filters)
+  const where = query.id ? onlyRow(pomodoroGroups.id, query.id) : and(...filters)
   const direction = query.direction === "asc" ? asc : desc
   const sortColumn = {
     name: pomodoroGroups.name,

@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { pickAnswer, settingRow } from "@/components/trade/setting-rows-for-tests"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { CopyListRow } from "@/lib/copy-trade/copies"
-import { COPY_DEFAULTS } from "@/lib/copy-trade/copy-defaults"
 import type { CopyTradeSearch } from "@/lib/copy-trade/copy-trade-search"
 import { readListenState } from "@/lib/copy-trade/listen-state"
+import { COPY_RULES, type CopyRuleSet } from "@/lib/copy-trade/rule-sets"
 import { DEFAULT_TRADER_RULES } from "@/lib/copy-trade/rules"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -18,14 +18,24 @@ const api = vi.hoisted(() => ({
   loadMyCopies: vi.fn(),
   loadTradesOfCopy: vi.fn(),
   stopCopy: vi.fn(),
+  goRealFrom: vi.fn(),
   pauseCopy: vi.fn(),
   resumeCopy: vi.fn(),
   loadSettings: vi.fn(),
   saveListRules: vi.fn(),
-  saveNewCopyChoices: vi.fn(),
+  saveBudget: vi.fn(),
+  loadTradeRules: vi.fn(),
+  saveRuleSetAs: vi.fn(),
+  startCopiesWith: vi.fn(),
+  removeRuleSet: vi.fn(),
+  loadCopyChoices: vi.fn(),
+  startCopyOf: vi.fn(),
   switchRealMoney: vi.fn(),
   switchListening: vi.fn(),
   loadListenState: vi.fn(),
+  loadTradesOf: vi.fn(),
+  loadDownloadsOf: vi.fn(),
+  saveTraderNotes: vi.fn(),
 }))
 vi.mock("@/lib/api/trade/copy-trade", async (original) => ({
   ...(await original<typeof import("@/lib/api/trade/copy-trade")>()),
@@ -43,13 +53,21 @@ vi.mock("@/components/shell/shell-layout", () => ({
   useOptionalShellRuntime: () => null,
 }))
 
+const { CopyPanel } = await import("@/components/copy-trade/copy-panel")
 const { CopyingSection } = await import("@/components/copy-trade/copying-section")
 const { CopyTradeListening } = await import("@/components/copy-trade/copy-trade-listening")
 const { CopyTradeSettingsRows } = await import("@/components/copy-trade/copy-trade-settings")
+const { TradeRulesBand } = await import("@/components/copy-trade/trade-rules-settings")
+const { CopyTraderView } = await import("@/components/copy-trade/copy-dropdown")
+const { TraderTrades, TradePages, useTraderTrades } = await import("@/components/copy-trade/trader-trades")
+const { TraderMonths } = await import("@/components/copy-trade/trader-cards")
+const { useDownloads } = await import("@/components/copy-trade/use-downloads")
+const { DownloadCell } = await import("@/components/copy-trade/download-cell")
 const { TabbedMenu } = await import("@/components/shared/notes/tabbed-menu")
 
 const SETTINGS = {
   walletId: "w",
+  ...COPY_RULES,
   dollarsPerTrade: 50,
   maxOpenUsd: 500,
   side: "both" as const,
@@ -79,6 +97,8 @@ const copy = (over: Partial<CopyListRow>): CopyListRow =>
     priceAway: 0.0004,
     startedAt: Date.UTC(2026, 11, 1),
     today: 1,
+    unpriced: [],
+    stillSells: false,
     ...over,
   }) as CopyListRow
 
@@ -209,7 +229,7 @@ describe("the Settings of Copy trade's left ⋮", () => {
   const settings = async (row?: string, realMoney = false) => {
     api.loadSettings.mockResolvedValue({
       rules: DEFAULT_TRADER_RULES,
-      copies: COPY_DEFAULTS,
+      budgetUsd: 900,
       realMoney,
     })
     await draw(
@@ -240,6 +260,16 @@ describe("the Settings of Copy trade's left ⋮", () => {
     expect(api.saveListRules.mock.calls).toEqual([[{ tradesNeeded: 150 }]])
   })
 
+  it("changes the most money in all copies on its own row, and takes an empty box as no limit", async () => {
+    await settings()
+    expect(settingRow("Most money in all copies").getAttribute("aria-label")).toBe("Most money in all copies, $900")
+    await click(settingRow("Most money in all copies"))
+    await type("Most money in all copies", "5")
+    expect(api.saveBudget).not.toHaveBeenCalled()
+    await type("Most money in all copies", "")
+    expect(api.saveBudget.mock.calls).toEqual([[null]])
+  })
+
   it("asks before real money goes on, and not before it goes off", async () => {
     await settings()
     await pickAnswer("Real-money copying", "On")
@@ -261,5 +291,257 @@ describe("the Settings of Copy trade's left ⋮", () => {
     await pickAnswer("Listen to every coin", "Off")
     expect(api.switchListening).toHaveBeenLastCalledWith(false)
     expect(document.body.textContent).not.toContain("About 10")
+  })
+})
+
+const SETS: CopyRuleSet[] = [
+  { id: "first", name: "My rules", isDefault: true, rules: COPY_RULES },
+  { id: "careful", name: "Careful", isDefault: false, rules: { ...COPY_RULES, dollarsPerTrade: 25, adds: "again" } },
+]
+const typeIn = (input: HTMLInputElement, text: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text)
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(5_000)
+  })
+const boxOf = (label: string) => {
+  const name = [...document.querySelectorAll("label")].find((one) => one.textContent?.includes(label))
+  return document.getElementById(name?.htmlFor ?? "") as HTMLInputElement
+}
+
+describe("Trade rules in the left ⋮", () => {
+  const open = async (name: string) => {
+    api.loadTradeRules.mockResolvedValue(SETS)
+    api.saveRuleSetAs.mockImplementation(async (id: string, change: object) => ({ ...SETS.find((set) => set.id === id)!, ...change }))
+    await draw(
+      <TabbedMenu
+        flat
+        open
+        label="Copy trade settings"
+        tabs={[{ value: "settings", label: "Settings", content: <TradeRulesBand /> }]}
+      />
+    )
+    if (!document.body.textContent?.includes("New set")) await click(button("Trade rules"))
+    await click([...document.querySelectorAll("button")].find((one) => one.textContent?.includes(name))!)
+  }
+
+  it("saves a set's own numbers as they are typed, and sends no half-typed coin", async () => {
+    await open("Careful")
+    await typeIn(boxOf("Size of each trade"), "40")
+    expect(api.saveRuleSetAs.mock.calls).toEqual([["careful", { rules: { ...SETS[1].rules, dollarsPerTrade: 40 } }]])
+    api.saveRuleSetAs.mockClear()
+    await typeIn(boxOf("Size of each trade"), "4")
+    expect(document.body.textContent).toContain("Dollars per trade must be between $10 and $100,000.")
+    expect(api.saveRuleSetAs).not.toHaveBeenCalled()
+  })
+
+  it("keeps the set new copies start with from being deleted", async () => {
+    await open("My rules")
+    expect(document.body.textContent).toContain("New copies and Try with practice money start with this set.")
+    expect(document.body.textContent).not.toContain("Delete set")
+  })
+
+  it("asks before a set is deleted", async () => {
+    api.removeRuleSet.mockResolvedValue([SETS[0]])
+    await open("Careful")
+    await click(button("Delete set"))
+    expect(api.removeRuleSet).not.toHaveBeenCalled()
+    await click(button("Delete set"))
+    expect(api.removeRuleSet).toHaveBeenCalledWith("careful")
+  })
+})
+
+describe("Go real", () => {
+  const settings = { ...SETTINGS, coinsOut: null }
+  const practice = copy({ money: "practice", walletLabel: "Copy practice", settings })
+  const wallets = [
+    { id: "w", label: "Copy practice", money: "practice", refusal: null },
+    { id: "off", label: "Old", money: "real", refusal: "This wallet is switched off." },
+    { id: "main", label: "Main", money: "real", refusal: null },
+  ]
+  const onOpenCopy = vi.fn()
+  const openForm = async (from: CopyListRow, more: object = {}) => {
+    onOpenCopy.mockReset()
+    api.loadCopyChoices.mockResolvedValue({ wallets, sets: SETS, consented: true, hearing: "hearing", linked: 0, ...more })
+    await draw(
+      <CopyPanel
+        copy={from}
+        hearing="hearing"
+        onChanged={async () => undefined}
+        onOpenTrader={() => undefined}
+        onOpenCopy={onOpenCopy}
+      />
+    )
+    await click(button("Go real"))
+  }
+
+  it("fills the form with the practice copy's own choices and the first real wallet that can take it", async () => {
+    await openForm(practice)
+    expect(boxOf("Size of each trade").value).toBe("50")
+    expect(document.body.textContent).toContain("What Amy already holds is not bought.")
+    expect(document.body.textContent).toContain("Your practice copy stops once this one has started")
+    api.goRealFrom.mockResolvedValue({ id: "new", practiceStopped: true })
+    await click(button("Start with real money"))
+    expect(api.goRealFrom).toHaveBeenCalledWith("one", { ...settings, walletId: "main" })
+    expect(onOpenCopy).toHaveBeenCalledWith("new")
+  })
+
+  it("starts nothing while real-money copying is off, and says where to switch it on", async () => {
+    const off = "Real-money copying is off. You switch it on in Copy trade's left ⋮."
+    await openForm(practice, { wallets: [{ ...wallets[2], refusal: off }] })
+    expect(document.body.textContent).toContain(off)
+    await click(button("Start with real money"))
+    expect(api.goRealFrom).not.toHaveBeenCalled()
+  })
+
+  it("is there for a stopped practice copy, and never for a real one", async () => {
+    await openForm(copy({ money: "practice", status: "stopped" }))
+    expect(document.body.textContent).not.toContain("Your practice copy stops")
+    await draw(
+      <CopyPanel copy={copy({})} hearing="hearing" onChanged={async () => undefined} onOpenTrader={() => undefined} onOpenCopy={onOpenCopy} />
+    )
+    expect(() => button("Go real")).toThrow()
+  })
+})
+
+describe("the Copy form", () => {
+  it("opens on the default set, and starts the copy with every choice in it", async () => {
+    api.loadCopyChoices.mockResolvedValue({
+      wallets: [{ id: "w", label: "Practice", money: "practice", refusal: null }],
+      sets: SETS,
+      consented: true,
+      hearing: "hearing",
+      linked: 0,
+    })
+    await draw(
+      <TabbedMenu
+        flat
+        open
+        label="Copy"
+        tabs={[
+          {
+            value: "copy",
+            label: "Copy",
+            content: (
+              <CopyTraderView
+                dropdown={{ back: false, onLeave: () => undefined, onClose: () => undefined }}
+                address={`0x${"a".repeat(40)}`}
+                name="Amy"
+                onStarted={async () => undefined}
+              />
+            ),
+          },
+        ]}
+      />
+    )
+    expect(boxOf("Size of each trade").value).toBe("200")
+    await click(button("Start copying"))
+    expect(api.startCopyOf).toHaveBeenCalledWith(`0x${"a".repeat(40)}`, { walletId: "w", ...COPY_RULES })
+  })
+})
+
+describe("an opened trader's trades", () => {
+  it("lists a trade too small to count, in grey and with the reason", async () => {
+    const trade = (id: string, usd: number) => ({
+      id, marketId: "SOL", direction: "long" as const, openedAt: 1, closedAt: 2, usd, pnl: 5,
+    })
+    const trades = [trade("big", 100), trade("small", 99)]
+    const list = { ready: true, error: null, retry: vi.fn(), trades, order: { sort: "closed", dir: "desc" }, toggleSort: vi.fn(), page: 1, pageSize: 50, total: 2, totalPages: 1 }
+    await draw(
+      <TraderTrades
+        list={list as unknown as Parameters<typeof TraderTrades>[0]["list"]}
+        reading="read"
+        onReadAgain={vi.fn()}
+        smallestUsd={100}
+        openTradeId={undefined}
+        onOpenTrade={vi.fn()}
+      />
+    )
+    const [big, small] = [...document.querySelectorAll("tr[data-list-row]")]
+    expect(big.textContent).not.toContain("Not counted")
+    expect(small.textContent).toContain("Not counted, under $100")
+    expect(small.querySelector(".text-positive, .bg-positive")).toBeNull()
+  })
+
+  it("comes in pages, and another day starts at the first one", async () => {
+    const asked = api.loadTradesOf
+    asked.mockImplementation(async (_: string, { page, day }: { page: number; day?: string }) => ({
+      trades: [{ id: `${day ?? "every"}-${page}`, marketId: "SOL", direction: "long", openedAt: 1, closedAt: 2, usd: 200, pnl: 5, buys: 1, sells: 1 }],
+      total: 120,
+      page,
+    }))
+    function Shown({ day }: { day?: string }) {
+      const list = useTraderTrades("0xa", 0, day)
+      return (
+        <>
+          <p>{list.trades.map((trade) => trade.id).join()}</p>
+          <TradePages list={list} />
+        </>
+      )
+    }
+    await draw(<Shown />)
+    expect(document.body.textContent).toContain("every-1")
+    expect(document.body.textContent).toContain("1-50 of 120")
+    expect(document.body.textContent).not.toContain("Load more")
+    await click(button("Go to next page"))
+    await click(button("Go to next page"))
+    expect(document.body.textContent).toContain("every-3")
+    expect(button("Go to next page").disabled).toBe(true)
+    await draw(<Shown day="2026-09-24" />)
+    expect(document.body.textContent).toContain("2026-09-24-1")
+    expect(asked).toHaveBeenLastCalledWith("0xa", { sort: "closed", dir: "desc", page: 1, pageSize: 50, day: "2026-09-24" })
+  })
+})
+
+describe("a trader's calendar", () => {
+  const trader = {
+    address: "0xa",
+    days: [
+      { day: "2026-07-23", pnl: 5, percent: 1, trades: 1, won: 1 },
+      { day: "2026-09-24", pnl: -3, percent: -1, trades: 2, won: 0 },
+    ],
+  } as unknown as Parameters<typeof TraderMonths>[0]["trader"]
+
+  it("lists a day's trades on a click, all of them on a second, and goes back to the first month", async () => {
+    const pick = vi.fn()
+    await draw(<TraderMonths trader={trader} day="2026-09-24" onPickDay={pick} />)
+    const day = (key: string) => document.querySelector<HTMLElement>(`[aria-label^="${key}"]`)
+    expect(document.body.textContent).toContain("September 2026")
+    expect(day("2026-09-24")?.getAttribute("aria-pressed")).toBe("true")
+    await click(day("2026-09-24") as HTMLButtonElement)
+    expect(pick).toHaveBeenLastCalledWith(undefined)
+    // A day without trades has nothing to list.
+    expect(day("2026-09-25")?.tagName).toBe("DIV")
+    await click(button("Earlier month"))
+    await click(button("Earlier month"))
+    expect(document.body.textContent).toContain("July 2026")
+    expect(button("Earlier month").disabled).toBe(true)
+    await click(day("2026-07-23") as HTMLButtonElement)
+    expect(pick).toHaveBeenLastCalledWith("2026-07-23")
+  })
+})
+
+describe("the Status column", () => {
+  it("counts up while a trader downloads, then reads the list again", async () => {
+    const rows = [{ address: "0xa", download: { state: "waiting" } }, { address: "0xb", download: { state: "totals", at: 1 } }] as unknown as Parameters<typeof useDownloads>[0]
+    const finished = vi.fn()
+    function Shown() {
+      const statusOf = useDownloads(rows, finished)
+      return rows.map((row) => <DownloadCell key={row.address} download={statusOf(row)} />)
+    }
+    const labels = () => [...document.querySelectorAll("[data-tone]")].map((one) => one.textContent)
+    await draw(<Shown />)
+    expect(labels()).toEqual(["Waiting", "Totals only"])
+    const later = (answer: object) => act(async () => {
+      api.loadDownloadsOf.mockResolvedValue(answer)
+      await vi.advanceTimersByTimeAsync(3_000)
+    })
+    await later({ "0xa": { state: "downloading", fills: 4_000, backTo: 1 }, "0xelse": { state: "downloading", fills: 1, backTo: 1 } })
+    expect(api.loadDownloadsOf).toHaveBeenLastCalledWith(["0xa"])
+    expect(labels()).toEqual(["Downloading 4,000", "Totals only"])
+    expect(finished).not.toHaveBeenCalled()
+    await later({ "0xa": { state: "downloaded", at: 2 } })
+    expect(labels()).toEqual(["Downloaded", "Totals only"])
+    expect(finished).toHaveBeenCalledTimes(1)
   })
 })

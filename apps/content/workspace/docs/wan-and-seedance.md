@@ -2,19 +2,19 @@
 
 An AI shot can be made by three companies' models: Google's Omni Flash, Wan 2.7
 (Alibaba's video model) and Seedance 1.5 Pro (ByteDance's video model). Wan's
-and Seedance's keys live on Settings → AI video, a tab of the Video app's own.
+and Seedance's keys live in the ⋮ of Projects, under AI video.
 The shell knows nothing about either company.
 
 The task is `workspace/tasks/ai-generation/15-wan-and-seedance.md`, and Tyler's
 answers are written there.
 
-## Settings → AI video
+## The ⋮ of Projects, under AI video
 
-The tab is at `/admin/settings/ai-video` and is drawn by
+It is drawn by
 `src/components/video-editor/ai-video-settings.tsx`. Everything on it saves by
 itself.
 
-- **Wan and Seedance cards:** a key box each, copied from the Pexels tab. A
+- **Wan and Seedance:** a key box each. A
   pasted key saves 0.7 seconds after the last keystroke, scrambled with the
   server's encryption key. Only its last four characters ever reach the
   browser. Test and Remove sit beside it.
@@ -170,7 +170,7 @@ when at least two models have keys.
 ## Make it move and Make it again
 
 - **Make it move:** the window has the same Model, Quality and sound fields as
-  the AI clip panel, and starts on Settings → AI video's model.
+  the AI clip panel, and starts in the ⋮ of Projects, under AI video's model.
 - **Make it again:** a clip made again keeps the model, size and sound it was
   made with, unless another is picked. A Google clip from the Veo days is made
   again on Omni Flash, as before.

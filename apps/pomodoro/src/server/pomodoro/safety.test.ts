@@ -211,10 +211,10 @@ describe("warnings and suspensions", () => {
     const room = await openRoom(host, "hosted")
     const { suspended, touchedRooms } = await suspendMembers({ userIds: [host], days: null, reason: "Abuse.", actorUserId: admin, database: db })
     expect(touchedRooms).toEqual([{ id: room.id, closed: true }])
-    expect((await listSuspensions({ search: "", page: 1, pageSize: 25 })).rows).toHaveLength(1)
+    expect((await listSuspensions({ search: "", sort: "created", direction: "desc", page: 1, pageSize: 25 })).rows).toHaveLength(1)
 
     await liftSuspensions({ suspensionIds: suspended, actorUserId: admin, database: db })
-    expect((await listSuspensions({ search: "", page: 1, pageSize: 25 })).rows).toHaveLength(0)
+    expect((await listSuspensions({ search: "", sort: "created", direction: "desc", page: 1, pageSize: 25 })).rows).toHaveLength(0)
     await expect(openRoom(host, "again")).resolves.toBeTruthy()
   })
 })
@@ -266,9 +266,9 @@ describe("report counts and hidden profiles", () => {
     const admin = (await insertUser(db, { role: "admin" })).id
     const sam = (await insertUser(db)).id
     await db.insert(pomodoroProfiles).values({ userId: sam, hiddenAt: new Date() }).onConflictDoUpdate({ target: pomodoroProfiles.userId, set: { hiddenAt: new Date() } })
-    expect((await listHiddenProfiles({ search: "", page: 1, pageSize: 25 })).total).toBe(1)
+    expect((await listHiddenProfiles({ search: "", sort: "created", direction: "desc", page: 1, pageSize: 25 })).total).toBe(1)
     await showHiddenProfiles({ userIds: [sam], actorUserId: admin })
-    expect((await listHiddenProfiles({ search: "", page: 1, pageSize: 25 })).total).toBe(0)
-    expect(await noticesFor(sam)).toMatchObject([{ kind: "profile_restored", message: "Your public profile is visible again." }])
+    expect((await listHiddenProfiles({ search: "", sort: "created", direction: "desc", page: 1, pageSize: 25 })).total).toBe(0)
+    expect(await noticesFor(sam)).toMatchObject([{ kind: "profile_restored", message: "Your public page is visible again." }])
   })
 })

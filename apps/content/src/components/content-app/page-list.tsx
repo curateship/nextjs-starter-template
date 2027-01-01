@@ -26,7 +26,7 @@ export function PageList<Row extends { id: string }, Sort extends string>({
     <ChoiceSpot.Provider value={spot}>
       {/* A project's one tab dropdown keeps its room and the search box gives way, or the box lay over "Promote" at 1440.
           Where the tabs are short of room the box is narrower, so Assets keeps its six at 1440. */}
-      <div className="contents [&_[data-tight=true]_input]:w-36! [&_[data-header-tabs]:has([data-project-tab-menu=alone])]:min-w-fit">
+      <div className="contents sm:[&_[data-tight=true]_input]:w-36! [&_[data-header-tabs]:has([data-project-tab-menu=alone])]:min-w-fit">
       <RecordsList<Row, Sort>
         {...list}
         view={

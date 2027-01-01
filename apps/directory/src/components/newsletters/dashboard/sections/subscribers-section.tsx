@@ -3,29 +3,38 @@ import { useNavigate } from "@tanstack/react-router"
 import { UploadIcon, UserMinusIcon, UsersIcon } from "lucide-react"
 
 import { ContactImportDialog } from "@/components/broadcasts/contact-import"
-import { ContactPanel } from "@/components/broadcasts/contact-panel"
+import { ContactPanel, SubscriberTags } from "@/components/broadcasts/contact-panel"
 import { NewContactDropdown } from "@/components/broadcasts/new-contact-dropdown"
-import { Dot } from "@/components/crm/crm-table"
+import { putBackQuestion, SubscriberNameCell, SubscriberStatus } from "@/components/broadcasts/subscriber-values"
+import { TagChips } from "@/components/crm/crm-people-list"
 import { pageOf, subscriberSort, subscriberSortDirection, type NewsletterLoaded, type NewsletterSectionProps } from "@/components/newsletters/dashboard/load-section"
+import type { PickQuestion } from "@/components/shared/picked-value"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { BoxCell } from "@/components/shared/table-cells"
 import { NoMatches } from "@/components/shared/three-panel/list-parts"
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { getNewsletterErrorMessage } from "@/lib/api/newsletters/errors"
 import { addNewsletterSubscriber, takeOffNewsletterList, type SubscriberRow } from "@/lib/api/newsletters/subscribers"
-import { getContactErrorMessage, loadContactsPage } from "@/lib/api/people/contacts"
-import { segmentStatusDotClassName, segmentStatusLabels, segmentStatusPillClassName } from "@/lib/contacts/contact-segments"
+import { getContactErrorMessage, loadContactsPage, saveContact, setContactsStatus } from "@/lib/api/people/contacts"
+import { CONTACT_SEGMENT_STATUSES, type ContactSegmentStatus, segmentStatusLabels } from "@/lib/contacts/contact-segments"
 import { formatDate } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 import type { SubscriberSortColumn } from "@/lib/newsletters/dashboard-search"
 import { NEWSLETTER_TAG } from "@/lib/newsletters/settings"
-import { cn } from "@/lib/utils"
 
 type Data = Extract<NewsletterLoaded, { section: "subscribers" }>
 
+const OFF_WORDS = "They stay in the CRM, and other emails still reach them."
 const NOUN = { one: "subscriber", many: "subscribers" }
 const START_TAGS = [NEWSLETTER_TAG]
+
+/** The tag is what puts somebody on this list, so taking it off is taking them off the newsletter. */
+const askTagOff = (tag: string): PickQuestion | null =>
+  tag.toLowerCase() === NEWSLETTER_TAG.toLowerCase()
+    ? { title: "Take them off the newsletter?", description: OFF_WORDS, confirmLabel: "Take off" }
+    : null
 
 /**
  * The Subscribers row (task newsletters/01, Parts 7 and 8): the CRM's people with
@@ -78,14 +87,14 @@ export function SubscribersSection({ data, search, frame, onChanged }: Newslette
       label: "Take off the newsletter",
       icon: UserMinusIcon,
       title,
-      description: "They stay in the CRM, and other emails still reach them.",
+      description: OFF_WORDS,
       confirmLabel: "Take off",
       job: () => takeOff(ids),
     })
 
   const middle = (
     <>
-      <RecordsList<SubscriberRow, SubscriberSortColumn | "name" | "from" | "status">
+      <RecordsList<SubscriberRow, SubscriberSortColumn | "tags">
         name="newsletter-subscribers"
         list={list}
         rows={rows}
@@ -93,6 +102,7 @@ export function SubscribersSection({ data, search, frame, onChanged }: Newslette
         search={{ value: q, label: "Search subscribers by email or name" }}
         primary={
           <NewContactDropdown
+            noun="subscriber"
             knownTags={knownTags}
             startTags={START_TAGS}
             save={addNewsletterSubscriber}
@@ -109,37 +119,60 @@ export function SubscribersSection({ data, search, frame, onChanged }: Newslette
           {
             key: "name",
             label: "Name",
-            sortable: false,
-            className: "hidden md:hidden @[50rem]:table-cell",
-            cellClassName: "max-w-44 truncate",
-            cell: (row) => row.name || "-",
+            width: 160,
+            cell: (row) => (
+              <SubscriberNameCell
+                email={row.email}
+                name={{ firstName: row.firstName, lastName: row.lastName }}
+                onSave={(name) => work.saves(row.id, () => saveContact({ email: row.email, ...name }))}
+              />
+            ),
           },
-          {
-            key: "from",
-            label: "Where they joined",
-            sortable: false,
-            className: "hidden md:hidden @lg:table-cell",
-            cellClassName: "max-w-56 truncate",
-            cell: (row) => row.joinedFrom,
-          },
-          { key: "joined", label: "Joined", className: "hidden md:hidden @2xl:table-cell", cell: (row) => formatDate(row.joinedAt) },
           {
             key: "status",
             label: "Status",
+            width: 130,
+            change: (row) => ({
+              label: `Status of ${row.email}`,
+              value: row.status,
+              options: CONTACT_SEGMENT_STATUSES.map((status) => ({ value: status, label: segmentStatusLabels[status] })),
+              ask: (next) => putBackQuestion(row.email, row.status, next as ContactSegmentStatus),
+              onPick: (next) => work.saves(row.id, () => setContactsStatus([row.id], next as ContactSegmentStatus)),
+              children: (shown) => <SubscriberStatus status={shown as ContactSegmentStatus} />,
+            }),
+          },
+          {
+            key: "tags",
+            label: "Tags",
             sortable: false,
+            width: 150,
             cell: (row) => (
-              <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap", segmentStatusPillClassName[row.status])}>
-                <Dot className={cn("size-1.5", segmentStatusDotClassName[row.status])} />
-                {segmentStatusLabels[row.status]}
-              </span>
+              <BoxCell
+                label={`Tags of ${row.email}: ${row.tags.join(", ") || "none"}`}
+                box={
+                  <SubscriberTags
+                    key={row.tags.join("\n")}
+                    contactId={row.id}
+                    tags={row.tags}
+                    knownTags={knownTags}
+                    askOff={askTagOff}
+                    onSaved={refresh}
+                  />
+                }
+              >
+                <TagChips tags={row.tags} />
+              </BoxCell>
             ),
           },
+          { key: "from", label: "Came from", width: 170, cell: (row) => row.joinedFrom },
+          { key: "joined", label: "Joined", width: 120, cell: (row) => formatDate(row.joinedAt) },
         ]}
         sort={sort}
         direction={direction}
         onSort={(column) => {
-          if (column === "email" || column === "joined") toggleSort(column)
+          if (column !== "tags") toggleSort(column)
         }}
+        usualSort={{ sort: "joined", direction: "desc" }}
         actions={(row) => [takeOffAction(`Take ${row.email} off the newsletter?`, [row.id])]}
         bulk={{ actions: [takeOffAction(`Take ${list.these} off the newsletter?`, ticked)] }}
         empty={
@@ -170,6 +203,7 @@ export function SubscribersSection({ data, search, frame, onChanged }: Newslette
           knownTags={knownTags}
           segments={crm.data?.segments ?? []}
           refreshes={refreshes}
+          askTagOff={askTagOff}
           onChanged={refresh}
           onSegment={(segment) => void navigate({ to: "/admin/crm", search: { tab: "subscribers", segment } })}
           onDeleted={() => void list.answered()}

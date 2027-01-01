@@ -29,7 +29,6 @@ function piece(
     dir: "",
     liquidation: false,
     heldBefore,
-    hosted: false,
     ...extra,
   }
 }

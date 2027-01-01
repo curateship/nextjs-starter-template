@@ -29,7 +29,7 @@ export async function askAnthropicJson<T>({
   prompt,
   schema,
   label,
-  settingsTab,
+  picked,
   timeoutMs = 60_000,
 }: {
   apiKey: string
@@ -37,8 +37,8 @@ export async function askAnthropicJson<T>({
   prompt: string
   schema: z.ZodType<T>
   label: string
-  /** The Settings tab this writer is picked on, named when the account has no credit. */
-  settingsTab: string
+  /** Where this writer is picked, named when the account has no credit. */
+  picked: string
   timeoutMs?: number
 }): Promise<{ value: T; inputTokens: number; outputTokens: number }> {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -69,7 +69,7 @@ export async function askAnthropicJson<T>({
       () => ""
     )
     console.error(`Anthropic ${label}`, response.status, body)
-    throw new Error(writerRefusalMessage("anthropic", response.status, body, label, settingsTab))
+    throw new Error(writerRefusalMessage("anthropic", response.status, body, label, picked))
   }
   const payload = (await response.json()) as {
     content?: { type?: string; text?: string }[]

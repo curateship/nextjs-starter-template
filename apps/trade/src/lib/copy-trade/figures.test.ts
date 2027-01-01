@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  accountLine,
   addHistories,
   joinHistories,
   madePercent,
@@ -13,6 +14,8 @@ import {
   dayResults,
   figuresFor,
   OLDER,
+  sizeDays,
+  type CountingRules,
 } from "@/lib/copy-trade/day-totals"
 import type { FinishedTrade } from "@/lib/copy-trade/round-trips"
 import { DEFAULT_TRADER_RULES } from "@/lib/copy-trade/rules"
@@ -49,8 +52,9 @@ function trade(change: Partial<FinishedTrade> & { minutes?: number } = {}) {
   } satisfies FinishedTrade & { minutes?: number }
 }
 
-const figures = (trades: FinishedTrade[]) =>
-  figuresFor(addTradesToDays([], trades, now), "90", now)
+const counting: CountingRules = { smallestUsd: 100, stocks: new Set(["xyz:TSLA", "xyz:SP500"]) }
+const figures = (trades: FinishedTrade[], rules = counting) =>
+  figuresFor(addTradesToDays([], trades, now), "90", now, rules)
 
 describe("day totals", () => {
   it("moves a trade out of the 30 and 90 days as they pass, and keeps it in All", () => {
@@ -65,7 +69,7 @@ describe("day totals", () => {
     )
     expect(days[0].day).toBe(OLDER)
     const count = (period: "30" | "90" | "all", at = now) =>
-      figuresFor(days, period, at).trades
+      figuresFor(days, period, at, counting).trades
     expect([count("30"), count("90"), count("all")]).toEqual([1, 2, 3])
     // Nothing traded since, and 60 days on both windows have moved.
     expect(count("90", now + 60 * DAY)).toBe(1)
@@ -76,7 +80,7 @@ describe("day totals", () => {
     const both = addTradesToDays(first, [trade({ pnl: -30, usd: 3_000 })], now)
     expect(both).toHaveLength(1)
     expect(first[0].trades).toBe(1)
-    expect(figuresFor(both, "90", now)).toMatchObject({
+    expect(figuresFor(both, "90", now, counting)).toMatchObject({
       trades: 2,
       won: 1,
       pnl: -20,
@@ -88,6 +92,65 @@ describe("day totals", () => {
 
   it("does not count a trade that broke even as one that made money", () => {
     expect(figures([trade({ pnl: 0 })]).won).toBe(0)
+  })
+})
+
+describe("average win and loss", () => {
+  it("matches the trades added up by hand", () => {
+    // Won 30 and 70. Lost 10 and 50, and one broke even.
+    const mixed = figures([30, 70, -10, -50, 0].map((pnl) => trade({ pnl })))
+    expect(mixed).toMatchObject({ trades: 5, won: 2, averageWin: 50, averageLoss: 20 })
+  })
+
+  it("has no average loss when nothing was lost", () => {
+    expect(figures([trade({ pnl: 30 })]).averageLoss).toBeNull()
+    expect(figures([trade({ pnl: 0 }), trade({ pnl: 0 })])).toMatchObject({ averageWin: 0, averageLoss: null })
+    // Decimals that don't add up exactly are not a loss.
+    expect(figures([trade({ pnl: 0.1 }), trade({ pnl: 0.2 }), trade({ pnl: 0 })]).averageLoss).toBeNull()
+  })
+})
+
+describe("the smallest trade that counts", () => {
+  const big = [trade({ pnl: 40 }), trade({ pnl: -20 })]
+  const tiny = trade({ usd: 15, pnl: -3, fees: 2 })
+
+  it("keeps a $15 trade in the money and out of everything else", () => {
+    const without = figures(big)
+    const withIt = figures([...big, tiny])
+    expect(withIt).toMatchObject({ pnl: 17, fees: 4, everyTrade: 3, worstTrade: -20 })
+    for (const key of ["trades", "won", "averageUsd", "averageWin", "averageLoss"] as const) {
+      expect(withIt[key]).toBe(without[key])
+    }
+  })
+
+  it("counts a trade of exactly the smallest size, and another setting from the same days", () => {
+    const days = addTradesToDays([], [trade({ usd: 99.99 }), trade({ usd: 100 }), trade({ usd: 50_000 })], now)
+    const at = (smallestUsd: number) => figuresFor(days, "90", now, { ...counting, smallestUsd }).trades
+    expect([0, 50, 100, 250, 10_000].map(at)).toEqual([3, 3, 2, 1, 1])
+  })
+
+  it("keeps counting every trade of a day saved before sizes were, also once it is older", () => {
+    const old = addTradesToDays([], [tiny, tiny, trade()], now).map(({ small: _, ...day }) => day)
+    const mixed = addTradesToDays(old, [tiny, trade()], now)
+    const trades = (days: typeof mixed, at: number) => figuresFor(days, "all", at, counting).trades
+    expect(trades(mixed, now)).toBe(4)
+    const later = now + 200 * DAY
+    const older = addTradesToDays(mixed, [], later)
+    expect(older.map((day) => day.day)).toEqual([OLDER])
+    expect(trades(older, later)).toBe(4)
+  })
+
+  it("fills in the sizes of old days and moves no total of them", () => {
+    const all = [tiny, trade(), trade({ closedAt: now - 300 * DAY, usd: 20 }), trade({ closedAt: now - 5 * DAY })]
+    const full = addTradesToDays([], all, now)
+    const old = full.map(({ small: _, ...day }) => day)
+    expect(sizeDays(old, all, now)).toEqual(full)
+    // Twice is the same as once.
+    expect(sizeDays(sizeDays(old, all, now), all, now)).toEqual(full)
+    // A day it has no total for is not one of its days, and a day can't hold more small trades than trades.
+    const missing = trade({ closedAt: now - 9 * DAY, usd: 20 })
+    expect(sizeDays(old, [...all, missing], now)).toEqual(full)
+    expect(sizeDays(old, [...all, tiny, tiny], now)[2].small).toBeUndefined()
   })
 })
 
@@ -110,6 +173,17 @@ describe("style labels", () => {
     expect(styles(mix(7))[1]).toBe("long")
     expect(styles(mix(6))[1]).toBe("both")
     expect(styles(mix(3))[1]).toBe("short")
+  })
+
+  it("says Trades stocks at 30 of 100, on stocks and indexes alone", () => {
+    const mix = (stocks: number, marketId: string) =>
+      Array.from({ length: 100 }, (_, i) => trade({ marketId: i < stocks ? marketId : "BTC", usd: i % 2 ? 5 : 500 }))
+    expect(styles(mix(30, "xyz:TSLA"))).toContain("stocks")
+    expect(styles(mix(30, "xyz:SP500"))).toContain("stocks")
+    expect(styles(mix(29, "xyz:TSLA"))).not.toContain("stocks")
+    expect(styles(mix(100, "xyz:GOLD"))).not.toContain("stocks")
+    // Not being able to tell is not the same as none.
+    expect(figures(mix(30, "xyz:TSLA"), { ...counting, stocks: null }).stockTrades).toBeNull()
   })
 
   it("counts the coins", () => {
@@ -223,6 +297,27 @@ describe("account history", () => {
   it("finds the biggest fall from a high to the low after it", () => {
     const history = points([9, 1_000, 0], [7, 2_000, 1_000], [5, 1_500, 500], [2, 3_000, 2_000], [0, 2_700, 1_700])
     expect(worstStretchPercent(history, "30", now)).toBeCloseTo(25)
+  })
+
+  it("draws the percent made, ending on the one the table shows, with the worst stretch in it", () => {
+    const history = points([80, 1_000, 0], [20, 2_000, 1_000], [5, 1_500, 500], [2, 3_000, 2_000], [0, 2_700, 1_700])
+    const own = madePercent(history, "90", now)
+    const line = accountLine(history, "90", now, own)
+    expect(line?.points.map((point) => point.percent)).toEqual([0, 100, 50, 200, 170])
+    expect(line?.worst).toMatchObject({ from: now - 20 * DAY, to: now - 5 * DAY })
+    expect(line?.worst?.percent).toBeCloseTo(25)
+    // The last two points that stand further apart than four days.
+    expect(line?.roughUntil).toBe(now - 5 * DAY)
+    // Hyperliquid's own percent is over a slightly different sum, and the line ends on it.
+    expect(accountLine(history, "90", now, 160)?.points.at(-1)?.percent).toBeCloseTo(160)
+    // One that says lost where the line says made can't be scaled to.
+    expect(accountLine(history, "90", now, -3)?.points.at(-1)?.percent).toBeCloseTo(170)
+  })
+
+  it("draws nothing without a history, and no stretch where the account never fell", () => {
+    expect(accountLine([], "90", now, null)).toBeNull()
+    expect(accountLine(points([3, 1_000, 0]), "90", now, 5)).toBeNull()
+    expect(accountLine(points([2, 1_000, 0], [1, 1_100, 100]), "90", now, 10)).toMatchObject({ worst: null, roughUntil: null })
   })
 
   it("joins the month's line onto the end of the long one", () => {

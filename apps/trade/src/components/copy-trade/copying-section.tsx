@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TableCell } from "@/components/ui/table"
 import { getCopyTradeErrorMessage, loadMyCopies, pauseCopy, resumeCopy } from "@/lib/api/trade/copy-trade"
 import type { CopyListRow } from "@/lib/copy-trade/copies"
-import { copyNeedsYou, copyStatus } from "@/lib/copy-trade/copy-needs"
+import { copyNeedsYou, copyStatus, unpricedWords } from "@/lib/copy-trade/copy-needs"
 import { COPY_SHOW_LABELS, COPY_SHOWS, type CopyTradeSearch } from "@/lib/copy-trade/copy-trade-search"
 import { hearingWords, type Hearing } from "@/lib/copy-trade/listen-state"
 import {
@@ -45,16 +45,16 @@ import { moneyTone } from "@/lib/trade/money-tone"
 import { cn } from "@/lib/utils"
 
 /**
- * How wide the middle has to be for a column to show. Status, Made / lost and Copied
- * always do. Started drops out first.
+ * How wide the middle has to be for a column to show. Made / lost always does,
+ * and Started drops out first. Without Status, the dot still says how a copy stands.
  */
 const COLUMNS: TableHeaderColumn<CopySort>[] = [
-  { key: "name", label: "Trader", column: "main", className: "min-w-60" },
-  { key: "status", label: "Status", column: "meta" },
+  { key: "name", label: "Trader", column: "main", className: "min-w-40 sm:min-w-56" },
+  { key: "status", label: "Status", column: "meta", className: "hidden @min-[500px]:table-cell" },
   { key: "wallet", label: "Your wallet", column: "meta", className: "hidden @min-[64.5rem]:table-cell" },
   { key: "made", label: "Made / lost", column: "meta" },
   { key: "trader", label: "The trader", column: "meta", className: "hidden @min-[47.5rem]:table-cell" },
-  { key: "copied", label: "Copied", column: "meta" },
+  { key: "copied", label: "Copied", column: "meta", className: "hidden @min-[660px]:table-cell" },
   { key: "skipped", label: "Skipped", column: "meta", className: "hidden @min-[55rem]:table-cell" },
   { key: "speed", label: "Speed", column: "meta", className: "hidden @min-[71rem]:table-cell" },
   { key: "started", label: "Started", column: "meta", className: "hidden @min-[79rem]:table-cell" },
@@ -94,9 +94,20 @@ export function CopyingSection({
 
   const change = (values: Partial<CopyTradeSearch>) => go({ ...search, ...values })
   const openTrader = (address: string) => go({ view: "traders", open: address, full: true }, { push: true })
+  // The new copy of Go real runs, so a list of stopped ones has to let it in.
+  const openCopy = (id: string) => go({ view: "copying", open: id, full: search.full }, { push: true })
   const right = {
     label: "Copy",
-    content: <CopyPanel key={open?.id} copy={open} hearing={hearing} onChanged={refresh} onOpenTrader={openTrader} />,
+    content: (
+      <CopyPanel
+        key={open?.id}
+        copy={open}
+        hearing={hearing}
+        onChanged={refresh}
+        onOpenTrader={openTrader}
+        onOpenCopy={openCopy}
+      />
+    ),
   }
 
   const rowActions = useRowActions()
@@ -318,8 +329,10 @@ export function CopyingSection({
                 onPress: () => go({ ...search, open: copy.id }, { onRight: true }),
               }}
             >
-              <MainCell name={name} line={copy.why ?? undefined} lead={<Dot className={copyStatus(copy).dot} />} />
-              <TableCell column="meta">{copyStatus(copy).label}</TableCell>
+              <MainCell name={name} line={copy.why ?? unpricedWords(copy) ?? undefined} lead={<Dot className={copyStatus(copy).dot} />} />
+              <TableCell column="meta" className={COLUMN_CLASS.get("status")}>
+                {copyStatus(copy).label}
+              </TableCell>
               <TableCell column="meta" className={COLUMN_CLASS.get("wallet")}>
                 {walletWords(copy)}
               </TableCell>
@@ -329,7 +342,9 @@ export function CopyingSection({
               <TableCell column="meta" className={cn(COLUMN_CLASS.get("trader"), filled && moneyTone(copy.trader))}>
                 {filled ? formatChange(copy.trader / 100) : <NoneYet />}
               </TableCell>
-              <TableCell column="meta">{copy.copied.toLocaleString("en-US")}</TableCell>
+              <TableCell column="meta" className={COLUMN_CLASS.get("copied")}>
+                {copy.copied.toLocaleString("en-US")}
+              </TableCell>
               <TableCell column="meta" className={COLUMN_CLASS.get("skipped")}>
                 {copy.skipped.toLocaleString("en-US")}
               </TableCell>
@@ -360,6 +375,7 @@ export function CopyingSection({
                 act: (work) => void each([pointed], work),
                 onChanged: refresh,
                 onOpenTrader: openTrader,
+                onOpenCopy: openCopy,
               })
             )}
           />

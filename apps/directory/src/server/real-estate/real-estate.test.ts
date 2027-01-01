@@ -17,10 +17,12 @@ import {
   getRealEstateRecord,
   listRealEstate,
   markRealEstateEnded,
+  matchingRealEstateIds,
   publishRealEstate,
   REAL_ESTATE_ERRORS,
   realEstateAtListings,
   realEstateDeleteImpact,
+  realEstateFilterCounts,
   realEstateTabCounts,
   rejectRealEstate,
   setRealEstateKind,
@@ -447,5 +449,19 @@ describe("the dashboard's left page", () => {
     expect(overview).toMatchObject({ waiting: 2, active: 2, forSale: 1, forRent: 1 })
     // The rental ends in five days; the sale has 65 left.
     expect(overview.ending.map((property) => property.title)).toEqual(["Lake flat"])
+  })
+})
+
+describe("Select and Filter over every page", () => {
+  it("ticks this tab's properties, and counts for sale and for rent", async () => {
+    const { database, alpha, beta } = world
+    const [sale, rent] = [await activeProperty(world, house()), await activeProperty(world, flat())]
+    await activeProperty(world, house(), AT, beta.id)
+    await draft()
+    const tab = "active" as const
+    expect((await matchingRealEstateIds(alpha.id, { tab }, database)).sort()).toEqual([sale, rent].sort())
+    expect(await matchingRealEstateIds(alpha.id, { tab, deal: "rent" }, database)).toEqual([rent])
+    // Its own filter is off while it is counted.
+    expect((await realEstateFilterCounts(alpha.id, { tab, deal: "rent" }, database)).deal).toEqual({ sale: 1, rent: 1 })
   })
 })

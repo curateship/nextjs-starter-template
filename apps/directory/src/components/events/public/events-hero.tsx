@@ -37,6 +37,7 @@ import { useSearchBoxText } from "@/lib/nav/list-search"
  */
 export function EventsHero({
   crumbs,
+  title,
   intro,
   actions,
   current,
@@ -49,7 +50,9 @@ export function EventsHero({
   /** The breadcrumbs, drawn inside the band above the title. */
   crumbs: React.ReactNode
   /** "All times are Eastern Time." */
-  intro: string
+  title: string
+  /** The page's own line when it has one, and always the one that names the time zone. */
+  intro: string[]
   /** Suggest an event and Subscribe, drawn opposite the title. */
   actions: React.ReactNode
   /** The address as it stands, so a box keeps what it is not changing. */
@@ -73,9 +76,13 @@ export function EventsHero({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
-            Events
+            {title}
           </h1>
-          <p className="text-base text-muted-foreground">{intro}</p>
+          {intro.map((line) => (
+            <p key={line} className="text-base text-muted-foreground">
+              {line}
+            </p>
+          ))}
         </div>
         {/* The buttons sit with the title rather than in the bar: suggesting
             an event and subscribing to the calendar are not ways of narrowing

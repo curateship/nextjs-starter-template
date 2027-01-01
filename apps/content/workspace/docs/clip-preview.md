@@ -25,7 +25,8 @@ are plain clips.
   means the playhead's moment and the 3 seconds after it.
 - **One recipe for every video.** "One for every video", kept on the
   YouTube settings page: "the clips preview settings you should in youtube
-  settings page" (8 Dec 2026).
+  settings page" (8 Dec 2026). Since 1 Jan 2027 it is a row of its own in the ⋮ of
+  Projects ([where-settings-live.md](where-settings-live.md)).
 - **Each clip plays its own sound to start.** "Each clip's own sound".
 - **It opens in the panel, never in a window.** A window would cover the
   timeline, and the timeline is where the playhead is moved.
@@ -121,10 +122,10 @@ Built to Tyler's picture of 19 Dec 2026 ("clips preview ui"), top to bottom:
 - **Clips:** the count and length beside the heading, then the list and any
   warnings. With no clips it says how to add one.
 - **Recipe:** "The same for every video", with Change in the heading, which
-  opens Settings → YouTube. Then what the preview is laid with, under the
-  Settings card's own names (Crossfade, Sound, Words over the preview, Fade
+  opens the ⋮ of Projects, under Clip preview. Then what the preview is laid with, under the
+  setting's own names (Crossfade, Sound, Words over the preview, Fade
   into the video, Slow zoom on each clip), a 0 reading "None" in both, and
-  "Lives in Settings → YouTube" at the foot.
+  "Lives in the ⋮ of Projects, under Clip preview" at the foot.
 - **Warnings** use the timeline's warning colour, never the red of an error,
   because none of them stops anything. The Export window's "The preview at
   the start" does the same.
@@ -178,9 +179,7 @@ move with it ([timestamps.md](timestamps.md)):
 
 ## The recipe
 
-The Clip preview card on Settings → App settings → YouTube, saved as it is
-typed, one for every video. It had its own Clip preview tab until Tyler moved
-it there on 8 Dec 2026:
+In the ⋮ of Projects, under Clip preview, saved as it is typed, one for every video:
 
 | Setting | Starts at | Allowed |
 | --- | --- | --- |
@@ -213,9 +212,8 @@ key, and a read-only editor refuses each action.
   key, with `clip-preview-tool.test.tsx`;
   `use-clip-preview-actions.ts` for add and Replace;
   `use-preview-timestamps.ts` for the Timestamps.
-- `src/components/video-editor/clip-preview-settings.tsx`: the recipe card,
-  shown on the YouTube settings page by
-  `src/components/content-app/youtube-settings.tsx`.
+- `src/components/video-editor/clip-preview-settings.tsx`: the recipe's
+  fields in the ⋮ of Projects.
 - `src/lib/video/timeline-schema.ts`: a clip's `preview` mark ("clip",
   "text" or "music") and `previewFadeIn`, the fade the tool laid.
 - `src/server/video/clip-preview-recipe.ts`: the recipe, in

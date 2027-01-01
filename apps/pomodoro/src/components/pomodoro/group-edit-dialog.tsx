@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { CharactersLeft } from "@/components/pomodoro/characters-left"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -223,6 +224,7 @@ export function GroupEditDialog({
                     placeholder="Thesis writers, weekday mornings"
                     onChange={(event) => setDescription(event.target.value)}
                   />
+                  <CharactersLeft value={description} max={MAX_GROUP_DESCRIPTION_LENGTH} />
                 </div>
               </CardContent>
             </Card>

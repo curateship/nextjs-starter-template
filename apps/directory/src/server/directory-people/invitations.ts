@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, ilike, inArray, not, or, sql } from "drizzle-orm"
 
-import { type InvitationSort, type InvitationSortColumn, invitationSortDirection } from "@/lib/directory/invitation-sort"
+import { type InvitationSort, type InvitationSortColumn, invitationSortDirection, type InvitationStatus } from "@/lib/directory/invitation-sort"
 import { personName, type PhotoFocus } from "@/lib/directory-people/person-fields"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -53,7 +53,7 @@ export async function countInvitations(siteId: string, database: CustomShellDb =
 async function whyNot(siteId: string, database: CustomShellDb): Promise<string | null> {
   const [open, settings] = await Promise.all([peopleArePublic(siteId, database), directorySettingsFor(siteId, database)])
   if (!open) return "Invitations wait until the People page is open to everyone, because the email links to a page on it."
-  if (!settings.claimsEnabled) return "Invitations wait until claims are on in Settings, Directory, Claims."
+  if (!settings.claimsEnabled) return "Invitations wait until claims are on. They are in the left ⋮ of the Listings dashboard."
   return null
 }
 
@@ -63,6 +63,15 @@ const SENT_AT = sql<string | null>`(
   where sent.person_id = "directory_people"."id" and lower(sent.email) = "directory_people"."private_email"
 )`
 
+/** Where each one's invitation stands, for the row and for Filter. */
+const STANDING = sql<PersonInvitation["status"]>`(case
+  when exists (
+    select 1 from directory_claim_outreach_opt_outs gone where lower(gone.email) = "directory_people"."private_email"
+  ) then 'opted_out'
+  when ${SENT_AT} is not null then 'sent'
+  else 'ready'
+end)`
+
 /** Somebody never invited is last, whichever way the dates run. */
 function invitationOrder(sort: InvitationSortColumn, direction: "asc" | "desc") {
   const turned = direction === "desc" ? desc : asc
@@ -71,7 +80,7 @@ function invitationOrder(sort: InvitationSortColumn, direction: "asc" | "desc") 
 
 export async function listInvitations(
   siteId: string,
-  options: { search?: string; page?: number; limit?: number } & InvitationSort = {},
+  options: { search?: string; status?: InvitationStatus; page?: number; limit?: number } & InvitationSort = {},
   database: CustomShellDb = db
 ): Promise<InvitationsPage> {
   const pageSize = Math.min(Math.max(options.limit ?? 50, 1), 200)
@@ -79,7 +88,8 @@ export async function listInvitations(
   const search = options.search?.trim()
   const where = and(
     invitable(siteId),
-    search ? or(matchesPersonName(search), ilike(directoryPeople.privateEmail, `%${search}%`)) : undefined
+    search ? or(matchesPersonName(search), ilike(directoryPeople.privateEmail, `%${search}%`)) : undefined,
+    options.status ? sql`${STANDING} = ${options.status}` : undefined
   )
   const { sort = "name", direction = invitationSortDirection(sort) } = options
   const [rows, [counted], problem] = await Promise.all([
@@ -94,9 +104,7 @@ export async function listInvitations(
         photoFocusX: directoryPeople.photoFocusX,
         photoFocusY: directoryPeople.photoFocusY,
         sentAt: SENT_AT,
-        optedOut: sql<boolean>`exists (
-          select 1 from directory_claim_outreach_opt_outs gone where lower(gone.email) = "directory_people"."private_email"
-        )`,
+        status: STANDING,
       })
       .from(directoryPeople)
       .where(where)
@@ -116,7 +124,7 @@ export async function listInvitations(
       photo: row.photo,
       photoFocus: row.photoFocusX === null || row.photoFocusY === null ? null : { x: row.photoFocusX, y: row.photoFocusY },
       email: row.email,
-      status: row.optedOut ? "opted_out" : row.sentAt ? "sent" : "ready",
+      status: row.status,
       sentAt: row.sentAt ? new Date(row.sentAt) : null,
     })),
     total: counted?.total ?? 0,

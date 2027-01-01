@@ -6,7 +6,7 @@ import { walletProfitWindowStart } from "@/lib/trade/wallets"
  * already uses for its start day. A day on the grid runs from midnight to
  * midnight in Toronto.
  */
-const PNL_TIMEZONE = "America/Toronto"
+export const PNL_TIMEZONE = "America/Toronto"
 
 /** A calendar day as "YYYY-MM-DD", in the grid's clock. */
 export type DayKey = string
@@ -48,11 +48,23 @@ export function dayKeyOf(at: number): DayKey {
   return `${year}-${pad(month)}-${pad(day)}`
 }
 
+/** Whether something typed or linked is a real calendar day. */
+export function isDayKey(value: unknown): value is DayKey {
+  if (typeof value !== "string" || !/^20\d\d-\d\d-\d\d$/.test(value)) return false
+  const at = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(value)
+}
+
 /** Midnight at the start of a Toronto calendar day, as epoch ms. */
 export function dayStart(dayKey: DayKey): number {
   const instant = runAtFromTimezoneInput(`${dayKey}T00:00`, PNL_TIMEZONE)
   if (!instant) throw new Error(`PNL_DAY:${dayKey}`)
   return new Date(instant).getTime()
+}
+
+/** Midnight at the end of a Toronto calendar day. Not 24 hours on: two days a year are an hour longer or shorter. */
+export function dayEnd(dayKey: DayKey): number {
+  return dayStart(dayKeyOf(dayStart(dayKey) + 36 * 3_600_000))
 }
 
 /** Every day of a month, oldest first. */

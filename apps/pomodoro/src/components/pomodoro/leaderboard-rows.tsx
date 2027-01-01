@@ -1,9 +1,10 @@
 import type * as React from "react"
 import { Link } from "@tanstack/react-router"
 
+import { NameTag } from "@/components/pomodoro/name-tag"
 import { InitialsAvatar } from "@/components/pomodoro/initials-avatar"
 import { cn } from "@/lib/utils"
-import { formatFocusDuration } from "@/lib/pomodoro/focus-history"
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 import { plural } from "@/lib/format/plural"
 
 /** One ranked account, as a board hands it over. Never a user id. */
@@ -95,9 +96,7 @@ export function LeaderboardRows<Leader extends BoardLeader>({
             </b>
           )}
           {leader.isYou ? (
-            <span className="shrink-0 rounded-full border border-[color:var(--p-accent)]/60 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--p-accent-2)]">
-              You
-            </span>
+            <NameTag>You</NameTag>
           ) : null}
           {/* A word as well as the dot, so the state is never colour alone. */}
           {leader.focusingNow ? (
@@ -112,7 +111,7 @@ export function LeaderboardRows<Leader extends BoardLeader>({
           ) : null}
           <span className="ml-auto flex shrink-0 items-baseline gap-3 sm:gap-5">
             <span className="font-mono text-sm tabular-nums sm:text-base">
-              {formatFocusDuration(leader.focusSeconds)}
+              {formatFocusTime(leader.focusSeconds)}
             </span>
             <small className="hidden w-20 font-mono text-xs text-muted-foreground sm:inline">
               {detail === "days"

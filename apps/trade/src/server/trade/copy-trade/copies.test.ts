@@ -16,11 +16,12 @@ import {
 const writeTradeNotice = vi.fn()
 
 vi.mock("@/server/protocols/market-catalog", () => ({
-  loadRawMarketCatalog: async () => ({ rows: [{ marketId: "BTC" }, { marketId: "SOL" }] }),
+  loadRawMarketCatalog: async () => ({ rows: [{ marketId: "BTC" }, { marketId: "SOL" }, { marketId: "xyz:GOOGL" }] }),
 }))
 vi.mock("@/server/trade/notices", () => ({ writeTradeNotice }))
 
 const copies = await import("@/server/trade/copy-trade/copies")
+const sets = await import("@/server/trade/copy-trade/rule-sets")
 const { setRealMoneyCopying } = await import("@/server/trade/copy-ledger")
 const { getCopyTradeErrorMessage } = await import("@/lib/api/trade/copy-trade")
 
@@ -34,6 +35,10 @@ let me: string
 const choices = (extra: object = {}) => ({
   walletId: "mine",
   dollarsPerTrade: 200,
+  percentPerTrade: null,
+  adds: "again" as const,
+  partSales: "share" as const,
+  sellsPaused: false,
   maxOpenUsd: 1_000,
   maxLeverage: 5,
   coins: null,
@@ -138,8 +143,16 @@ describe("starting a copy", () => {
     expect(await refusal(copies.startCopying(me, ANN, choices({ coins: ["BTC", "SLO"] })))).toBe(
       "Hyperliquid has no coin called SLO. Check the spelling."
     )
-    await copies.startCopying(me, ANN, choices({ coinsOut: ["sol"] }))
-    expect((await theCopy()).coinsOut).toEqual(["sol"])
+    await copies.startCopying(me, ANN, choices({ coinsOut: ["sol", "SOL", "XYZ:googl"] }))
+    expect((await theCopy()).coinsOut).toEqual(["SOL", "xyz:GOOGL"])
+  })
+
+  it("starts a practice copy with every choice of the set for new copies", async () => {
+    const [first] = await sets.loadRuleSets(me)
+    const rules = { ...first.rules, adds: "again" as const, side: "long" as const, coinsOut: ["btc"], minTraderUsd: 700 }
+    await sets.saveRuleSet(me, first.id, { rules })
+    await copies.tryWithPractice(me, ANN)
+    expect(await theCopy()).toMatchObject({ ...rules, coinsOut: ["BTC"] })
   })
 
   it("tries with practice money with no form, no notes and no wallet", async () => {
@@ -230,6 +243,45 @@ describe("a running copy", () => {
     expect(await statuses()).toEqual({ practice: "active", real: "paused" })
     expect(writeTradeNotice).toHaveBeenCalledOnce()
     expect(writeTradeNotice.mock.calls[0][0].body).toContain("Copying with real money is switched off.")
+  })
+
+  describe("going real", () => {
+    const real = () => choices({ walletId: "real", dollarsPerTrade: 75, side: "long" })
+    beforeEach(async () => {
+      await copies.acceptCopyNotes(me)
+      await wallet("real", { kind: "live", startingBalance: 0, address: `0x${"c".repeat(40)}` })
+    })
+    const rows = async () =>
+      (await database.select().from(tradeCopies)).map((row) => [row.id === id ? "practice" : "real", row.status])
+
+    it("leaves the practice copy running when the real one is refused", async () => {
+      expect(await refusal(copies.goReal(me, id, real()))).toBe(
+        "Real-money copying is off. You switch it on in Copy trade's left ⋮."
+      )
+      await setRealMoneyCopying(true)
+      expect(await refusal(copies.goReal(me, id, real()))).toBe("Save this wallet's trading key first.")
+      await wallet("other", {})
+      expect(await refusal(copies.goReal(me, id, choices({ walletId: "other" })))).toBe(copies.COPY_ERRORS.notReal)
+      expect(await rows()).toEqual([["practice", "active"]])
+    })
+
+    it("stops the practice copy once the real one has started, and has the engine close what it holds", async () => {
+      await setRealMoneyCopying(true)
+      await database.update(tradeWallets).set({ agentKeyEncrypted: "sealed" }).where(eq(tradeWallets.id, "real"))
+      await database.insert(tradeCopyLegs).values({ copyId: id, marketKey: SOL, traderSz: 10, openedAt: 5 })
+      const started = await copies.goReal(me, id, real())
+      expect(started.practiceStopped).toBe(true)
+      expect((await rows()).sort()).toEqual([
+        ["practice", "stopped"],
+        ["real", "active"],
+      ])
+      expect(await database.select().from(tradeCopyLegs)).toMatchObject([{ copyId: id, traderSz: 0 }])
+      const made = (await copies.loadCopies(me)).rows.find((row) => row.id === started.id)
+      expect(made).toMatchObject({ money: "real", settings: { dollarsPerTrade: 75, side: "long" } })
+      // A real copy has nothing to go real from, and a stopped practice one does.
+      expect(await refusal(copies.goReal(me, started.id, real()))).toBe(copies.COPY_ERRORS.noPractice)
+      expect(await refusal(copies.goReal(me, id, real()))).toBe(copies.COPY_ERRORS.already)
+    })
   })
 
   it("is nobody else's to change", async () => {

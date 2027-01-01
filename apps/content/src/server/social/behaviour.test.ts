@@ -7,7 +7,7 @@ import { promoProxies } from "@/server/browser/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 import { BEHAVIOUR_DEFAULTS, NO_READER_MESSAGE } from "@/lib/social/options"
 
-import { saveAccount } from "./accounts"
+import { addAccount } from "./accounts"
 import {
   isYoung,
   profileTimeZone,
@@ -21,7 +21,7 @@ import { promoAccounts } from "./schema"
 
 const DAY_MS = 86_400_000
 
-describe("Settings → Behaviour", () => {
+describe("The ⋮ of Projects, under Behaviour", () => {
   let client: PGlite
   let db: TestDatabase
   let userId: string
@@ -65,7 +65,7 @@ describe("Settings → Behaviour", () => {
 
   it("refuses to put the account in the reader, and stops reading in a reader given an account", async () => {
     await saveBehaviour(userId, { ...(await readBehaviour(userId, db)), readerProfileId: readerId }, db)
-    await expect(saveAccount(userId, { profileId: readerId, phoneId: null, voiceId: null }, db)).rejects.toThrow(
+    await expect(addAccount(userId, { profileId: readerId, phoneId: null, voiceId: null }, db)).rejects.toThrow(
       "is the reader browser"
     )
 

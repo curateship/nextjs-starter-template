@@ -1,10 +1,8 @@
 import * as React from "react"
 import { Loader2Icon, Trash2Icon } from "lucide-react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
@@ -18,7 +16,7 @@ import { STORAGE_UNOPENED_DAYS } from "@/lib/viral/storage"
 let held: StorageSummary | null = null
 
 /**
- * Settings → Storage (`workspace/docs/storage.md`): the space Viral's
+ * Storage in the ⋮ of Projects (`workspace/docs/storage.md`): the space Viral's
  * downloaded copies use, and the one button that deletes the copies nobody
  * has opened for 30 days (Tyler, 4 Nov 2026: "Button only"). Vault copies are
  * never touched, and each saved video keeps its breakdown and analyses.
@@ -65,47 +63,41 @@ function StorageSettings() {
   }
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
-        storageId="viral-storage"
-        title="Downloaded videos"
-        description={`Analyse with AI and Save to vault keep a full copy of each video. The button deletes copies nobody has opened for ${STORAGE_UNOPENED_DAYS} days. Copies a vault idea keeps are never deleted.`}
-      >
-        {loadError ? (
-          <ErrorRow
-            message={loadError}
-            onRetry={() => {
-              setLoadError(null)
-              setReloads((count) => count + 1)
-            }}
-          />
-        ) : !summary ? (
-          <LoadingRow label="Adding up the copies" />
-        ) : (
-          <div className="grid gap-4">
-            <dl className="grid gap-2 text-sm">
-              <Figure
-                label="Every copy"
-                value={copiesWords(summary.copies, summary.bytes)}
-              />
-              <Figure
-                label="Kept by the vault"
-                value={copiesWords(summary.vaultCopies, summary.vaultBytes)}
-              />
-              <Figure
-                label={`Not opened for ${STORAGE_UNOPENED_DAYS} days`}
-                value={copiesWords(summary.freeableCopies, summary.freeableBytes)}
-              />
-            </dl>
-            <div>
-              <Button type="button" variant="outline" onClick={() => setAsking(true)}>
-                {busy ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
-                Delete unopened copies
-              </Button>
-            </div>
+    <>
+      {loadError ? (
+        <ErrorRow
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null)
+            setReloads((count) => count + 1)
+          }}
+        />
+      ) : !summary ? (
+        <LoadingRow label="Adding up the copies" />
+      ) : (
+        <div className="grid gap-4">
+          <dl className="grid gap-2 text-sm">
+            <Figure
+              label="Every copy"
+              value={copiesWords(summary.copies, summary.bytes)}
+            />
+            <Figure
+              label="Kept by the vault"
+              value={copiesWords(summary.vaultCopies, summary.vaultBytes)}
+            />
+            <Figure
+              label={`Not opened for ${STORAGE_UNOPENED_DAYS} days`}
+              value={copiesWords(summary.freeableCopies, summary.freeableBytes)}
+            />
+          </dl>
+          <div>
+            <Button type="button" variant="outline" onClick={() => setAsking(true)}>
+              {busy ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
+              Delete unopened copies
+            </Button>
           </div>
-        )}
-      </CollapsibleSettingsCard>
+        </div>
+      )}
       <QuestionDropdown
         open={asking}
         onOpenChange={setAsking}
@@ -119,7 +111,7 @@ function StorageSettings() {
         loading={busy}
         onConfirm={() => void cleanUp()}
       />
-    </CardGroup>
+    </>
   )
 }
 

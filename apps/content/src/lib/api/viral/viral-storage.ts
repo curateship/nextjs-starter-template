@@ -5,7 +5,7 @@ import { adminGet, adminPost } from "@/server/guards"
 import { cleanUpStorage, storageSummary } from "@/server/viral/storage"
 
 /**
- * Settings → Storage (`workspace/docs/storage.md`). Admin only; each person
+ * The ⋮ of Projects, under Storage (`workspace/docs/storage.md`). Admin only; each person
  * only ever sees and deletes their own copies.
  */
 

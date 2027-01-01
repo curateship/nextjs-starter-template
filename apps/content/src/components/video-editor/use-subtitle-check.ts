@@ -7,8 +7,8 @@ import { checkOpening, type OpeningCheck } from "@/lib/video/opening-check"
 import { DEFAULT_SUBTITLE_CHECK, subtitleProblems, type SubtitleCheck } from "@/lib/video/subtitle-check"
 
 /**
- * The subtitle check's numbers (Settings → Subtitles), read from the server
- * once per page and held, so the Subtitles tab and the settings page agree and a change on the settings page shows at once. The
+ * The subtitle check's numbers (the ⋮ of Projects, under Subtitles), read from the server
+ * once per page and held, so the Subtitles tab and the setting in the ⋮ agree and a change there shows at once. The
  * starting numbers stand in until the read lands, or when it fails, since
  * the check only warns.
  */

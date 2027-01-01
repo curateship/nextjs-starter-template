@@ -2,6 +2,10 @@ import * as React from "react"
 import { getRouteApi, useNavigate } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 
+import { shortName } from "@/lib/pomodoro/short-name"
+import { InlineError } from "@/components/ui/inline-error"
+import { FormDialog } from "@/components/ui/form-dialog"
+import { BusyLabel } from "@/components/pomodoro/busy-label"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import {
@@ -13,7 +17,6 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
-  Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
@@ -65,7 +68,7 @@ import {
   type UpcomingRoomRow,
 } from "@/components/pomodoro/upcoming-rooms"
 import { RoomColumns } from "@/components/pomodoro/room-columns"
-import { SignInButton } from "@/components/pomodoro/sign-in-button"
+import { SignInButtons } from "@/components/pomodoro/sign-in-button"
 import {
   OpenRoomsSection,
   type JoinProblem,
@@ -305,7 +308,7 @@ export function RoomsPage() {
           ? "That room already opened, so it has to be closed from inside instead."
           : message.includes("ROOM_HOST_REQUIRED")
             ? "Only the host can cancel that booking."
-            : "The booking could not be cancelled."
+            : "The booking could not be cancelled. Try again."
       )
     } finally {
       setCancellingKey("")
@@ -317,7 +320,7 @@ export function RoomsPage() {
   const seriesRefusal = (cause: unknown, fallback: string) => {
     const text = cause instanceof Error ? cause.message : ""
     return text.includes("ROOM_REPEAT_CANCELLED")
-      ? "That series was already cancelled."
+      ? "That weekly room was already cancelled."
       : text.includes("ROOM_REPEAT_NOT_FOUND")
         ? "That weekly room no longer exists."
         : fallback
@@ -331,7 +334,7 @@ export function RoomsPage() {
         target.repeatId
       )
     } catch (cause) {
-      showErrorToast(seriesRefusal(cause, "That week could not be cancelled."))
+      showErrorToast(seriesRefusal(cause, "That week could not be cancelled. Try again."))
     } finally {
       setCancellingKey("")
       refreshRooms()
@@ -344,7 +347,7 @@ export function RoomsPage() {
     try {
       await cancelRepeat(target.repeatId)
     } catch (cause) {
-      showErrorToast(seriesRefusal(cause, "The series could not be cancelled."))
+      showErrorToast(seriesRefusal(cause, "The weekly room could not be cancelled. Try again."))
     } finally {
       setCancellingKey("")
       refreshRooms()
@@ -357,18 +360,18 @@ export function RoomsPage() {
         ? `Cancel ${target.name} on ${formatRoomStart(target.startsAt, readerTimezone)}?`
         : `Cancel the next ${target.name}?`,
       description: target.invited
-        ? "Only this one is called off and the series books the next one as usual. Invitations that have not gone out are stopped, but anyone already emailed will not be told."
-        : "Only this one is called off. The series books the next one as usual.",
+        ? "Only this one is called off and the next one is booked as usual. Invites that have not gone out are stopped, but anyone already emailed will not be told."
+        : "Only this one is called off. The next one is booked as usual.",
       confirmLabel: "Cancel this week",
       onConfirm: () => void skipWeek(target),
     })
 
   const confirmCancelSeries = (target: SeriesTarget) =>
     setConfirm({
-      title: `Cancel the ${target.name} series?`,
+      title: `Cancel ${shortName(target.name)} every week?`,
       description:
         "No more weekly rooms are booked. A room already booked and not yet open is cancelled too, and anyone already emailed about it will not be told. Rooms that already ran are kept.",
-      confirmLabel: "Cancel the series",
+      confirmLabel: "Cancel every week",
       onConfirm: () => void cancelSeries(target),
     })
 
@@ -398,16 +401,16 @@ export function RoomsPage() {
     setConfirm(
       activeRoom.you.role === "host"
         ? {
-            title: "Close your room and go back?",
+            title: `Close ${shortName(activeRoom.room.name)}?`,
             description:
               others > 0
-                ? `You host ${activeRoom.room.name}, so leaving ends it. The session stops for the ${others} ${others === 1 ? "other person" : "other people"} in it.`
-                : `You host ${activeRoom.room.name}, so leaving ends it. Nobody else is in it.`,
+                ? `You host ${activeRoom.room.name}, so going back ends it. The session stops for the ${others} ${others === 1 ? "other person" : "other people"} in it.`
+                : `You host ${activeRoom.room.name}, so going back ends it. Nobody else is in it.`,
             confirmLabel: "Close room",
             onConfirm: () => void backToPersonal(),
           }
         : {
-            title: `Leave ${activeRoom.room.name}?`,
+            title: `Leave ${shortName(activeRoom.room.name)}?`,
             description:
               "You go back to your personal room, with your own sound and background. You can join again while the room is open.",
             confirmLabel: "Leave room",
@@ -418,9 +421,9 @@ export function RoomsPage() {
 
   const confirmCancelBooking = (room: UpcomingRoomRow) =>
     setConfirm({
-      title: `Cancel ${room.name}?`,
+      title: `Cancel ${shortName(room.name)}?`,
       description: room.invitedCount
-        ? "The room never opens. Invitations that have not gone out yet are stopped, but anyone already emailed will not be told."
+        ? "The room never opens. Invites that have not gone out yet are stopped, but anyone already emailed will not be told."
         : "The room never opens and its invite link stops working.",
       confirmLabel: "Cancel booking",
       onConfirm: () => void cancelBooking(room),
@@ -449,7 +452,7 @@ export function RoomsPage() {
     <div className={`${contentColumn} flex flex-col gap-9 py-8`}>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="title-halo flex max-w-xl flex-col gap-2">
-          <h2 className="text-4xl font-bold tracking-tight">Focus rooms</h2>
+          <h2 className="text-4xl font-bold tracking-tight">Rooms</h2>
           <p className="text-muted-foreground">
             Run one timer together. The host drives the phases; the server
             keeps the clock.
@@ -522,7 +525,7 @@ export function RoomsPage() {
                 Rooms are where people focus together on one clock. Log in to
                 join one.
               </p>
-              <SignInButton variant="default" />
+              <SignInButtons />
             </CardContent>
           </Card>
           <OpenRoomsSection
@@ -896,7 +899,7 @@ export function HostRoomDialog({
         })
         onBooked(
           invites.length
-            ? `${booked.name} is booked. ${invites.length} ${invites.length === 1 ? "invitation goes" : "invitations go"} out in a moment.`
+            ? `${booked.name} is booked. ${invites.length} ${invites.length === 1 ? "invite goes" : "invites go"} out in a moment.`
             : `${booked.name} is booked. It opens on its own at the time you picked.`
         )
         return
@@ -915,26 +918,37 @@ export function HostRoomDialog({
             : message.includes("RATE_LIMITED")
               ? "That is a lot of bookings in one hour. Wait a while and try again."
               : startMode === "now"
-                ? "The room could not be created."
-                : "The room could not be booked.")
+                ? "The room could not be created. Try again."
+                : "The room could not be booked. Try again.")
       )
     } finally {
       setCreating(false)
     }
   }
 
-  // Cancel, the X and Escape all close the same way, and never mid-save.
-  // While the cards are showing, the X, Escape and a click outside only put
-  // the cards away (Tyler, 11 Oct 2026: the X "should only close the sound or
-  // background modal").
-  const changeOpen = (next: boolean) => {
-    if (creating) return
-    if (!next && picking) closePicker()
-    else onOpenChange(next)
-  }
+  const filledIn =
+    roomName.trim() !== (startForGroup?.name ?? "") ||
+    invitesTyped.trim() !== "" ||
+    roomSound !== "" ||
+    roomBackground !== "" ||
+    visibility !== "public" ||
+    autoStart ||
+    focusMinutes !== 25 ||
+    shortBreakMinutes !== 5 ||
+    longBreakMinutes !== 15
 
+  // Cancel, the X, Escape and a click outside all close the same way: never
+  // mid-save, and with a question once something is filled in. While the cards
+  // are showing they only put the cards away (Tyler, 11 Oct 2026: the X
+  // "should only close the sound or background modal"), which drops nothing.
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <FormDialog
+      open={open}
+      dirty={filledIn && !picking}
+      busy={creating}
+      onClose={picking ? closePicker : () => onOpenChange(false)}
+    >
+      {(requestClose) => (
       <DialogContent
         variant="admin"
         // A click outside arrives twice: first as a click on the backdrop,
@@ -950,8 +964,8 @@ export function HostRoomDialog({
               </DialogTitle>
               <DialogDescription>
                 {picking === "sound"
-                  ? "Press a sound to pick it and hear it. Press it again to stop it."
-                  : "Point at a background, or tap it, to see it move. Press one to pick it."}
+                  ? "Click a sound to pick it and hear it. Click it again to stop it."
+                  : "Point at a background to see it move. Click one to pick it."}
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
@@ -1059,10 +1073,10 @@ export function HostRoomDialog({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="public">
-                          Public - listed for everyone
+                          Public, listed for everyone
                         </SelectItem>
                         <SelectItem value="unlisted">
-                          Unlisted - invite link only
+                          Invite link only
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -1182,12 +1196,12 @@ export function HostRoomDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="now">Now - open the room today</SelectItem>
+                      <SelectItem value="now">Now</SelectItem>
                       <SelectItem value="later">
-                        A set time - the room opens itself
+                        At a set time, when the room opens itself
                       </SelectItem>
                       <SelectItem value="weekly">
-                        Every week - the same days and time
+                        Every week, on the same days and time
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -1227,7 +1241,7 @@ export function HostRoomDialog({
                     <div className="grid gap-2">
                       <FieldLabel
                         htmlFor="room-repeat-time"
-                        hint={`On this device's clock, ${browserTimezone()}. Each week's room is booked ${ROOM_REPEAT_LEAD_HOURS} hours before it starts, and that is when its invitations go out.`}
+                        hint={`On this device's clock, ${browserTimezone()}. Each week's room is booked ${ROOM_REPEAT_LEAD_HOURS} hours before it starts, and that is when its invites go out.`}
                       >
                         Time
                       </FieldLabel>
@@ -1247,7 +1261,7 @@ export function HostRoomDialog({
                   <div className="grid gap-2">
                     <FieldLabel
                       htmlFor="room-starts-at"
-                      hint="Use your own clock. Invitations show each guest the time in their own timezone."
+                      hint="Use your own clock. Invites show each guest the time in their own timezone."
                     >
                       Date and time
                     </FieldLabel>
@@ -1296,19 +1310,13 @@ export function HostRoomDialog({
                   </div>
                 ) : null}
                 {shownBooking ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {scheduleProblemMessage(shownBooking, maxInvites)}
-                  </p>
+                  <InlineError>{scheduleProblemMessage(shownBooking, maxInvites)}</InlineError>
                 ) : null}
                 {shownRepeatProblem ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {roomRepeatProblemMessage(shownRepeatProblem, maxInvites)}
-                  </p>
+                  <InlineError>{roomRepeatProblemMessage(shownRepeatProblem, maxInvites)}</InlineError>
                 ) : null}
                 {error ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {error}
-                  </p>
+                  <InlineError>{error}</InlineError>
                 ) : null}
               </form>
             </DialogBody>
@@ -1316,25 +1324,20 @@ export function HostRoomDialog({
               <Button
                 variant="outline"
                 disabled={creating}
-                onClick={() => changeOpen(false)}
+                onClick={requestClose}
               >
                 Cancel
               </Button>
               <Button type="submit" form="host-room-form" disabled={creating}>
-                {creating
-                  ? startMode === "now"
-                    ? "Creating…"
-                    : "Booking…"
-                  : startMode === "now"
-                    ? "Create room"
-                    : startMode === "weekly"
-                      ? "Book every week"
-                      : "Book room"}
+                <BusyLabel busy={creating} doing={startMode === "now" ? "Creating…" : "Booking…"}>
+                  {startMode === "now" ? "Create room" : startMode === "weekly" ? "Book every week" : "Book room"}
+                </BusyLabel>
               </Button>
             </DialogFooter>
           </>
         )}
       </DialogContent>
-    </Dialog>
+      )}
+    </FormDialog>
   )
 }

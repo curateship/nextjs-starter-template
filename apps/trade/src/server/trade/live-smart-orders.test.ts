@@ -73,8 +73,10 @@ const place = vi.fn()
 const cancel = vi.fn()
 const close = vi.fn()
 const setBrackets = vi.fn()
-const { recoverHyperliquidClientOrder } = vi.hoisted(() => ({
+const { recoverHyperliquidClientOrder, rememberUsedVenue, walletFeedHasSpoken } = vi.hoisted(() => ({
   recoverHyperliquidClientOrder: vi.fn(),
+  rememberUsedVenue: vi.fn(),
+  walletFeedHasSpoken: vi.fn(),
 }))
 let marketFloor: number | null = null
 let marketMaxLeverage = 50
@@ -159,6 +161,11 @@ vi.mock("@/server/protocols/registry", async (importOriginal) => {
 vi.mock("@/server/protocols/hyperliquid/orders", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   recoverHyperliquidClientOrder,
+  rememberUsedVenue,
+}))
+vi.mock("@/server/protocols/hyperliquid/user-markets", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  walletFeedHasSpoken,
 }))
 
 const MARKET = "hyperliquid:testnet:BTC"
@@ -428,6 +435,8 @@ beforeEach(async () => {
     close,
     setBrackets,
     recoverHyperliquidClientOrder,
+    rememberUsedVenue,
+    walletFeedHasSpoken,
   ]) {
     mock.mockReset()
   }
@@ -2631,6 +2640,49 @@ describe("live Smart orders", () => {
       .from(tradeLiveJournal)
       .where(eq(tradeLiveJournal.action, "refused"))
     expect(refusals).toHaveLength(0)
+  })
+
+  it("keeps a resting sale on a hosted market when the engine starts again", async () => {
+    await watchThroughTheLevel({
+      side: "sell", sz: 2, reduceOnly: true, maker: true, heldAtStart: 5, phase: "taking", sent: true,
+      orderId: "resting", orderPx: 100, heldWhenPlaced: 5, chasedAt: Date.now(),
+    })
+    await database
+      .update(tradeSmartLadders)
+      .set({ marketKey: "hyperliquid:testnet:xyz:GOOGL" })
+      .where(eq(tradeSmartLadders.id, "watch-1"))
+    prices.mockResolvedValue(new Map([["xyz:GOOGL", 100]]))
+    // Just after a start Hyperliquid is asked about the main market alone,
+    // until somebody names the group this market is hosted by.
+    let named = false
+    rememberUsedVenue.mockImplementation((_network, _address, marketId) => {
+      const isNew = !named && marketId === "xyz:GOOGL"
+      named ||= isNew
+      return isNew
+    })
+    portfolio.mockImplementation(async () =>
+      named
+        ? {
+            positions: [{ ...chasePosition, marketId: "xyz:GOOGL", szi: 5 }],
+            orders: [{ orderId: "resting", marketId: "xyz:GOOGL", side: "sell", px: 100, sz: 2, reduceOnly: true }],
+          }
+        : { positions: [], orders: [] }
+    )
+
+    await reconcileLiveLadders(userId, wallet)
+
+    // Left out, the position read as sold, the sale as finished, and a copy
+    // then sold the same coins a second time.
+    expect(await watchPlanNow()).toMatchObject({ orderId: "resting", missingSince: 0 })
+    expect(cancel).not.toHaveBeenCalled()
+    expect(place).not.toHaveBeenCalled()
+
+    // Hyperliquid says by itself which markets a wallet uses from here on, and
+    // naming them on every pass would cost a read every few seconds.
+    rememberUsedVenue.mockClear()
+    walletFeedHasSpoken.mockReturnValue(true)
+    await reconcileLiveLadders(userId, wallet)
+    expect(rememberUsedVenue).not.toHaveBeenCalled()
   })
 
   it("pauses one strategy after five refusals and writes one notice", async () => {

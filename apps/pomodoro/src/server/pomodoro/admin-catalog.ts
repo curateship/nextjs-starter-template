@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { deleteFromR2, uploadToR2 } from "@/server/media/storage"
 import { forgetMediaCatalog } from "@/server/pomodoro/catalog"
 import { detectUploadType } from "@/server/pomodoro/media-uploads"
@@ -54,7 +55,13 @@ import { uploadLimitBytes } from "@/lib/pomodoro/media-limits"
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
-type ListPage = { page: number; pageSize: number; direction: "asc" | "desc" }
+type ListPage = {
+  page: number
+  pageSize: number
+  direction: "asc" | "desc"
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
+}
 
 export async function logCatalogAct(
   tx: Transaction,
@@ -107,7 +114,9 @@ export async function listAdminCatalog(
     filters.push(eq(pomodoroCatalogItems.locked, query.access === "pro"))
   if (query.tag)
     filters.push(sql`${pomodoroCatalogItems.tags} ? ${query.tag}`)
-  const where = and(...filters)
+  const where = query.id
+    ? and(eq(pomodoroCatalogItems.kind, query.kind), onlyRow(pomodoroCatalogItems.id, query.id))
+    : and(...filters)
 
   const column =
     query.kind === "theme"
@@ -130,6 +139,7 @@ export async function listAdminCatalog(
     position: pomodoroCatalogItems.position,
     name: pomodoroCatalogItems.label,
     status: pomodoroCatalogItems.status,
+    access: pomodoroCatalogItems.locked,
     chosen: sql`(${personalCount} + ${roomCount})`,
     added: pomodoroCatalogItems.createdAt,
   }[query.sort]
@@ -152,6 +162,9 @@ export async function listAdminCatalog(
         fileError: pomodoroCatalogItems.fileError,
         durationSeconds: pomodoroCatalogItems.durationSeconds,
         licence: pomodoroCatalogItems.licence,
+        licenceNote: pomodoroCatalogItems.licenceNote,
+        artist: pomodoroCatalogItems.artist,
+        volume: pomodoroCatalogItems.volume,
         sourceUrl: pomodoroCatalogItems.sourceUrl,
         importUrl: pomodoroCatalogItems.importUrl,
         tags: pomodoroCatalogItems.tags,

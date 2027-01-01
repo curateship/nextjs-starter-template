@@ -44,7 +44,7 @@ const {
   tagProfiles,
   updateProfile,
 } = await import("./profiles")
-const { saveAccount } = await import("@/server/social/accounts")
+const { addAccount } = await import("@/server/social/accounts")
 
 /**
  * The Browser profiles dashboard's records. Docker is faked, so deleting a
@@ -323,16 +323,17 @@ describe("browser profiles", () => {
       // The person's own Reddit account is not that one, so it is refused.
       await db.update(promoAccounts).set({ userId: (await insertUser(db, { role: "admin" })).id })
       await expect(
-        saveAccount(userId, { profileId: id, phoneId: null, voiceId: null }, db)
+        addAccount(userId, { profileId: id, phoneId: null, voiceId: null }, db)
       ).rejects.toThrow("The profile Main already has a Reddit account in it.")
     })
 
-    it("saves the pick and reads it back with the profile's name", async () => {
+    it("saves the pick", async () => {
       const id = await createProfile(userId, { name: "Main" }, db)
 
-      const saved = await saveAccount(userId, { profileId: id, phoneId: null, voiceId: null }, db)
+      const accountId = await addAccount(userId, { profileId: id, phoneId: null, voiceId: null }, db)
 
-      expect(saved.profile).toEqual({ id, name: "Main" })
+      const [row] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
+      expect(row.profileId).toBe(id)
     })
   })
 

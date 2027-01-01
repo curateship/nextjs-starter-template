@@ -1,3 +1,4 @@
+import { settingHref } from "@/lib/content-app/app-settings"
 import { captchaIfNewlyBlocked } from "@/server/browser/proxy-quality"
 import { and, eq, sql } from "drizzle-orm"
 
@@ -827,7 +828,7 @@ async function lookAtSearcher(userId: string, searcher: PickedSearcher, target: 
     targetId: `${searcher.id}:${utcDay()}`,
     message: `${NOTICE_HEADINGS.x_searcher} ${searcher.profileName}`,
     detail: `${reason} It reads nothing more today; the other search accounts carry on.`,
-    href: inItsBrowser ? profileHref(searcher.profileId) : "/admin/settings/behaviour",
+    href: inItsBrowser ? profileHref(searcher.profileId) : settingHref("behaviour"),
   }, db)
   return reason
 }
@@ -935,7 +936,7 @@ async function lookAtLinkedinSearcher(userId: string, searcher: PickedLinkedinSe
       targetId: `${searcher.id}:${utcDay()}`,
       message: `${NOTICE_HEADINGS.linkedin_searcher} ${searcher.profileName}`,
       detail: `${reason} It reads nothing more today; the other search accounts carry on.`,
-      href: inItsBrowser ? profileHref(searcher.profileId) : "/admin/settings/behaviour",
+      href: inItsBrowser ? profileHref(searcher.profileId) : settingHref("behaviour"),
     },
     db
   )

@@ -21,6 +21,44 @@ holds only what is Content's own.
   why. No line of words stands above the cards.
 - **A field left empty** reads "None" in grey.
 
+- **One icon per line name,** the same on every record: Last edited is the clock with an
+  arrow (`HistoryIcon`), Project the folder (`FolderIcon`), Status the circle with a dot
+  (`CircleDotIcon`), and Added and Posted the calendar (`CalendarIcon`).
+
+## The tabs in Details
+
+Facts about one record are tabs in its Details, and blocks where you do something stay below.
+Tyler, 1 Jan 2027: "Combine relevant blocks into one big block with horizontal tabs", and of
+which ones, "Related ones". How the tabs work is the shell's, in
+`docs/shell/three-panel-pieces.md`. Three tabs at most (Tyler, 1 Jan 2027: "max 3 tabs, the
+extras should find a new location"), so the rest joined a tab or became a block below.
+
+| Record | Tabs in Details | Below |
+| --- | --- | --- |
+| Project | General, Networks, Content | nothing |
+| Account | General, Sign-in, History | Last read, a ban or clean-up, an emailed code, Phone number, Profile, On X, On LinkedIn, How Reddit sees it, Its comments |
+| Browser profile | General, Connection, History | Newest mail, Accounts, Email, Backups |
+| Proxy | General, Check, Address | Seller, Used by |
+| Email | General, Sign-in, History | Mailbox, then Used by with Accounts, Emails and Signed in, then Link map |
+| Ban | General, and Proxy when more than two lines are kept about it | the rest as it was |
+| Phone | General, Connection | the phone's own controls |
+| Vault idea | General, Numbers | Tags, Notes, The post, then Analysis with Why it works, Script and Title, then More ideas |
+| Found video | General, Numbers | its ideas, Download |
+| Format | General, Parts | Scripts, with Write and Saved |
+| Tracked YouTube channel | General, Numbers, Money | Notes, which stays first |
+| A channel's video | General, Numbers, Money | nothing |
+| Tracked Instagram or TikTok account | General, Numbers, Growth | Notes, which stays first, Posts with Posting and Top, and Formats it repeats |
+| Instagram or TikTok post | General, Numbers, Runs | Comments, Ideas |
+| IG Keyword Tracker project | General, Looks for, Readers | Hidden creators |
+| Video or carousel | General, Came from, Went out | Video stays first, then its own cards |
+
+- **A tab with nothing in it isn't drawn.** A project's Networks is the one exception, and says
+  "No networks yet."
+- **Every other record** has plain lines in Details and no tabs: an actor and the other assets, a
+  voice, a hook, a flow, a run, a message, a thumbnail, an uploaded file, a network's own posts
+  and everything in Commenting.
+- **In the video editor** there is no Details, so Came from and Where it went out stay blocks.
+
 ## Questions and forms
 
 Tyler, 31 Dec 2026: "All become dropdowns". None opens a window on a dashboard.

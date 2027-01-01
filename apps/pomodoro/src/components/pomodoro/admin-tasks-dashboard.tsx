@@ -1,231 +1,197 @@
-import * as React from "react"
-import { useNavigate } from "@tanstack/react-router"
-import { ListChecksIcon, TimerIcon, Trash2Icon } from "lucide-react"
+import { CalendarClockIcon, CalendarIcon, CheckIcon, CircleDotIcon, CircleIcon, FolderIcon, ListChecksIcon, TagIcon, TimerIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { TableCell } from "@/components/ui/table"
-import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
-import { SelectedMenuRow } from "@/components/shared/mass-select"
-import { Chip, MainCell } from "@/components/crm/crm-table"
-import { AdminListTable, AdminRow, useAdminList } from "@/components/pomodoro/admin-list"
 import { MemberName } from "@/components/pomodoro/admin-member-name"
-import { AdminDeleteConfirm, useAdminDelete } from "@/components/pomodoro/admin-delete"
-import { NoRecord } from "@/components/pomodoro/flowfly/detail-record"
-import { FilterPick } from "@/components/pomodoro/flowfly/filter-pick"
-import { useFlowflySearch } from "@/components/pomodoro/flowfly/flowfly-context"
-import { TaskRecord } from "@/components/pomodoro/flowfly/task-record"
-import { deletePomodoroTasks, listPomodoroTasks, type AdminTaskRow } from "@/lib/api/pomodoro/admin"
-import { formatDate, formatUtcDate } from "@/lib/format/format-time"
+import { deletesOf, FlowflyList, onlyPerson, useFlowflyGo, useFlowflyList } from "@/components/pomodoro/flowfly/flowfly-list"
+import { DateFact, DayOf, Fact, FlowflyRecord, PersonFact, RecordRows } from "@/components/pomodoro/flowfly/flowfly-record"
+import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyChip } from "@/components/shared/property-rows"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { STATUS_DOT, StatusLabel, type StatusTone } from "@/components/shared/status-label"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { deletePomodoroTasks, getPomodoroAdminErrorMessage, type AdminTaskRow } from "@/lib/api/pomodoro/admin"
+import { getFlowflyErrorMessage, loadFlowflyTask } from "@/lib/api/pomodoro/flowfly"
+import { formatDateTime, formatUtcDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
-import { TASK_STATUS_LOOK, type TASK_STATUS_FILTERS, type TaskSortColumn } from "@/lib/pomodoro/admin-lists"
-import { flowflyLink } from "@/lib/pomodoro/flowfly-search"
+import { useLoad } from "@/lib/hooks/use-load"
+import { SESSION_MODE_LABELS, TASK_STATUS_LABELS, type TaskSortColumn } from "@/lib/pomodoro/admin-lists"
+import { loadFlowflyRow, type FlowflyDataOf } from "@/lib/pomodoro/flowfly-load"
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 
-type SortColumn = TaskSortColumn
-
-type TasksSearch = {
-  q?: string
-  status?: (typeof TASK_STATUS_FILTERS)[number]
-  user?: string
-  sort?: SortColumn
-  direction?: "asc" | "desc"
-  page?: number
-}
-
-const COLUMNS: TableHeaderColumn<SortColumn>[] = [
-  { key: "title", label: "Task", column: "main" },
-  { key: "person", label: "Member", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-  { key: "date", label: "Planned for", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-  { key: "status", label: "Status", column: "meta" },
-  { key: "pomodoros", label: "Sessions", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
-  { key: "created", label: "Added", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
-]
+const toneOf = (status: string): StatusTone => (status === "active" ? "live" : "quiet")
+const statusOf = (status: string) => TASK_STATUS_LABELS[status] ?? status
 
 /**
- * Tasks → Tasks on the Flowfly dashboard: everybody's tasks, newest first.
- * An admin can delete them, never edit them: a member's plan for their day
- * is theirs to word. A task opens on the right with its steps, tags, due
- * date and the runs on it (Tyler's pick "Task and session records").
+ * Tasks → Tasks: every member's tasks. Read only, since a member's plan for
+ * their day is theirs to word: an admin can delete one. See
+ * `workspace/docs/admin-sections.md`.
  */
-export function AdminTasksDashboard({
-  initial,
-  initialPageSize,
-}: {
-  initial: { rows: AdminTaskRow[]; total: number }
-  initialPageSize: number
-}) {
-  const search = useFlowflySearch<TasksSearch>()
-  const setListSearch = useListSearchNavigate()
-  const navigate = useNavigate()
-  const query = search.q ?? ""
-  const status = search.status ?? "all"
-  const userId = search.user ?? null
-  const sort: SortColumn = search.sort ?? "created"
-  const direction = search.direction ?? "desc"
-  const page = search.page ?? 1
-  const setPage = React.useCallback(
-    (next: number) => setListSearch({ page: next > 1 ? next : undefined }),
-    [setListSearch]
-  )
-
-  const selection = useSelection()
-
-  const load = React.useCallback(
-    (pageSize: number) => listPomodoroTasks({ search: query, status, userId, sort, direction, page, pageSize }),
-    [direction, page, query, sort, status, userId]
-  )
-
-  const list = useAdminList({ initial, initialPageSize, page, onPageChange: setPage, load })
-  const toggleSort = useListSort<SortColumn>({ sort, direction }, (column) =>
-    column === "created" || column === "date" || column === "pomodoros" ? "desc" : "asc"
-  )
-  const rowIds = React.useMemo(() => list.rows.map((row) => row.id), [list.rows])
-  const del = useAdminDelete({
-    one: "task",
-    many: "tasks",
-    run: deletePomodoroTasks,
-    keptReason: "already gone",
-    selection,
-    onDone: list.refresh,
+export function AdminTasksDashboard({ data }: { data: FlowflyDataOf<"tasks"> }) {
+  const go = useFlowflyGo()
+  const state = useFlowflyList<AdminTaskRow>({
+    noun: { one: "task", many: "tasks" },
+    rows: data.list.rows,
+    nameOf: (row) => row.title,
+    read: (id) => loadFlowflyRow("tasks", id),
+    describeError: getPomodoroAdminErrorMessage,
   })
-  const asked = list.rows.filter((row) => del.ids.includes(row.id))
-  // A task on its own says little. The runs behind it are the next question.
-  const showSessions = (userId: string) =>
-    void navigate({ to: "/admin/flowfly", search: flowflyLink("sessions", { user: userId }) })
+  const { search } = state
+  const deletes = deletesOf(state, { run: deletePomodoroTasks, describe: describeTaskDeletion })
+  const actionsOf = (row: AdminTaskRow): RecordAction[] => [
+    { tick: "sessions", label: "Their sessions", short: "Sessions", icon: TimerIcon, act: () => go("sessions", { user: row.userId }) },
+    deletes.one(row),
+  ]
 
   return (
-    <AdminListTable
-      noun="tasks"
-      columns={COLUMNS}
-      sort={sort}
-      direction={direction}
-      onSort={toggleSort}
-      selection={{ noun: "tasks", rowIds, state: selection }}
-      list={list}
-      page={page}
-      onPageChange={setPage}
-      search={{
-        name: "task-search",
-        label: "Search tasks",
-        placeholder: "Search task, name or email",
-        value: query,
-        onChange: (text) => setListSearch({ q: text.trim() ? text : undefined, page: undefined }),
-      }}
-      person={
-        userId
-          ? {
-              name: list.rows.find((row) => row.userId === userId)?.userName ?? null,
-              onClear: () => setListSearch({ user: undefined, page: undefined }),
-            }
-          : undefined
-      }
-      filter={{
-        count: status !== "all" ? 1 : 0,
-        onClear: () => setListSearch({ status: undefined, page: undefined }),
-        children: (
-          <FilterPick
-            id="tasks-status"
-            label="Status"
-            value={status === "all" ? undefined : status}
-            any="All statuses"
-            options={[
-              ["active", "Active"],
-              ["completed", "Done"],
-              ["carried", "Carried over"],
-              ["abandoned", "Abandoned"],
-            ]}
-            onChange={(next) => setListSearch({ status: next, page: undefined })}
-          />
-        ),
-      }}
-      bulk={(ids, menu) => (
-        <SelectedMenuRow
-          className="text-destructive"
-          onClick={() => {
-            menu.close()
-            del.ask(ids)
-          }}
-        >
-          <Trash2Icon className="size-4" />
-          Delete
-        </SelectedMenuRow>
-      )}
-      bulkBusy={del.deleting}
-      rowIds={rowIds}
-      record={{
-        label: "Task",
-        content: (openId) => {
-          const row = list.rows.find((each) => each.id === openId)
-          if (!row) return <NoRecord title="Task" icon={<ListChecksIcon aria-hidden />} line="No member has a task yet." />
-          return (
-            <TaskRecord
-              key={row.id}
-              row={row}
-              footer={
-                <>
-                  <Button type="button" variant="outline" onClick={() => showSessions(row.userId)}>
-                    <TimerIcon />
-                    Their sessions
-                  </Button>
-                  <Button type="button" variant="outline" className="text-destructive" onClick={() => del.ask([row.id])}>
-                    <Trash2Icon />
-                    Delete
-                  </Button>
-                </>
-              }
-            />
-          )
+    <FlowflyList<AdminTaskRow, TaskSortColumn>
+      state={state}
+      title="Task"
+      icon={ListChecksIcon}
+      total={data.list.total}
+      pageSize={data.pageSize}
+      searchLabel="Search tasks by name, member or email"
+      filters={[
+        {
+          key: "status",
+          label: "Status",
+          options: Object.entries(TASK_STATUS_LABELS).map(([value, label]) => ({ value, label })),
         },
-      }}
-      windows={
-        <AdminDeleteConfirm
-          del={del}
-          title={asked.length === 1 ? `Delete "${asked[0].title}"?` : `Delete ${del.ids.length} tasks?`}
-          description={describeTaskDeletion(asked)}
-          confirmLabel={plural(del.ids.length, "Delete task", "Delete tasks")}
-        />
+      ]}
+      narrowed={
+        search.project
+          ? { words: "Only one project's tasks", clear: { project: undefined } }
+          : onlyPerson(search.user, state.rows[0]?.userName)
       }
-    >
-      {list.rows.map((row) => (
-        <AdminRow
-          key={row.id}
-          id={row.id}
-          label={row.title}
-          onDelete={() => del.ask([row.id])}
-          buttons={[{ label: `Focus sessions for ${row.userName}`, icon: <TimerIcon className="size-4" />, onPress: () => showSessions(row.userId) }]}
-        >
-          <MainCell name={row.title} />
-          <TableCell column="meta" className="hidden max-w-56 md:hidden @2xl:table-cell">
-            <MemberName id={row.userId} name={row.userName} title={row.userEmail} className="max-w-full font-normal" />
-          </TableCell>
-          <TableCell column="meta" className="hidden md:hidden @4xl:table-cell">
-            {formatUtcDate(row.plannedDate)}
-          </TableCell>
-          <TableCell column="meta">
-            <Chip muted={row.status !== "active"}>{TASK_STATUS_LOOK[row.status]?.label ?? row.status}</Chip>
-          </TableCell>
-          <TableCell column="meta" className="hidden md:hidden @5xl:table-cell">
-            {row.pomodoroCount}
-          </TableCell>
-          <TableCell column="mutedMeta" className="hidden md:hidden @6xl:table-cell">
-            {formatDate(row.createdAt)}
-          </TableCell>
-        </AdminRow>
-      ))}
-    </AdminListTable>
+      words={["title", "person", "status"]}
+      main={{ key: "title", label: "Task", cell: (row) => ({ name: row.title }) }}
+      columns={[
+        {
+          key: "person",
+          label: "Member",
+          className: "hidden md:hidden @2xl:table-cell",
+          cell: (row) => <MemberName id={row.userId} name={row.userName} email={row.userEmail} />,
+        },
+        { key: "date", label: "Planned for", className: "hidden md:hidden @4xl:table-cell", cell: (row) => formatUtcDate(row.plannedDate) },
+        { key: "status", label: "Status", cell: (row) => <StatusLabel tone={toneOf(row.status)}>{statusOf(row.status)}</StatusLabel> },
+        {
+          key: "pomodoros",
+          label: "Sessions",
+          className: "hidden md:hidden @5xl:table-cell",
+          cell: (row) => row.pomodoroCount.toLocaleString(),
+        },
+        { key: "created", label: "Created", className: "hidden md:hidden @6xl:table-cell", cell: (row) => <DayOf value={row.createdAt} /> },
+      ]}
+      actions={actionsOf}
+      rowIcons={["sessions"]}
+      bulk={{ actions: [deletes.ticked()] }}
+      record={(row) => <TaskRecord key={row.id} row={row} actions={actionsOf(row)} />}
+      empty="No tasks yet."
+    />
   )
 }
 
-function describeTaskDeletion(rows: AdminTaskRow[]) {
+function describeTaskDeletion(rows: readonly AdminTaskRow[], count: number) {
   const done = rows.filter((row) => row.status === "completed").length
-  const lines = [
-    "Their steps and tags go with them. Focus time spent on them stays in each person's history, without the task's name.",
+  return [
+    `${count === 1 ? "Its" : "Their"} steps and tags go with ${plural(count, "it", "them")}. Focus time spent on ${plural(count, "it", "them")} stays in each person's history, without the task's name.`,
+    done
+      ? `${done.toLocaleString()} ${plural(done, "was", "were")} ticked off, so "tasks done" drops by ${done.toLocaleString()} on ${plural(done, "that day", "those days")}.`
+      : "",
+    "This can't be undone.",
   ]
-  if (done)
-    lines.push(
-      `${done} ${plural(done, "was", "were")} ticked off, so "tasks done" drops by ${done} on ${plural(done, "that day", "those days")}.`
-    )
-  lines.push("This cannot be undone.")
-  return lines.join(" ")
+    .filter(Boolean)
+    .join(" ")
+}
+
+/** One task: who it belongs to and when it is planned, then its steps, its tags and the timer runs counted on it. */
+function TaskRecord({ row, actions }: { row: AdminTaskRow; actions: RecordAction[] }) {
+  const read = useLoad(
+    async () => {
+      const task = await loadFlowflyTask(row.id)
+      if (!task) throw new Error("TASK_GONE")
+      return task
+    },
+    getFlowflyErrorMessage,
+    { keys: [row.id] }
+  )
+  const detail = read.data
+  return (
+    <FlowflyRecord
+      kind="task"
+      noun="task"
+      avatar={<ListChecksIcon aria-hidden />}
+      title={row.title}
+      line={row.userName}
+      status={{ label: statusOf(row.status), dot: STATUS_DOT[toneOf(row.status)] }}
+      defaults={["sessions"]}
+      actions={actions}
+      cards={
+        read.error ? (
+          <ErrorRow message={read.error} onRetry={read.retry} />
+        ) : !detail ? (
+          <LoadingRow label="Loading the task…" />
+        ) : (
+          <>
+            <PanelCard
+              storageId="pomodoro-flowfly-task-steps"
+              icon={<ListChecksIcon />}
+              title="Steps"
+              meta={detail.steps.length ? `${detail.steps.filter((step) => step.done).length} of ${detail.steps.length} done` : undefined}
+            >
+              {detail.steps.length ? (
+                <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+                  {detail.steps.map((step) => (
+                    <li key={step.id} className="flex min-w-0 items-center gap-2 text-sm">
+                      {step.done ? (
+                        <CheckIcon className="size-4 shrink-0 text-muted-foreground" aria-label="Done" />
+                      ) : (
+                        <CircleIcon className="size-4 shrink-0 text-muted-foreground" aria-label="Not done" />
+                      )}
+                      <span className={step.done ? "truncate text-muted-foreground line-through" : "truncate"}>{step.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No steps yet.</p>
+              )}
+            </PanelCard>
+            <PanelCard storageId="pomodoro-flowfly-task-runs" icon={<TimerIcon />} title="Sessions" meta={detail.runs.length ? "Newest 20" : undefined}>
+              <RecordRows
+                empty="No sessions yet."
+                rows={detail.runs.map((run) => ({
+                  id: run.id,
+                  tab: "sessions",
+                  main: `${SESSION_MODE_LABELS[run.mode] ?? run.mode} · ${formatFocusTime(run.seconds)}`,
+                  meta: formatDateTime(run.createdAt),
+                }))}
+              />
+            </PanelCard>
+          </>
+        )
+      }
+    >
+      <Fact icon={<CircleDotIcon />} label="Status" value={<StatusLabel tone={toneOf(row.status)}>{statusOf(row.status)}</StatusLabel>} />
+      <PersonFact label="Member" id={row.userId} name={row.userName} email={row.userEmail} />
+      <Fact icon={<CalendarIcon />} label="Planned for" value={formatUtcDate(row.plannedDate)} />
+      <Fact icon={<CalendarClockIcon />} label="Due" value={detail?.dueDate ? formatUtcDate(detail.dueDate) : null} />
+      <Fact icon={<FolderIcon />} label="Project" value={detail?.project} />
+      <Fact
+        icon={<TagIcon />}
+        label="Tags"
+        value={
+          detail?.tags.length ? (
+            <span className="flex min-w-0 flex-wrap gap-1">
+              {detail.tags.map((tag) => (
+                <PropertyChip key={tag} small className="bg-muted text-muted-foreground">
+                  {tag}
+                </PropertyChip>
+              ))}
+            </span>
+          ) : null
+        }
+      />
+      <Fact icon={<TimerIcon />} label="Sessions" value={row.pomodoroCount.toLocaleString()} />
+      <DateFact value={row.createdAt} />
+    </FlowflyRecord>
+  )
 }

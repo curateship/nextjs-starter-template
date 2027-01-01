@@ -618,7 +618,7 @@ async function deliverInvite(database: CustomShellDb, invite: InviteEmail) {
   const link = appUrlFor(`/rooms/${invite.slug}`)
 
   const intro = createBroadcastBlock("richText")
-  if (intro.kind !== "richText") return { sent: false, reason: "The invitation could not be drawn." }
+  if (intro.kind !== "richText") return { sent: false, reason: "The invite could not be drawn." }
   intro.content.htmlContent = [
     `<p>${escapeHtml(invite.hostName)} booked a focus room and asked me to send you the link.</p>`,
     `<p><strong>${escapeHtml(invite.roomName)}</strong><br />${escapeHtml(when)}<br />${invite.focusMinutes} minute focus sessions</p>`,
@@ -626,12 +626,12 @@ async function deliverInvite(database: CustomShellDb, invite: InviteEmail) {
   ].join("")
 
   const button = createBroadcastBlock("button")
-  if (button.kind !== "button") return { sent: false, reason: "The invitation could not be drawn." }
+  if (button.kind !== "button") return { sent: false, reason: "The invite could not be drawn." }
   button.content.label = "Open the room"
   button.content.url = link
 
   const tail = createBroadcastBlock("richText")
-  if (tail.kind !== "richText") return { sent: false, reason: "The invitation could not be drawn." }
+  if (tail.kind !== "richText") return { sent: false, reason: "The invite could not be drawn." }
   tail.content.htmlContent = `<p style="font-size:13px;color:#71717a;">You are getting this because ${escapeHtml(invite.hostName)} typed your address into ${escapeHtml(appName)}. Ignore it and nothing happens.</p>`
 
   const subject = `${invite.hostName} invited you to ${invite.roomName} - ${when}`.replace(/[\r\n]+/g, " ")
@@ -659,7 +659,7 @@ async function deliverInvite(database: CustomShellDb, invite: InviteEmail) {
 /**
  * How many one-off rooms this person already has booked and not yet
  * cancelled. A weekly rule's booked day is not counted: weekly rooms have
- * their own limit, "Weekly rooms per host" on Settings → Rooms.
+ * their own limit, "Weekly rooms a host" in Flowfly's left ⋮.
  */
 export async function countScheduledRoomsHostedBy(
   userId: string,

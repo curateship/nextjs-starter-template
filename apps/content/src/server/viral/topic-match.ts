@@ -21,7 +21,7 @@ import { askWriter } from "@/server/viral/writer"
  * A project with no description has nothing to match against, so it is
  * skipped and its videos show no match.
  *
- * Always Gemini Flash, whoever is picked on Settings → AI writer. It runs on
+ * Always Gemini Flash, whoever is picked in the ⋮ of Projects, under AI writer. It runs on
  * its own after every search and every daily re-check, with no price shown
  * first, and it gives numbers rather than writing words, so a pricier writer
  * would only cost more for the same scores.

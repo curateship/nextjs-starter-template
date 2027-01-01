@@ -8,7 +8,7 @@ import type { SavedKeyStatus } from "@/server/video/settings"
 export type { SavedKeyStatus }
 
 /**
- * The Pexels key on Settings → Pexels, which the carousel's photo search uses.
+ * The Pexels key in the ⋮ of Projects, under Pexels, which the carousel's photo search uses.
  * Admin only, like the YouTube key.
  */
 

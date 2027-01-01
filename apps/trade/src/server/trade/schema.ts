@@ -24,6 +24,7 @@ import type {
 } from "@/lib/protocols/contracts"
 import type { AccountPoint } from "@/lib/copy-trade/account-history"
 import type { DayTotal } from "@/lib/copy-trade/day-totals"
+import type { ReadProgress } from "@/lib/copy-trade/download-status"
 import type { TraderFiguresByPeriod } from "@/lib/copy-trade/trader"
 import type { TradeOrder, TradesCarry } from "@/lib/copy-trade/round-trips"
 import type { CardFolds } from "@/lib/trade/card-folds"
@@ -2000,6 +2001,20 @@ export const tradeCopies = pgTable(
     traderAddress: varchar("trader_address", { length: 42 }),
     protocol: varchar("protocol", { length: 20 }).$type<ProtocolId>().notNull(),
     dollarsPerTrade: doublePrecision("dollars_per_trade").notNull(),
+    /** What one buy is, as a percent of the wallet. Null is `dollarsPerTrade`. */
+    percentPerTrade: doublePrecision("percent_per_trade"),
+    /** When the trader adds. The default is what copies did before they could choose. */
+    adds: varchar("adds", { length: 5 })
+      .$type<import("@/lib/trade/copy/copy-rules").CopyAdds>()
+      .notNull()
+      .default("again"),
+    /** When the trader sells part. */
+    partSales: varchar("part_sales", { length: 5 })
+      .$type<import("@/lib/trade/copy/copy-rules").CopyPartSales>()
+      .notNull()
+      .default("share"),
+    /** Paused, it still sells when the trader sells. */
+    sellsPaused: boolean("sells_paused").notNull().default(false),
     maxOpenUsd: doublePrecision("max_open_usd").notNull(),
     maxLeverage: doublePrecision("max_leverage").notNull(),
     /** Market ids to copy, or null for every coin. */
@@ -2059,6 +2074,11 @@ export const tradeCopies = pgTable(
       "trade_copies_side_check",
       sql`${table.side} IN ('both', 'long', 'short')`
     ),
+    check("trade_copies_adds_check", sql`${table.adds} IN ('same', 'again')`),
+    check(
+      "trade_copies_part_sales_check",
+      sql`${table.partSales} IN ('share', 'keep')`
+    ),
     check(
       "trade_copies_status_check",
       sql`${table.status} IN ('active', 'paused', 'stopped')`
@@ -2067,6 +2087,40 @@ export const tradeCopies = pgTable(
       columns: [table.copierUserId, table.copierWalletId],
       foreignColumns: [tradeWallets.userId, tradeWallets.id],
     }).onDelete("cascade"),
+  ]
+)
+
+/**
+ * What a new copy starts with, as sets with names, each account's own. A copy
+ * takes the values and keeps no link to the set.
+ */
+export const tradeCopyRuleSets = pgTable(
+  "trade_copy_rule_sets",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 40 }).notNull(),
+    rules: jsonb("rules")
+      .$type<import("@/lib/copy-trade/rule-sets").CopyRules>()
+      .notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ux_trade_copy_rule_sets_name").on(
+      table.userId,
+      sql`lower(${table.name})`
+    ),
+    uniqueIndex("ux_trade_copy_rule_sets_default")
+      .on(table.userId)
+      .where(sql`${table.isDefault}`),
   ]
 )
 
@@ -2103,6 +2157,32 @@ export const tradeCopyLegs = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.copyId, table.marketKey] })]
+)
+
+/**
+ * What a copy still holds on a market and is up or down on it now, written by
+ * the engine every few seconds (`copy-trade/open-trades.ts`). Apart from the
+ * leg, because a trade closed today still counts for the rest of the day.
+ */
+export const tradeCopyOpen = pgTable(
+  "trade_copy_open",
+  {
+    copyId: varchar("copy_id", { length: 36 })
+      .notNull()
+      .references(() => tradeCopies.id, { onDelete: "cascade" }),
+    marketKey: varchar("market_key", { length: 120 }).notNull(),
+    openedAt: bigint("opened_at", { mode: "number" }).notNull(),
+    /** The copy's own coins, a short with a minus. */
+    coins: doublePrecision("coins").notNull(),
+    px: doublePrecision("px"),
+    pxAt: bigint("px_at", { mode: "number" }),
+    openUsd: doublePrecision("open_usd"),
+    /** The day in Toronto that the next two are the start of. */
+    day: varchar("day", { length: 10 }).notNull(),
+    dayCoins: doublePrecision("day_coins").notNull(),
+    dayUsd: doublePrecision("day_usd"),
   },
   (table) => [primaryKey({ columns: [table.copyId, table.marketKey] })]
 )
@@ -2321,6 +2401,10 @@ export const tradeTraderRecords = pgTable(
       .default({}),
     /** The Toronto day the figures were worked out on. */
     figuresDay: varchar("figures_day", { length: 10 }),
+    /** The smallest trade that counted when they were, in dollars. Null before there was such a setting. */
+    figuresSmallestUsd: doublePrecision("figures_smallest_usd"),
+    /** `days` knows the sizes of its trades. False for a wallet last read before they were kept. */
+    sizesCounted: boolean("sizes_counted").notNull().default(false),
     /** The linked wallets counted in the figures, at most ten. */
     linked: jsonb("linked").$type<string[]>().notNull().default([]),
     linkedTotal: integer("linked_total").notNull().default(0),
@@ -2333,6 +2417,8 @@ export const tradeTraderRecords = pgTable(
     readAt: timestamp("read_at", { withTimezone: true }),
     triedAt: timestamp("tried_at", { withTimezone: true }),
     readError: text("read_error"),
+    /** How far the read going on now has come. Null when none is. */
+    progress: jsonb("progress").$type<ReadProgress>(),
     failures: integer("failures").notNull().default(0),
   },
   (table) => [
@@ -2472,12 +2558,15 @@ export const tradeCopyTradeSettings = pgTable("trade_copy_trade_settings", {
   spent: integer("spent").notNull().default(0),
   holdUntil: bigint("hold_until", { mode: "number" }).notNull().default(0),
   refusals: integer("refusals").notNull().default(0),
-  /** What a new copy starts with. Read through `readCopyDefaults`. */
+  /** The most money in all copies, and the numbers an account's first set of trade rules is made from. */
   copies: jsonb("copies").$type<unknown>().notNull().default({}),
   /** Listen to every coin, the feed copying and notices hear through. */
   listen: boolean("listen").notNull().default(false),
   /** What the listener last said about itself. Read through `readListenState`. */
   listenState: jsonb("listen_state").$type<unknown>().notNull().default({}),
+  /** Since when no trade is heard, and when the bell said so (`copy-trade/hearing-health.ts`). */
+  deafSince: bigint("deaf_since", { mode: "number" }),
+  deafSaidAt: bigint("deaf_said_at", { mode: "number" }),
 })
 
 /** How far each copied address has been heard. The next read starts after it. */

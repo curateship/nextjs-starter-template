@@ -398,7 +398,7 @@ export const promoXTrends = pgTable("promo_x_trends", {
 })
 
 
-/** X's own numbers in Settings → Behaviour (`X_BEHAVIOUR_RANGES`). No row means where they begin. */
+/** X's own numbers in the ⋮ of Projects, under Behaviour (`X_BEHAVIOUR_RANGES`). No row means where they begin. */
 export const promoXSettings = pgTable("promo_x_settings", {
   userId: varchar("user_id", { length: 36 })
     .primaryKey()

@@ -55,7 +55,7 @@ export const getCommentsErrorMessage = passReaderWritten(createErrorMessage(
   {
     "no longer saved": "That comment is not there any more. Reload the page.",
     "There is no reader browser": NO_READER_MESSAGE,
-    "now holds an account": "The reader browser now holds an account, so nothing is read in it. Pick another reader in Settings → Behaviour.",
+    "now holds an account": "The reader browser now holds an account, so nothing is read in it. Pick another reader in the ⋮ of Projects, under Behaviour.",
     "guest can't delete": "Deleting a comment is for the project's owner.",
   },
   "Something went wrong with the comments. Check your connection and try again."

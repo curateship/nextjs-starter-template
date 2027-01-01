@@ -1,10 +1,9 @@
 import type * as React from "react"
 
+import { WaitingMiddle } from "@/components/content-app/list-header"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
-import { ErrorRow } from "@/components/ui/error-row"
-import { LoadingRow } from "@/components/ui/loading-row"
+import type { MiddleHeading } from "@/components/shared/three-panels"
 
 /** A tracker's three panels while its read is on the way or failed: the heading it will have, and nothing to click yet. */
 export function TrackerWaiting({
@@ -28,20 +27,16 @@ export function TrackerWaiting({
   const title = noun[0].toUpperCase() + noun.slice(1)
   return frame({
     ids: [],
+    // The header every list has, so the back arrow stays where it is when the tally comes.
     middle: (
-      <div className="@container flex h-full min-h-0 flex-col bg-card">
-        <div className="flex min-h-14 shrink-0 items-center gap-1 border-b px-3">
-          {heading ? (
-            <MiddleHeading {...heading} />
-          ) : (
-            <>
-              <PanelReopenButton side="left" label="Show the menu" />
-              {tabs}
-            </>
-          )}
-        </div>
-        {error ? <ErrorRow message={error} onRetry={onRetry} className="p-4" /> : <LoadingRow label={words} />}
-      </div>
+      <WaitingMiddle
+        heading={heading}
+        tabs={tabs}
+        reopen={`Show the ${noun}`}
+        label={words}
+        error={error}
+        onRetry={onRetry}
+      />
     ),
     right: {
       label: title,

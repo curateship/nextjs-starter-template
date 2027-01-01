@@ -2,6 +2,7 @@ import * as React from "react"
 import { CameraIcon, FocusIcon, ImageIcon, ProportionsIcon, VideoIcon } from "lucide-react"
 
 import { PhotoFocusPicker } from "@/components/directory/photo-focus-picker"
+import type { PostRowState } from "@/components/posts/posts-dashboard/post/post-details"
 import type { PostForm } from "@/components/posts/posts-dashboard/post/use-post-form"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -23,16 +24,18 @@ import { cn } from "@/lib/utils"
 const MIDDLE = { coverFocusX: 50, coverFocusY: 50 }
 
 /** The Cover card of an open post (task posts/01, Parts 13 and 19 to 22): the photo, and everything about how it shows. */
-export function PostCoverCard({ form }: { form: PostForm }) {
+export function PostCoverCard({ form, rowState }: { form: PostForm; rowState: PostRowState }) {
   const { draft, set } = form
   const video = readVideoLink(draft.coverVideo)
   const centred = draft.coverFocusX === 50 && draft.coverFocusY === 50
   const noCover = form.gaps.includes("cover")
 
   return (
-    <PanelCard storageId="post-cover" icon={<ImageIcon />} title="Cover">
+    <PanelCard storageId="post-cover" icon={<ImageIcon />} title="Cover" openWhen={rowState("cover").open}>
       <PropertyRows>
         <PropertyBoxRow
+          {...rowState("cover")}
+          id="post-cover-photo"
           icon={<ImageIcon />}
           label="Photo"
           value={draft.coverImage ? <img src={draft.coverImage} alt="" className="size-6 rounded-md object-cover" /> : noCover ? "Missing" : "None"}

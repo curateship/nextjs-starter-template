@@ -1,8 +1,9 @@
-import { and, asc, count, eq, gte, isNotNull, isNull, sql } from "drizzle-orm"
-import { alias } from "drizzle-orm/pg-core"
+import { and, asc, count, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm"
+import { alias, unionAll } from "drizzle-orm/pg-core"
 
 import { db } from "@/server/db"
 import { listAdminBoard } from "@/server/pomodoro/admin-leaderboard"
+import { emptiesLast, onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { countWaitingShares } from "@/server/pomodoro/admin-shared-media"
 import {
   focusSessions,
@@ -26,10 +27,11 @@ import {
 import { isReal } from "@/server/pomodoro/simulated-controls"
 import { readSimulatedSummary } from "@/server/pomodoro/simulated-watch"
 import { customShellUsers as users } from "@/server/schema"
+import type { NeedSortColumn } from "@/lib/pomodoro/admin-lists"
 
 /**
  * What the Flowfly admin dashboard reads beyond its lists (Tyler, 13 Nov
- * 2026): the Dashboards block's counts, the Waiting on you block, and the
+ * 2026): the Dashboards block's counts, the Needs you tab, and the
  * five Overview widgets. Every figure comes from a count the old pages or the
  * bell already made, read in one place so the block, the widgets and the
  * sections agree.
@@ -49,12 +51,13 @@ const waitingShare = and(
 )
 
 /**
- * Each section's pill on the Dashboards block. Safety counts the reports
- * waiting for an admin (Tyler's pick "Counts show waiting"). Library counts
+ * The Dashboards block's counts and the tabs' own. A section counts its first
+ * tab as it opens: rooms that aren't closed, accounts, the reports waiting for
+ * an admin (Tyler's pick "Counts show waiting"), groups, tasks. Library counts
  * every background and sound, Draft and Live together (Tyler, 15 Nov 2026:
- * "it should show the amount of themes and sounds combineed"); `shares`, the
- * shared files waiting for approval, is the Uploads tab's own count. Every
- * other section counts its first tab's rows: rooms, accounts, groups, tasks.
+ * "it should show the amount of themes and sounds combineed"). `shares` is the
+ * Member uploads tab's, and the reports, shares and held lines together are
+ * Needs you's.
  */
 export type FlowflyCounts = {
   rooms: number
@@ -64,17 +67,19 @@ export type FlowflyCounts = {
   tasks: number
   library: number
   shares: number
+  held: number
 }
 
 export async function readFlowflyCounts(): Promise<FlowflyCounts> {
-  const [[roomTotal], [accountTotal], [pending], [groupTotal], [taskTotal], [catalogTotal], shares] = await Promise.all([
-    db.select({ total: count() }).from(rooms),
+  const [[roomTotal], [accountTotal], [pending], [groupTotal], [taskTotal], [catalogTotal], shares, [held]] = await Promise.all([
+    db.select({ total: count() }).from(rooms).where(ne(rooms.phase, "closed")),
     db.select({ total: count() }).from(users),
     db.select({ total: count() }).from(roomReports).where(eq(roomReports.status, "pending")),
     db.select({ total: count() }).from(pomodoroGroups),
     db.select({ total: count() }).from(tasks),
     db.select({ total: count() }).from(pomodoroCatalogItems),
     countWaitingShares(),
+    db.select({ total: count() }).from(roomMessages).where(heldLine),
   ])
   return {
     rooms: roomTotal?.total ?? 0,
@@ -84,101 +89,123 @@ export async function readFlowflyCounts(): Promise<FlowflyCounts> {
     tasks: taskTotal?.total ?? 0,
     library: catalogTotal?.total ?? 0,
     shares,
+    held: held?.total ?? 0,
   }
 }
 
-/** One thing waiting for an admin, oldest first, and where pressing it goes. */
-export type WaitingItem = {
-  kind: "report" | "share" | "held"
+/** What waits for an admin: a report to decide, a shared file to approve, or a chat line a word filter held. */
+export type FlowflyNeed = {
+  /** The report's, the file's or the line's own id. */
   id: string
-  /** The room a held line was written in, which opens with its chat card. */
+  kind: "report" | "share" | "held"
+  /** A report's kind, or what the shared file is for. */
+  topic: string
+  /** The shared file's name, when it has one. */
+  name: string | null
+  /** Why it was reported, or what the held line says. */
+  words: string
+  /** Who reported, shared or wrote it. Nobody for a report from a signed-out reader. */
+  personId: string | null
+  personName: string | null
+  personEmail: string | null
   roomId: string | null
-  label: string
-  line: string
+  roomName: string | null
   since: string
 }
 
-export type WaitingList = { total: number; reports: number; shares: number; held: number; items: WaitingItem[] }
-
-/** A report's kind first, so the block's short name still says what it is. */
-const REPORT_KIND_WORDS: Record<string, string> = {
-  message: "Message report",
-  profile: "Profile report",
-  shared_file: "File report",
-  copyright: "Copyright claim",
-  group: "Group report",
-}
-
 /**
- * Waiting on you (Tyler's pick): reports to decide, shared files to approve
- * and held chat lines, the oldest first, at most `limit`. The counts are the
- * same the bell and the Dashboards block use.
+ * Needs you, Safety's second tab and Overview's widget (Tyler's pick): reports
+ * to decide, shared files to approve and held chat lines as one list, the
+ * longest wait first. Each asks the question its own count asks, so the tab's
+ * number and its rows agree.
  */
-export async function readWaitingList(limit = 12): Promise<WaitingList> {
-  const [reportRows, shareRows, heldRows, [reportCount], [heldCount], shareCount] = await Promise.all([
-    db
-      .select({ id: roomReports.id, kind: roomReports.kind, reason: roomReports.reason, at: roomReports.createdAt, room: rooms.name })
-      .from(roomReports)
-      .leftJoin(rooms, eq(rooms.id, roomReports.roomId))
-      .where(eq(roomReports.status, "pending"))
-      .orderBy(asc(roomReports.createdAt))
-      .limit(limit),
+export async function listFlowflyNeeds(query: {
+  sort?: NeedSortColumn
+  direction?: "asc" | "desc"
+  page: number
+  pageSize: number
+  id?: string
+}): Promise<{ rows: FlowflyNeed[]; total: number }> {
+  const text = (value: unknown) => sql<string | null>`${value}::text`
+  const personName = sql<string | null>`coalesce(${pomodoroProfiles.publicDisplayName}, ${users.name})`
+  const waiting = unionAll(
     db
       .select({
-        id: pomodoroMediaUploads.mediaId,
-        name: pomodoroMediaUploads.name,
-        purpose: pomodoroMediaUploads.purpose,
-        at: pomodoroMediaUploads.shareWaitingSince,
-        owner: sql<string>`coalesce(${pomodoroProfiles.publicDisplayName}, ${users.name})`,
+        id: text(roomReports.id).as("id"),
+        kind: sql<FlowflyNeed["kind"]>`'report'`.as("kind"),
+        topic: text(roomReports.kind).as("topic"),
+        name: text(null).as("name"),
+        words: text(roomReports.reason).as("words"),
+        personId: text(users.id).as("person_id"),
+        personName: personName.as("person_name"),
+        personEmail: text(users.email).as("person_email"),
+        roomId: text(rooms.id).as("room_id"),
+        roomName: text(rooms.name).as("room_name"),
+        since: sql<Date>`${roomReports.createdAt}`.mapWith(roomReports.createdAt).as("since"),
+      })
+      .from(roomReports)
+      .leftJoin(rooms, eq(rooms.id, roomReports.roomId))
+      .leftJoin(users, eq(users.id, roomReports.reporterUserId))
+      .leftJoin(pomodoroProfiles, eq(pomodoroProfiles.userId, users.id))
+      .where(and(eq(roomReports.status, "pending"), query.id ? onlyRow(roomReports.id, query.id) : undefined)),
+    db
+      .select({
+        id: text(pomodoroMediaUploads.mediaId).as("id"),
+        kind: sql<FlowflyNeed["kind"]>`'share'`.as("kind"),
+        topic: text(pomodoroMediaUploads.purpose).as("topic"),
+        name: text(pomodoroMediaUploads.name).as("name"),
+        words: text("").as("words"),
+        personId: text(users.id).as("person_id"),
+        personName: personName.as("person_name"),
+        personEmail: text(users.email).as("person_email"),
+        roomId: text(null).as("room_id"),
+        roomName: text(null).as("room_name"),
+        since: sql<Date>`${pomodoroMediaUploads.shareWaitingSince}`.mapWith(roomReports.createdAt).as("since"),
       })
       .from(pomodoroMediaUploads)
       .innerJoin(users, eq(users.id, pomodoroMediaUploads.userId))
-      .leftJoin(pomodoroProfiles, eq(pomodoroProfiles.userId, pomodoroMediaUploads.userId))
-      .where(waitingShare)
-      .orderBy(asc(pomodoroMediaUploads.shareWaitingSince))
-      .limit(limit),
+      .leftJoin(pomodoroProfiles, eq(pomodoroProfiles.userId, users.id))
+      .where(and(waitingShare, query.id ? onlyRow(pomodoroMediaUploads.mediaId, query.id) : undefined)),
     db
-      .select({ id: roomMessages.id, roomId: roomMessages.roomId, body: roomMessages.body, at: roomMessages.heldAt, room: rooms.name })
+      .select({
+        id: text(roomMessages.id).as("id"),
+        kind: sql<FlowflyNeed["kind"]>`'held'`.as("kind"),
+        topic: text("held").as("topic"),
+        name: text(null).as("name"),
+        words: text(roomMessages.body).as("words"),
+        personId: text(users.id).as("person_id"),
+        personName: personName.as("person_name"),
+        personEmail: text(users.email).as("person_email"),
+        roomId: text(rooms.id).as("room_id"),
+        roomName: text(rooms.name).as("room_name"),
+        since: sql<Date>`${roomMessages.heldAt}`.mapWith(roomReports.createdAt).as("since"),
+      })
       .from(roomMessages)
       .innerJoin(rooms, eq(rooms.id, roomMessages.roomId))
-      .where(heldLine)
-      .orderBy(asc(roomMessages.heldAt))
-      .limit(limit),
-    db.select({ total: count() }).from(roomReports).where(eq(roomReports.status, "pending")),
-    db.select({ total: count() }).from(roomMessages).where(heldLine),
-    countWaitingShares(),
+      .innerJoin(users, eq(users.id, roomMessages.userId))
+      .leftJoin(pomodoroProfiles, eq(pomodoroProfiles.userId, users.id))
+      .where(and(heldLine, query.id ? onlyRow(roomMessages.id, query.id) : undefined))
+  ).as("waiting")
+  const column = { what: waiting.kind, who: waiting.personName, since: waiting.since }[query.sort ?? "since"]
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select()
+      .from(waiting)
+      .orderBy(emptiesLast(sql`${column}`, query.direction ?? "asc"), asc(waiting.since), asc(waiting.id))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize),
+    db.select({ total: count() }).from(waiting),
   ])
-  const items: WaitingItem[] = [
-    ...reportRows.map((row) => ({
-      kind: "report" as const,
-      id: row.id,
-      roomId: null,
-      label: `${REPORT_KIND_WORDS[row.kind] ?? "Report"}${row.room ? `, ${row.room}` : ""}`,
-      line: row.reason,
-      since: row.at.toISOString(),
+  return {
+    rows: rows.map((row) => ({
+      ...row,
+      id: row.id ?? "",
+      topic: row.topic ?? "",
+      words: row.words ?? "",
+      since: row.since.toISOString(),
     })),
-    ...shareRows.map((row) => ({
-      kind: "share" as const,
-      id: row.id,
-      roomId: null,
-      label: `Share to approve: ${row.name?.trim() || (row.purpose === "sound" ? "a sound" : "a background")}`,
-      line: row.owner,
-      since: (row.at ?? new Date(0)).toISOString(),
-    })),
-    ...heldRows.map((row) => ({
-      kind: "held" as const,
-      id: row.id,
-      roomId: row.roomId,
-      label: `Held line, ${row.room}`,
-      line: row.body,
-      since: (row.at ?? new Date(0)).toISOString(),
-    })),
-  ]
-    .sort((a, b) => a.since.localeCompare(b.since))
-    .slice(0, limit)
-  const reports = reportCount?.total ?? 0
-  const held = heldCount?.total ?? 0
-  return { total: reports + shareCount + held, reports, shares: shareCount, held, items }
+    total: totalRow?.total ?? 0,
+  }
 }
 
 /** The start of today in UTC, the day every admin figure counts in. */
@@ -238,16 +265,16 @@ async function readRoomsLive() {
 }
 
 export async function readFlowflyOverview(at = new Date()) {
-  const [focusToday, waiting, roomsLive, madeUp, board] = await Promise.all([
+  const [focusToday, needs, roomsLive, madeUp, board] = await Promise.all([
     readFocusToday(at),
-    readWaitingList(5),
+    listFlowflyNeeds({ page: 1, pageSize: 5 }),
     readRoomsLive(),
     readSimulatedSummary(at),
     listAdminBoard({ window: "week", page: 1, pageSize: 5, realOnly: true, now: at }),
   ])
   return {
     focusToday,
-    waiting,
+    needs,
     roomsLive,
     madeUp: {
       total: madeUp.total,
@@ -256,7 +283,10 @@ export async function readFlowflyOverview(at = new Date()) {
       centsToday: madeUp.centsToday,
       capCents: madeUp.capCents,
       roomsOpen: madeUp.roomsOpen,
-      paused: madeUp.pausedAll,
+      pausedAll: madeUp.pausedAll,
+      paused: madeUp.paused,
+      switches: madeUp.switches,
+      lastRealSeenAt: madeUp.lastRealSeenAt,
     },
     topFocusers: board.rows.map((row) => ({ userId: row.userId, name: row.name, seconds: row.focusSeconds })),
   }

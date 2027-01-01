@@ -74,7 +74,7 @@ export function NeedsSection({ data, search, frame, onChanged }: SectionProps<Li
             key: "kind",
             label: "What",
             sortable: false,
-            className: "hidden md:hidden @lg:table-cell",
+            width: 120,
             cell: wordOf,
           },
         ]}

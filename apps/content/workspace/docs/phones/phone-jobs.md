@@ -50,7 +50,7 @@ pressing Post, and a comment is never tried twice.
 - **Different phones work together.** The program on the rack computer runs
   each action on a thread of its own.
 - **Phones have their own limit,** separate from the browsers: "Phones working
-  at once" in Settings → Phones, 5 at first. The browser program runs one lane
+  at once" in the ⋮ of Anti Detect, under Phones, 5 at first. The browser program runs one lane
   per allowed phone beside its browser lanes, and a phone lane only ever takes
   phone jobs, so a comment waiting on a phone never holds a browser's place.
 
@@ -66,7 +66,7 @@ pressing Post, and a comment is never tried twice.
   until it is resumed. Resuming lists the phone jobs that waited, oldest
   first, with a tick to drop each; only ticked ones are dropped.
 - **Waking hours.** In a browser, a health reading may run at any hour. On a
-  phone every job waits for its account's waking hours (Settings → Behaviour),
+  phone every job waits for its account's waking hours (the ⋮ of Projects, under Behaviour),
   because any job lights the phone's screen and the screen stays off while its
   account sleeps. The hours are read on the phone's own clock, which the rack
   reads on every check-in.
@@ -93,21 +93,21 @@ pressing Post, and a comment is never tried twice.
   not the proxy's, refuses the job and stops the phone until a check finds the
   proxy's again ([making each phone look like one person's](looking-like-a-real-person.md)).
 
-## Settings → Phones
+## The ⋮ of Anti Detect, under Phones
 
-Two numbers that save as they change, and a pick that saves at once, with no
-Save button:
+Everything saves as it changes, with no Save button:
 
 - **Phones working at once,** 1 to 50.
-- **Days pictures are kept,** 1 to 90. A finished action's step pictures go
+- **Days images are kept,** 1 to 90. A finished action's step pictures go
   after these days; a failed one's stay until cleared
   ([a picture of every step](step-pictures.md)).
-- **Self-test phone:** the spare phone the daily self-test runs on, or none.
-  A phone that runs an account is refused.
+- **Shelf rows and Shelf columns,** for the shelf map.
+- **Self-test Android and Self-test iPhone:** the spare phone of each kind the daily
+  self-test runs on, or none. A phone that runs an account is refused.
 
 A value outside those is refused saying what is allowed. The pause switch is in
 the ⋮ of the Anti Detect dashboard's Phones, where the phones are. Waking hours and the warm-up apply
-to every account, so they stay in Settings → Behaviour.
+to every account, so they stay in the ⋮ of Projects, under Behaviour.
 
 ## Where it is
 

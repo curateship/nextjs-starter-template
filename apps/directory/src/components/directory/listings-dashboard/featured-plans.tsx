@@ -1,6 +1,7 @@
 import * as React from "react"
 import { BadgeDollarSignIcon, CopyIcon, InfoIcon, PlusIcon, StarIcon, TagIcon, Trash2Icon } from "lucide-react"
 
+import { useSiteSettings } from "@/components/directory/dashboard-settings/site-settings"
 import { CharacterCount } from "@/components/shared/character-count"
 import { FormButtons } from "@/components/shared/clicked-dropdown"
 import { DropdownView, QuestionView } from "@/components/shared/dropdown-view"
@@ -30,7 +31,7 @@ import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { copyName } from "@/lib/directory/copy-name"
 import { namedMoney } from "@/lib/directory/named-money"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useLoad } from "@/lib/hooks/use-load"
+import { rememberedLoad, useLoad } from "@/lib/hooks/use-load"
 import { cn } from "@/lib/utils"
 import { BoxProblem } from "@/components/shared/box-problem"
 
@@ -209,7 +210,7 @@ function NeighbourhoodSelect({
       {read.error ? <ErrorRow message={read.error} onRetry={read.retry} /> : null}
       {read.data && rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          This site has no neighbourhoods yet. Pick the category that holds them in Settings, Directory.
+          This site has no neighbourhoods yet. Pick the category that holds them under Neighbourhoods, in the left ⋮ of Listings.
         </p>
       ) : null}
     </>
@@ -271,10 +272,14 @@ export function FeaturedPlanView({
   /** After a save or a delete. */
   onSaved: () => void
 }) {
+  // The last plan's, or the one properties are charged in. The rows beside New plan have read it already.
+  const propertyCurrency = useSiteSettings().data?.realEstate.currency
+  const startingCurrency =
+    rememberedLoad<Awaited<ReturnType<typeof loadFeaturedAdmin>>>("directory-featured-plans")?.lastCurrency ?? propertyCurrency ?? EMPTY_DRAFT.currency
   // Duplicate turns this same view into a new plan, filled in.
   const [copying, setCopying] = React.useState(false)
   const plan = copying ? null : opened
-  const [openedWith] = React.useState<PlanDraft>(() => (plan ? toDraft(plan) : { ...EMPTY_DRAFT, kind: kinds[0] }))
+  const [openedWith] = React.useState<PlanDraft>(() => (plan ? toDraft(plan) : { ...EMPTY_DRAFT, kind: kinds[0], currency: startingCurrency }))
   const [draft, setDraft] = React.useState(openedWith)
   const [attempted, setAttempted] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)

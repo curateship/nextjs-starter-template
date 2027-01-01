@@ -130,10 +130,13 @@ screen: anything not written there has not been agreed yet.
 ## copy-trade/ — the Copy trade dashboard
 
 - `dashboard.md` — `/copy-trade`, for admins: Tyler's rules in his words,
-  Overview, Traders and Copying, one trader's panel and chart, and the ways in
+  Overview, Traders and Copying, one trader's trades and account, and the ways in
   from the header search, the left menu and the Trade dashboard.
-- `the-list-of-traders.md` — which Hyperliquid wallets are read and ranked, what
-  counts as a trade, TWAP orders, the warning signs, and what reading costs.
+- `the-list-of-traders.md` — which Hyperliquid wallets are read and ranked, the
+  Rating out of 100, the smallest trade that counts, what counts as a trade, TWAP orders, the warning signs, and what reading costs.
+- `trade-rules.md` — what a new copy starts with: the sets of trade rules in the
+  left ⋮, staying the same when a trader adds, part sales, and a size in dollars
+  or as a percent of the wallet.
 - `copying.md` — copying a Hyperliquid address: how a trade is heard, what a
   copy does about it, every skip and pause, stopping, the settings, what was
   measured, and what is left of public profiles and member copying, which were

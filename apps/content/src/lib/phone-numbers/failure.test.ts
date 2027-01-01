@@ -5,7 +5,7 @@ import { getNumbersErrorMessage, numbersFailure } from "@/lib/phone-numbers/fail
 /** What a Numbers failure is: a no with its reason, or a read worth asking for again (Polish/18 Part 9). */
 describe("a Numbers failure", () => {
   it("is refused, in the server's own words, when the server said why", () => {
-    const words = "Paste your TextVerified API key in Settings, Numbers first."
+    const words = "Paste your TextVerified API key first, in the ⋮ of Anti Detect, under Numbers."
     expect(numbersFailure(new Error(words))).toEqual({ kind: "refused", message: words })
     expect(numbersFailure(new Error("EMPTY_KEY"))).toEqual({ kind: "refused", message: "Paste a key first." })
     expect(numbersFailure(new Error("FORBIDDEN")).kind).toBe("refused")
@@ -29,7 +29,7 @@ describe("a Numbers failure", () => {
       expect(numbersFailure(new Error(words))).toEqual({ kind: "failed", message: words })
     }
     // A key the service would not take is a no, though it names the service.
-    expect(numbersFailure(new Error("SMSPool did not accept the API key. Check it in Settings, Numbers.")).kind).toBe("refused")
+    expect(numbersFailure(new Error("SMSPool did not accept the API key. Check it in the ⋮ of Anti Detect, under Numbers.")).kind).toBe("refused")
   })
 
   it("says the same words through the lookup every Numbers screen uses", () => {

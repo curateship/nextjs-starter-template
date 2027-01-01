@@ -5,8 +5,8 @@ import { knownTimeZone, localMinutes, nextLocalMinute } from "@/lib/social/wakin
  * 6pm", on the account's own clock, which is the clock its browser or phone
  * shows. A LinkedIn account comments, posts, connects and accepts only then,
  * as a person with a job does; activity at 2am on a Sunday is the pattern
- * LinkedIn's checks look for. It replaces the waking hours in Settings →
- * Behaviour for LinkedIn, and Tyler picked these fixed hours over a setting.
+ * LinkedIn's checks look for. It replaces the waking hours in the ⋮ of Projects,
+ * under Behaviour for LinkedIn, and Tyler picked these fixed hours over a setting.
  *
  * Pure, so the server that holds a job and the screen that explains share one
  * answer.

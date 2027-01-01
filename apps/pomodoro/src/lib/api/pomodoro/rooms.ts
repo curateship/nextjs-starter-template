@@ -407,7 +407,7 @@ const repeatRoomFn = createServerFn({ method: "POST" })
       if (cause instanceof Error && cause.message === "ROOM_REPEAT_LIMIT") {
         const { maxRepeatsPerHost } = (await loadAppSettings())["rooms.limits"]
         throw new Error(
-          `SCHEDULE_REJECTED: You already have ${maxRepeatsPerHost} weekly rooms. Cancel a series to start another.`
+          `SCHEDULE_REJECTED: You already have ${maxRepeatsPerHost} weekly rooms. Cancel one to start another.`
         )
       }
       throw cause

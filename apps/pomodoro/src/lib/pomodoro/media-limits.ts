@@ -64,7 +64,7 @@ export function formatBytes(bytes: number) {
 const KIND_WORDS: Record<PomodoroUploadKind, [string, string]> = {
   image: ["picture", "Pictures"],
   audio: ["sound", "Sounds"],
-  video: ["clip", "Clips"],
+  video: ["video", "Videos"],
 }
 
 function kindOfMimeType(mimeType: string): PomodoroUploadKind | null {

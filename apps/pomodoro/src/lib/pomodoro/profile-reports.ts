@@ -12,7 +12,7 @@
 export const PROFILE_REPORT_REASONS = [
   {
     id: "picture",
-    label: "The picture should not be public",
+    label: "The photo should not be public",
   },
   {
     id: "words",
@@ -57,4 +57,4 @@ export const PROFILE_REPORT_RATE_LIMITED =
 
 /** What the owner of a hidden profile is told, on their own Settings card. */
 export const PROFILE_HIDDEN_NOTICE =
-  "Our team has hidden your public page after a report, so its address now shows nothing, as if it were switched off. Your focus record is untouched. Reply to a support email if you think this is wrong."
+  "The Flowfly team has hidden your public page after a report, so its address now shows nothing, as if it were turned off. Your focus record is untouched. Reply to a support email if you think this is wrong."

@@ -24,7 +24,7 @@ import { promoAccounts, promoFinds, promoJobs } from "./schema"
 /**
  * Whether an account may comment now, and if not, when.
  *
- * Three things hold a comment back, all from Settings → Behaviour. A warming
+ * Three things hold a comment back, all from the ⋮ of Projects, under Behaviour. A warming
  * account is refused until its warm-up ends. A young account is refused past
  * its comments per hour or per day, with when the next is allowed. Outside
  * the account's waking hours a comment is not refused: it waits for its

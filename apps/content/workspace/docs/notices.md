@@ -97,8 +97,8 @@ saved in the bell before 24 Dec 2026 still opens the dashboard alone.
   X reply", "... an X post", "... a change on X", "... a follow on X". A
   found post, a sent reply or a failed reply opens its list in X's lists from the Commenting block,
   with its project in Filter; a mention or a post of your own opens X on the
-  project's page; an account's notice opens the Projects dashboard's Accounts or Settings →
-  Behaviour.
+  project's page; an account's notice opens the Projects dashboard's Accounts or the ⋮ of Projects,
+  under Behaviour.
 - **LinkedIn** ([Comments on LinkedIn](linkedin/comments.md),
   [Search accounts](linkedin/search-accounts.md), [LinkedIn accounts](linkedin/accounts.md)):
   "New LinkedIn post from someone you watch: Name", once per new post from a
@@ -115,11 +115,11 @@ saved in the bell before 24 Dec 2026 still opens the dashboard alone.
   request", "... accepting a LinkedIn request". A found post, a sent or failed
   comment, or a connection opens its list in LinkedIn's lists from the Commenting block, with its
   project in Filter; a post of your own opens LinkedIn on the project's page; an account's notice
-  opens the Projects dashboard's Accounts or Settings → Behaviour.
+  opens the Projects dashboard's Accounts or the ⋮ of Projects, under Behaviour.
 - **Signed out or locked:** when a search account on X or LinkedIn is signed
   out, locked or asked for a code, its notice opens the browser profile it runs
   in, on the Anti Detect dashboard's Profiles, because that is where a person
-  signs it in again. The other reasons still open Settings → Behaviour.
+  signs it in again. The other reasons still open the ⋮ of Projects, under Behaviour.
 - **An emailed code that did not work** on LinkedIn opens that account.
 - **A delete or an edit of your own post or article that failed** opens your
   Posts or Articles, not the comments you sent.

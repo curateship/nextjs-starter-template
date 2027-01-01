@@ -68,11 +68,11 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const DAY_MS = 86_400_000
 
 /**
- * Settings → Behaviour, rendered from the real component with the server
+ * The ⋮ of Projects, under Behaviour, rendered from the real component with the server
  * faked: what it says about each account, and that a typed number saves the
  * whole record by itself, with no Save button.
  */
-describe("Settings → Behaviour", () => {
+describe("The ⋮ of Projects, under Behaviour", () => {
   let container: HTMLDivElement
   let root: ReturnType<typeof createRoot>
 
@@ -104,6 +104,8 @@ describe("Settings → Behaviour", () => {
       await Promise.resolve()
     })
   }
+
+  const valueOf = (id: string) => container.querySelector<HTMLInputElement>(`#${id}`)!.value
 
   function type(id: string, value: string) {
     const input = container.querySelector<HTMLInputElement>(`#${id}`)!
@@ -157,11 +159,13 @@ describe("Settings → Behaviour", () => {
     const text = container.textContent ?? ""
     expect(text).toContain("The reader browser")
     expect(text).toContain("Keyword searches, reading a post's replies")
-    expect(text).toContain("all run in Reader")
+    expect(text).toContain("all run in it")
     expect(text).toContain("u/new_one: it is")
     expect(text).toContain("in Europe/Berlin")
     expect(text).toContain("u/new_one is 1 day old. Its warm-up ends")
-    expect(text).toContain("An account under 90 days old may send 2 comments an hour and 6 a day.")
+    expect(valueOf("promo-young-days")).toBe("90")
+    expect(valueOf("promo-young-per-hour")).toBe("2")
+    expect(valueOf("promo-young-per-day")).toBe("6")
     // No Save button: it saves itself.
     expect([...container.querySelectorAll("button")].some((button) => button.textContent === "Save")).toBe(false)
   })
@@ -192,7 +196,7 @@ describe("Settings → Behaviour", () => {
       ...BEHAVIOUR_DEFAULTS,
       youngPerHour: 3,
     })
-    expect(container.textContent).toContain("may send 3 comments an hour")
+    expect(valueOf("promo-young-per-hour")).toBe("3")
   })
 
   it("puts the saved numbers back and says why when a save is refused", async () => {
@@ -201,7 +205,7 @@ describe("Settings → Behaviour", () => {
     await render()
 
     type("promo-warm-up-days", "0")
-    expect(container.textContent).toContain("Off. Accounts may comment from their first day.")
+    expect(valueOf("promo-warm-up-days")).toBe("0")
     await act(async () => {
       vi.advanceTimersByTime(700)
       await Promise.resolve()
@@ -209,7 +213,7 @@ describe("Settings → Behaviour", () => {
     })
 
     expect(toasts.shown).toEqual(["Waking hours have to start and end at different times."])
-    expect(container.textContent).not.toContain("Off. Accounts may comment from their first day.")
+    expect(valueOf("promo-warm-up-days")).toBe(String(BEHAVIOUR_DEFAULTS.warmUpDays))
   })
 
   it("lists X's search accounts with their views today, and says when there is none", async () => {
@@ -234,7 +238,8 @@ describe("Settings → Behaviour", () => {
     const text = container.textContent ?? ""
     expect(text).toContain("X reader 1 · signed in as @quiet_reader")
     expect(text).toContain("312 of 500 views today")
-    expect(text).toContain("A young X account may send 10 an hour and 100 a day.")
+    expect(valueOf("promo-x-repliesPerHour")).toBe("10")
+    expect(valueOf("promo-x-repliesPerDay")).toBe("100")
     expect(text).not.toContain("There is no X search account")
   })
 
@@ -253,7 +258,7 @@ describe("Settings → Behaviour", () => {
 
     expect(xApi.saveXBehaviour).toHaveBeenCalledTimes(1)
     expect(xApi.saveXBehaviour.mock.calls[0][0]).toEqual({ ...X_START, viewsPerDay: 300 })
-    expect(container.textContent).toContain("Each search account sees up to 300 posts a day")
+    expect(valueOf("promo-x-viewsPerDay")).toBe("300")
   })
 
   it("lists LinkedIn's search accounts with their views today, and shows the workday hours", async () => {
@@ -278,7 +283,7 @@ describe("Settings → Behaviour", () => {
     const text = container.textContent ?? ""
     expect(text).toContain("LinkedIn reader 1 · signed in as in/quiet-reader")
     expect(text).toContain("120 of 300 views today")
-    expect(text).toContain("A young LinkedIn account may send 20 a day.")
+    expect(valueOf("promo-linkedin-commentsPerDay")).toBe("20")
     expect(text).toContain("Weekdays, 8:00 to 18:00 on the account's own clock")
     expect(text).not.toContain("There is no LinkedIn search account")
   })
@@ -298,6 +303,6 @@ describe("Settings → Behaviour", () => {
 
     expect(linkedinApi.saveLinkedinBehaviour).toHaveBeenCalledTimes(1)
     expect(linkedinApi.saveLinkedinBehaviour.mock.calls[0][0]).toEqual({ ...LINKEDIN_START, connectsPerWeek: 15 })
-    expect(container.textContent).toContain("sends up to 15 connection requests a week")
+    expect(valueOf("promo-linkedin-connectsPerWeek")).toBe("15")
   })
 })

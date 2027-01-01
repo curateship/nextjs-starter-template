@@ -31,6 +31,7 @@ import {
 import { readDashboardRowsPerPage } from "@/server/shell-settings"
 import {
   ADMIN_PAGE_SIZE_MAX,
+  SAFETY_SORT_COLUMNS,
   SAFETY_TABS,
 } from "@/lib/pomodoro/admin-lists"
 
@@ -137,27 +138,27 @@ const suspendFn = createServerFn({ method: "POST" })
 const safetyQuerySchema = z.object({
   tab: z.enum(SAFETY_TABS).default("bans"),
   search: z.string().trim().max(120).default(""),
+  sort: z.enum(SAFETY_SORT_COLUMNS).default("created"),
+  direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
 })
 export type SafetyQuery = z.input<typeof safetyQuerySchema>
 
-async function readSafetyList(data: z.output<typeof safetyQuerySchema>) {
+async function readSafetyList(data: z.output<typeof safetyQuerySchema> & { pageSize: number }) {
   if (data.tab === "bans") return { tab: "bans" as const, ...(await listRoomBans(data)) }
   if (data.tab === "hidden") return { tab: "hidden" as const, ...(await listHiddenProfiles(data)) }
   return { tab: "suspensions" as const, ...(await listSuspensions(data)) }
 }
 
-const listSafetyFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(safetyQuerySchema)
-  .handler(({ data }) => readSafetyList(data))
-
 const loadSafetyPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(safetyQuerySchema.omit({ pageSize: true }))
+  .inputValidator(safetyQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await readSafetyList({ ...data, pageSize }), pageSize }
   })
 
@@ -188,7 +189,6 @@ export const warnPomodoroMembers = (userIds: string[], message: string) =>
 export const loadPomodoroWarnings = (userId: string) => warningsFn({ data: { userId } })
 export const suspendPomodoroMembers = (userIds: string[], days: 1 | 7 | 30 | null, reason: string) =>
   suspendFn({ data: { userIds, days, reason } })
-export const listPomodoroSafety = (data: SafetyQuery) => listSafetyFn({ data })
-export const loadPomodoroSafetyPage = (data: Omit<SafetyQuery, "pageSize">) => loadSafetyPageFn({ data })
+export const loadPomodoroSafetyPage = (data: SafetyQuery) => loadSafetyPageFn({ data })
 export const liftPomodoroSafety = (tab: (typeof SAFETY_TABS)[number], ids: string[]) =>
   liftFn({ data: { tab, ids } })

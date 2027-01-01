@@ -1,6 +1,7 @@
 import * as React from "react"
 import { DownloadIcon, Loader2Icon } from "lucide-react"
 
+import { InlineError } from "@/components/ui/inline-error"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -163,7 +164,7 @@ function EditForm({
   return (
     <DialogContent variant="admin">
       <DialogHeader>
-        <DialogTitle>{upload.name}</DialogTitle>
+        <DialogTitle>Edit file</DialogTitle>
         <DialogDescription>
           {trimKind
             ? "Change its name, tags, or where it starts and ends."
@@ -209,9 +210,7 @@ function EditForm({
                 }}
               />
               {problem ? (
-                <p id={problemId} className="text-sm text-destructive">
-                  {problem}
-                </p>
+                <InlineError id={problemId}>{problem}</InlineError>
               ) : null}
               <ShareFields
                 shared={shared}
@@ -221,9 +220,9 @@ function EditForm({
                 disabled={takenDown}
                 disabledReason={
                   takenDown
-                    ? `An admin took this file off sharing${upload.takenDownReason ? `: ${upload.takenDownReason}` : ""}. It cannot be shared again.`
+                    ? `The Flowfly team took this file off sharing${upload.takenDownReason ? `: ${upload.takenDownReason}` : ""}. It cannot be shared again.`
                     : upload.shareState === "waiting"
-                      ? "Your first shared file waits for a quick check by our team before anyone else sees it."
+                      ? "Your first shared file waits for a quick check by the Flowfly team before anyone else sees it."
                       : null
                 }
                 onChange={(change) => {
@@ -273,7 +272,7 @@ function EditForm({
                   {/* What the download is, so a 720p silent film is no
                       surprise to somebody who sent a 4K clip with sound. */}
                   {upload.kind === "video"
-                    ? "The prepared clip you play: 720p, no sound."
+                    ? "The prepared video you play: 720p, no sound."
                     : upload.kind === "audio"
                       ? "The prepared sound you play: a 192 kbps MP3."
                       : "The picture as you uploaded it."}

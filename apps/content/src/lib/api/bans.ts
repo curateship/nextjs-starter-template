@@ -123,7 +123,7 @@ const brakesFn = createServerFn({ method: "GET" })
     [...(await brakedApps(context.user.id))].map(([app, at]) => ({ app, at }))
   )
 
-/** The apps the brake holds now, with when it went on, for Settings → Phones. */
+/** The apps the brake holds now, with when it went on, for the ⋮ of Anti Detect, under Phones. */
 export function loadAppBrakes() {
   return brakesFn()
 }

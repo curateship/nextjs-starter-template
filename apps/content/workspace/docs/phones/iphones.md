@@ -21,7 +21,7 @@ rack can prove.
   hours.
 - The phones: used iPhone 11 to 13, iOS 17 or newer. Older is refused with a
   line saying why.
-- A spare iPhone is bought as the iPhone test phone. Settings, Phones has a
+- A spare iPhone is bought as the iPhone test phone. The ⋮ of Anti Detect, under Phones, has a
   second test-phone slot, one per kind.
 - Promo stays on the live server (server1, at Layer7). The rack at home dials out, as it does now. The
   iPhone tools run on the rack Mac beside adb; the live server never touches a phone.
@@ -40,7 +40,7 @@ rack can prove.
 
 ## The self-test, one test phone per kind
 
-- **Two slots in Settings, Phones:** "The Android the daily self-test runs
+- **Two slots in the ⋮ of Anti Detect, under Phones:** "The Android the daily self-test runs
   on" lists only Androids, "The iPhone the daily self-test runs on" lists only
   iPhones. A phone of the other kind is refused for a slot, and so is one that
   runs a real account. Both test phones are left off every "Runs on" list.
@@ -86,7 +86,7 @@ opened "when the phone buzzes" as on an Android.
   being opened (there was no notification to tap). The Projects dashboard's Messages then
   reads what arrived exactly as it does on an Android.
 - **At night nothing is opened.** The hour is counted on the phone's own clock
-  against the waking hours on Settings, Behaviour.
+  against the waking hours in the ⋮ of Projects, under Behaviour.
 - **Left alone:** a retired or paused account, one stopped by a ban screen,
   and an account whose iPhone is offline or held. That one is asked on the
   next tick instead.

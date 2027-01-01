@@ -41,6 +41,8 @@ export function TraderPanel({
   period,
   refreshes,
   folders,
+  day,
+  onPickDay,
   onChanged,
   onOpenTrader,
   onOpenCopy,
@@ -51,6 +53,10 @@ export function TraderPanel({
   /** Changes when the list was read again, or this trader's trades were. */
   refreshes: unknown
   folders: readonly TraderFolder[]
+  /** The day whose trades the middle lists. */
+  day?: string
+  /** Lists one day's trades in the middle, or every day's again. */
+  onPickDay: (day: string | undefined) => void
   /** Reads the list again after a mark changed. */
   onChanged: () => Promise<unknown>
   /** Opens another wallet, such as a linked one. */
@@ -141,8 +147,8 @@ export function TraderPanel({
             <TraderWarnings trader={detail} period={period} positions={positions} />
             <TraderPositions positions={positions} error={positionsError} onRetry={retryPositions} />
             <TraderLinkedWallets trader={detail} onOpen={onOpenTrader} />
-            <TraderMonths key={address} trader={detail} />
-            <TraderNotes key={`notes:${address}`} trader={detail} onSaved={retry} />
+            <TraderMonths key={address} trader={detail} day={day} onPickDay={onPickDay} />
+            <TraderNotes key={`notes:${address}`} trader={detail} />
           </>
         }
         footer={

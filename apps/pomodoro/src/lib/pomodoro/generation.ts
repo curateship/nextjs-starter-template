@@ -62,19 +62,19 @@ export const GENERATION_COPY: Record<
       "Sunlit library with dust motes",
       "Spaceship window over Earth",
     ],
-    notSwitchedOn: "AI backgrounds are not switched on yet.",
+    notSwitchedOn: "AI backgrounds are not turned on yet.",
   },
   soundscape: {
     title: "Generate your own",
     description:
-      "Describe a soundscape and I'll mix an ambient loop for you. It plays and pauses with the timer like the rest.",
+      "Describe a sound and I'll mix an ambient loop for you. It plays and pauses with the timer like the rest.",
     placeholder: "Distant thunder with a crackling fire and soft wind…",
     suggestions: [
       "Rain on a tent in the mountains",
       "Quiet café with jazz in the background",
       "Ocean waves at midnight",
     ],
-    notSwitchedOn: "AI soundscapes are not switched on yet.",
+    notSwitchedOn: "AI sounds are not turned on yet.",
   },
 }
 

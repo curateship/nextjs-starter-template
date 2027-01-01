@@ -344,7 +344,7 @@ describe("Seedance shots", () => {
     )
     await videoGenerationTick()
     const [failed] = await database.select().from(videoAiGenerations)
-    expect(failed.errorMessage).toMatch(/^Seedance refused the key in Settings → AI video/)
+    expect(failed.errorMessage).toMatch(/^Seedance refused the key in the ⋮ of Projects, under AI video/)
     expect(failed.errorMessage).not.toContain("secret detail")
   })
 
@@ -361,7 +361,7 @@ describe("picking a company", () => {
   it("refuses a company with no key, saying where the key goes", async () => {
     const project = await seedFrames()
     await expect(shotFor(project.video, { company: "wan" })).rejects.toThrow(
-      "Add a Wan key in Settings → AI video first"
+      "Add a Wan key first, in the ⋮ of Projects, under AI video"
     )
   })
 

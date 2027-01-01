@@ -1,6 +1,7 @@
 import * as React from "react"
-import { ArrowRightIcon, CheckIcon, Loader2Icon } from "lucide-react"
+import { ArrowRightIcon, CheckIcon } from "lucide-react"
 
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ErrorRow } from "@/components/ui/error-row"
 import { tapArea } from "@/lib/pomodoro/tap-area"
 import { PanelCard } from "@/components/pomodoro/panel-card"
@@ -100,13 +101,7 @@ export function AchievementsCard() {
       }
     >
         {loading ? (
-          <span
-            role="status"
-            className="flex items-center gap-1 text-sm text-muted-foreground"
-          >
-            <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
-            Loading…
-          </span>
+          <LoadingRow label="Loading your badges…" className="py-0" />
         ) : null}
         {error ? (
           <ErrorRow

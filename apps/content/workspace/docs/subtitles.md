@@ -236,7 +236,7 @@ Each row says what a viewer would trip over (Part 10,
   ([words-to-avoid.md](words-to-avoid.md)).
 
 Needs fixing, over the lines, counts them, and pressing it shows only those
-lines. The numbers are settings, in Settings → Subtitles: characters a
+lines. The numbers are settings, in the ⋮ of Projects, under Subtitles: characters a
 line (42), lines a subtitle (2), characters a second (20) and seconds after the
 opening (2). They save 700ms after typing, in `video_settings.subtitle_check`
 (drizzle/0289). The fourth needed no migration: a check saved without it reads
@@ -270,7 +270,7 @@ bell graphic appear too fast after the turn on cc text. make it wait 2 secs"
 - **No room,** because the video would end first: nothing moves and the line
   says so.
 - **When it is off:** a tall or square video, a video with no "Turn on CC" text,
-  or 0 in Settings → Subtitles → Seconds after the opening. 0 to 10 is allowed.
+  or 0 in the ⋮ of Projects, under Subtitles → Seconds after the opening. 0 to 10 is allowed.
 - **Before you export** in the Export window says the same with the same buttons,
   and never holds Export back.
 

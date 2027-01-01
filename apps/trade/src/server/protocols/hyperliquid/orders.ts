@@ -360,7 +360,7 @@ export async function placeHyperliquidOrder(
   // Written down BEFORE the order goes out: the next portfolio read must ask
   // this market's venue even when the exchange's venue feed has not caught up
   // yet, or a fill on a first-touched venue is invisible to it.
-  rememberPlacedVenue(network, auth.accountAddress, params.marketId)
+  rememberUsedVenue(network, auth.accountAddress, params.marketId)
   const client = await exchangeClient(network, auth)
   const asset = await resolveAsset(network, params.marketId)
   const isBuy = params.side === "buy"
@@ -928,7 +928,7 @@ export async function fetchHyperliquidOrderFills(
     .array(fillSchema)
     .parse(rows)
     .map((row) => {
-      const fill = readHyperliquidFill(row)
+      const fill = readHyperliquidFill(row, address)
       // The row parsed a moment ago, so a null here is a price or size that is
       // not a number, and an answer with a hole in it is worse than no answer.
       if (!fill) throw new Error("LIVE_UNREADABLE")
@@ -1117,7 +1117,8 @@ const ACTIVE_VENUES_MS = 60_000
 const activeVenues = new Map<string, { at: number; names: string[] }>()
 
 /**
- * Venues this app itself just placed an order on, per wallet.
+ * Venues this app knows a wallet is using, per wallet: it just placed an order
+ * there, or a copy holds something there.
  *
  * The socket above says which venues a wallet uses, but it pushes on change
  * and the push can lose the race against the read that follows a fill. The
@@ -1129,39 +1130,46 @@ const activeVenues = new Map<string, { at: number; names: string[] }>()
  *
  * Placing an order is the one moment the app KNOWS the wallet is using a
  * venue, so placement writes the venue down here and every read unions it in
- * until the exchange's own answer has had ample time to catch up.
+ * until the exchange's own answer has had ample time to catch up. Copy trade
+ * names the venues its copies are in the same way before it asks what a wallet
+ * holds, because just after a restart nobody else has.
  */
-const PLACED_VENUES_MS = 5 * 60_000
-const placedVenues = new Map<string, Map<string, number>>()
+const USED_VENUES_MS = 5 * 60_000
+const usedVenues = new Map<string, Map<string, number>>()
 
-export function rememberPlacedVenue(
+export function rememberUsedVenue(
   network: NetworkId,
-  accountAddress: string | undefined,
+  accountAddress: string | null | undefined,
   marketId: string
-): void {
-  if (!accountAddress) return
+): boolean {
+  if (!accountAddress) return false
   const splitAt = marketId.indexOf(":")
   // The main venue is on every read already.
-  if (splitAt === -1) return
+  if (splitAt === -1) return false
   const key = `${network}:${accountAddress.toLowerCase()}`
-  const venuesPlaced = placedVenues.get(key) ?? new Map<string, number>()
-  venuesPlaced.set(marketId.slice(0, splitAt), Date.now())
-  placedVenues.set(key, venuesPlaced)
+  const venuesUsed = usedVenues.get(key) ?? new Map<string, number>()
+  const venue = marketId.slice(0, splitAt)
+  const isNew = !venuesUsed.has(venue)
+  // An answer read without this venue must not stand in for one with it.
+  if (isNew) portfolioCache.delete(key)
+  venuesUsed.set(venue, Date.now())
+  usedVenues.set(key, venuesUsed)
+  return isNew
 }
 
-function recentlyPlacedVenues(network: NetworkId, user: string): string[] {
+function recentlyUsedVenues(network: NetworkId, user: string): string[] {
   const key = `${network}:${user.toLowerCase()}`
-  const venuesPlaced = placedVenues.get(key)
-  if (!venuesPlaced) return []
+  const venuesUsed = usedVenues.get(key)
+  if (!venuesUsed) return []
   const now = Date.now()
-  for (const [dex, at] of venuesPlaced) {
-    if (now - at >= PLACED_VENUES_MS) venuesPlaced.delete(dex)
+  for (const [dex, at] of venuesUsed) {
+    if (now - at >= USED_VENUES_MS) venuesUsed.delete(dex)
   }
-  if (venuesPlaced.size === 0) {
-    placedVenues.delete(key)
+  if (venuesUsed.size === 0) {
+    usedVenues.delete(key)
     return []
   }
-  return [...venuesPlaced.keys()]
+  return [...venuesUsed.keys()]
 }
 
 /**
@@ -1303,16 +1311,16 @@ async function readHyperliquidPortfolio(
     !walletFeedWarmingUp(network, user) &&
     (!remembered || Date.now() - remembered.at >= ACTIVE_VENUES_MS)
 
-  // Venues this app placed an order on minutes ago are read regardless of
-  // what the socket says — see `rememberPlacedVenue` for the race this ends.
-  const placed = recentlyPlacedVenues(network, user)
+  // Venues this app knows the wallet uses are read regardless of
+  // what the socket says — see `rememberUsedVenue` for the race this ends.
+  const known = recentlyUsedVenues(network, user)
 
   // Told, remembered, or — only when neither can say — every market there is.
   const names = told
-    ? [...new Set(["", ...told, ...(remembered?.names ?? []), ...placed])]
+    ? [...new Set(["", ...told, ...(remembered?.names ?? []), ...known])]
     : sweeping
       ? venues
-      : [...new Set(["", ...(remembered?.names ?? []), ...placed])]
+      : [...new Set(["", ...(remembered?.names ?? []), ...known])]
 
   const reads = await Promise.all(
     names.map(async (dex) => {

@@ -5,6 +5,7 @@ import {
   dropEngineExchangeReads,
   heldEngineAccount,
   heldEnginePortfolio,
+  nameMarketsInUse,
 } from "@/server/trade/engine-exchange-reads"
 
 const protocolMocks = vi.hoisted(() => ({
@@ -81,6 +82,22 @@ describe("held engine exchange reads", () => {
     await vi.advanceTimersByTimeAsync(3_600_000)
     await heldEngineAccount({ ...wallet, address: "once-0" }, () => null)
     expect(protocolMocks.account).toHaveBeenCalledTimes(101)
+    await vi.advanceTimersByTimeAsync(5_000)
+  })
+
+  it("asks again once a hosted market is named that the last answer left out", async () => {
+    protocolMocks.portfolio.mockResolvedValue({ positions: [], orders: [] })
+    const mine = { ...wallet, protocol: "hyperliquid" as const }
+    await heldEnginePortfolio(mine, () => null)
+    nameMarketsInUse(mine, ["hyperliquid:mainnet:BTC"])
+    await heldEnginePortfolio(mine, () => null)
+    expect(protocolMocks.portfolio).toHaveBeenCalledTimes(1)
+    nameMarketsInUse(mine, ["hyperliquid:mainnet:BTC", "hyperliquid:mainnet:xyz:GOOGL"])
+    await heldEnginePortfolio(mine, () => null)
+    expect(protocolMocks.portfolio).toHaveBeenCalledTimes(2)
+    nameMarketsInUse(mine, ["hyperliquid:mainnet:xyz:GOOGL"])
+    await heldEnginePortfolio(mine, () => null)
+    expect(protocolMocks.portfolio).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(5_000)
   })
 

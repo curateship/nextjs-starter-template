@@ -8,7 +8,7 @@ and Androids on three networks, do not, and Tyler should never need a terminal
 on the rack computer to find out why something failed.
 
 Tyler's decisions, 18 Oct 2026: the wall refreshes each phone's picture every
-5 seconds, and the rack map's rows and columns are typed in Settings → Phones.
+5 seconds, and the rack map's rows and columns are typed in the ⋮ of Anti Detect, under Phones.
 
 ## The wall
 
@@ -85,7 +85,7 @@ model, serial, carrier, number, notes, slot, tags and account handles.
 **Shelf**, a card on the rack's left panel, draws the shelf as a grid with
 that rack's phones, so the right phone gets picked up first time.
 
-- **Rows and columns come from Settings → Phones**, "The shelf", 1 to 20 each.
+- **Rows and columns come from the ⋮ of Anti Detect, under Phones**, "The shelf", 1 to 20 each.
   Changing them redraws the map on the next page load.
 - **Slots are numbered left to right, top to bottom.** With two rows of five,
   slot 7 is the second from the left on the lower row.

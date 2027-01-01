@@ -179,7 +179,7 @@ describe("Seedance requests", () => {
 
 describe("what a refusal says", () => {
   it("says what to do, never the company's own wording", () => {
-    expect(companyMessage("wan", 401, "InvalidApiKey")).toMatch(/refused the key in Settings → AI video/)
+    expect(companyMessage("wan", 401, "InvalidApiKey")).toMatch(/refused the key in the ⋮ of Projects, under AI video/)
     expect(companyMessage("seedance", 404, "ModelNotOpen")).toMatch(/not switched on/)
     expect(companyMessage("wan", 400, "Arrearage")).toMatch(/out of credit/)
     expect(companyMessage("seedance", 200, "OutputVideoSensitiveContentDetected")).toMatch(

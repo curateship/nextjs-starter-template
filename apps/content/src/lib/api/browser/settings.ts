@@ -10,7 +10,7 @@ import { createErrorMessage } from "../error-message"
 export type { BrowserSettings }
 
 /**
- * The machine's browser settings, on the Browsers tab of Settings. Admin-only,
+ * The machine's browser settings, under Browsers in the ⋮ of Anti Detect. Admin-only,
  * and the machine's rather than a person's, like the memory they protect.
  */
 

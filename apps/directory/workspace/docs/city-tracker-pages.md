@@ -30,8 +30,8 @@ opened, 5 closed. 31 being built now."
 - **Sort:** Latest change, Opening soonest, Name and Most viewed. Opening soonest
   leaves out what has opened.
 - **The newsletter box** says "Get city news by email", and whoever joins is kept
-  with the source "City tracker". Its switch and words are in Settings →
-  Newsletters (`post-pages.md`).
+  with the source "City tracker". Its switch and words are Sign-up box
+  in the dashboard's left ⋮ (`post-pages.md`).
 
 ## The other pages
 
@@ -65,7 +65,7 @@ write-up, timeline, more photos, people, news links and share buttons.
 ## Cards
 
 - **Photo cards, squares or a compact list.** A list of one kind uses that kind's
-  style. A list of several uses the one in Settings, except a month's page,
+  style. A list of several uses Cards in the left ⋮, except a month's page,
   which is always photo cards.
 - **One label beside the status,** the first that fits: the last day, the
   countdown, "Was due", then "Updated" for 7 days after a change.

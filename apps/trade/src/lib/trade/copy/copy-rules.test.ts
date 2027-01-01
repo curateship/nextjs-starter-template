@@ -10,6 +10,10 @@ import {
 const SETTINGS: CopySettings = {
   walletId: "w1",
   dollarsPerTrade: 200,
+  percentPerTrade: null,
+  adds: "again",
+  partSales: "share",
+  sellsPaused: false,
   maxOpenUsd: 1_000,
   maxLeverage: 5,
   coins: null,

@@ -9,6 +9,7 @@ import {
   isNotNull,
   isNull,
   ne,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -39,6 +40,7 @@ import {
 } from "@/server/pomodoro/schema"
 import { customShellMedia, customShellUsers as users } from "@/server/schema"
 import { getPublicMediaUrl } from "@/server/media/storage"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { shareStateOf } from "@/server/pomodoro/shared-media"
 import type {
   ReportSortColumn,
@@ -71,7 +73,13 @@ import type {
  * address cannot ask for every row in the database at once.
  */
 
-type ListPage = { page: number; pageSize: number; direction: "asc" | "desc" }
+type ListPage = {
+  page: number
+  pageSize: number
+  direction: "asc" | "desc"
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
+}
 
 /** Name-or-email match, used by every list that shows whose row it is. */
 function matchesPerson(search: string) {
@@ -96,6 +104,8 @@ export async function listAdminTasks(
     search: string
     status: (typeof TASK_STATUS_FILTERS)[number]
     userId: string | null
+    /** One project's tasks, from the project's record. */
+    projectId?: string
     sort: TaskSortColumn
   }
 ) {
@@ -112,7 +122,9 @@ export async function listAdminTasks(
   }
   if (query.status !== "all") filters.push(eq(tasks.status, query.status))
   if (query.userId) filters.push(eq(tasks.userId, query.userId))
-  const where = filters.length ? and(...filters) : undefined
+  // A carried copy is yesterday's task again. The project's own count leaves it out, so this does too.
+  if (query.projectId) filters.push(eq(tasks.projectId, query.projectId), ne(tasks.status, "carried"))
+  const where = query.id ? onlyRow(tasks.id, query.id) : and(...filters)
 
   const { limit, offset } = pageSlice(query)
   const direction = ordered(query.direction)
@@ -177,7 +189,7 @@ export async function listAdminSessions(
   if (query.status !== "all")
     filters.push(eq(focusSessions.status, query.status))
   if (query.userId) filters.push(eq(focusSessions.userId, query.userId))
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(focusSessions.id, query.id) : and(...filters)
 
   const { limit, offset } = pageSlice(query)
   const direction = ordered(query.direction)
@@ -247,11 +259,13 @@ export async function listAdminRooms(
     )
     if (match) filters.push(match)
   }
-  if (query.phase !== "all") filters.push(eq(rooms.phase, query.phase))
+  if (query.phase === "open") filters.push(ne(rooms.phase, "closed"))
+  else if (query.phase === "live") filters.push(isNull(rooms.closedAt), notInArray(rooms.phase, ["closed", "scheduled"]))
+  else if (query.phase !== "all") filters.push(eq(rooms.phase, query.phase))
   if (query.visibility !== "all") {
     filters.push(eq(rooms.visibility, query.visibility))
   }
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(rooms.id, query.id) : and(...filters)
 
   // People in the room right now: a membership row with no `left_at`. Counted
   // as a sub-select rather than a join, because joining the memberships table
@@ -360,7 +374,7 @@ export async function listAdminReports(
     )
     if (match) filters.push(match)
   }
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(roomReports.id, query.id) : and(...filters)
 
   // Who the report is about: the message's writer, or the profile's owner.
   // A group report is about the group's owner, who chose its name and line.
@@ -382,6 +396,7 @@ export async function listAdminReports(
   const { limit, offset } = pageSlice(query)
   const direction = ordered(query.direction)
   const sortColumn = {
+    context: sql`${roomReports.kind}::text || ' ' || lower(${roomReports.reason})`,
     room: rooms.name,
     reporter: reporter.name,
     // Pending first when sorting ascending: the queue an operator opens the
@@ -616,7 +631,7 @@ export async function listAdminRoomRepeats(
     filters.push(isNull(pomodoroRoomRepeats.cancelledAt))
   if (query.status === "cancelled")
     filters.push(isNotNull(pomodoroRoomRepeats.cancelledAt))
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(pomodoroRoomRepeats.id, query.id) : and(...filters)
 
   const { limit, offset } = pageSlice(query)
   const direction = ordered(query.direction)
@@ -680,7 +695,7 @@ export async function listAdminTaskRepeats(
     if (match) filters.push(match)
   }
   if (query.userId) filters.push(eq(pomodoroTaskRepeats.userId, query.userId))
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(pomodoroTaskRepeats.id, query.id) : and(...filters)
 
   const { limit, offset } = pageSlice(query)
   const direction = ordered(query.direction)

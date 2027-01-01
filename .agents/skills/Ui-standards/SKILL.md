@@ -377,7 +377,7 @@ Trade's recipe editor, the front page editor, and Trade's exchange desk.
   builder, a flow's canvas, a recipe's canvas, a backtest's chart, a project's
   page) opens it on a press, and the row's cog (`CrmTableRow`'s `cog`) shows
   the record on the right. A row with no dashboard of its own opens on the
-  right either way. Never the other way round. Admin's Pages, Video's Flows,
+  right and has no cog, because it would do the same as the click (Tyler picked this on 1 Jan 2027). Never the other way round. Admin's Pages, Video's Flows,
   and Trade's Recipes and Backtests are the references.
   - **Content is the exception, by Tyler's choice.** Since 28 Nov 2026 one
     click on such a row in Content shows it on the right and a double click
@@ -394,11 +394,11 @@ Trade's recipe editor, the front page editor, and Trade's exchange desk.
   while a click ticks rows. `ThreePanels` does this; a list of an app's own
   marks its open row with `aria-current="true"`
   (`docs/shell/three-column-dashboards.md`).
-- **A middle list whose rows can change together has mass select** (Tyler,
+- **A middle list whose rows can change together has Select,** called Mass select until 1 Jan 2027 (Tyler,
   19 Oct 2026: "the mass select function as well"). It replaces the Tables
   rule's always-shown tick box column on these screens.
   - The tick boxes, and drag handles where rows reorder, stay hidden until
-    "Mass select" is pressed. It sits in the header, left of the search
+    "Select" is clicked. It sits in the header, left of the search
     (Tyler, 5 Nov 2026: "Move the mass select button to here"), drawn with
     `MassSelectButton`, and on a narrow header shows its icon alone, as Filter
     does. Pressed, it reads "Hide select", which hides them again and clears
@@ -495,11 +495,16 @@ dashboard from those pieces, never by hand.
 - **Every record's first section is "Details"** (Tyler, 30 Dec 2026: "every panels must
   have a "Details" toggle"). Use `RecordDetails`
   (`src/components/shared/record-details.tsx`). Every field shows once.
-- **Three or more related fields get a card of their own** after Details, named for
-  what they are: Visit, Contact, Page (Tyler, 31 Dec 2026, of a listing with nineteen
-  lines in Details: "it must be in a toggle like this"). Use `RecordGroup`. One or two
-  stay in Details. When a line in it can stop the save, give the card `openWhen`, so
-  the words in Changes open it.
+- **Three or more related fields get a tab of their own** in the Details block, named
+  for what they are: Visit, Contact, Page (Tyler, 1 Jan 2027: "Combine relevant blocks
+  into one big block with horizontal tabs"). One or two stay in the first tab, General.
+  Three tabs at most, 20px apart.
+  Use `tabs` on `RecordDetails` (`src/components/shared/record-tabs.tsx`). The whole rule
+  is in `.agents/skills/Design/admin-3-panel-design/SKILL.md`, "The open record". When a
+  line in a tab can stop the save, give the tab `openWhen`, so the words in Changes open it.
+- **Every line of a right panel is 32px tall** (Tyler, 1 Jan 2027: "Every right poanel and
+  make it 32px"). The rows in `property-rows.tsx` are, and a value that wraps grows past it.
+  The rows of a left panel keep their own height.
 - **Photos are the last line of Details** (Tyler, 31 Dec 2026: "Photos should always be
   in the bottom of the block so it doesnt break the rows").
 - **Long words sit beside their name** like every other value, and wrap
@@ -609,7 +614,9 @@ dashboard from those pieces, never by hand.
   always bottom").
 - **No link that leaves the dropdown** (Tyler, 31 Dec 2026: "Never put direct redirect
   links in this 3 dot dropdown"). A list, such as a dashboard's types, is a row in the
-  left panel. Settings are behind the gear in the top bar.
+  left panel. An app's own settings are in the ⋮ of the dashboard they are about, and the
+  ones every app has are behind the gear in the top bar (Tyler, 1 Jan 2027: "Move settings in settings
+  page into appropriate 3 dot dropdown settings").
 - **Several fields about one thing are one row** that opens them all (Tyler, 31 Dec
   2026: "claims should be one button, clicking on it shows all the fields and options").
 - **A form's parts are the same toggles** (`MenuBand` with `form`; Tyler, 31 Dec 2026, of
@@ -632,7 +639,8 @@ dashboard from those pieces, never by hand.
 - **One box, one width.** What a row opens takes the list's place under a back
   arrow. A second box never opens beside it, apart from a simple field of the left ⋮,
   which drops its own. It is 20.4rem wide unless the
-  dropdown it opens in is narrower.
+  dropdown it opens in is narrower. A newsletter prompt is the one exception: its box is wider,
+  because it is read and written at length (Tyler picked this on 1 Jan 2027).
 - **It always fits the screen.** The middle scrolls; the header and the buttons
   stay in view.
 - **The header is grey** (`bg-muted`), and the back button is only as wide as its
@@ -855,7 +863,7 @@ card in the rail on `/admin/settings`.
   `src/components/admin/admin-users-dashboard.tsx`.
 - Every table has a selection checkbox first, sortable data columns, and an
   actions column last. Selection and actions are not sortable. A three-column dashboard's
-  middle list hides its checkboxes behind Mass select instead (see
+  middle list hides its checkboxes behind Select instead (see
   Three-column dashboards).
 - The header checkbox selects all visible rows and shows an indeterminate state
   when only some are selected.

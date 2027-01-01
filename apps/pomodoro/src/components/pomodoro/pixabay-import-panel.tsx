@@ -6,6 +6,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 
+import { InlineError } from "@/components/ui/inline-error"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DialogBody, DialogFooter } from "@/components/ui/dialog"
@@ -118,7 +119,7 @@ export function PixabayImportPanel({
           <CardContent className="grid gap-2">
             <FieldLabel
               htmlFor={fieldId}
-              hint="Photos, illustrations and films from pixabay.com, free to use. Music and sound effects cannot be copied this way: download them on Pixabay and upload the file. Each file counts against your space."
+              hint="Photos, illustrations and videos from pixabay.com, free to use. Music and sound effects cannot be copied this way: download them on Pixabay and upload the file. Each file counts against your space."
             >
               Pixabay links, one per line
             </FieldLabel>
@@ -146,9 +147,7 @@ export function PixabayImportPanel({
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
+          <InlineError>{error}</InlineError>
         ) : null}
 
         {imports?.length ? (
@@ -184,7 +183,7 @@ export function PixabayImportPanel({
 }
 
 const STATUS_WORDS: Record<string, string> = {
-  queued: "Waiting its turn",
+  queued: "In line",
   running: "Fetching it…",
   ready: "In the grid",
 }
@@ -201,11 +200,11 @@ function ImportLine({ row }: { row: MemberImportRow }) {
       ) : (
         <CheckIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       )}
-      <span className="min-w-0 flex-1 truncate" title={row.url}>
+      <span className="min-w-0 flex-1 truncate">
         {row.name}
       </span>
       <span className={failed ? "text-destructive" : "text-muted-foreground"}>
-        {failed ? (row.failureReason ?? "Did not work") : STATUS_WORDS[row.status]}
+        {failed ? (row.failureReason ?? "It could not be fetched.") : STATUS_WORDS[row.status]}
       </span>
     </li>
   )

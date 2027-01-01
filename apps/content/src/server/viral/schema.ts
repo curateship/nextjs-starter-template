@@ -120,7 +120,7 @@ export const viralVideos = pgTable(
     /**
      * Its hook's type on the Library (0109): a fixed type here, or one of the
      * person's own in `hookTypeId`, never both. Named by "Why it works" or
-     * the labelling pass on Settings → Hook types.
+     * the labelling pass in the ⋮ of Projects, under Hook types.
      */
     hookType: varchar("hook_type", { length: 20 }).$type<FixedHookTypeId>(),
     hookTypeId: varchar("hook_type_id", { length: 36 }).references(() => viralHookTypes.id, { onDelete: "set null" }),
@@ -429,7 +429,7 @@ export const viralSettings = pgTable(
     promoKey: text("promo_key"),
     /** Who saved the Promo key: Promo's calls back only touch their reads and ideas (0105). */
     promoKeyOwnerId: varchar("promo_key_owner_id", { length: 36 }).references(() => customShellUsers.id, { onDelete: "set null" }),
-    /** Which AI writes Viral's words, on Settings → AI writer (`src/lib/viral/writers.ts`). NULL is Gemini Flash (0107). */
+    /** Which AI writes Viral's words, in the ⋮ of Projects, under AI writer (`src/lib/viral/writers.ts`). NULL is Gemini Flash (0107). */
     writer: varchar("writer", { length: 20 }).$type<WriterId>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
@@ -834,7 +834,7 @@ export const viralHookTags = pgTable(
 )
 
 /**
- * The person's own hook types, added on Settings → Hook types (0109, task
+ * The person's own hook types, added in the ⋮ of Projects, under Hook types (0109, task
  * part 7, Tyler: "Fixed + my own"). Names are unique per person ignoring
  * case. Deleting one sets its hooks back to no type through the foreign keys.
  */

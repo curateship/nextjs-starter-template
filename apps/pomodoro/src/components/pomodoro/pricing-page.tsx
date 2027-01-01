@@ -1,7 +1,8 @@
 import * as React from "react"
-import { Link, useNavigate, useRouter } from "@tanstack/react-router"
+import { useNavigate, useRouter } from "@tanstack/react-router"
 import { CheckIcon, Loader2Icon } from "lucide-react"
 
+import { SettingsLink } from "@/components/pomodoro/settings-link"
 import { PlanChangeConfirmation } from "@/components/shared/plan-change-confirmation"
 import { Button } from "@/components/ui/button"
 import {
@@ -167,14 +168,7 @@ export function PricingPage({
               <>
                 Your payment is still being confirmed. Check again in a
                 minute, or look at{" "}
-                <Link
-                  to="/settings"
-                  search={{ tab: "plan" }}
-                  className="underline underline-offset-2"
-                >
-                  Settings → Plan
-                </Link>
-                .
+                <SettingsLink tab="plan" />.
               </>
             ) : (
               "Stripe is confirming your payment. This usually takes a few seconds."
@@ -382,7 +376,7 @@ function PriceCard({
       )}
     >
       <header className="flex min-h-7 items-center justify-between gap-3">
-        <h3 className="font-mono text-xs font-normal uppercase tracking-[0.25em] text-muted-foreground">
+        <h3 className="font-mono text-[11px] font-normal uppercase tracking-[0.2em] text-muted-foreground">
           {label}
         </h3>
         {featured && savingShare > 0 ? (
@@ -437,7 +431,7 @@ function PriceCard({
         onClick={() => {
           if (!free && confirming === "late") {
             showErrorToast(
-              "Your last payment is still being confirmed. Press Check again before paying a second time."
+              "Your last payment is still being confirmed. Click Check again before paying a second time."
             )
             return
           }

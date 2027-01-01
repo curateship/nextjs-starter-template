@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { FlagIcon, HeartIcon, Loader2Icon, PauseIcon, PlayIcon } from "lucide-react"
 
+import { BackToMediaLink } from "@/components/pomodoro/back-link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -41,9 +42,12 @@ export function SharedFilePage({ data }: { data: SharedFilePageData }) {
   return (
     <div className={`${contentColumn} flex flex-col gap-6 py-8`}>
       <header className="title-halo flex flex-col gap-2">
-        <h2 className="text-4xl font-bold tracking-tight break-words">
-          {file.name}
-        </h2>
+        <div className="flex items-start gap-3">
+          <BackToMediaLink kind={file.purpose} />
+          <h2 className="min-w-0 text-4xl font-bold tracking-tight break-words">
+            {file.name}
+          </h2>
+        </div>
         <p className="text-muted-foreground">
           A {kindWord} shared by{" "}
           <Link
@@ -135,7 +139,7 @@ function SoundPreview({ file }: { file: SharedMediaItem }) {
       </span>
       {preview.failed ? (
         <span role="status" className="absolute bottom-3 left-3 text-sm text-white">
-          That sound could not be played. Press it to try again.
+          That sound could not be played. Click it to try again.
         </span>
       ) : null}
     </button>

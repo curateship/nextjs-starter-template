@@ -54,22 +54,20 @@ const querySchema = z.object({
   sort: z.enum(PROJECT_SORT_COLUMNS).default("created"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
 })
 export type ProjectsQuery = z.input<typeof querySchema>
 
 const projectIdSchema = z.string().uuid()
 
-const listFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(querySchema)
-  .handler(({ data }) => listAdminProjects(data))
-
 const loadPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(querySchema.omit({ pageSize: true }))
+  .inputValidator(querySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminProjects({ ...data, pageSize }), pageSize }
   })
 
@@ -106,8 +104,7 @@ const deleteFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ ids: z.array(projectIdSchema).min(1).max(ADMIN_PAGE_SIZE_MAX) }))
   .handler(({ data, context }) => deleteAdminProjects({ ids: data.ids, actorUserId: context.user.id }))
 
-export const listPomodoroProjects = (data: ProjectsQuery) => listFn({ data })
-export const loadPomodoroProjectsPage = (data: Omit<ProjectsQuery, "pageSize">) => loadPageFn({ data })
+export const loadPomodoroProjectsPage = (data: ProjectsQuery) => loadPageFn({ data })
 export const loadPomodoroAdminProject = (projectId: string) => loadOneFn({ data: { projectId } })
 export const updatePomodoroAdminProject = (projectId: string, name: string, target: ProjectTarget | null) =>
   updateFn({ data: { projectId, name, target } })

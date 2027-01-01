@@ -5,7 +5,7 @@ import {
   DollarSignIcon,
   ExternalLinkIcon,
   FilmIcon,
-  FolderOpenIcon,
+  FolderIcon,
   HistoryIcon,
   KeyRoundIcon,
   ListChecksIcon,
@@ -15,14 +15,14 @@ import {
 } from "lucide-react"
 
 import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
-import { ChannelSummary, notReadLine } from "@/components/content-app/channel-tracker/tally-panes"
+import { channelTabs, notReadLine } from "@/components/content-app/channel-tracker/tally-panes"
 import { ChannelAvatar, Fact } from "@/components/content-app/channel-tracker/tally-parts"
 import { ProjectChoice } from "@/components/content-app/record-picture"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PropertyDate, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
 import { InlineError } from "@/components/ui/inline-error"
@@ -60,8 +60,9 @@ export const channelLink = (tally: Pick<TallyView, "isSample" | "channelId">): R
       ]
 
 /**
- * A tracked channel on the right: its notes, its facts and figures in one card (Tyler, 28 Dec 2026: "Combine the
- * rest of the cards (except notes) into the channel card"), then Money, the CPMs its dollars are worked out with.
+ * A tracked channel on the right: its notes, then its facts and figures in one card (Tyler, 28 Dec 2026: "Combine the
+ * rest of the cards (except notes) into the channel card"), since 1 Jan 2027 as the tabs General, Videos, Shorts and
+ * Money, which holds the CPMs its dollars are worked out with.
  * Its name alone during the first read. The saved list, an open tally and Compare all show this one (Tyler, 28 Dec
  * 2026: "This right panel ... should be replaced by this panel"), and its project and its CPMs change here.
  */
@@ -86,6 +87,7 @@ export function ChannelRecord({
   const last = tally.runs[tally.runs.length - 1]
   const moneyMap = React.useMemo(() => moneyByVideo(tally.videos, tally.money), [tally.videos, tally.money])
   const waiting = firstRead(tally)
+  const unread = notReadLine(tally)
   const { money, exact } = tally
   // A project deleted since reads as none.
   const project = projects.find((each) => each.id === tally.projectId) ?? null
@@ -127,6 +129,35 @@ export function ChannelRecord({
     />
   )
 
+  const { numbers, money: earned } = channelTabs({
+    tally,
+    videos,
+    moneyMap,
+    money,
+    cpms: (
+        <PropertyRows>
+          {cpmRow("longCpm", "Long CPM", <FilmIcon />)}
+          {cpmRow("shortsCpm", "Shorts CPM", <SmartphoneIcon />)}
+          <PropertyTextRow
+            icon={<PercentIcon />}
+            label="Watched out of 100"
+            value={String(money.watchedOutOf100)}
+            tip="How much of a long video a viewer sits through. Your own 50-minute video was about 5."
+            inputMode="numeric"
+            onCommit={(text) => {
+              const watched = Number(text)
+              if (!Number.isInteger(watched) || watched < 1 || watched > 100) {
+                showErrorToast("Watched out of 100 is a whole number from 1 to 100.")
+                return false
+              }
+              saveMoney({ watchedOutOf100: watched })
+            }}
+          />
+          <DetailNote>A CPM is dollars per 1,000 views.</DetailNote>
+        </PropertyRows>
+    ),
+  })
+
   return (
     <RecordFrame
       avatar={<ChannelAvatar url={tally.avatarUrl} className="size-6" />}
@@ -146,63 +177,56 @@ export function ChannelRecord({
       hideLabel="Hide the channel"
       body={
         waiting ? (
-          <p className="p-4 text-sm text-muted-foreground">{notReadLine(tally)}</p>
+          <p className="p-4 text-sm text-muted-foreground">{unread}</p>
         ) : (
           <>
             {tally.notes === null ? null : <TallyNotesCard id={tally.id} notes={tally.notes} save={saveTallyNotes} />}
-            <RecordDetails storageId="channel-tally-channel-runs">
-              <PropertyRows>
-                <Fact icon={<UsersIcon />} label="Subscribers" value={formatCount(tally.subscribers)} />
-                {/* Part 45: YouTube does not say, so a Join button, else YouTube's bar over the counted videos. */}
-                {last ? <Fact icon={<DollarSignIcon />} label="Monetized" value={MONETIZED_WORDS[monetizedGuess(tally, money.watchedOutOf100)]} /> : null}
-                <Fact icon={<ClockIcon />} label="Last run" value={last ? <PropertyDate value={last.ranAt} time /> : tally.reading ? "Reading now" : null} />
-                <Fact icon={<HistoryIcon />} label="Runs" value={tally.runs.length.toLocaleString("en-US")} />
-                {last ? <Fact icon={<KeyRoundIcon />} label="Read" value={last.readBy === "key" ? "With the YouTube key" : "Without a key"} /> : null}
-                {exact ? (
-                  <Fact
-                    icon={<ListChecksIcon />}
-                    label="Exact numbers"
-                    value={`${exact.stopped ? "Stopped at " : ""}${exact.done.toLocaleString("en-US")} of the newest ${exact.target.toLocaleString("en-US")}`}
-                  />
-                ) : null}
-                <PropertyMenuRow
-                  icon={<FolderOpenIcon />}
-                  label="Project"
-                  value={project?.name ?? "None"}
-                  tone={project ? "plain" : "empty"}
-                  options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((each) => ({ value: each.id, label: <ProjectChoice projectId={each.id} name={each.name} /> }))]}
-                  selected={project?.id ?? NO_PROJECT_PICK}
-                  onPick={(next) => {
-                    const projectId = next === NO_PROJECT_PICK ? null : next
-                    save({ ...tally, projectId, projectName: projects.find((each) => each.id === projectId)?.name ?? null }, () => fileTally(tally.id, projectId))
-                  }}
-                />
-                {tally.saved ? null : <Fact icon={<BookmarkIcon />} label="Saved" value="Not yet" />}
-              </PropertyRows>
-              {/* Why the last read without a key failed (Part 42). With no run yet, the middle says it instead. */}
-              {tally.readError && tally.runs.length ? <InlineError>{tally.readError}</InlineError> : null}
-              <ChannelSummary tally={tally} videos={videos} moneyMap={moneyMap} money={money} />
-            </RecordDetails>
-            <RecordGroup storageId="channel-tally-money" icon={<DollarSignIcon />} title="Money">
-              {cpmRow("longCpm", "Long CPM", <FilmIcon />)}
-              {cpmRow("shortsCpm", "Shorts CPM", <SmartphoneIcon />)}
-              <PropertyTextRow
-                icon={<PercentIcon />}
-                label="Watched out of 100"
-                value={String(money.watchedOutOf100)}
-                tip="How much of a long video a viewer sits through. Your own 50-minute video was about 5."
-                inputMode="numeric"
-                onCommit={(text) => {
-                  const watched = Number(text)
-                  if (!Number.isInteger(watched) || watched < 1 || watched > 100) {
-                    showErrorToast("Watched out of 100 is a whole number from 1 to 100.")
-                    return false
-                  }
-                  saveMoney({ watchedOutOf100: watched })
-                }}
-              />
-              <DetailNote>A CPM is dollars per 1,000 views.</DetailNote>
-            </RecordGroup>
+            <RecordDetails
+              storageId="channel-tally-channel-runs"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  lines: (
+                    <>
+                      <PropertyRows>
+                        <Fact icon={<UsersIcon />} label="Subscribers" value={formatCount(tally.subscribers)} />
+                        {/* Part 45: YouTube does not say, so a Join button, else YouTube's bar over the counted videos. */}
+                        {last ? <Fact icon={<DollarSignIcon />} label="Monetized" value={MONETIZED_WORDS[monetizedGuess(tally, money.watchedOutOf100)]} /> : null}
+                        <Fact icon={<ClockIcon />} label="Last run" value={last ? <PropertyDate value={last.ranAt} time /> : tally.reading ? "Reading now" : null} />
+                        <Fact icon={<HistoryIcon />} label="Runs" value={tally.runs.length.toLocaleString("en-US")} />
+                        {last ? <Fact icon={<KeyRoundIcon />} label="Read" value={last.readBy === "key" ? "With the YouTube key" : "Without a key"} /> : null}
+                        {exact ? (
+                          <Fact
+                            icon={<ListChecksIcon />}
+                            label="Exact numbers"
+                            value={`${exact.stopped ? "Stopped at " : ""}${exact.done.toLocaleString("en-US")} of the newest ${exact.target.toLocaleString("en-US")}`}
+                          />
+                        ) : null}
+                        <PropertyMenuRow
+                          icon={<FolderIcon />}
+                          label="Project"
+                          value={project?.name ?? "None"}
+                          tone={project ? "plain" : "empty"}
+                          options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((each) => ({ value: each.id, label: <ProjectChoice projectId={each.id} name={each.name} /> }))]}
+                          selected={project?.id ?? NO_PROJECT_PICK}
+                          onPick={(next) => {
+                            const projectId = next === NO_PROJECT_PICK ? null : next
+                            save({ ...tally, projectId, projectName: projects.find((each) => each.id === projectId)?.name ?? null }, () => fileTally(tally.id, projectId))
+                          }}
+                        />
+                        {tally.saved ? null : <Fact icon={<BookmarkIcon />} label="Saved" value="Not yet" />}
+                      </PropertyRows>
+                      {/* Why the last read without a key failed (Part 42). With no run yet, the middle says it instead. */}
+                      {tally.readError && tally.runs.length ? <InlineError>{tally.readError}</InlineError> : null}
+                      {unread ? <DetailNote>{unread}</DetailNote> : null}
+                    </>
+                  ),
+                },
+                numbers,
+                earned,
+              ]}
+            />
           </>
         )
       }

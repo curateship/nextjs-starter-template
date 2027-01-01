@@ -17,7 +17,7 @@ import { SocialMarkLink } from "@/components/pomodoro/social-marks"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
-import { formatFocusDuration } from "@/lib/pomodoro/focus-history"
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 import type {
   PublicProfileBadge,
   PublicProfileView,
@@ -126,7 +126,7 @@ export function PublicProfilePage({ profile }: { profile: PublicProfileView }) {
               >
                 <span className="truncate text-sm">{project.name}</span>
                 <span className="font-mono text-sm text-muted-foreground">
-                  {formatFocusDuration(project.focusSeconds)}
+                  {formatFocusTime(project.focusSeconds)}
                 </span>
               </div>
             ))}
@@ -191,7 +191,7 @@ function LastYearPanel({ profile }: { profile: PublicProfileView }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {active.length} active {active.length === 1 ? "day" : "days"} ·{" "}
-          {formatFocusDuration(seconds)} focused
+          {formatFocusTime(seconds)} focused
         </p>
         <FocusHeatmapKey />
       </div>
@@ -209,7 +209,7 @@ function BlockedCard({ name }: { name: string }) {
       <CardContent className="flex flex-col items-start gap-3">
         <p className="text-sm text-muted-foreground">
           Neither of you can open the other&rsquo;s page now, and you will not
-          see each other on boards or in rooms. You can undo this in Settings.
+          see each other on boards or in rooms. You can undo this in Settings › Privacy.
         </p>
         <Button asChild variant="outline">
           <Link to="/settings" search={{ tab: "privacy" }}>
@@ -329,7 +329,7 @@ function ProfileHeader({
           {profile.isOwner ? (
             <Button asChild variant="outline" className="h-10 rounded-full px-4">
               <Link to="/settings" search={{ tab: "public" }}>
-                Edit profile
+                Edit page
               </Link>
             </Button>
           ) : null}
@@ -340,9 +340,9 @@ function ProfileHeader({
         // between them are right in two columns and in four.
         <dl className="grid grid-cols-2 gap-px border-t bg-[rgba(var(--p-fg-rgb),0.08)] md:grid-cols-4">
           <Figure
-            label="Hours focused"
+            label="Focus time"
             value={figures.focusHours.toLocaleString()}
-            unit="h"
+            unit={figures.focusHours === 1 ? "hour" : "hours"}
           />
           <Figure
             label="Sessions"
@@ -453,12 +453,10 @@ function BadgeTile({ badge }: { badge: PublicProfileBadge }) {
 export function YearInReviewPage({ review }: { review: YearInReviewView }) {
   return (
     <div className={`${contentColumn} flex flex-col gap-4 py-8`}>
+      <h1 className="title-halo text-4xl font-bold tracking-tight break-words">
+        {review.name} in {review.year}
+      </h1>
       <Card>
-        <CardHeader>
-          <CardTitle>
-            {review.name} in {review.year}
-          </CardTitle>
-        </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {review.tooEarly ? (
             // A recap of a near-empty year argues against the product. The
@@ -473,16 +471,16 @@ export function YearInReviewPage({ review }: { review: YearInReviewView }) {
             // the page it belongs to.
             <dl className="grid grid-cols-2 gap-4 md:grid-cols-3">
               <Figure
-                label="Hours focused"
+                label="Focus time"
                 value={review.focusHours.toLocaleString()}
-                unit="h"
+                unit={review.focusHours === 1 ? "hour" : "hours"}
               />
               <Figure
                 label="Sessions"
                 value={review.focusSessions.toLocaleString()}
               />
               <Figure
-                label="Tasks ticked"
+                label="Tasks done"
                 value={review.tasksCompleted.toLocaleString()}
               />
               <Figure
@@ -504,7 +502,7 @@ export function YearInReviewPage({ review }: { review: YearInReviewView }) {
           )}
           <Button asChild variant="outline" size="sm" className="self-start">
             <Link to="/u/$handle" params={{ handle: review.handle }}>
-              Back to the profile
+              Back to the public page
             </Link>
           </Button>
         </CardContent>

@@ -1,37 +1,49 @@
 import * as React from "react"
-import { ShapesIcon, UsersIcon } from "lucide-react"
+import { ShapesIcon, UsersIcon, XIcon } from "lucide-react"
 
 import { EmptyRecord } from "@/components/crm/record-frame"
 import type { PeopleLoaded, PeopleSectionProps } from "@/components/directory-people/people-dashboard/load-section"
 import { NewPersonDropdown } from "@/components/directory-people/people-dashboard/new-person-dropdown"
 import { PersonRecord } from "@/components/directory-people/people-dashboard/person-record"
 import { personCache, usePersonActions } from "@/components/directory-people/people-dashboard/person-actions"
+import { PersonRolesFields } from "@/components/directory-people/people-dashboard/person-roles-fields"
 import { PersonPhoto } from "@/components/directory-people/person-photo"
+import { PersonPlacesEditor } from "@/components/directory-people/person-places-editor"
+import { filledFilter } from "@/components/directory/filled-filter"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
-import { ViewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
-import { deleteBulk, featureBulk, publishBulk } from "@/components/directory/record-bulk"
+import { viewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
+import { choiceBulk, deleteBulk, featureBulk, publishBulk } from "@/components/directory/record-bulk"
+import { typeChoices } from "@/components/directory/type-choices"
 import { useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
-import { ChoiceCell, NoneCell } from "@/components/shared/table-cells"
+import { FormCell, MissingCell, NoneCell } from "@/components/shared/table-cells"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { ListTabs } from "@/components/shared/three-panel/list-tabs"
-import { changeOne, useRecordWork } from "@/components/shared/three-panel/record-actions"
-import { type BulkPick, BulkPickRows, RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
+import { useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { Button } from "@/components/ui/button"
-import { changeManyPeople, getPersonErrorMessage, type PersonListRow, removePeople } from "@/lib/api/directory-people/people"
+import {
+  changeManyPeople,
+  getPersonErrorMessage,
+  loadMatchingPeople,
+  loadPeopleFilterCounts,
+  type PersonListRow,
+  type PersonPlace,
+  removePeople,
+  savePerson,
+} from "@/lib/api/directory-people/people"
 import type { PeopleGapFilter, PeopleSearch } from "@/lib/directory-people/people-dashboard-search"
-import { LEFT_REASON_LABELS, PERSON_GAP_LABELS, PERSON_GAPS } from "@/lib/directory-people/person-fields"
+import { LEFT_REASON_LABELS, PERSON_GAP_LABELS, PERSON_GAPS, PERSON_NAME_MAX, PERSON_STATUS_LABELS } from "@/lib/directory-people/person-fields"
 import type { PeopleRole } from "@/lib/directory-people/person-roles"
 import { PEOPLE_SORT_COLUMNS, type PeopleListTab, type PeopleSortColumn, peopleSortDirection } from "@/lib/directory-people/person-sort"
+import { ALL_TAB, type OrAll } from "@/lib/directory/all-tab"
 import { formatDate } from "@/lib/format/format-time"
 import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 type Data = Extract<PeopleLoaded, { section: "people" }>
 
 /** What Clear empties: the filters, and never the tab or the sort. */
-const NO_FILTERS = { role: undefined, place: undefined, gap: undefined, claimed: undefined, days: undefined, page: undefined } satisfies PeopleSearch
+const NO_FILTERS = { role: undefined, place: undefined, gap: undefined, claimed: undefined, filled: undefined, days: undefined, page: undefined } satisfies PeopleSearch
 
 const NOUN = { one: "person", many: "people" }
 
@@ -47,7 +59,7 @@ const NOUN = { one: "person", many: "people" }
 export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionProps<Data>) {
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
-  const tab = (search.tab ?? "published") as PeopleListTab
+  const tab = (search.tab ?? "published") as OrAll<PeopleListTab>
   const viewDays = search.days ?? "all"
   const sort = PEOPLE_SORT_COLUMNS.find((each) => each === search.sort) ?? "changed"
   const direction = search.direction ?? peopleSortDirection(sort)
@@ -55,7 +67,7 @@ export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionP
 
   const { people, tabCounts } = data.page
   const openId = search.open
-  const filterKey = [tab, q, search.role, search.place, search.gap, search.claimed].join("|")
+  const filterKey = [tab, q, search.role, search.place, search.gap, search.claimed, search.filled].join("|")
   const work = useRecordWork({
     describeError: getPersonErrorMessage,
     refresh: () => {
@@ -72,69 +84,67 @@ export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionP
     work,
     describeError: getPersonErrorMessage,
   })
-  const { ticked, these } = list
+  const { ticked } = list
   const newsletters = useNewsletterPicks("people")
   React.useEffect(() => () => personCache.forget(), [])
+
+  /** The listing's name, known once it is picked here. A pasted link knows only its id. */
+  const [placeName, setPlaceName] = React.useState<{ id: string; name: string } | null>(null)
+  const pickFilter = (patch: PeopleSearch) => setListSearch({ ...patch, page: undefined })
 
   const openName = people.find((person) => person.id === openId)?.name
 
   const actionsOf = usePersonActions({ work, list, newsletters })
 
+  const found = {
+    tab,
+    q: search.q,
+    roleId: search.role,
+    listingId: search.place,
+    gap: search.gap,
+    filled: search.filled,
+    claimed: search.claimed === undefined ? undefined : search.claimed === "yes",
+  }
   const bulk = {
     picks: [
-      {
+      choiceBulk(list, {
         key: "role",
         label: "Set a role",
         icon: ShapesIcon,
-        content: (menu) => (
-          <BulkPickRows
-            menu={menu}
-            none={NO_ROLES}
-            rows={data.roles.map((role) => ({ key: role.id, label: <ListingTypeChip type={role} />, value: role }))}
-            onPick={(role) =>
-              list.rowActions.start(
-                list.ask({
-                  tick: "role",
-                  label: "Set a role",
-                  icon: ShapesIcon,
-                  title: `Set ${these} to ${role.name}?`,
-                  description: `${role.name} becomes the main role of each. The roles they have now stay, after it. Visitors see it at once.`,
-                  confirmLabel: `Set ${these}`,
-                  job: () => list.changeMany(ticked, () => changeManyPeople(ticked, { kind: "role", roleId: role.id })),
-                })
-              )
-            }
-          />
-        ),
-      },
+        options: typeChoices(data.roles),
+        none: NO_ROLES,
+        description: "It becomes the main role of each. The roles they have now stay, after it. Visitors see it at once.",
+        send: (ids, roleId) => changeManyPeople(ids, { kind: "role", roleId }),
+      }),
       newsletters.pick(ticked),
-    ] satisfies BulkPick[],
+    ],
     actions: [
       ...publishBulk(
         list,
-        (status) => changeManyPeople(ticked, { kind: "status", status }),
+        (ids, status) => changeManyPeople(ids, { kind: "status", status }),
         "Visitors can see each of them at once. One with no name or no role stays a draft, and is named."
       ),
-      ...featureBulk(list, "the People page", (featured) => changeManyPeople(ticked, { kind: "featured", featured })),
+      ...featureBulk(list, "the People page", (ids, featured) => changeManyPeople(ids, { kind: "featured", featured })),
       deleteBulk(list, "They go for good, and their pages stop existing. The places they are linked to stay.", () => removePeople(ticked)),
     ],
+    matching: () => loadMatchingPeople(found),
   }
 
-  const filterCount = [search.role, search.place, search.gap, search.claimed, search.days].filter(Boolean).length
+  const filterCount = [search.role, search.place, search.gap, search.claimed, search.filled, search.days].filter(Boolean).length
   const narrowed = Boolean(q.trim() || filterCount)
   const anybody = tabCounts.published + tabCounts.draft + tabCounts.left > 0
   const empty = narrowed ? (
     <NoMatches words={q} noun="people" onClear={() => setListSearch({ q: undefined, ...NO_FILTERS })} />
   ) : anybody ? (
-    EMPTY_TAB[tab]
+    tab === ALL_TAB ? "No people." : EMPTY_TAB[tab]
   ) : (
     "Nobody here yet. Add the first one with New person."
   )
   const frameProps = {
     list,
-    tabs: <ListTabs value={tab} counts={tabCounts} />,
+    tabs: <ListTabs value={tab} counts={{ ...tabCounts, [ALL_TAB]: data.page.total }} />,
     search: { value: q, label: "Search people by name, other names included" },
-    primary: <NewPersonDropdown />,
+    primary: <NewPersonDropdown filtered={search.role} />,
     empty,
     pager: data.page,
     prefetch: (id: string) => personCache.prefetch(id),
@@ -148,51 +158,136 @@ export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionP
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      filter={
-        <PeopleFilter search={search} roles={data.roles} count={filterCount} onPick={(patch) => setListSearch({ ...patch, page: undefined })} />
-      }
+      usualSort={{ sort: "changed", direction: peopleSortDirection("changed") }}
+      filters={{
+        filters: [
+          { id: "role", label: "Role", all: "All roles", value: search.role, options: typeChoices(data.roles), onPick: (role) => pickFilter({ role }) },
+          {
+            id: "place",
+            label: "Place",
+            all: "All places",
+            value: search.place,
+            options: [],
+            onPick: (place) => pickFilter({ place }),
+            own: {
+              words: placeName?.id === search.place ? (placeName?.name ?? "One listing") : "One listing",
+              box: search.place ? (
+                <Button type="button" variant="outline" size="sm" className="w-fit max-w-full" onClick={() => pickFilter({ place: undefined })}>
+                  <span className="truncate">{placeName?.id === search.place ? placeName.name : "One listing"}</span>
+                  <XIcon aria-label="Take it off" className="size-4" />
+                </Button>
+              ) : (
+                <ListingPicker
+                  label="Pick a listing"
+                  inputId="people-place"
+                  onPick={(listing) => {
+                    setPlaceName({ id: listing.id, name: listing.title })
+                    pickFilter({ place: listing.id })
+                  }}
+                />
+              ),
+            },
+          },
+          {
+            id: "gap",
+            label: "Needs work",
+            all: "All people",
+            value: search.gap,
+            options: [{ value: "any", label: "Anything missing" }, ...PERSON_GAPS.map((gap) => ({ value: gap, label: PERSON_GAP_LABELS[gap] }))],
+            onPick: (gap) => pickFilter({ gap: gap as PeopleGapFilter | undefined }),
+          },
+          {
+            id: "claimed",
+            label: "Looked after by",
+            all: "All people",
+            value: search.claimed,
+            options: [
+              { value: "yes", label: "Themselves" },
+              { value: "no", label: "Nobody yet" },
+            ],
+            onPick: (claimed) => pickFilter({ claimed: claimed as PeopleSearch["claimed"] }),
+          },
+          ...filledFilter(data.sections, search.filled, (filled) => pickFilter({ filled })),
+          viewsFilter("days", search.days, (days) => pickFilter({ days })),
+        ],
+        onClear: () => setListSearch(NO_FILTERS),
+        counts: () => loadPeopleFilterCounts(found),
+      }}
+      rename={(person) => ({
+        value: person.name || "Unnamed person",
+        fields: [
+          { label: "First name", value: person.firstName, max: PERSON_NAME_MAX },
+          { label: "Last name", value: person.lastName, max: PERSON_NAME_MAX },
+        ],
+        onRename: ([firstName = "", lastName = ""]) => work.saves(person.id, () => savePerson(person.id, { firstName, lastName })),
+      })}
       main={{
         key: "name",
         label: "Person",
         cell: (person) => ({
           lead: <PersonPhoto person={person} color={person.roles[0]?.color} sizes="28px" className="size-7 rounded-full text-xs" />,
           name: person.name,
-          narrow: person.roles.map((role) => role.name).join(", ") || "No role",
-          line: person.leftReason ? LEFT_REASON_LABELS[person.leftReason] : undefined,
+          line: [tab === ALL_TAB ? PERSON_STATUS_LABELS[person.status] : "", person.leftReason ? LEFT_REASON_LABELS[person.leftReason] : ""].filter(Boolean).join(" · ") || undefined,
         }),
       }}
       columns={[
         {
           key: "role",
           label: "Roles",
-          className: "hidden md:hidden @md:table-cell",
+          width: 170,
+          narrow: true,
           cell: (person) => (
-            <ChoiceCell
-              label={`Main role of ${person.name}`}
-              value={person.roles[0]?.id ?? ""}
-              options={data.roles.map((role) => ({ value: role.id, label: role.name }))}
-              empty={NO_ROLES}
-              onPick={(roleId) => work.saves(person.id, () => changeOne(changeManyPeople([person.id], { kind: "role", roleId })))}
+            <FormCell
+              label={`Roles of ${person.name}`}
+              value={{ roleIds: person.roles.map((role) => role.id) }}
+              problem={({ roleIds }) => (person.status !== "draft" && !roleIds.length ? "Somebody on the site needs at least one role." : null)}
+              onSave={({ roleIds }) => work.saves(person.id, () => savePerson(person.id, { roleIds }))}
+              box={({ roleIds }, update) => <PersonRolesFields roles={data.roles} picked={roleIds} onChange={(next) => update({ roleIds: next })} />}
             >
-              {(roleId) => <RoleChips main={data.roles.find((role) => role.id === roleId)} more={person.roles.filter((role) => role.id !== roleId)} />}
-            </ChoiceCell>
+              {({ roleIds }) => <RoleChips roles={roleIds.flatMap((id) => data.roles.find((role) => role.id === id) ?? [])} missing={person.status === "published"} />}
+            </FormCell>
           ),
         },
         {
           key: "place",
           label: "Places",
-          className: "hidden md:hidden @xl:table-cell",
-          cellClassName: "max-w-44 truncate",
-          cell: (person) => (person.place ? `${person.place}${person.morePlaces ? ` +${person.morePlaces}` : ""}` : <NoneCell />),
+          width: 180,
+          cell: (person) => (
+            <FormCell
+              label={`Places of ${person.name}`}
+              wide
+              value={{ places: person.places }}
+              onSave={({ places }) => work.saves(person.id, () => savePerson(person.id, { places: places.map(placeToSave) }))}
+              box={({ places }, update) => (
+                <PersonPlacesEditor
+                  id={`person-${person.id}`}
+                  places={places}
+                  none="No place. That is fine for somebody who works on their own."
+                  onChange={(next) => update({ places: next })}
+                />
+              )}
+            >
+              {({ places: [first, ...more] }) =>
+                first ? (
+                  <span className="truncate">
+                    {first.name}
+                    {more.length ? ` +${more.length}` : ""}
+                  </span>
+                ) : (
+                  <NoneCell />
+                )
+              }
+            </FormCell>
+          ),
         },
         {
           key: "views",
           label: viewsHeading(viewDays),
-          className: "hidden md:hidden @3xl:table-cell",
+          width: 120,
           cellClassName: "tabular-nums",
           cell: (person) => person.views.toLocaleString(),
         },
-        { key: "changed", label: "Updated", className: "hidden md:hidden @4xl:table-cell", cell: (person) => formatDate(person.updatedAt) },
+        { key: "changed", label: "Updated", width: 120, cell: (person) => formatDate(person.updatedAt) },
       ]}
       actions={actionsOf}
       bulk={bulk}
@@ -240,7 +335,7 @@ export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionP
   })
 }
 
-const NO_ROLES = "Make a role first, under Roles on the left."
+const NO_ROLES = "There are no roles yet. Make one under Roles on the left."
 
 const EMPTY_TAB: Record<PeopleListTab, string> = {
   published: "Nobody is on the site yet.",
@@ -248,9 +343,13 @@ const EMPTY_TAB: Record<PeopleListTab, string> = {
   left: "Nobody is off the lists.",
 }
 
+/** A listing is saved by its id, and a typed place by what was typed. */
+const placeToSave = (place: PersonPlace) =>
+  place.listingId ? { listingId: place.listingId } : { listingId: null, name: place.name, address: place.address }
+
 /** The main role and how many more there are, so the column keeps one line. */
-function RoleChips({ main, more }: { main: PeopleRole | undefined; more: PersonListRow["roles"] }) {
-  if (!main) return <NoneCell />
+function RoleChips({ roles: [main, ...more], missing }: { roles: PeopleRole[]; missing: boolean }) {
+  if (!main) return missing ? <MissingCell /> : <NoneCell />
   return (
     <span className="flex items-center gap-1.5">
       <ListingTypeChip small type={main} />
@@ -261,75 +360,5 @@ function RoleChips({ main, more }: { main: PeopleRole | undefined; more: PersonL
         </span>
       ) : null}
     </span>
-  )
-}
-
-/** Role, place, Needs work, who looks after the page, and the days Views are counted over. */
-function PeopleFilter({
-  search,
-  roles,
-  count,
-  onPick,
-}: {
-  search: PeopleSearch
-  roles: PeopleRole[]
-  count: number
-  onPick: (patch: Pick<PeopleSearch, "role" | "place" | "gap" | "claimed" | "days">) => void
-}) {
-  /** The listing's name, known once it is picked here. A pasted link knows only its id. */
-  const [placeName, setPlaceName] = React.useState<{ id: string; name: string } | null>(null)
-  return (
-    <FilterPopover contentClassName="w-64" count={count} onClear={() => onPick(NO_FILTERS)} save={null}>
-      <FilterChoice
-        id="people-role"
-        label="Role"
-        value={search.role}
-        all="All roles"
-        options={roles.map((role) => ({ value: role.id, label: role.name }))}
-        onPick={(role) => onPick({ role })}
-      />
-      <div className="grid gap-2">
-        <span className="text-sm font-medium">Place</span>
-        {search.place ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-sm">
-              {placeName?.id === search.place ? placeName.name : "One listing"}
-            </span>
-            <Button type="button" variant="ghost" size="sm" onClick={() => onPick({ place: undefined })}>
-              All places
-            </Button>
-          </div>
-        ) : (
-          <ListingPicker
-            label="Pick a listing"
-            inputId="people-place"
-            onPick={(listing) => {
-              setPlaceName({ id: listing.id, name: listing.title })
-              onPick({ place: listing.id })
-            }}
-          />
-        )}
-      </div>
-      <FilterChoice
-        id="people-gap"
-        label="Needs work"
-        value={search.gap}
-        all="All people"
-        options={[{ value: "any", label: "Anything missing" }, ...PERSON_GAPS.map((gap) => ({ value: gap, label: PERSON_GAP_LABELS[gap] }))]}
-        onPick={(gap) => onPick({ gap: gap as PeopleGapFilter | undefined })}
-      />
-      <FilterChoice
-        id="people-claimed"
-        label="Looked after by"
-        value={search.claimed}
-        all="All people"
-        options={[
-          { value: "yes", label: "Themselves" },
-          { value: "no", label: "Nobody yet" },
-        ]}
-        onPick={(claimed) => onPick({ claimed: claimed as PeopleSearch["claimed"] })}
-      />
-      <ViewsFilter id="people-views" days={search.days} onPick={(days) => onPick({ days })} />
-    </FilterPopover>
   )
 }

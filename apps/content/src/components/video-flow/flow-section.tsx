@@ -64,6 +64,7 @@ export function FlowProjectPane({
   search,
   lead,
   runFlow,
+  onRunFlow,
   frame,
 }: {
   projectId: string
@@ -72,6 +73,8 @@ export function FlowProjectPane({
   lead: React.ReactNode
   /** Run a flow, the header's button. */
   runFlow: React.ReactNode
+  /** Opens it, for the empty list's own button. */
+  onRunFlow: () => void
   frame: CrmFrame
 }) {
   const [listRead, setListRead] = React.useState(0)
@@ -82,7 +85,7 @@ export function FlowProjectPane({
   const content = search.run ? (
     <FlowRunPage key={`run:${search.run}`} runId={search.run} search={search} frame={frame} tabs={lead} />
   ) : (
-    <RunsList key="runs" listRead={listRead} search={search} frame={frame} tabs={lead} primary={runFlow} projectId={projectId} />
+    <RunsList key="runs" listRead={listRead} search={search} frame={frame} tabs={lead} primary={runFlow} onRunFlow={onRunFlow} projectId={projectId} />
   )
   return <FlowPlaceProvider value={place}>{content}</FlowPlaceProvider>
 }
@@ -159,6 +162,7 @@ function RunsList({
   frame,
   tabs,
   primary,
+  onRunFlow,
   projectId,
 }: {
   listRead: number
@@ -166,6 +170,7 @@ function RunsList({
   frame: CrmFrame
   tabs: React.ReactNode
   primary?: React.ReactNode
+  onRunFlow?: () => void
   /** One project's runs, on its Flow tab; none is every run, on the Flow row. */
   projectId?: string
 }) {
@@ -184,6 +189,7 @@ function RunsList({
       heading={tabs}
       frame={frame}
       primary={primary}
+      onRunFlow={onRunFlow}
       filterProjects={projectId ? null : projectsOf(read.data)}
     />
   )

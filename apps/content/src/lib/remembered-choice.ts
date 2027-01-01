@@ -17,6 +17,9 @@ export const collapseStorageKey = {
   sidebarItem: (id: string) => `${SIDEBAR_ITEM_PREFIX}${id}`,
 }
 
+/** Which tab of a record's block was picked last, for that kind of record. */
+export const recordTabStorageKey = (id: string) => `custom-shell-record-tab-${id}`
+
 export const MEDIA_VIEW_STORAGE_KEY = "custom-shell-media-view"
 
 /** Whether the automation canvas still shows its "scroll to zoom" hint. */

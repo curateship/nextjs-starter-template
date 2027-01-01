@@ -6,7 +6,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { cityTrackerSettings } from "@/server/city-tracker/schema"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 
-/** Settings → Directory → City tracker. A site with no row has the starting answers. */
+/** City tracker's settings, in its left ⋮. A site with no row has the starting answers. */
 export async function readTrackerSettings(
   workspaceId: string,
   database: Pick<CustomShellDb, "select"> = db

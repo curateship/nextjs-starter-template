@@ -1,5 +1,6 @@
 import type { CopyListRow } from "@/lib/copy-trade/copies"
 import { COPY_STATUS_LABELS } from "@/lib/copy-trade/copy-status"
+import { marketSymbolOf } from "@/lib/copy-trade/trader-names"
 import { MADE_MONEY_DOT, WARNING_DOT } from "@/lib/trade/money-tone"
 
 /**
@@ -23,6 +24,15 @@ export function copyConcerns(copy: CopyListRow): string[] {
     concerns.push(`The trader no longer passes Winners' rules. ${copy.traderLeft}`)
   }
   return concerns
+}
+
+/** Which of its open trades a copy's result leaves out, or null when it has them all. */
+export function unpricedWords({ unpriced }: Pick<CopyListRow, "unpriced">): string | null {
+  if (unpriced.length === 0) return null
+  const coins = unpriced.map(marketSymbolOf)
+  return coins.length === 1
+    ? `Leaves out ${coins[0]}, because its price can't be read right now.`
+    : `Leaves out ${coins.slice(0, -1).join(", ")} and ${coins.at(-1)}, because their prices can't be read right now.`
 }
 
 /** The dot before a copy's name in its list and after it on the right. */

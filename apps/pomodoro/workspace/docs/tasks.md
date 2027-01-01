@@ -45,7 +45,7 @@ Drawn to Tyler's design of 7 Oct 2026
 
 ## How it behaves
 
-- **Create** with the "Add a task, press Enter…" field.
+- **Create** with the "Add a task" field: press Enter, or click Add beside it.
 - **Rename by double-clicking the title**, on the timer's Tasks card and on
   every day of the Tasks page (Tyler, 16 Oct 2026: "Double clicking on task
   should let me rename it"). The title becomes a box with the old title
@@ -315,7 +315,7 @@ itself; there is no scheduled job).
   rule's last copy.
 
 The Past tasks panel at the foot of the page groups past days newest first.
-Each row has a dot and a word on the right: green (`--p-success-text`) for Completed, grey for
+Each row has a dot and a word on the right: green (`--p-success-text`) for Done, grey for
 Abandoned. Hide folds the list away for the visit, and Show brings it back.
 
 - **A carried task is listed once.** Its copy is in Today, or further up the

@@ -51,9 +51,10 @@ type ProfileFields = Parameters<typeof saveProfile>[1]
  * - **The dot** after its name is its browser: open, opening or stopped. It
  *   turns orange when its proxy failed, or when the accounts would be seen
  *   moving country or city.
- * - **Details and Connection** are its fields, each saving itself. Newest mail
- *   comes before them while its browser shows in the middle, and Accounts,
- *   Email, Its machine, Site check, Backups and History after.
+ * - **Details** holds its fields, each saving itself, in three tabs: General,
+ *   Connection and History. Newest mail comes before it while its browser shows
+ *   in the middle, and Accounts, Email, Its machine, Site check and Backups
+ *   after.
  * - **Footer:** what its row offers, Open browser first.
  */
 export function ProfileRecord({
@@ -141,98 +142,114 @@ export function ProfileRecord({
           {jump ? <RecordNotice>{jump}</RecordNotice> : null}
           {proxy?.lastTestResult?.ok === false ? <RecordNotice>{`Its proxy, ${proxyName}, failed its last test.`}</RecordNotice> : null}
           {showsBrowser ? <NewestMailCard key={profile.id} profileId={profile.id} /> : null}
-          <RecordDetails storageId="anti-detect-profile-details">
-            <PropertyRows>
-              <PropertyTextRow icon={<MonitorIcon />} label="Name" value={profile.name} placeholder="Main" onCommit={(name) => void saveField({ name })} />
-              <PropertyMenuRow
-                icon={<FolderIcon />}
-                label="Folder"
-                value={folder?.name ?? "None"}
-                tone={folder ? "plain" : "empty"}
-                options={[{ value: NONE, label: "No folder" }, ...page.folders.map((one) => ({ value: one.id, label: one.name }))]}
-                selected={profile.folderId ?? NONE}
-                onPick={(value) => void saveField({ folderId: value === NONE ? null : value })}
-              />
-              <PropertyMenuRow
-                icon={<TagIcon />}
-                label="Label"
-                value={label?.name ?? "None"}
-                tone={label ? "plain" : "empty"}
-                options={[{ value: NONE, label: "No label" }, ...page.labels.map((one) => ({ value: one.id, label: one.name }))]}
-                selected={profile.labelId ?? NONE}
-                onPick={(value) => void saveField({ labelId: value === NONE ? null : value })}
-              />
-              <PropertyTextRow
-                icon={<TagsIcon />}
-                label="Tags"
-                value={profile.tags.join(", ")}
-                placeholder="warm, us-east"
-                onCommit={(tags) => void saveField({ tags: tags.split(",") })}
-              />
-              <PropertyTextRow icon={<StickyNoteIcon />} label="Notes" value={profile.notes} multiline onCommit={(notes) => void saveField({ notes })} />
-            </PropertyRows>
-          </RecordDetails>
-          <PanelCard icon={<GlobeIcon />} storageId="promo-profile-browser" title="Connection">
-            <PropertyRows>
-              <PropertyMenuRow
-                icon={<GlobeIcon />}
-                label="Proxy"
-                value={proxyName}
-                options={[
-                  { value: NONE, label: "This computer's own address" },
-                  // Good first, Bad left out (Proxy quality, part 28).
-                  ...proxyPicks(
-                    page.proxies.map((one) => ({ ...one, country: one.lastTestResult?.country || one.country })),
-                    profile.proxy?.id ?? null
-                  ),
-                ]}
-                selected={profile.proxy?.id ?? NONE}
-                onPick={(value) => void saveField({ proxyId: value === NONE ? null : value })}
-              />
-              <PropertyFact
-                icon={<ActivityIcon />}
-                label="Last test"
-                value={profile.proxy ? <ProxyTestBadge result={profile.proxy.lastTestResult} compact /> : "None"}
-                tone={profile.proxy ? "plain" : "empty"}
-              />
-              <PropertyFact
-                icon={<MapPinIcon />}
-                label="Went out from"
-                value={profile.lastCountry ? countryName(profile.lastCountry) : "Not yet"}
-                tone={profile.lastCountry ? "plain" : "empty"}
-                tip="The country its browser last came out in."
-              />
-              <PropertyFact
-                icon={<ClockIcon />}
-                label="Last ran"
-                value={profile.lastRanAt ? listTimeText(profile.lastRanAt) : "Never"}
-                tone={profile.lastRanAt ? "plain" : "empty"}
-              />
-            </PropertyRows>
-            {profile.onOldProxy ? (
-              <>
-                <DetailNote>The open browser is still on the proxy it opened with. It changes when the browser restarts.</DetailNote>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="justify-self-start bg-background"
-                  disabled={restarting}
-                  onClick={async () => {
-                    setRestarting(true)
-                    try {
-                      await onRestart(profile)
-                    } finally {
-                      setRestarting(false)
-                    }
-                  }}
-                >
-                  {restarting ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
-                  Restart it now
-                </Button>
-              </>
-            ) : null}
-          </PanelCard>
+          <RecordDetails
+            storageId="anti-detect-profile-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyTextRow icon={<MonitorIcon />} label="Name" value={profile.name} placeholder="Main" onCommit={(name) => void saveField({ name })} />
+                    <PropertyMenuRow
+                      icon={<FolderIcon />}
+                      label="Folder"
+                      value={folder?.name ?? "None"}
+                      tone={folder ? "plain" : "empty"}
+                      options={[{ value: NONE, label: "No folder" }, ...page.folders.map((one) => ({ value: one.id, label: one.name }))]}
+                      selected={profile.folderId ?? NONE}
+                      onPick={(value) => void saveField({ folderId: value === NONE ? null : value })}
+                    />
+                    <PropertyMenuRow
+                      icon={<TagIcon />}
+                      label="Label"
+                      value={label?.name ?? "None"}
+                      tone={label ? "plain" : "empty"}
+                      options={[{ value: NONE, label: "No label" }, ...page.labels.map((one) => ({ value: one.id, label: one.name }))]}
+                      selected={profile.labelId ?? NONE}
+                      onPick={(value) => void saveField({ labelId: value === NONE ? null : value })}
+                    />
+                    <PropertyTextRow
+                      icon={<TagsIcon />}
+                      label="Tags"
+                      value={profile.tags.join(", ")}
+                      placeholder="warm, us-east"
+                      onCommit={(tags) => void saveField({ tags: tags.split(",") })}
+                    />
+                    <PropertyTextRow icon={<StickyNoteIcon />} label="Notes" value={profile.notes} multiline onCommit={(notes) => void saveField({ notes })} />
+                  </PropertyRows>
+                ),
+              },
+              {
+                key: "connection",
+                name: "Connection",
+                lines: (
+                  <>
+                    <PropertyRows>
+                      <PropertyMenuRow
+                        icon={<GlobeIcon />}
+                        label="Proxy"
+                        value={proxyName}
+                        options={[
+                          { value: NONE, label: "This computer's own address" },
+                          // Good first, Bad left out (Proxy quality, part 28).
+                          ...proxyPicks(
+                            page.proxies.map((one) => ({ ...one, country: one.lastTestResult?.country || one.country })),
+                            profile.proxy?.id ?? null
+                          ),
+                        ]}
+                        selected={profile.proxy?.id ?? NONE}
+                        onPick={(value) => void saveField({ proxyId: value === NONE ? null : value })}
+                      />
+                      <PropertyFact
+                        icon={<ActivityIcon />}
+                        label="Last test"
+                        value={profile.proxy ? <ProxyTestBadge result={profile.proxy.lastTestResult} compact /> : "None"}
+                        tone={profile.proxy ? "plain" : "empty"}
+                      />
+                      <PropertyFact
+                        icon={<MapPinIcon />}
+                        label="Went out from"
+                        value={profile.lastCountry ? countryName(profile.lastCountry) : "Not yet"}
+                        tone={profile.lastCountry ? "plain" : "empty"}
+                        tip="The country its browser last came out in."
+                      />
+                      <PropertyFact
+                        icon={<ClockIcon />}
+                        label="Last ran"
+                        value={profile.lastRanAt ? listTimeText(profile.lastRanAt) : "Never"}
+                        tone={profile.lastRanAt ? "plain" : "empty"}
+                      />
+                    </PropertyRows>
+                    {profile.onOldProxy ? (
+                      <>
+                        <DetailNote>The open browser is still on the proxy it opened with. It changes when the browser restarts.</DetailNote>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="justify-self-start bg-background"
+                          disabled={restarting}
+                          onClick={async () => {
+                            setRestarting(true)
+                            try {
+                              await onRestart(profile)
+                            } finally {
+                              setRestarting(false)
+                            }
+                          }}
+                        >
+                          {restarting ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
+                          Restart it now
+                        </Button>
+                      </>
+                    ) : null}
+                  </>
+                ),
+              },
+              { key: "history", name: "History", lines: <ProfileHistory profileId={profile.id} /> },
+            ]}
+          />
           {/* Every account on the profile with its state; only the foot counts who is signed in, so "Reddit:
               needs a person" no longer reads as "1 signed in" (polish batch 16). */}
           <PanelCard icon={<UsersIcon />} storageId="promo-profile-signed-in" title="Accounts" meta={profile.accounts.length}>
@@ -259,7 +276,6 @@ export function ProfileRecord({
           />
           <ProfileIdentityPanel profile={profile} onChanged={onChanged} />
           <ProfileBackupsPanel profile={profile} onChanged={onChanged} />
-          <ProfileHistory profileId={profile.id} />
         </>
       }
       footer={<RecordFooter kind="anti-detect-profile" defaults={["browser", "stop", "email"]} label="More for this profile" actions={actions} />}

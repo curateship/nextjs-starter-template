@@ -1,28 +1,28 @@
 import * as React from "react"
-import { CopyPlusIcon, DollarSignIcon, ListOrderedIcon, TagsIcon } from "lucide-react"
+import { DollarSignIcon, GaugeIcon, LandmarkIcon, ListOrderedIcon, TagsIcon } from "lucide-react"
 import { createPortal } from "react-dom"
 
 import { DropdownView, QuestionView } from "@/components/shared/dropdown-view"
 import { MenuViewRow } from "@/components/shared/notes/menu-views"
 import { MenuViewsContext } from "@/components/shared/notes/menu-views-context"
-import { OnOffRow } from "@/components/trade/setting-rows"
+import { BoxRow, OnOffRow } from "@/components/trade/setting-rows"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   getCopyTradeErrorMessage,
   loadSettings,
+  saveBudget,
   saveListRules,
-  saveNewCopyChoices,
   switchRealMoney,
 } from "@/lib/api/trade/copy-trade"
-import type { CopyDefaults } from "@/lib/copy-trade/copy-defaults"
-import type { TraderRules } from "@/lib/copy-trade/rules"
+import { ratingWeightsProblem, type TraderRules } from "@/lib/copy-trade/rules"
 import {
+  BUDGET_SETTING,
   LIST_SETTINGS,
-  NEW_COPY_SETTINGS,
-  newCopyProblem,
+  RATING_SETTINGS,
   readNumber,
   shownNumber,
   STYLE_SETTINGS,
@@ -31,15 +31,17 @@ import {
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
+import { formatWholeUsd } from "@/lib/trade/format"
 
 type Settings = Awaited<ReturnType<typeof loadSettings>>
 
 /**
  * Copy trade's own rows of Settings in its left ⋮ (Tyler, 1 Jan 2027: "move
  * settings from settings page into 3 panels dashboard 3 dot dropdown"). The
- * three lists of numbers open in the same box, and every number saves by
- * itself. Real money is picked on its row and asks first. All are read as the
- * ⋮ opens. Listening has a tab of its own, in `copy-trade-listening.tsx`.
+ * lists of numbers open in the same box, and every number saves by itself.
+ * Real money is picked on its row and asks first. All are read as the ⋮ opens.
+ * What a new copy starts with is Trade rules, in `trade-rules-settings.tsx`,
+ * and Listening has a tab of its own, in `copy-trade-listening.tsx`.
  */
 export function CopyTradeSettingsRows() {
   const { data, error, retry, setData } = useLoad(loadSettings, getCopyTradeErrorMessage)
@@ -76,6 +78,18 @@ export function CopyTradeSettingsRows() {
           onLeave={leave}
         />
       ))}
+      {row({ id: "rating", icon: <GaugeIcon />, label: "Rating" }, (now, leave) => (
+        <NumbersView
+          title="Rating"
+          tip="What the Rating of a trader is made of. It decides who is in Winners and in which order. The four weights have to make 100."
+          settings={RATING_SETTINGS}
+          saved={now.rules}
+          problem={ratingWeightsProblem}
+          onSave={saveListRules}
+          onSaved={(change) => keep((was) => ({ ...was, rules: { ...was.rules, ...change } }))}
+          onLeave={leave}
+        />
+      ))}
       {row({ id: "style-labels", icon: <TagsIcon />, label: "Style labels" }, (now, leave) => (
         <NumbersView
           title="Style labels"
@@ -87,18 +101,11 @@ export function CopyTradeSettingsRows() {
           onLeave={leave}
         />
       ))}
-      {row({ id: "new-copies", icon: <CopyPlusIcon />, label: "New copies start with" }, (now, leave) => (
-        <NumbersView
-          title="New copies start with"
-          tip="What the Copy dropdown is filled in with, and what Try with practice money uses. Copies already running keep their own."
-          settings={NEW_COPY_SETTINGS}
-          saved={now.copies}
-          problem={newCopyProblem}
-          onSave={saveNewCopyChoices}
-          onSaved={(change) => keep((was) => ({ ...was, copies: { ...was.copies, ...change } }))}
-          onLeave={leave}
-        />
-      ))}
+      <BudgetRow
+        budgetUsd={data?.budgetUsd}
+        onRetry={error ? retry : undefined}
+        onSaved={(budgetUsd) => keep((was) => ({ ...was, budgetUsd }))}
+      />
       <RealMoneyRow
         on={data?.realMoney ?? null}
         onRetry={error ? retry : undefined}
@@ -109,7 +116,7 @@ export function CopyTradeSettingsRows() {
 }
 
 /** Numbers that save by themselves, and only the ones that changed. */
-function NumbersView<Saved extends TraderRules | CopyDefaults>({
+function NumbersView<Saved extends TraderRules>({
   title,
   tip,
   settings,
@@ -176,19 +183,37 @@ function NumbersView<Saved extends TraderRules | CopyDefaults>({
             <FieldLabel htmlFor={`${id}-${one.key}`} hint={one.hint}>
               {one.label}
             </FieldLabel>
-            <Input
-              id={`${id}-${one.key}`}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder={one.placeholder}
-              value={typed[one.key]}
-              aria-invalid={wrong !== null || undefined}
-              aria-describedby={wrong ? `${id}-${one.key}-wrong` : undefined}
-              onChange={(event) => {
-                const text = event.target.value
-                change((current) => ({ ...current, [one.key]: text }))
-              }}
-            />
+            {one.options ? (
+              <Select
+                value={typed[one.key]}
+                onValueChange={(picked) => change((current) => ({ ...current, [one.key]: picked }))}
+              >
+                <SelectTrigger id={`${id}-${one.key}`} className="h-8 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {one.options.map((option) => (
+                    <SelectItem key={option} value={shownNumber(one, option)}>
+                      {option === 0 ? "$0, every trade counts" : formatWholeUsd(option)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                id={`${id}-${one.key}`}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={one.placeholder}
+                value={typed[one.key]}
+                aria-invalid={wrong !== null || undefined}
+                aria-describedby={wrong ? `${id}-${one.key}-wrong` : undefined}
+                onChange={(event) => {
+                  const text = event.target.value
+                  change((current) => ({ ...current, [one.key]: text }))
+                }}
+              />
+            )}
             {wrong ? (
               <p id={`${id}-${one.key}-wrong`} className="text-xs text-destructive">
                 {wrong}
@@ -203,6 +228,74 @@ function NumbersView<Saved extends TraderRules | CopyDefaults>({
         </p>
       ) : null}
     </DropdownView>
+  )
+}
+
+/** Typed in a small box that drops from its row, and saved by itself. */
+function BudgetRow({
+  budgetUsd,
+  onRetry,
+  onSaved,
+}: {
+  /** Undefined until it is read. */
+  budgetUsd: number | null | undefined
+  onRetry?: () => void
+  onSaved: (budgetUsd: number | null) => void
+}) {
+  return (
+    <BoxRow
+      icon={<LandmarkIcon />}
+      label={BUDGET_SETTING.label}
+      value={budgetUsd === undefined ? null : budgetUsd === null ? "No limit" : formatWholeUsd(budgetUsd)}
+      empty={budgetUsd === null}
+      onRetry={onRetry}
+    >
+      <BudgetBox saved={budgetUsd ?? null} onSaved={onSaved} />
+    </BoxRow>
+  )
+}
+
+function BudgetBox({ saved, onSaved }: { saved: number | null; onSaved: (budgetUsd: number | null) => void }) {
+  const id = React.useId()
+  const problemOf = (typed: string) => {
+    const answer = readNumber(BUDGET_SETTING, typed)
+    return "problem" in answer ? answer.problem : null
+  }
+  const { value: typed, change } = useAutoSave(shownNumber(BUDGET_SETTING, saved), {
+    save: async (next) => {
+      const answer = readNumber(BUDGET_SETTING, next)
+      if ("problem" in answer) return false
+      await saveBudget(answer.value)
+      onSaved(answer.value)
+    },
+    describeError: getCopyTradeErrorMessage,
+    blockedReason: problemOf,
+  })
+  const wrong = problemOf(typed)
+  return (
+    <div className="grid gap-2">
+      <FieldLabel htmlFor={id} hint={BUDGET_SETTING.hint}>
+        {BUDGET_SETTING.label}
+      </FieldLabel>
+      <Input
+        id={id}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder={BUDGET_SETTING.placeholder}
+        value={typed}
+        aria-invalid={wrong !== null || undefined}
+        aria-describedby={wrong ? `${id}-wrong` : undefined}
+        onChange={(event) => {
+          const text = event.target.value
+          change(() => text)
+        }}
+      />
+      {wrong ? (
+        <p id={`${id}-wrong`} className="text-xs text-destructive">
+          {wrong}
+        </p>
+      ) : null}
+    </div>
   )
 }
 

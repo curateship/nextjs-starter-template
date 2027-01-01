@@ -100,7 +100,7 @@ export function OwnPostsList({
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
   const columns = ["post", "account", ...(whereLabel ? ["where"] : []), "state", ...figures.map((figure) => figureKey(figure.label)), "posted"]
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<string>(name, columns, { sort: "posted", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<string>(name, columns, { sort: "posted", direction: "desc" }, directionFor)
   const found = sortRows(
     rows.filter((post) => !needle || `${post.title}\n${post.words}\n${post.account ?? ""}\n${post.where ?? ""}`.toLowerCase().includes(needle)),
     { sort, direction },
@@ -199,7 +199,8 @@ export function OwnPostsList({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("posted", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={rowActions}
         bulk={
           check

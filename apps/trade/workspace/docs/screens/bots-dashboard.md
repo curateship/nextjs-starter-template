@@ -249,12 +249,13 @@ and `0242` must wait for the deploy: run before it, the live menu and notices
 would point at an address the live release does not have.
 
 An open backtest and an open bot share one middle header: the page's reopen
-button while the page is shut, the **Chart** and **Graph** tabs, then the
-Graph's 1W to All and its ⋮ (line switches, From, To, Reset) or the Chart's
-coin at the right.
-No back arrow, name or Canvas button (Tyler, 10 Nov 2026: "remove canvas from
+button while the page is shut, a back arrow, the **Chart** and **Graph** tabs,
+then the Graph's 1W to All and its ⋮ (line switches, From, To, Reset) or the
+Chart's coin at the right. The arrow goes back to the table with the same line
+picked (Tyler, 1 Jan 2027: "Add back icon here to go back to backtest
+dashboard"). No name or Canvas button (Tyler, 10 Nov 2026: "remove canvas from
 the tab", "the chart and graph tab needs to be applied to the bots dashboard
-too"); the Dashboards block's row goes back to the table.
+too").
 
 ## The picked line's footer and the way back (11 Nov 2026)
 

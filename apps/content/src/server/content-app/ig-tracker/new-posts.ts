@@ -201,7 +201,7 @@ export async function setDailyNewPosts(
     if (!day.fits) {
       const others = day.others ? ` and the ${day.others.toLocaleString("en-US")} read every day already` : ""
       throw viralSays(
-        `This project's ${day.added.toLocaleString("en-US")} accounts${others} take ${day.posts.toLocaleString("en-US")} posts a day, ${DAILY_POSTS} each. The tracker reads ${day.perDay.toLocaleString("en-US")}, which holds ${day.room.toLocaleString("en-US")} ${day.room === 1 ? "account" : "accounts"}. Raise "Posts a day read with no account", or add a reading account, under Instagram in Settings → Behaviour.`
+        `This project's ${day.added.toLocaleString("en-US")} accounts${others} take ${day.posts.toLocaleString("en-US")} posts a day, ${DAILY_POSTS} each. The tracker reads ${day.perDay.toLocaleString("en-US")}, which holds ${day.room.toLocaleString("en-US")} ${day.room === 1 ? "account" : "accounts"}. Raise "Posts a day read with no account", or add a reading account, in the ⋮ of Projects, under Behaviour, then Instagram.`
       )
     }
   }

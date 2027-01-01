@@ -5,10 +5,12 @@ import type { HeardPiece } from "@/lib/copy-trade/trader-moves"
 import { num } from "@/lib/protocols/hyperliquid/translate"
 import { reconnectDelay } from "@/lib/protocols/timing"
 import { fetchHyperliquidMarkets } from "@/server/protocols/hyperliquid/markets"
+import { hostOf } from "@/server/protocols/hyperliquid/trader-reads"
 
 /**
- * Every trade on Hyperliquid's main market, as it happens, with only the ones
- * of the wallets asked for passed on.
+ * Every trade on Hyperliquid, on its main market and on the ones other groups
+ * host there, as it happens, with only the ones of the wallets asked for passed
+ * on.
  *
  * **Why every coin.** Hyperliquid lets one server listen to ten wallets by
  * name. The public trades of a coin carry both wallets of every trade, and one
@@ -16,8 +18,9 @@ import { fetchHyperliquidMarkets } from "@/server/protocols/hyperliquid/markets"
  * number of wallets.
  *
  * **What it costs.** Nothing out of the 1,200 a minute. Measured on 31 Dec 2026
- * for 50 seconds: 177 coins, 44 trades a second, 161 in the busiest second,
- * under 1% of one processor core and 0.35 seconds from trade to here.
+ * for 50 seconds on the main market: 177 coins, 44 trades a second, 161 in the
+ * busiest second, under 1% of one processor core and 0.35 seconds from trade to
+ * here. With the hosted markets there are 397 coins (1 Jan 2027).
  *
  * **It has a line of its own.** The shared one carries the fills of this
  * account's real orders, and a burst of strangers' trades must not hold those
@@ -36,6 +39,8 @@ const WATCHDOG_EVERY_MS = 3_000
 const STEADY_AFTER_MS = 30_000
 /** A new line repeats the last 30 trades of every coin before the new ones. */
 const REPEATS_FOR_MS = 5_000
+/** A hosted market that was refused is asked for again this often. It costs no request. */
+const ASK_AGAIN_MS = 30_000
 
 const tradeSchema = z.object({
   coin: z.string(),
@@ -63,6 +68,10 @@ export type TradesFeedState = {
   /** When any trade was last heard, or 0. */
   heardAt: number
   coins: number
+  /** Hosted markets that were refused, and are being asked for again. */
+  unheard: number
+  /** The groups whose markets are heard, "" being the main one. */
+  hosts: string[]
   /** New trades heard since the feed was switched on, and the most in one second. */
   trades: number
   busiestSecond: number
@@ -70,7 +79,10 @@ export type TradesFeedState = {
   problem: string | null
 }
 
-type Hub = TradesFeedState & {
+type Hub = Omit<TradesFeedState, "coins" | "unheard" | "hosts"> & {
+  listening: string[]
+  refused: string[]
+  askedAt: number
   listener: TradesListener | null
   generation: number
   transport: sdk.WebSocketTransport | null
@@ -97,7 +109,9 @@ const hub = (): Hub =>
     connecting: false,
     openSince: null,
     heardAt: 0,
-    coins: 0,
+    listening: [],
+    refused: [],
+    askedAt: 0,
     trades: 0,
     busiestSecond: 0,
     second: 0,
@@ -106,8 +120,9 @@ const hub = (): Hub =>
   })
 
 export function tradesFeedState(): TradesFeedState {
-  const { openSince, heardAt, coins, trades, busiestSecond, problem } = hub()
-  return { openSince, heardAt, coins, trades, busiestSecond, problem }
+  const { openSince, heardAt, listening, refused, trades, busiestSecond, problem } = hub()
+  const hosts = [...new Set(["", ...listening.map(hostOf)])]
+  return { openSince, heardAt, coins: listening.length, unheard: refused.length, hosts, trades, busiestSecond, problem }
 }
 
 /** Opens the line, or hands an open one to this listener. Safe to repeat. */
@@ -125,6 +140,8 @@ export function listenToEveryTrade(listener: TradesListener): void {
     }
     if (Date.now() - now.heardAt > STALE_AFTER_MS) {
       dropped(now, "Hyperliquid's trades went quiet.")
+    } else if (now.refused.length > 0 && Date.now() - now.askedAt > ASK_AGAIN_MS) {
+      void askAgain(now)
     }
   }, WATCHDOG_EVERY_MS)
   // Never a reason to hold the process open on its own.
@@ -152,6 +169,63 @@ function dropped(now: Hub, problem: string): void {
   now.attempts += 1
 }
 
+/** A hosted market's trades arrive at the main market's listener with all the others. */
+const heardAlready = () => undefined
+
+/**
+ * Asks for the trades of these markets. A hosted one that is refused never
+ * takes the rest down: it is left in `refused`, for `askAgain`.
+ */
+async function askFor(
+  now: Hub,
+  transport: sdk.WebSocketTransport,
+  coins: readonly string[],
+  current: () => boolean
+): Promise<void> {
+  // One listener for every coin. The SDK's own `trades` adds one per coin,
+  // and each of them would look at every message. It hangs on the main
+  // market's coins, because the SDK takes a listener away for good when one of
+  // its markets is refused, and a refused hosted one may not silence the rest.
+  const heard = (event: CustomEvent<unknown>) => {
+    if (current()) hear(now, event.detail)
+  }
+  now.askedAt = Date.now()
+  const taken: string[] = []
+  const refused: string[] = []
+  let why: unknown = null
+  await Promise.all(
+    coins.map(async (coin) => {
+      try {
+        await transport.subscribe("trades", { type: "trades", coin }, hostOf(coin) ? heardAlready : heard, {
+          onError: () => {
+            if (current()) dropped(now, "The line to Hyperliquid closed.")
+          },
+        })
+        taken.push(coin)
+      } catch (error) {
+        if (!hostOf(coin)) throw error
+        refused.push(coin)
+        why = error
+      }
+    })
+  )
+  if (!current()) return
+  now.listening.push(...taken)
+  now.refused = refused
+  if (refused.length > 0) {
+    console.warn(`Copy trade hears nothing on ${refused.length} hosted markets yet`, why)
+  }
+}
+
+/** The markets refused before. One that is heard now had a gap, so it counts as a new line. */
+async function askAgain(now: Hub): Promise<void> {
+  const { transport, generation, refused } = now
+  if (!transport) return
+  const current = () => generation === now.generation
+  await askFor(now, transport, refused, current)
+  if (current() && now.refused.length < refused.length) now.listener?.onLine()
+}
+
 async function open(now: Hub): Promise<void> {
   now.connecting = true
   now.reconnectAt = 0
@@ -159,32 +233,17 @@ async function open(now: Hub): Promise<void> {
   const current = () => generation === now.generation
   try {
     const { rows } = await fetchHyperliquidMarkets(NETWORK)
-    const coins = rows
-      .filter((row) => row.subExchange === null)
-      .map((row) => row.marketId)
+    const coins = rows.map((row) => row.marketId)
     if (!current()) return
     // A closed line is rebuilt here rather than by the SDK, so that every
     // time it was down is a gap somebody covers.
     const transport = new sdk.WebSocketTransport({ resubscribe: false })
     now.transport = transport
-    // One listener for every coin. The SDK's own `trades` adds one per coin,
-    // and each of them would look at every message.
-    const heard = (event: CustomEvent<unknown>) => {
-      if (current()) hear(now, event.detail)
-    }
-    await Promise.all(
-      coins.map((coin) =>
-        transport.subscribe("trades", { type: "trades", coin }, heard, {
-          onError: () => {
-            if (current()) dropped(now, "The line to Hyperliquid closed.")
-          },
-        })
-      )
-    )
+    now.listening = []
+    await askFor(now, transport, coins, current)
     if (!current()) return
     now.openSince = Date.now()
     now.heardAt = Date.now()
-    now.coins = coins.length
     now.problem = null
     now.listener?.onLine()
   } catch (error) {

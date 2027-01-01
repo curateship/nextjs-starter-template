@@ -1,13 +1,14 @@
 import * as React from "react"
 import {
-  CheckIcon,
-  CopyIcon,
-  Loader2Icon,
   QrCodeIcon,
   UserPlusIcon,
 } from "lucide-react"
 import { encode } from "uqr"
 
+import { EmptyLine } from "@/components/pomodoro/empty-line"
+import { InlineError } from "@/components/ui/inline-error"
+import { CopyLinkButton } from "@/components/pomodoro/copy-link-button"
+import { BusyLabel } from "@/components/pomodoro/busy-label"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -58,7 +59,7 @@ import {
   groupInviteLink,
   type GroupLinkLifetime,
 } from "@/lib/pomodoro/groups"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { dismissErrorToast } from "@/lib/toast/error-toast"
 
 type Group = Awaited<ReturnType<typeof loadMyGroups>>[number]
 type Follow = Awaited<ReturnType<typeof loadInvitableFollows>>[number]
@@ -69,7 +70,7 @@ type Follow = Awaited<ReturnType<typeof loadInvitableFollows>>[number]
  */
 function linkState(group: Group) {
   if (group.joinsPaused)
-    return "Paused. The link lets nobody new in until the owner switches it back on."
+    return "Paused. The link lets nobody new in until the owner turns it back on."
   if (!group.linkWorking)
     return "This link has run out. The owner can make a new one."
   if (group.linkLifetime === "week" && group.linkExpiresAt)
@@ -193,16 +194,6 @@ function InviteLinkFields({
   onInviteFollows: () => void
   onNewLink: () => void
 }) {
-  const [copied, setCopied] = React.useState(false)
-  // Cleared on the way out, so closing the dropdown inside the two seconds
-  // does not set state on something that has gone.
-  const copiedTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  React.useEffect(
-    () => () => {
-      if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
-    },
-    []
-  )
   const [run, busy] = useAsyncAction(groupErrorMessage)
   const pausedId = React.useId()
   const askId = React.useId()
@@ -231,27 +222,7 @@ function InviteLinkFields({
             value={link}
             onFocus={(event) => event.target.select()}
           />
-          <Button
-            variant="outline"
-            onClick={async () => {
-              // A browser with no clipboard, or one that refused, must not be
-              // told the link was copied: the address is selectable beside this.
-              try {
-                await navigator.clipboard.writeText(link)
-              } catch {
-                showErrorToast(
-                  "The link could not be copied. Select it in the box and copy it by hand."
-                )
-                return
-              }
-              setCopied(true)
-              if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
-              copiedTimer.current = setTimeout(() => setCopied(false), 2_000)
-            }}
-          >
-            {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-            {copied ? "Copied" : "Copy"}
-          </Button>
+          <CopyLinkButton link={link} />
           <Button variant="outline" onClick={onShowCode}>
             <QrCodeIcon aria-hidden="true" />
             QR code
@@ -438,6 +409,8 @@ function InviteFollowsDialog({
   const [failed, setFailed] = React.useState(false)
   const [attempt, setAttempt] = React.useState(0)
   const [picked, setPicked] = React.useState<Set<string>>(() => new Set())
+  // Shown once Send was tried with nobody ticked, and gone with the first tick.
+  const [nobodyPicked, setNobodyPicked] = React.useState(false)
   const [run, busy] = useAsyncAction(groupErrorMessage)
 
   React.useEffect(() => {
@@ -457,13 +430,15 @@ function InviteFollowsDialog({
     }
   }, [open, groupId, attempt])
 
-  const toggle = (followId: string, on: boolean) =>
+  const toggle = (followId: string, on: boolean) => {
+    setNobodyPicked(false)
     setPicked((previous) => {
       const next = new Set(previous)
       if (on) next.add(followId)
       else next.delete(followId)
       return next
     })
+  }
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
@@ -488,12 +463,12 @@ function InviteFollowsDialog({
                   }}
                 />
               ) : follows === null ? (
-                <LoadingRow label="Loading the people you follow" />
+                <LoadingRow label="Loading the people you follow…" />
               ) : follows.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
+                <EmptyLine>
                   Nobody you follow can be invited right now. People already in
                   the group, or already holding an invite to it, are not listed.
-                </p>
+                </EmptyLine>
               ) : (
                 <ScrollArea className="max-h-72">
                   <ul className="grid gap-2 pr-3">
@@ -517,6 +492,9 @@ function InviteFollowsDialog({
                   </ul>
                 </ScrollArea>
               )}
+              {nobodyPicked && follows?.length ? (
+                <InlineError>Tick at least one person to invite.</InlineError>
+              ) : null}
             </CardContent>
           </Card>
         </DialogBody>
@@ -529,7 +507,8 @@ function InviteFollowsDialog({
             onClick={async () => {
               // The button stays live and says what is missing.
               if (picked.size === 0) {
-                showErrorToast("Tick at least one person to invite.")
+                setNobodyPicked(true)
+                document.getElementById(`invite-follow-${follows?.[0]?.followId}`)?.focus()
                 return
               }
               const sent = await run(async () => {
@@ -538,10 +517,9 @@ function InviteFollowsDialog({
               if (sent) onOpenChange(false)
             }}
           >
-            {busy ? (
-              <Loader2Icon className="animate-spin" aria-hidden="true" />
-            ) : null}
-            {busy ? "Sending…" : "Send invites"}
+            <BusyLabel busy={busy} doing="Sending…">
+              Send invites
+            </BusyLabel>
           </Button>
         </DialogFooter>
       </DialogContent>

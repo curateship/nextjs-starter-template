@@ -6,7 +6,7 @@ import { UPLOADS_PER_DAY } from "@/lib/social/youtube/options"
 import { promoYoutubeSettings } from "./schema"
 
 /**
- * YouTube's own number in Settings → Behaviour: how many videos one channel
+ * YouTube's own number in the ⋮ of Projects, under Behaviour: how many videos one channel
  * may upload in a day, Shorts included. Tyler, 26 Nov 2026: "Start at 3 a
  * day", his to change. No row means where it begins.
  */

@@ -138,7 +138,6 @@ function OpenProject({
       nameOf={(row) => row.title}
       searched={(row) => `${row.title} ${row.handle ?? ""}`}
       sorting={sorting}
-      startsOn="ran"
       sortBy={{
         channel: (row) => row.title.toLowerCase(),
         long: (row) => row.totals.long.videos,

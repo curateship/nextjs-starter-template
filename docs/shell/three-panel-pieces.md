@@ -31,11 +31,13 @@ piece reaches every dashboard.
 | The New button and its questions | `NewRecord`, `NewText`, `NewChoice`, `NewQuestion` | `new-record.tsx` |
 | What can be done to a record | `useRecordWork`, `pageAction`, `publishAction`, `duplicateAction`, `moveActions`, `deleteAction` | `record-actions.tsx` |
 | Changes to many records | `list.ask`, `list.change`, `list.deleteMany` | `records-list.tsx` |
-| The open record | `RecordFrame`, `RecordDetails`, `RecordGroup`, `PanelCard` | `crm/record-frame.tsx`, `shared/` |
+| The open record | `RecordFrame`, `RecordDetails`, `PanelCard` | `crm/record-frame.tsx`, `shared/` |
+| Tabs in its Details, or in a second block | `tabs` on `RecordDetails`, `RecordTabs` | `shared/record-tabs.tsx` |
 | The dot after its name | `status` on `RecordFrame`, `RecordNotice` | `shared/record-status.tsx` |
 | Its fields, which fit the narrowest panel by themselves | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
 | Its buttons and ⋮ | `RecordFooter` | `shared/record-footer.tsx` |
-| A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `BoxCell`, `LinkCell`, `NoneCell` | `shared/table-cells.tsx` |
+| A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `FormCell`, `BoxCell`, `LinkCell`, `NoneCell`, `MissingCell` | `shared/table-cells.tsx` |
+| A setting in the left ⋮ | `MenuSwitchRow`, `MenuChoiceRow`, `MenuBoxRow`, `MenuActionRow`, `SettingView` | `shared/notes/menu-views.tsx`, `setting-view.tsx` |
 | Things sent in that wait for an answer | `useRequests`, `RequestsList`, `RequestRecord` | `requests-list.tsx` |
 | The note that goes with an answer | `useKeptNotes`, `NoteBackCard`, `answerActions` | `request-answer.tsx` |
 | Somebody who used a form on the site | `VisitorRecord`, `emailAction` | `visitor-record.tsx`, `email-them.tsx` |
@@ -55,7 +57,13 @@ piece reaches every dashboard.
   has "Use on every dashboard", then the dashboard's own rows (`settings`) and
   any toggle of its own (`settingsToggles`), and Lock blocks at the foot. Widgets, always
   the last tab, holds Overview's layout. A dashboard's own `tabs` go between the two.
+- **The ⋮ is never taller than the room on screen.** Its list scrolls, and the tabs and
+  the row at its foot, such as Lock blocks, stay put.
 - **Each row has an icon.** `icon` can't be left out of a menu row.
+- **A setting's row says its answer** beside its name. On or off flips right there, one short
+  box drops under the row, and several boxes about one thing open a view (`SettingView`).
+- **`?setting=` in the address opens one row,** through `MenuViewsContext`. An app's page that left
+  Settings forwards there with `settings.moved` in its `options.ts`.
 - **A form in it has the same toggles.** `MenuBand` with `form` gives boxes more room than
   rows need, and `openWhen` opens a folded one that holds a wrong box.
 - **Nothing in it leaves it** (Tyler, 31 Dec 2026: "Never put direct redirect links in this
@@ -67,6 +75,11 @@ piece reaches every dashboard.
   and drags them into order for the whole site. Overview is never hidden.
 - **A click on the row already showing** does nothing, unless the dashboard passes
   `onRepick`, such as to go back from something that took the list's place.
+- **A block that is on the page but not drawn now** is named in `hiddenBlocks`, such as
+  Content's Commenting while no project comments. It keeps its place for when it is drawn
+  again. Move up and Move down go past it, and the block before it has the last block's line.
+- **The last block has one line under it,** folded or open (Tyler, 1 Jan 2027: "Theres no
+  bottom border for the last block").
 - **The name on the narrow tabs is Menu,** so it never repeats the middle's name.
 - **Every dashboard drawn by this frame shares one saved width** for each side panel. One
   that kept widths of its own before it moved here hands them over as `layoutKeys`.
@@ -86,6 +99,10 @@ piece reaches every dashboard.
 - **Tabs that don't fit** go into a ⋮ after them. That ⋮ lists every tab, and
   dragging one above the line makes it a tab, for the whole site. A tab from below
   the line is drawn while it shows, so the header still says where you are.
+  A dashboard whose left rows each have tabs of their own, such as Flowfly, keeps one
+  order for each row.
+- **Select is left out while the list has no records at all.** A search that finds none
+  keeps it, so the header holds still.
 - **The search box says "Search"** when its whole words don't fit.
 - **The ⋮ at the end of the headings** hides, shows and drags columns (Tyler,
   31 Dec 2026: "Every table should have a 3 dot dropdown here to hide/unhide and
@@ -128,6 +145,10 @@ piece reaches every dashboard.
   the dashboard keeps the folds itself and passes them (`folds`). It then hands
   `useRecordsList` the rows in sight (`shownIds`, from `shownRowIds`), so a folded row
   is never the one that opens first. A list with `repeats` tells `shownRowIds` so too.
+  `useRememberedFolds` (`lib/hooks/use-remembered-folds.ts`) keeps them in the browser.
+- **A column that holds a value** is given `change` or a cell of its own, and `why` for a row
+  whose value can't change. `narrow` marks the one that stands under the name on a phone.
+- **The line under a name** goes while the column that says the same shows (`lineFor`).
 - **Something beside the table** (`around`), such as the month over Dating's dates. It is
   handed the table and draws it, so a handle between the two can be dragged.
 
@@ -137,6 +158,35 @@ piece reaches every dashboard.
   person's own picture at the same 32px (`{ picture }`).
 - **Tabs** (`tabs`) are a row of their own under the header, for a record with more than
   one page. The body is the page picked. Without them there is no row.
+
+- **A name that is cut** says the whole of itself when it is pointed at.
+
+## The open record's Details, with tabs
+
+Tyler, 1 Jan 2027: "Combine relevant blocks into one big block with horizontal tabs".
+`RecordDetails` takes `tabs`, each with a `key`, a `name` and its `lines`. Without them it
+takes its lines as children, as before. A second block about one thing, such as an idea's
+Analysis, is a `RecordTabs` with its own icon and title.
+
+- **Three tabs at most, 20px apart** (Tyler, the same day: "max 3 tabs, the extras should find a
+  new location", "Tabs too close together"). `RecordTabList` fails the type check on a fourth.
+- **One tab's lines show at a time.** The heading still folds the whole block.
+- **A tab with no `lines` isn't drawn,** so a record passes `null` for what it has nothing
+  for. With one tab left there is no row of tabs.
+- **Tabs that don't fit** are in a ⋮ after the others. None is cut in half, and the one
+  showing always has its place in the row.
+- **The tab picked last** is kept in this browser under the block's `storageId`, so every
+  record of that kind opens on it. A record without that tab shows its first one. A
+  `key` is never renamed.
+- **`openWhen` on a tab** opens it, and the block, when a line inside stops the save.
+- **Every tab stays drawn, hidden,** so a `RecordNotice` in one still turns the dot orange.
+  A click on the reason opens its tab.
+- **The keyboard:** Tab stops once on the row. Left and right move, and go on to the ⋮.
+- **The row is always underlined,** whatever the site's own tabs look like.
+
+## The open record's footer
+
+- **A button squeezed to an icon** says its name when it is pointed at.
 
 ## What a list can ask for
 
@@ -150,7 +200,6 @@ Each is off unless the list asks, so a dashboard that doesn't is unchanged.
   - `picture` is for a card whose picture does something of its own, such as play a video.
 - **A way in (`onEnter`).** One click opens the record on the right. A double click, a click
   on the row already open, or Enter on it goes to the record's own page.
-  - The row has no cog then, since a click does the same.
   - While Select is on, a click only ticks.
   - With the right panel shut, a click opens the panel first.
 - **More icons on a row (`rowIcons`).** Copy stands before the bin as it is. A list names
@@ -165,6 +214,14 @@ Each is off unless the list asks, so a dashboard that doesn't is unchanged.
   out of the address. A list that keeps its sort elsewhere says how to reset it.
 - **The bare page (`bare` and `hasRight` in its `place`),** for a middle that draws its own
   panels and has no record beside it, such as a flow's builder.
+
+## The list's header on a phone
+
+- **Two rows at most.** The name or the tabs are on the first, and the search box is on the
+  second. The buttons go beside whichever has room.
+- **`data-new-on-top`** on something in the header's tabs puts New and the ⋮ beside the name,
+  and every other button beside the search box. It is for a header with more than three
+  buttons whose name would otherwise be pushed out. Content's project pages use it.
 
 ## Dropdowns
 

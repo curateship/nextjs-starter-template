@@ -49,7 +49,7 @@ const describeKnownError = createErrorMessage(
     ENCRYPTION_NOT_CONFIGURED:
       "The server has no encryption key set, so secrets can't be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
     SECRET_UNREADABLE:
-      "The saved key can no longer be read. Paste it again in Settings → YouTube.",
+      "The saved key can no longer be read. Paste it again in the ⋮ of Projects, under YouTube.",
   },
   "Something went wrong with the research or its settings. Check your connection and try again."
 )
@@ -106,7 +106,7 @@ const testKeyFn = createServerFn({ method: "POST" })
     }
   })
 
-/** Test on Settings → YouTube: one call to YouTube with the key, 1 unit. */
+/** Test in the ⋮ of Projects, under YouTube: one call to YouTube with the key, 1 unit. */
 export function testYoutubeKey(apiKey?: string) {
   return testKeyFn({ data: { apiKey } })
 }

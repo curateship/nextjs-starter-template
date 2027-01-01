@@ -40,7 +40,8 @@ The shell's shared one (`ThreePanelDashboard`), as the Projects dashboard's
 - **Left:** each person's own page of "/" blocks under a cover, stored in
   `promo_anti_detect_pages` (0159). Its header is the collapse button, "Anti
   Detect", a + that adds any kind of record, and the ⋮: Settings (Cover photo, Rack
-  program, then Lock blocks) and Widgets. The first block follows Settings → Styling → Panel cards →
+  program, Browsers, Proxies, Numbers and Phones, then Lock blocks;
+  [where-settings-live.md](where-settings-live.md)) and Widgets. The first block follows Settings → Styling → Panel cards →
   Opacity.
 - **Middle:** the section's list in one header and table shape, or
   Overview's widgets, which take the right panel's room too.
@@ -206,7 +207,7 @@ whereevr", and of phones, "phone is a different beast ... nobody uses phone
 to upload long form content. However for shorts, youtube should not be
 limited to just ISP proxy".
 
-Since 9 Dec 2026 this is one of the rules on Settings → Proxies, where each
+Since 9 Dec 2026 this is one of the rules in the ⋮ of Anti Detect, under Proxies, where each
 network has the kinds it takes on a browser profile and the lowest grade it
 takes ([A proxy's quality](browser/proxy-quality.md)). It starts as before
 (Tyler, "As today"): YouTube takes ISP only, every other network any kind.

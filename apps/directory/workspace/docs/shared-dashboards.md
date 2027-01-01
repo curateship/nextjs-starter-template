@@ -13,10 +13,12 @@ Directory, in `src/components/directory/`.
 ## The left panel
 
 - **The same ⋮ in each:** a Settings tab and a Widgets tab. Settings has
-  the cover photo, and Claims on Listings. Cover photo opens the pictures with "Use on
+  every setting the dashboard is about, and the cover photo (`dashboard-settings.md`). Cover
+  photo opens the pictures with "Use on
   every dashboard" under them, which puts that cover on all eight.
 - **Nothing in the ⋮ leaves it** (Tyler, 31 Dec 2026: "Never put direct redirect links in
-  this 3 dot dropdown"). A dashboard's settings are in Settings, behind the gear.
+  this 3 dot dropdown"). Since 1 Jan 2027 the settings themselves are in it, and the
+  Settings page has none of this app's.
 - **Plans** is a toggle in Settings on Listings, Events, Real estate and People:
   the plans that feature what the dashboard lists, then New plan.
 - **Types are a row on the left:** Listing types, Post types, Job types, Property
@@ -45,7 +47,7 @@ Directory, in `src/components/directory/`.
 
 ## Needs you
 
-- **It is a tab beside the first one** and lists everything that waits for the
+- **It is a tab beside the first one,** on all eight, and lists everything that waits for the
   admin, of every kind together, the longest wait first. A row opens on the right
   with its own Approve and Reject.
 - **Its number counts only what waits for the admin.** A job that waits for its owner to
@@ -54,6 +56,8 @@ Directory, in `src/components/directory/`.
   deletes. Listings, People and City tracker have no Select there, and rejecting several at
   once is on each kind's own list. Posts keeps its whole Select, because what waits there is the site's own
   posts.
+- **Events' tab** has the events people suggested. Until 1 Jan 2027 they were on a page of
+  their own, and its address, `/admin/event-submissions`, opens the tab.
 - **Newsletters' tab** lists what to check in drafts instead. A row opens the draft.
 
 ## The open record
@@ -93,6 +97,15 @@ Directory, in `src/components/directory/`.
 - **A click on a photo** opens its settings, with "Change the photo" under them where
   a photo has settings, on City tracker and People.
 
+## The tables
+
+- **A value that can change is changed in the table** (Tyler, 1 Jan 2027: "All tables col value
+  should be editable"). `values-in-tables.md` says which, in every list.
+- **Statuses are words in a soft colour,** the same on all eight.
+- **The line under a name** says something the columns don't, and goes while a column says the
+  same.
+- **A day is written one way,** "Dec 14, 2026". An event's keeps its weekday and its hour.
+
 ## Duplicating
 
 - **A copy is a draft** named "Bar (copy)". Where two can't share a name, the second
@@ -123,7 +136,6 @@ Directory, in `src/components/directory/`.
   `BigWindow`, which Trade uses too.
 - **Sending a newsletter and importing contacts** are the shell's own windows, shared
   with the CRM.
-- **`/admin/event-submissions`** is an older page of its own, not a dashboard.
 
 ## Keeping it this way
 

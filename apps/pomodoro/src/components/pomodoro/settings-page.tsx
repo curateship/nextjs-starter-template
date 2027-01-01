@@ -1,6 +1,6 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 
+import { pillTabsList, pillTabsTrigger } from "@/lib/pomodoro/pill-tabs"
 import AppearanceSettingsPanel from "@/components/pomodoro/appearance-settings-panel"
 import BlockedAccountsCard from "@/components/pomodoro/blocked-accounts-card"
 import PlanSettingsPanel from "@/components/pomodoro/plan-settings-panel"
@@ -8,7 +8,6 @@ import ProfileSettingsPanel from "@/components/pomodoro/profile-settings-panel"
 import PublicProfileSettingsPanel from "@/components/pomodoro/public-profile-settings-panel"
 import StreakBadgeCard from "@/components/pomodoro/streak-badge-card"
 import TimerSettingsPanel from "@/components/pomodoro/timer-settings-panel"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -19,7 +18,7 @@ import {
   SETTINGS_TABS,
   type SettingsTab,
 } from "@/lib/pomodoro/settings-tabs"
-import { SignInButton } from "@/components/pomodoro/sign-in-button"
+import { SignInButtons } from "@/components/pomodoro/sign-in-button"
 import { contentColumn } from "@/lib/pomodoro/content-column"
 import { StreakReminderCard } from "@/components/pomodoro/streak-reminder-card"
 
@@ -78,9 +77,9 @@ export function SettingsPage({
 
   return (
     <div className={`${contentColumn} flex flex-col gap-6 py-8`}>
-      <header>
-        <h2 className="text-2xl font-bold tracking-tight">Settings</h2>
-        <p className="text-sm text-muted-foreground">
+      <header className="title-halo flex flex-col gap-2">
+        <h2 className="text-4xl font-bold tracking-tight">Settings</h2>
+        <p className="text-muted-foreground">
           Your rhythm, your profile, your look.
         </p>
       </header>
@@ -90,9 +89,9 @@ export function SettingsPage({
         className="gap-6"
       >
         <ScrollArea ref={tabRow} className="max-w-full">
-          <TabsList aria-label="Settings sections">
+          <TabsList aria-label="Settings sections" className={pillTabsList}>
             {tabs.map((entry) => (
-              <TabsTrigger key={entry.key} value={entry.key}>
+              <TabsTrigger key={entry.key} value={entry.key} className={pillTabsTrigger}>
                 {entry.label}
               </TabsTrigger>
             ))}
@@ -166,12 +165,7 @@ function SyncCard() {
           Everything here saves in this browser. Log in to keep your focus
           history, join rooms and appear on the leaderboard.
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link to="/register">Sign up</Link>
-          </Button>
-          <SignInButton size="default" />
-        </div>
+        <SignInButtons />
       </CardContent>
     </Card>
   )

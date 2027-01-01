@@ -108,11 +108,11 @@ describe("the Video card's parts", () => {
     expect(parts()).toEqual(["Music and voices", "AI"])
   })
 
-  // Polish/18 Part 1: a draft opened only by a double click or its ⋮.
-  it("gives a draft Edit on Content, with no player and no Download, and no button in the editor", () => {
+  // Polish/23 Part 33: Open in the editor, in the footer, is a draft's one way in.
+  it("gives a draft no buttons and no player, on Content and in the editor", () => {
     const hasEdit = () => [...document.querySelectorAll("button")].some((each) => each.textContent === "Edit")
     draw(<ThisVideoCard details={details} live={null} sounds={[]} spend={null} />, false, "content")
-    expect(hasEdit()).toBe(true)
+    expect(hasEdit()).toBe(false)
     expect(document.querySelector("video")).toBeNull()
     expect(document.querySelector("a[download]")).toBeNull()
     act(() => root?.unmount())

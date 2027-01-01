@@ -1,11 +1,11 @@
 import * as React from "react"
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react"
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 import { createPortal } from "react-dom"
 
-import { MenuViewsContext } from "@/components/shared/notes/menu-views-context"
+import { MenuViewsContext, OpenBandContext } from "@/components/shared/notes/menu-views-context"
+import { BoxDropdown, ChoiceDropdown } from "@/components/shared/property-rows"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { InfoTip } from "@/components/ui/field-label"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { dropdownAction, dropdownRow } from "@/lib/layout/dropdown-look"
@@ -52,6 +52,9 @@ export function MenuBand({
   children: React.ReactNode
 }) {
   const [open, setOpen, noFlashKey] = useRememberedCollapse(collapseStorageKey.settingsCard(storageId))
+  const openBand = React.useCallback(() => setOpen(true), [setOpen])
+  // While a row is asked for, a folded band draws its rows unseen, so the one asked for can unfold it.
+  const looking = typeof React.useContext(MenuViewsContext)?.asked === "string"
   // Before the frame is drawn, so whoever asked can put the keyboard in a box inside.
   useEffectBeforePaint(() => {
     if (openWhen) setOpen(true)
@@ -76,8 +79,14 @@ export function MenuBand({
         {tip ? <InfoTip about={title} tip={tip} /> : null}
         <FoldArrow open={open} />
       </div>
-      <CollapsibleContent data-collapse-key={noFlashKey} className={form ? "p-3" : "p-1.5"}>
-        {form ? <div className="grid grid-cols-[minmax(0,1fr)] gap-3">{children}</div> : children}
+      <CollapsibleContent
+        data-collapse-key={noFlashKey}
+        forceMount={looking || undefined}
+        className={cn(form ? "p-3" : "p-1.5", looking && !open && "hidden")}
+      >
+        <OpenBandContext.Provider value={openBand}>
+          {form ? <div className="grid grid-cols-[minmax(0,1fr)] gap-3">{children}</div> : children}
+        </OpenBandContext.Provider>
       </CollapsibleContent>
     </Collapsible>
   )
@@ -126,6 +135,9 @@ export function MenuPanelRow({
   )
 }
 
+/** Amber, as a record's Details shows something missing. */
+const MISSING = "text-amber-700 dark:text-amber-300"
+
 /**
  * A plain row in a dropdown: its icon, its name, and its value (Tyler, 31 Dec
  * 2026: "Add icon to label", then "remove arrow"). On its own it is the trigger
@@ -139,10 +151,12 @@ export const MenuRow = React.forwardRef<
     label: React.ReactNode
     value?: React.ReactNode
     empty?: boolean
+    /** The value says what is missing, such as "Needs a key": it reads in orange. */
+    missing?: boolean
     /** Keeps room after the name for an "i" laid over it. */
     tipRoom?: boolean
   } & Omit<React.ComponentProps<"button">, "value">
->(function MenuRow({ icon, label, value, empty = false, tipRoom = false, className, ...props }, ref) {
+>(function MenuRow({ icon, label, value, empty = false, missing = false, tipRoom = false, className, ...props }, ref) {
   return (
     <button
       ref={ref}
@@ -162,12 +176,57 @@ export const MenuRow = React.forwardRef<
         {label}
         {tipRoom ? <span aria-hidden className="size-3.5 shrink-0" /> : null}
       </span>
-      <span className={cn("min-w-0 flex-1 truncate text-right text-muted-foreground", empty && "text-muted-foreground/70")}>
+      <span className={cn("min-w-0 flex-1 truncate text-right text-muted-foreground", empty && "text-muted-foreground/70", missing && MISSING)}>
         {value}
       </span>
     </button>
   )
 })
+
+/** A row with an "i" after its name. A button can't hold another, so the "i" lies over the row, after the name's own width. */
+function RowTip({ label, tip, children }: { label: string; tip?: React.ReactNode; children: React.ReactNode }) {
+  if (!tip) return children
+  return (
+    <div className="relative">
+      {children}
+      <div className="pointer-events-none absolute inset-y-0 left-1.5 flex items-center gap-2 text-sm">
+        <span aria-hidden className="size-4 shrink-0" />
+        <span aria-hidden data-name={label} className="invisible before:content-[attr(data-name)]" />
+        <InfoTip about={label} tip={tip} className="pointer-events-auto" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Opens a row by itself when an address asked for it (`TabbedMenu`'s `asked`),
+ * unfolding the band it is in first. Answers with the ref its button takes.
+ */
+function useAskedRow(id: string, open: () => void) {
+  const views = React.useContext(MenuViewsContext)
+  const openBand = React.useContext(OpenBandContext)
+  const rowRef = React.useRef<HTMLButtonElement>(null)
+  const asked = views?.asked === id
+  const latest = React.useRef(() => {})
+  useEffectBeforePaint(() => {
+    latest.current = () => {
+      views?.answered()
+      rowRef.current?.scrollIntoView({ block: "nearest" })
+      rowRef.current?.focus()
+      open()
+    }
+  })
+  React.useEffect(() => {
+    if (!asked) return
+    openBand?.()
+    // Two frames on, the band has unfolded and the ⋮ has put the keyboard on its first tab.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => latest.current())
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [asked, openBand])
+  return rowRef
+}
 
 /**
  * Something that opens a view inside its ⋮. What opened it stays drawn behind
@@ -202,13 +261,23 @@ export function MenuViewRow({
   label: React.ReactNode
   value?: React.ReactNode
   empty?: boolean
+  missing?: boolean
   disabled?: boolean
   view: (leave: () => void) => React.ReactNode
 }) {
   const { buttonRef, show, draw } = useMenuView(id)
+  const askedRef = useAskedRow(id, show)
   return (
     <>
-      <MenuRow ref={buttonRef} onClick={show} {...look} />
+      <MenuRow
+        ref={(button) => {
+          buttonRef.current = button
+          askedRef.current = button
+        }}
+        data-menu-row={id}
+        onClick={show}
+        {...look}
+      />
       {draw(view)}
     </>
   )
@@ -282,7 +351,8 @@ export function MenuViewIconButton({
  * with the ⋮ still there, and one click picks (Tyler, 1 Jan 2027: "Simple
  * fields in the 3 dot dropdown does not need open its own panel. Those are
  * reserved for settings with a lot of options", then "should appear on the
- * right side").
+ * right side"). Twelve or more have a search box over them, and `ask` is the
+ * question a pick that changes a lot asks first.
  */
 export function MenuChoiceRow({
   id,
@@ -291,9 +361,8 @@ export function MenuChoiceRow({
   tip,
   value,
   empty,
-  options,
-  selected,
-  onPick,
+  missing,
+  ...choices
 }: {
   id: string
   icon: React.ReactNode
@@ -302,36 +371,130 @@ export function MenuChoiceRow({
   tip?: React.ReactNode
   value: React.ReactNode
   empty?: boolean
-  options: { value: string; label: React.ReactNode }[]
-  selected: string
-  onPick: (value: string) => void
-}) {
-  const row = (
-    // Not modal, or a small box another row has open would never hear the click and would stay open behind this one.
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <MenuRow data-menu-row={id} icon={icon} label={label} value={value} empty={empty} tipRoom={Boolean(tip)} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" collisionPadding={16} className="w-max max-w-64 min-w-40">
-        {options.map((option) => (
-          <DropdownMenuItem key={option.value} onSelect={() => (option.value === selected ? undefined : onPick(option.value))}>
-            <span className="truncate">{option.label}</span>
-            {option.value === selected ? <CheckIcon className="ml-auto size-4" aria-label="Picked" /> : null}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-  if (!tip) return row
+  missing?: boolean
+} & Pick<React.ComponentProps<typeof ChoiceDropdown>, "options" | "selected" | "onPick" | "ask" | "searchLabel" | "noMatch">) {
+  const [opened, setOpened] = React.useState(false)
+  const rowRef = useAskedRow(id, () => setOpened(true))
   return (
-    <div className="relative">
-      {row}
-      {/* A button can't hold another, so the "i" lies over the row, after the name's own width. */}
-      <div className="pointer-events-none absolute inset-y-0 left-1.5 flex items-center gap-2 text-sm">
-        <span aria-hidden className="size-4 shrink-0" />
-        <span aria-hidden data-name={label} className="invisible before:content-[attr(data-name)]" />
-        <InfoTip about={label} tip={tip} className="pointer-events-auto" />
-      </div>
-    </div>
+    <RowTip label={label} tip={tip}>
+      <ChoiceDropdown {...choices} label={label} align="end" modal={false} open={opened || undefined} onClose={() => setOpened(false)}>
+        {() => <MenuRow ref={rowRef} data-menu-row={id} icon={icon} label={label} value={value} empty={empty} missing={missing} tipRoom={Boolean(tip)} />}
+      </ChoiceDropdown>
+    </RowTip>
+  )
+}
+
+/** A row that is only on or off: one click flips it, and the same click puts it back (Tyler's polish pick, 1 Jan 2027). */
+export function MenuSwitchRow({
+  id,
+  icon,
+  label,
+  tip,
+  on,
+  missing,
+  onChange,
+}: {
+  id: string
+  icon: React.ReactNode
+  label: string
+  /** The whole sentence, behind an "i": an on or off row has no inside to say it in. */
+  tip: React.ReactNode
+  on: boolean
+  /** What it needs before it works, in place of "On", in orange. */
+  missing?: string | null
+  onChange: (on: boolean) => void
+}) {
+  const rowRef = useAskedRow(id, () => {})
+  return (
+    <RowTip label={label} tip={tip}>
+      <MenuRow
+        ref={rowRef}
+        data-menu-row={id}
+        role="switch"
+        aria-checked={on}
+        icon={icon}
+        label={label}
+        value={on ? (missing ?? "On") : "Off"}
+        empty={!on}
+        missing={on && Boolean(missing)}
+        tipRoom
+        onClick={() => onChange(!on)}
+      />
+    </RowTip>
+  )
+}
+
+/** A row that does one thing as it is clicked. `value` says how it went. */
+export function MenuActionRow({
+  id,
+  icon,
+  label,
+  tip,
+  value,
+  busy = false,
+  onClick,
+}: {
+  id: string
+  icon: React.ReactNode
+  label: string
+  tip?: React.ReactNode
+  value?: React.ReactNode
+  busy?: boolean
+  onClick: () => void
+}) {
+  const rowRef = useAskedRow(id, () => {})
+  return (
+    <RowTip label={label} tip={tip}>
+      <MenuRow
+        ref={rowRef}
+        data-menu-row={id}
+        icon={icon}
+        label={label}
+        value={<span role="status">{value}</span>}
+        tipRoom={Boolean(tip)}
+        aria-disabled={busy || undefined}
+        onClick={() => (busy ? undefined : onClick())}
+      />
+    </RowTip>
+  )
+}
+
+/** A row whose small box of one field drops from its right edge and saves as it is left. `wide="writing"` is for long text. */
+export function MenuBoxRow({
+  id,
+  icon,
+  label,
+  tip,
+  value,
+  empty,
+  missing,
+  wide,
+  children,
+}: {
+  id: string
+  icon: React.ReactNode
+  label: string
+  tip?: React.ReactNode
+  value: React.ReactNode
+  empty?: boolean
+  missing?: boolean
+  /** Handed what shuts the box, for a field whose Enter does. */
+  children: React.ReactNode | ((close: () => void) => React.ReactNode)
+} & Pick<React.ComponentProps<typeof BoxDropdown>, "wide">) {
+  const [open, setOpen] = React.useState(false)
+  const rowRef = useAskedRow(id, () => setOpen(true))
+  return (
+    <RowTip label={label} tip={tip}>
+      <BoxDropdown
+        label={label}
+        align="end"
+        wide={wide}
+        open={open}
+        onOpenChange={setOpen}
+        trigger={() => <MenuRow ref={rowRef} data-menu-row={id} icon={icon} label={label} value={value} empty={empty} missing={missing} tipRoom={Boolean(tip)} />}
+      >
+        {typeof children === "function" ? children(() => setOpen(false)) : children}
+      </BoxDropdown>
+    </RowTip>
   )
 }

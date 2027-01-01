@@ -142,7 +142,10 @@ function tabsCut(box: HTMLElement) {
  * On a phone the header takes a second line when one is too short: the tabs
  * and the buttons first, the buttons always together, then "N selected" and
  * the search box. On one line the search box lay over Mass select, so it
- * could not be clicked, and a row of tabs had no room at all.
+ * could not be clicked, and a row of tabs had no room at all. A header whose
+ * name and buttons need three lines there puts `data-new-on-top` on something
+ * in its tabs: New and the ⋮ then sit beside the name, and every other button
+ * beside the search box.
  */
 export function CrmListHeader({
   tabs,
@@ -194,12 +197,12 @@ export function CrmListHeader({
 
   return (
     <>
-    <DashboardCardHeader ref={headerRef} data-tight={tight} className="@container gap-2 max-sm:flex-wrap">
+    <DashboardCardHeader ref={headerRef} data-tight={tight} className="group/list-header @container gap-2 max-sm:flex-wrap">
       {/* What is left after the buttons is the tabs'. On a phone they share the
           first line when they fit and have it to themselves when they don't. */}
       <div
         data-header-tabs=""
-        className="flex min-w-0 flex-1 items-center gap-2 self-stretch max-sm:h-8 max-sm:flex-auto max-sm:self-center max-sm:has-[[data-tabs-room]]:basis-full max-sm:[&_[data-orientation]]:my-0 max-sm:[&_[data-orientation]]:h-8"
+        className="flex min-w-0 flex-1 items-center gap-2 self-stretch max-sm:-order-2 max-sm:h-8 max-sm:flex-auto max-sm:self-center max-sm:has-[[data-tabs-room]]:basis-full max-sm:[&_[data-orientation]]:my-0 max-sm:[&_[data-orientation]]:h-8"
       >
         {tabs}
       </div>
@@ -216,7 +219,9 @@ export function CrmListHeader({
             search an actual search field"); Escape clears it. */}
         {search ? (
         <DashboardToolbarSearch
-          className="min-w-0 shrink max-sm:order-1 max-sm:basis-40"
+          // Under a line of tabs the box may be a little narrower, so it stays
+          // beside three buttons instead of taking a line of its own.
+          className="min-w-0 shrink max-sm:order-1 max-sm:basis-40 max-sm:group-has-[[data-tabs-room]]/list-header:basis-32 max-sm:group-has-[[data-new-on-top]]/list-header:basis-32"
           inputClassName="sm:w-40 lg:w-40 sm:@max-xl:w-28 @3xl:w-48"
           fitPlaceholder
           name={search.name}
@@ -229,7 +234,9 @@ export function CrmListHeader({
           }}
         />
         ) : null}
-        <div className="flex shrink-0 items-center gap-1.5 empty:hidden max-sm:ml-auto">
+        <div className="flex shrink-0 items-center gap-1.5 empty:hidden max-sm:ml-auto max-sm:group-has-[[data-new-on-top]]/list-header:contents">
+          {massSelect || filter || view ? (
+          <div className="contents max-sm:group-has-[[data-new-on-top]]/list-header:flex max-sm:group-has-[[data-new-on-top]]/list-header:items-center max-sm:group-has-[[data-new-on-top]]/list-header:gap-1.5">
           {massSelect ? (
             <DashboardToolbarButton
               type="button"
@@ -245,6 +252,10 @@ export function CrmListHeader({
           ) : null}
           {filter}
           {view}
+          </div>
+          ) : null}
+          {primary || menuItems?.length ? (
+          <div className="contents max-sm:group-has-[[data-new-on-top]]/list-header:flex max-sm:group-has-[[data-new-on-top]]/list-header:-order-1 max-sm:group-has-[[data-new-on-top]]/list-header:items-center max-sm:group-has-[[data-new-on-top]]/list-header:gap-1.5">
           {primary}
           {menuItems?.length ? (
           <FoldingMenu label={menuLabel} fit open={menuOpen} onOpenChange={setMenuOpen}>
@@ -261,6 +272,8 @@ export function CrmListHeader({
               </MenuAction>
             ))}
           </FoldingMenu>
+          ) : null}
+          </div>
           ) : null}
         </div>
       </div>

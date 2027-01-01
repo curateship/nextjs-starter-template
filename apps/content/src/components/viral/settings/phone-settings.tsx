@@ -1,17 +1,17 @@
 import * as React from "react"
+import { ShareIcon, SmartphoneIcon } from "lucide-react"
 
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { Button } from "@/components/ui/button"
-import { CardGroup } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { SHARE_PATH } from "@/lib/viral/share"
 
 /**
- * Settings → Save from phone (`workspace/docs/phone-save.md`, task part 22).
+ * Save from phone in the ⋮ of Projects (`workspace/docs/phone-save.md`, task part 22).
  * Tyler, 4 Nov 2026: "Phone share menu", for both phones. Android lists
  * Content in its share menu once Content is on the home screen. An iPhone never
  * lists a website there, so it uses an Apple Shortcut that opens the same
@@ -33,11 +33,13 @@ function PhoneSettings() {
   }
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
+    <>
+      <MenuBand
+        form
         storageId="viral-phone-android"
+        icon={<SmartphoneIcon />}
         title="Android"
-        description="Content shows in the share menu once it is on the home screen."
+        tip="Content shows in the share menu once it is on the home screen."
       >
         <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
           <li>Open this site in Chrome on the phone and sign in.</li>
@@ -45,11 +47,13 @@ function PhoneSettings() {
           <li>In the YouTube app, tap Share on a video, then pick Content.</li>
           <li>Content opens with the link. Pick a project and tap Add to project.</li>
         </ol>
-      </CollapsibleSettingsCard>
-      <CollapsibleSettingsCard
+      </MenuBand>
+      <MenuBand
+        form
         storageId="viral-phone-iphone"
+        icon={<ShareIcon />}
         title="iPhone"
-        description="An iPhone never puts a website in its share menu, so an Apple Shortcut opens Content with the link instead."
+        tip="An iPhone never puts a website in its share menu, so an Apple Shortcut opens Content with the link instead."
       >
         <div className="grid gap-4">
           <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
@@ -69,8 +73,8 @@ function PhoneSettings() {
             </div>
           </div>
         </div>
-      </CollapsibleSettingsCard>
-    </CardGroup>
+      </MenuBand>
+    </>
   )
 }
 

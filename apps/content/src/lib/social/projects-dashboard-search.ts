@@ -1,6 +1,7 @@
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 import { readPageSize } from "@/lib/content-app/page-size"
+import { readAppSetting, YOUTUBE_FAILURES, type AppSetting, type YoutubeFailure } from "@/lib/content-app/app-settings"
 import { ACCOUNT_STATUSES, MISSING_DETAILS, type MissingDetail } from "@/lib/social/account-status"
 import { NETWORKS, type Network } from "@/lib/social/networks"
 import { RETIRED_REASONS } from "@/lib/bans/options"
@@ -9,7 +10,7 @@ import { readCommentingSearch, type CommentingSearch } from "@/lib/content-app/c
 import { readToolSearch, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { readEditorSearch, type EditorKey } from "@/lib/content-app/editors"
 import type { VaultStatus } from "@/lib/viral/vault"
-import { NAMED_ASSET_KINDS } from "@/lib/video/assets"
+import { ACTOR_STATUSES, type ActorStatus, NAMED_ASSET_KINDS } from "@/lib/video/assets"
 import { readFlowSearch, type FlowSearch } from "@/lib/video/flow/flow-search"
 import type { ExtraKind } from "@/lib/video/extras"
 
@@ -76,6 +77,10 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
   Partial<Omit<ToolSearch, "project" | "open" | "q">> & {
   /** A row of the Editors block showing in the middle (`editors.ts`, `editors-block.md`). */
   editor?: EditorKey
+  /** The setting the left ⋮ opens on, once: it leaves the address as it opens (`where-settings-live.md`). */
+  settings?: AppSetting
+  /** Why a trip to Google to connect a YouTube channel failed, said in the ⋮ at YouTube. */
+  youtube_error?: YoutubeFailure
   section?: Exclude<ProjectsSection, "projects">
   /**
    * Vault, Hooks and Formats: one project, from a saved view that holds one; Flow's Runs: its Filter's project. The other sections show every project's rows: the Projects block
@@ -94,8 +99,8 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
   platform?: Network
   /** Accounts: the Retired tab; In use when absent. Vault: "board" in place of the list. */
   show?: "retired" | "board"
-  /** Accounts: one status, or "unknown" for those the app cannot tell yet. Vault: one idea status. */
-  status?: AccountStatusFilter | VaultStatus
+  /** Projects: Active or Paused. Accounts: one status, or "unknown" for those the app cannot tell yet. Vault: one idea status. */
+  status?: ProjectStatus | AccountStatusFilter | VaultStatus
   /** Hooks: one hook type. */
   type?: string
   /** Accounts: important or throwaway. */
@@ -108,7 +113,14 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
   missing?: MissingDetail
   /** Assets: one kind of extra; none is Actors. */
   asset?: ExtraKind
+  /** Assets' Actors: one status, from Filter. */
+  actor?: ActorStatus
 } & Omit<FlowSearch, "open" | "q" | "project">
+
+/** What a project can be (Tyler, 1 Jan 2027: "Active, Paused"). Paused stops its accounts from posting. */
+export const PROJECT_STATUSES = ["active", "paused"] as const
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number]
+export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = { active: "Active", paused: "Paused" }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -159,6 +171,10 @@ export function readProjectsSearch(search: Record<string, unknown>): ProjectsSea
   const editor = readEditorSearch(search)
   if (editor) return editor
   const out: ProjectsSearch = {}
+  const settings = readAppSetting(search.settings, "projects")
+  if (settings) out.settings = settings
+  const failure = settings === "youtube" ? readOneOf(search.youtube_error, YOUTUBE_FAILURES) : undefined
+  if (failure) out.youtube_error = failure
   // Voices and Archive, sections before 27 Nov 2026, land on Projects as anything unknown does.
   const section = readOneOf(search.section, ["overview", "accounts", "messages", "assets", "flow", "vault", "hooks", "formats"] as const)
   if (section) out.section = section
@@ -184,10 +200,16 @@ export function readProjectsSearch(search: Record<string, unknown>): ProjectsSea
   Object.assign(out, readPaging(search))
   const platform = readOneOf(search.platform, NETWORKS)
   if (platform) out.platform = platform
-  Object.assign(out, readAccountsFilter(search))
+  if (section) Object.assign(out, readAccountsFilter(search))
+  else {
+    const status = readOneOf(search.status, PROJECT_STATUSES)
+    if (status) out.status = status
+  }
   if (section === "assets") {
     const asset = readOneOf(search.asset, NAMED_ASSET_KINDS)
     if (asset) out.asset = asset
+    const actor = readOneOf(search.actor, ACTOR_STATUSES)
+    if (actor && !asset) out.actor = actor
   }
   return out
 }

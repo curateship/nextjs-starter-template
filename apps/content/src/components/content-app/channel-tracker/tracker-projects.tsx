@@ -11,7 +11,7 @@ import { useProjectPins } from "@/components/content-app/use-project-pins"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
-import { PropertyRows } from "@/components/shared/property-rows"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -19,6 +19,7 @@ import { NoneCell } from "@/components/shared/table-cells"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { RecordsList } from "@/components/shared/three-panel/records-list"
+import { Skeleton } from "@/components/ui/skeleton"
 import { getTrackerErrorMessage, loadProjectMedians } from "@/lib/api/content-app/channel-tracker"
 import { getIgTrackerErrorMessage, loadIgProjectMedians } from "@/lib/api/content-app/ig-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
@@ -150,8 +151,10 @@ export function TrackerProjects({
   React.useEffect(() => {
     if (medianRead.error) showErrorToast(medianRead.error)
   }, [medianRead.error])
+  /** The median while it is read: a grey bar, then its number or None. */
+  const medianReading = medianRead.data === null && !medianRead.error
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>(tracker.storageKey, COLUMNS, { sort: "channels", direction: "desc" }, sortStartsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>(tracker.storageKey, COLUMNS, { sort: "channels", direction: "desc" }, sortStartsOn)
 
   const sums = React.useMemo(() => projectSums(tallies), [tallies])
   const { projects, pin } = useProjectPins(savedProjects)
@@ -228,12 +231,13 @@ export function TrackerProjects({
           // Every view over every video, all sides pooled (Tyler, 2 Dec 2026: "Average views per video as a whole").
           { key: "average", label: "Avg views", className: "hidden md:hidden @lg:table-cell", cellClassName: "tabular-nums", cell: (row) => viewsText(row.viewsPerVideo) ?? <NoneCell /> },
           // The middle video's views, which one viral video does not lift (Tyler, 2 Dec 2026, "Median views a video").
-          { key: "median", label: "Median views", className: "hidden md:hidden @[39rem]:table-cell", cellClassName: "tabular-nums", cell: (row) => viewsText(medians.get(row.id)) ?? <NoneCell /> },
+          { key: "median", label: "Median views", className: "hidden md:hidden @[39rem]:table-cell", cellClassName: "tabular-nums", cell: (row) => viewsText(medians.get(row.id)) ?? (medianReading ? <Skeleton className="h-4 w-12" /> : <NoneCell />) },
         ]}
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("channels", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={["pin"]}
         bulk={null}
@@ -246,7 +250,7 @@ export function TrackerProjects({
       label: "Project",
       showLabel: "Show the project",
       content: openRow ? (
-        <ProjectSummary key={openRow.id} tool={tool} row={openRow} median={medians.get(openRow.id)} actions={actionsOf(openRow)} />
+        <ProjectSummary key={openRow.id} tool={tool} row={openRow} median={medianReading ? "reading" : medians.get(openRow.id)} actions={actionsOf(openRow)} />
       ) : (
         <EmptyRecord title="Project" icon={<FolderIcon aria-hidden />} line={sums.length ? NO_MATCH_LINE : tracker.newLine} loading={rows.length > 0} hideLabel="Hide the project" />
       ),
@@ -297,7 +301,7 @@ function ChannelEarned({ channel }: { channel: ProjectChannel }) {
 }
 
 /** One project on the right: its views, then its channels or accounts, each a way to its tally. */
-function ProjectSummary({ tool, row, median, actions }: { tool: TrackerKey; row: ProjectSum; median: number | undefined; actions: RecordAction[] }) {
+function ProjectSummary({ tool, row, median, actions }: { tool: TrackerKey; row: ProjectSum; median: number | "reading" | undefined; actions: RecordAction[] }) {
   const tracker = TRACKERS[tool]
   const filed = row.id !== NO_PROJECT
   return (
@@ -313,7 +317,11 @@ function ProjectSummary({ tool, row, median, actions }: { tool: TrackerKey; row:
           <RecordDetails storageId={`${tool}-tracker-project-views`}>
             <PropertyRows>
               <Fact icon={<EyeIcon />} label="Avg views" value={viewsText(row.viewsPerVideo)} />
-              <Fact icon={<ChartNoAxesColumnIcon />} label="Median views" value={viewsText(median)} />
+              {median === "reading" ? (
+                <PropertyFact icon={<ChartNoAxesColumnIcon />} label="Median views" value={<Skeleton className="h-4 w-12" />} />
+              ) : (
+                <Fact icon={<ChartNoAxesColumnIcon />} label="Median views" value={viewsText(median)} />
+              )}
             </PropertyRows>
           </RecordDetails>
           <PanelCard icon={<TvIcon />} storageId={`${tool}-tracker-project-channels`} title={tracker.title} meta={row.channels.length}>

@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { BusyLabel } from "@/components/pomodoro/busy-label"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -105,7 +106,9 @@ export default function BlockedAccountsCard() {
               disabled={busy === row.handle}
               onClick={() => void unblock(row)}
             >
-              {busy === row.handle ? "Undoing…" : "Unblock"}
+              <BusyLabel busy={busy === row.handle} doing="Unblocking…">
+                Unblock
+              </BusyLabel>
             </Button>
           </div>
         ))}

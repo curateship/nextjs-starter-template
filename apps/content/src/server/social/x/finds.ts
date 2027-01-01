@@ -329,7 +329,7 @@ const TIDY_BATCH = 500
 /**
  * Deletes X posts nobody answered that were found longer ago than the
  * person's tidy-up days, the same number Reddit's and Medium's tidy-ups use
- * (Settings → Reddit, 30 to begin with, 0 for never). Leaving To look at
+ * (Tidying up old posts, 30 to begin with, 0 for never). Leaving To look at
  * after 12 hours needs no deleting: the list reads the post's time. A post
  * with a reply against it, a draft, or the Replied tab's status is never
  * touched.

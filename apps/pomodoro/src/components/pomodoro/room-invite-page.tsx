@@ -7,6 +7,9 @@ import {
   MusicIcon,
   UsersIcon,
 } from "lucide-react"
+import { InlineError } from "@/components/ui/inline-error"
+import { SignInButtons } from "@/components/pomodoro/sign-in-button"
+import { BusyLabel } from "@/components/pomodoro/busy-label"
 import { joinRefusalMessage } from "@/lib/pomodoro/room-join"
 import { useSwitchRoomConfirm } from "@/components/pomodoro/switch-room-confirm"
 
@@ -192,7 +195,9 @@ export function RoomInvitePage() {
                   </Button>
                 ) : (
                   <Button asChild variant="outline">
-                    <Link to="/register">Sign up</Link>
+                    <Link to="/register" search={{ redirect: `/rooms/${slug}` }}>
+                      Sign up
+                    </Link>
                   </Button>
                 )}
               </div>
@@ -233,14 +238,12 @@ export function RoomInvitePage() {
               <h2 className="text-xl font-bold">{lookup.name}</h2>
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <LockKeyholeIcon className="size-4" aria-hidden="true" />
-                {lookup.memberCount} focusing right now - joins unlock at the
+                {lookup.memberCount} focusing right now. Joins unlock at the
                 next break.
               </p>
               <InvitePair sound={lookup.sound} background={lookup.background} />
               {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
+                <InlineError>{error}</InlineError>
               ) : null}
               {checkedLine}
               <div className="flex gap-2">
@@ -265,9 +268,7 @@ export function RoomInvitePage() {
               </p>
               <InvitePair sound={lookup.sound} background={lookup.background} />
               {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
+                <InlineError>{error}</InlineError>
               ) : null}
               {checkedLine}
               {authenticated ? (
@@ -281,25 +282,16 @@ export function RoomInvitePage() {
                     )
                   }
                 >
-                  {joining ? "Joining…" : "Join room"}
+                  <BusyLabel busy={joining} doing="Joining…">
+                    Join room
+                  </BusyLabel>
                 </Button>
               ) : (
                 <>
                   <p className="text-sm text-muted-foreground">
                     Log in and you come straight back to this invite to join.
                   </p>
-                  <div className="flex gap-2">
-                    <Button asChild>
-                      {/* The login page re-checks this is a path inside the
-                          app before following it (`safeRedirectPath`). */}
-                      <Link to="/login" search={{ redirect: `/rooms/${slug}` }}>
-                        Log in to join
-                      </Link>
-                    </Button>
-                    <Button asChild variant="outline">
-                      <Link to="/register">Sign up</Link>
-                    </Button>
-                  </div>
+                  <SignInButtons />
                 </>
               )}
             </>

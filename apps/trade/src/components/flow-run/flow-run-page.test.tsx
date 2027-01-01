@@ -198,6 +198,7 @@ describe("a live run coin's chart", () => {
           needsYou={false}
           onOpenCanvas={vi.fn()}
           onDelete={vi.fn()}
+          onBack={vi.fn()}
           onCoin={vi.fn()}
           onRunAgain={vi.fn()}
           // The Bots dashboard draws both panels; here they sit side by side.

@@ -35,7 +35,7 @@ Tyler's rule, 24 Nov 2026: "Same address + close name".
   and a very close name."), and shows the address once the panel is wide
   enough.
 - **Search** finds either name.
-- **No Mass select.** A merge needs somebody to pick which listing stays, one
+- **No Select.** A merge needs somebody to pick which listing stays, one
   pair at a time.
 - **The right-click menu** has Not a duplicate, which asks the same question as
   the button on the right.
