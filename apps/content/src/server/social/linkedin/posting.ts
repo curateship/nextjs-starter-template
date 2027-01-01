@@ -32,7 +32,7 @@ import { closestLinkedinPiece } from "./similar"
  * - **Warm-up is 7 days.** Counted from when Promo first saw the account
  *   signed in, since LinkedIn shows nobody when an account joined.
  * - **Pace: "You set it, start at 20".** A young account, under the young
- *   days in Settings → Behaviour, sends at most the comments a day under
+ *   days in the ⋮ of Projects, under Behaviour, sends at most the comments a day under
  *   LinkedIn there. Comments, replies, answers and posts of its own all
  *   count: each is the account writing on LinkedIn. There is no separate
  *   hourly number; the shared per-hour warning still warns.

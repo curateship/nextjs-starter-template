@@ -23,9 +23,12 @@ import {
   Loader2Icon,
   PlusIcon,
   RepeatIcon,
+  Trash2Icon,
   XIcon,
 } from "lucide-react"
 
+import { shortName } from "@/lib/pomodoro/short-name"
+import { InlineError } from "@/components/ui/inline-error"
 import { releaseFireflies } from "@/components/pomodoro/flowfly/release-fireflies"
 import { SettingsWindow } from "@/components/pomodoro/settings-window"
 import {
@@ -50,7 +53,6 @@ import {
 import { rowTapArea } from "@/lib/pomodoro/tap-area"
 import { cn } from "@/lib/utils"
 import { plural } from "@/lib/format/plural"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useProductAuth } from "@/lib/pomodoro/auth-state"
 import { PROJECT_TONES, projectToneIndex } from "@/lib/pomodoro/project-initial"
@@ -191,7 +193,7 @@ export function TodayTaskList({
         // Inset in a flat card, so the line starts under the card's heading.
         <p className={cn("py-2 text-sm text-muted-foreground", flat && "px-3")}>
           {tagFilter
-            ? `No active tasks tagged ${tagFilter}.`
+            ? `No active tasks tagged #${tagFilter}.`
             : "No active tasks. Add one below to choose your next focus."}
         </p>
       ) : null}
@@ -352,10 +354,12 @@ export function NewTaskForm({
   // Set by a blank submit and cleared by the next keystroke. The box keeps
   // whatever was in it either way.
   const [invalid, setInvalid] = React.useState(false)
+  const box = React.useRef<HTMLInputElement>(null)
+  const problemId = React.useId()
 
   return (
     <form
-      className={cn("relative", bare && "flex items-center gap-2")}
+      className="flex flex-col gap-1"
       onSubmit={(event) => {
         event.preventDefault()
         if (onSignIn) {
@@ -364,23 +368,26 @@ export function NewTaskForm({
         }
         if (!onAdd(title)) {
           setInvalid(true)
-          showErrorToast(BLANK_TASK_TITLE)
+          box.current?.focus()
           return
         }
         setTitle("")
       }}
     >
+      <div className={cn("relative", bare && "flex items-center gap-2")}>
       <PlusIcon
         aria-hidden="true"
         className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
+        ref={box}
         value={title}
         onChange={(event) => {
           setTitle(event.target.value)
           setInvalid(false)
         }}
         aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? problemId : undefined}
         readOnly={onSignIn !== undefined}
         onClick={onSignIn}
         maxLength={160}
@@ -395,6 +402,12 @@ export function NewTaskForm({
       {/* Never greyed out while the box is empty: pressing it then marks the
           box and says why, the same as Enter does. */}
       {bare ? <Button type="submit">Add task</Button> : null}
+      </div>
+      {invalid ? (
+        <InlineError id={problemId} className={cn(bare && "px-3")}>
+          {BLANK_TASK_TITLE}
+        </InlineError>
+      ) : null}
     </form>
   )
 }
@@ -583,6 +596,7 @@ function TaskRow({
       ) : null}
       {task.completed ? null : (
         <SettingsWindow
+          title="Edit task"
           label={`Edit ${task.title}`}
           open={editing}
           onOpenChange={onEditingChange}
@@ -754,7 +768,7 @@ export function TaskTitleRename({
 
 
 /**
- * The X on a task row, which asks before it removes. Tyler asked for the
+ * The bin on a task row, which asks before it removes. Tyler asked for the
  * question on 7 Oct 2026: one stray tap used to take a task off the list with
  * no way back. The answer says what is kept, so the question is not scarier
  * than the action.
@@ -778,15 +792,15 @@ export function RemoveTaskButton({
         onClick={() => setAsking(true)}
         aria-label={`Remove ${task.title}`}
       >
-        <XIcon aria-hidden="true" />
+        <Trash2Icon aria-hidden="true" />
       </Button>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title="Remove this task?"
+        title={`Remove ${shortName(task.title)}?`}
         description={
           <>
-            {`"${task.title}" comes off your list. Any focus you finished on it stays in Stats.`}
+            {`It comes off your list. Any focus you finished on it stays in Stats.`}
             {task.repeatWeekdays !== null
               ? " It still comes back on its next repeat day."
               : ""}
@@ -984,6 +998,7 @@ export function TaskEditForm({
       parsedEstimate >= 1 &&
       parsedEstimate <= 20)
   const titleValid = Boolean(title.trim())
+  const titleBox = React.useRef<HTMLInputElement>(null)
   // A rule with no day picked would repeat on no day, which the database
   // refuses. Save stays reachable; the day row carries the explanation.
   const daysValid = repeatChoice !== "custom" || pickedDays > 0
@@ -1005,7 +1020,7 @@ export function TaskEditForm({
         setAttempted(true)
         if (saving) return
         if (!titleValid) {
-          showErrorToast("A task needs a title before it can be saved.")
+          titleBox.current?.focus()
           return
         }
         if (!estimateValid || !daysValid) return
@@ -1027,14 +1042,18 @@ export function TaskEditForm({
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-title`}>Title</Label>
         <Input
+          ref={titleBox}
           id={`${id}-title`}
-          required
+          aria-describedby={attempted && !titleValid ? `${id}-title-problem` : undefined}
           maxLength={160}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           aria-invalid={attempted && !titleValid ? true : undefined}
           autoFocus
         />
+        {attempted && !titleValid ? (
+          <InlineError id={`${id}-title-problem`}>A task needs a title before it can be saved.</InlineError>
+        ) : null}
       </div>
       <div className="flex gap-4">
         <div className="flex flex-col gap-2">
@@ -1149,9 +1168,7 @@ export function TaskEditForm({
             </div>
           ) : null}
           {!daysValid ? (
-            <small role="alert" className="text-xs text-destructive">
-              Pick at least one day.
-            </small>
+            <InlineError>Pick at least one day.</InlineError>
           ) : null}
         </div>
       ) : null}

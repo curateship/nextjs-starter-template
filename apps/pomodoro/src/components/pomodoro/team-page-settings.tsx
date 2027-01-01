@@ -91,7 +91,7 @@ export function TeamPageSettingsFields({
   if (!settings)
     return (
       <div className="grid gap-4">
-        <LoadingRow label="Loading the public page settings" />
+        <LoadingRow label="Loading the public page settings…" />
       </div>
     )
 
@@ -144,7 +144,7 @@ export function TeamPageSettingsFields({
           {PRO_PERKS.teamPage.lockedReason}
         </p>
         <Button asChild variant="outline" size="sm" className="self-start">
-          <Link to="/plans">See plans</Link>
+          <Link to="/plans">See Pro plans</Link>
         </Button>
       </div>
     )

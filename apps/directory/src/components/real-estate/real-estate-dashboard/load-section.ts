@@ -1,7 +1,7 @@
 import type { AnyRouter } from "@tanstack/react-router"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { loadCustomSectionRows, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
+import { type CustomSection, loadCustomSectionRows, loadCustomSections, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
 import { spotsAsked } from "@/lib/api/directory/featured-spots-input"
 import { loadFeaturedPropertiesPage, type FeaturedPropertiesPage } from "@/lib/api/real-estate/featured"
 import { loadRealEstateKinds, type RealEstateKind } from "@/lib/api/real-estate/kinds"
@@ -24,7 +24,7 @@ import { realEstateSectionOf, type RealEstateSearch } from "@/lib/real-estate/re
 /** What the route reads for the Real estate dashboard's row showing. Each row reads only its own records. */
 export type RealEstateLoaded =
   | { section: "overview" }
-  | { section: "properties"; page: RealEstateListPage; kinds: RealEstateKind[] }
+  | { section: "properties"; page: RealEstateListPage; kinds: RealEstateKind[]; sections: CustomSection[] }
   | { section: "enquiries"; page: EnquiriesPage }
   | { section: "viewings"; page: ViewingsPage }
   | { section: "applications"; page: RentalApplicationsPage }
@@ -88,10 +88,11 @@ export async function loadRealEstateSection(search: RealEstateSearch): Promise<R
         page: await loadFeaturedPropertiesPage(spotsAsked(search)),
       }
     case "properties": {
-      const [page, kinds] = await Promise.all([
+      const [page, kinds, sections] = await Promise.all([
         loadRealEstateList({
           tab: search.tab ?? "active",
           kindId: search.kind,
+          filled: search.filled,
           deal: search.deal,
           sort: readOneOf(search.sort, REAL_ESTATE_SORT_COLUMNS),
           direction: search.direction,
@@ -101,8 +102,9 @@ export async function loadRealEstateSection(search: RealEstateSearch): Promise<R
           limit: search.size,
         }),
         loadRealEstateKinds(),
+        loadCustomSections("property"),
       ])
-      return { section, page, kinds }
+      return { section, page, kinds, sections }
     }
   }
 }

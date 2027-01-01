@@ -1,15 +1,15 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import {
-  CheckIcon,
   ChevronDownIcon,
-  CopyIcon,
   MaximizeIcon,
   MinimizeIcon,
   WifiOffIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { shortName } from "@/lib/pomodoro/short-name"
+import { CopyLinkButton } from "@/components/pomodoro/copy-link-button"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -108,8 +108,6 @@ export function ActiveRoomPanel({
   const { room, you, members, messages } = snapshot
   const isHost = you.role === "host"
   const [pending, setPending] = React.useState("")
-  const [copied, setCopied] = React.useState(false)
-  const [copyFailed, setCopyFailed] = React.useState(false)
   const [confirm, setConfirm] = React.useState<ConfirmRequest | null>(null)
   const [reactionPending, setReactionPending] = React.useState<
     ReadonlySet<string>
@@ -139,7 +137,7 @@ export function ActiveRoomPanel({
     try {
       onSnapshot(await setRoomStartCountdown(room.slug, seconds), "You closed the room.", true)
     } catch {
-      showErrorToast("The countdown could not be changed.")
+      showErrorToast("The countdown could not be changed. Try again.")
     } finally {
       setPending("")
     }
@@ -151,7 +149,7 @@ export function ActiveRoomPanel({
     try {
       onSnapshot(await setRoomPeopleLimitFor(room.slug, limit), "You closed the room.", true)
     } catch {
-      showErrorToast("The people limit could not be changed.")
+      showErrorToast("The people limit could not be changed. Try again.")
     } finally {
       setPending("")
     }
@@ -167,17 +165,6 @@ export function ActiveRoomPanel({
       showErrorToast("Leaving the room failed. Try again.")
     } finally {
       setPending("")
-    }
-  }
-
-  const copyInvite = async () => {
-    setCopyFailed(false)
-    try {
-      await navigator.clipboard.writeText(inviteUrl)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2_000)
-    } catch {
-      setCopyFailed(true)
     }
   }
 
@@ -232,9 +219,9 @@ export function ActiveRoomPanel({
     }
   }
 
-  const confirmDeleteMessage = (message: { id: string }) =>
+  const confirmDeleteMessage = (message: { id: string; authorName: string }) =>
     setConfirm({
-      title: "Delete message?",
+      title: `Delete ${shortName(message.authorName)}'s message?`,
       description:
         "The message disappears for everyone and members see that it was removed.",
       confirmLabel: "Delete message",
@@ -242,7 +229,7 @@ export function ActiveRoomPanel({
         void moderate(
           `delete-message:${message.id}`,
           () => deleteMessage(room.slug, message.id),
-          "The message could not be deleted."
+          "The message could not be deleted. Try again."
         ),
     })
 
@@ -255,7 +242,7 @@ export function ActiveRoomPanel({
         void moderate(
           `remove-member:${member.id}`,
           () => removeMember(room.slug, member.id),
-          "The member could not be removed."
+          "The member could not be removed. Try again."
         ),
     })
 
@@ -366,19 +353,7 @@ export function ActiveRoomPanel({
           <div className="flex flex-wrap items-center gap-2">
             {/* The countdown before a focus starts, beside the room's other
                 buttons rather than inside the clock (Tyler, 10 Oct 2026). */}
-            <Button
-              variant="outline"
-              size="lg"
-              className={pillButton}
-              onClick={() => void copyInvite()}
-            >
-              {copied ? (
-                <CheckIcon aria-hidden="true" />
-              ) : (
-                <CopyIcon aria-hidden="true" />
-              )}
-              {copied ? "Copied" : "Copy invite link"}
-            </Button>
+            <CopyLinkButton link={inviteUrl} size="lg" className={pillButton} />
             {isHost ? (
               <>
                 <Button
@@ -388,7 +363,7 @@ export function ActiveRoomPanel({
                   disabled={pending !== ""}
                   onClick={() =>
                     setConfirm({
-                      title: "Close this room?",
+                      title: `Close ${shortName(room.name)}?`,
                       // One button for a host, Tyler's choice on 10 Oct 2026
                       // over a second "Leave & close" that did the same.
                       description: closeConsequence(members.length - 1),
@@ -436,11 +411,6 @@ export function ActiveRoomPanel({
               />
             </Button>
           </div>
-          {copyFailed ? (
-            <p className="basis-full text-xs text-muted-foreground">
-              Copying failed - the link is {inviteUrl}
-            </p>
-          ) : null}
         </header>
 
         {/* Folded, the chat stays mounted so a half-typed message and the

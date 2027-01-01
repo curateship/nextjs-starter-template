@@ -66,6 +66,6 @@ export function PropertyRow({ about, children }: { about: AboutProperty; childre
   )
 }
 
-/** Only one property's, opened from its record. `words` says so in Filter. */
-export const onlyProperty = (search: RealEstateSearch, property: { title: string } | null, words: (title: string) => string) =>
-  search.property ? { words: words(property?.title ?? "a property that is gone"), clear: { property: undefined } } : null
+/** Only one property's, opened from its record. */
+export const onlyProperty = (search: RealEstateSearch, property: { title: string } | null) =>
+  search.property ? { label: "Property", title: property?.title ?? "No longer there", clear: { property: undefined } } : null

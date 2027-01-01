@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ClockIcon, FileTextIcon, HistoryIcon, SettingsIcon, WorkflowIcon } from "lucide-react"
+import { ClockIcon, FileTextIcon, HistoryIcon, TypeIcon, WorkflowIcon } from "lucide-react"
 
 import { RecordPictureEditor } from "@/components/content-app/record-picture"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
@@ -72,6 +72,16 @@ export function FlowPanel({
           <RecordDetails storageId="video-flow-details">
             <PropertyRows>
               <PropertyTextRow
+                icon={<TypeIcon />}
+                label="Name"
+                value={flow.name}
+                maxLength={FLOW_NAME_MAX}
+                onCommit={(name) => {
+                  if (!name) return false
+                  void save({ name }).catch(() => undefined)
+                }}
+              />
+              <PropertyTextRow
                 icon={<FileTextIcon />}
                 label="Description"
                 value={flow.description}
@@ -83,7 +93,7 @@ export function FlowPanel({
               <PropertyFact icon={<WorkflowIcon />} label="Nodes" value={String(flow.nodeCount)} />
               <PropertyFact icon={<HistoryIcon />} label="Runs" value={String(flow.runCount)} />
               <PropertyFact icon={<ClockIcon />} label="Last run" value={flow.lastRunAt ? <PropertyDate value={flow.lastRunAt} time /> : "Never"} tone={flow.lastRunAt ? "plain" : "empty"} />
-              <PropertyFact icon={<SettingsIcon />} label="Last edited" value={<PropertyDate value={flow.updatedAt} time />} />
+              <PropertyFact icon={<HistoryIcon />} label="Last edited" value={<PropertyDate value={flow.updatedAt} time />} />
             </PropertyRows>
           </RecordDetails>
         </>

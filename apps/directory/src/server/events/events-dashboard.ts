@@ -19,7 +19,7 @@ import { siteTimeZone } from "@/server/directory/settings"
 import { eventTabCounts, eventTabFilters, listEvents, nextStartOn, notOverOn, type EventListTab } from "@/server/events/events"
 import { countFestivals } from "@/server/events/festivals"
 import { eventSignUps, siteEvents } from "@/server/events/schema"
-import { waitingEventSubmissions } from "@/server/events/submissions"
+import { pendingEventSubmissionCount, waitingEventSubmissions } from "@/server/events/submissions"
 import { EVENT_PATH_PREFIX } from "@/server/events/views"
 import { customShellUsers } from "@/server/schema"
 
@@ -48,11 +48,12 @@ export async function eventsTabCounts(
   database: CustomShellDb = db,
   at: Date = now()
 ): Promise<Record<EventsTab, number>> {
-  const [tabs, featured] = await Promise.all([
+  const [tabs, needs, featured] = await Promise.all([
     siteClock(workspaceId, database, at).then((clock) => eventTabCounts(workspaceId, clock, database)),
+    pendingEventSubmissionCount(workspaceId, database),
     featuredEvents(workspaceId, { spots: "running", limit: 0, offset: 0 }, database, at),
   ])
-  return { ...tabs, featured: featured.total }
+  return { ...tabs, needs, featured: featured.total }
 }
 
 /**
@@ -239,6 +240,7 @@ export async function listAllSignUps(
   const by = {
     person: [sql`lower(${eventSignUps.name})`],
     event: [sql`lower(${siteEvents.title})`, siteEvents.startDate],
+    day: [siteEvents.startDate, siteEvents.startTime],
     status: [eventSignUps.status],
     when: [eventSignUps.createdAt],
   }[sort]

@@ -7,7 +7,7 @@ import { asSentence } from "@/lib/video/as-sentence"
  *
  * The checks store only what they read. The verdict of each, and so the grade,
  * is worked out here from those readings, the proxy's own facts and the limits
- * on Settings → Proxies, so a changed limit regrades every proxy without
+ * in the ⋮ of Anti Detect, under Proxies, so a changed limit regrades every proxy without
  * running a check again. The server stores the grade it worked out, for the
  * rules that refuse a Bad proxy; the screens draw the lines from this file.
  *
@@ -89,7 +89,7 @@ export type ProxyQuality = {
   fullAt?: string
 }
 
-/** The numbers the grade is held to, on Settings → Proxies. */
+/** The numbers the grade is held to, in the ⋮ of Anti Detect, under Proxies. */
 export type QualityLimits = {
   /** Under this many milliseconds to connect is Fast (Tyler's paste: "< 100ms"). */
   fastMs: number
@@ -269,7 +269,7 @@ export function qualityLines(facts: GradeFacts, limits: QualityLimits): QualityL
         label: "Blacklist",
         verdict: "noted",
         text: q.ipqs.skipped === "no key"
-          ? "No IPQualityScore key, so only the spam lists were checked. Add one on Settings → Proxies."
+          ? "No IPQualityScore key, so only the spam lists were checked. Add one in the ⋮ of Anti Detect, under Proxies."
           : "This month's IPQualityScore lookups are used up, so only the spam lists were checked.",
         at: q.ipqs.at,
       })

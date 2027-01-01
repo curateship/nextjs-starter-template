@@ -1,11 +1,9 @@
 import * as React from "react"
 
 import { BrakeSettingsCard } from "@/components/bans/brake-settings-card"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Label } from "@/components/ui/label"
+import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -22,17 +20,17 @@ import { NONE } from "@/lib/browser/sorting"
 import { MAX_WORKING_RANGE, SCREENSHOT_DAYS_RANGE, SHELF_RANGE, type PhoneKind } from "@/lib/phones/options"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
-/** A changed number saves itself this long after the last keystroke, as on the Browsers tab. */
+/** A changed number saves itself this long after the last keystroke, as on Browsers. */
 const SAVE_DELAY_MS = 1200
 
 /**
- * The Phones tab in Settings: how many phones work at once, how many days
+ * Phones in the ⋮ of Anti Detect: how many phones work at once, how many days
  * the pictures phones send back are kept, the shelf's rows and columns for
  * the rack map, and the spare phones the daily self-test runs on, one per
  * kind (Tyler, 18 Oct 2026: a spare iPhone is bought as the iPhone test
  * phone).
  *
- * Built like the Browsers tab, from the shell's settings cards, and it saves
+ * Built like Browsers, and it saves
  * itself with the outcome in the sticky header. There is no Save button.
  * Waking hours and the warm-up apply to every account, so they are on the
  * Behaviour tab, and the switch that pauses the rack is on the Phones
@@ -136,99 +134,66 @@ function PhoneSettingsPanel() {
   }
 
   return (
-    <CardGroup>
+    <>
       <BrakeSettingsCard />
-      <CollapsibleSettingsCard
-        storageId="promo-phones-working"
-        title="How many phones work at once"
-        description="Each phone runs one job at a time. This is how many phones may be busy together."
-        contentClassName="grid gap-4"
-      >
+      <div className="grid gap-3 p-3">
         <NumberField
           id="promo-phones-working"
           label="Phones working at once"
+          hint="Each phone runs one job at a time. This is how many may be busy together. Phone jobs have their own places, separate from the browsers, so a comment waiting on a phone never holds up a search in a browser."
           value={values.maxWorking}
           min={MAX_WORKING_RANGE.min}
           max={MAX_WORKING_RANGE.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ ...values, maxWorking: value })}
           onCommit={() => void save(values)}
         />
-        <p className="text-sm text-muted-foreground">
-          Phone jobs have their own places, separate from the browsers, so a comment waiting on a
-          phone never holds up a search in a browser.
-        </p>
-      </CollapsibleSettingsCard>
 
-      <CollapsibleSettingsCard
-        storageId="promo-phones-pictures"
-        title="How long images are kept"
-        description="The screenshots phones send back with their checks and jobs."
-        contentClassName="grid gap-4"
-      >
         <NumberField
           id="promo-phones-screenshot-days"
           label="Days images are kept"
+          hint="Every step of every action keeps a small image. Older ones are deleted once a day; a failed action keeps its images until you clear them on the phone's History tab."
           value={values.screenshotDays}
           min={SCREENSHOT_DAYS_RANGE.min}
           max={SCREENSHOT_DAYS_RANGE.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ ...values, screenshotDays: value })}
           onCommit={() => void save(values)}
         />
-        <p className="text-sm text-muted-foreground">
-          Every step of every action keeps a small image. Older ones are deleted once a day; a
-          failed action keeps its images until you clear them on the phone&apos;s History tab.
-        </p>
-      </CollapsibleSettingsCard>
 
-      <CollapsibleSettingsCard
-        storageId="promo-phones-shelf"
-        title="The shelf"
-        description="How the phones sit on the shelf, for the shelf map on the Anti Detect dashboard's Phones."
-        contentClassName="grid gap-4"
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 items-end gap-3">
           <NumberField
             id="promo-phones-shelf-rows"
-            label="Rows"
+            label="Shelf rows"
+            hint="How the phones sit on the shelf, for the shelf map on Phones. Slots are numbered left to right, top to bottom, so with two rows of five, slot 7 is the second from the left on the lower row."
             value={values.shelfRows}
             min={SHELF_RANGE.min}
             max={SHELF_RANGE.max}
-            inputClassName="w-full sm:w-32"
+            inputClassName="w-full"
             onChange={(value) => change({ ...values, shelfRows: value })}
             onCommit={() => void save(values)}
           />
           <NumberField
             id="promo-phones-shelf-columns"
-            label="Columns"
+            label="Shelf columns"
             value={values.shelfColumns}
             min={SHELF_RANGE.min}
             max={SHELF_RANGE.max}
-            inputClassName="w-full sm:w-32"
+            inputClassName="w-full"
             onChange={(value) => change({ ...values, shelfColumns: value })}
             onCommit={() => void save(values)}
           />
         </div>
-        <p className="text-sm text-muted-foreground">
-          Slots are numbered left to right, top to bottom, so with two rows of five, slot 7 is the
-          second from the left on the lower row. Each phone&apos;s slot is typed on its own window.
-        </p>
-      </CollapsibleSettingsCard>
 
-      <CollapsibleSettingsCard
-        storageId="promo-phones-self-test"
-        title="Self-test phones"
-        description="A spare phone of each kind signed into a test account, never one a real account runs on."
-        contentClassName="grid gap-4"
-      >
         <div className="grid gap-2">
-          <Label htmlFor="promo-phones-test-phone">The Android the daily self-test runs on</Label>
+          <FieldLabel htmlFor="promo-phones-test-phone" hint="A spare phone signed into a test account, never one a real account runs on. Once a day the rack walks each action on it up to the last button, Post or Send, and never presses it, then looks for app updates. A step it can't find stops jobs that need that action on that kind of phone until it passes again. New app versions go onto it first.">
+            Self-test Android
+          </FieldLabel>
           <Select
             value={testPhoneId ?? NONE}
             onValueChange={(value) => void pickTestPhone(value === NONE ? null : value, "android")}
           >
-            <SelectTrigger id="promo-phones-test-phone" className="w-full sm:w-fit sm:min-w-64">
+            <SelectTrigger id="promo-phones-test-phone" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -244,12 +209,14 @@ function PhoneSettingsPanel() {
           </Select>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="promo-phones-test-iphone">The iPhone the daily self-test runs on</Label>
+          <FieldLabel htmlFor="promo-phones-test-iphone" hint="The same, for iPhones.">
+            Self-test iPhone
+          </FieldLabel>
           <Select
             value={testPhoneIphoneId ?? NONE}
             onValueChange={(value) => void pickTestPhone(value === NONE ? null : value, "iphone")}
           >
-            <SelectTrigger id="promo-phones-test-iphone" className="w-full sm:w-fit sm:min-w-64">
+            <SelectTrigger id="promo-phones-test-iphone" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -264,15 +231,8 @@ function PhoneSettingsPanel() {
             </SelectContent>
           </Select>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Once a day the rack walks each action on each test phone up to the last button, Post or
-          Send, and never presses it, then looks in the Play Store or the App Store for app updates.
-          A step it can't find stops jobs that need that action on that kind of phone until it
-          passes again, and leaves the other kind running. New app versions go onto these phones
-          first.
-        </p>
-      </CollapsibleSettingsCard>
-    </CardGroup>
+      </div>
+    </>
   )
 }
 

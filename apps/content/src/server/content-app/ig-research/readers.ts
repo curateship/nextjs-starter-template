@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
+import { settingHref } from "@/lib/content-app/app-settings"
 import { TRACKER_POSTS_PER_DAY } from "@/lib/content-app/ig-tracker/ig-tally"
 import { IG_POSTS_PER_DAY } from "@/lib/viral/instagram"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
@@ -23,7 +24,7 @@ import { promoXSearchers } from "@/server/social/x/schema"
  *
  * Instagram shows its search and hashtags to nobody signed out, so a reader
  * signed in to nobody can't do this. Each reading account counts the posts it
- * was shown today and stops at the number in Settings → Behaviour, 200 to
+ * was shown today and stops at the number in the ⋮ of Projects, under Behaviour, 200 to
  * begin with (Tyler: "200 a day"). Several take turns, the one with the
  * fewest posts seen first, and one Instagram stopped is skipped until the
  * next day, as X's search accounts are.
@@ -140,7 +141,7 @@ export async function listIgReaders(userId: string, db: CustomShellDb = defaultD
         (postsToday - trackerToday >= researchPerDay
           ? researchPerDay
             ? `It has seen IG Keyword Tracker's ${researchPerDay} posts today, so it reads nothing more for it until midnight UTC. IG Account Tracker keeps the other ${trackerPostsPerDay}.`
-            : `IG Account Tracker has all ${postsPerDay} of its posts a day, so IG Keyword Tracker reads nothing. Lower the tracker's number under Instagram in Settings → Behaviour.`
+            : `IG Account Tracker has all ${postsPerDay} of its posts a day, so IG Keyword Tracker reads nothing. Lower the tracker's number in the ⋮ of Projects, under Behaviour, then Instagram.`
           : ""),
       trackerStoppedReason:
         stopped ||
@@ -148,7 +149,7 @@ export async function listIgReaders(userId: string, db: CustomShellDb = defaultD
         (trackerToday >= trackerPostsPerDay
           ? trackerPostsPerDay
             ? `It has read IG Account Tracker's ${trackerPostsPerDay} posts today, so the tracker waits until midnight UTC.`
-            : "IG Account Tracker's number is 0, so the tracker reads nothing. Raise it under Instagram in Settings → Behaviour."
+            : "IG Account Tracker's number is 0, so the tracker reads nothing. Raise it in the ⋮ of Projects, under Behaviour, then Instagram."
           : ""),
       lastUsedAt: reader.lastUsedAt?.toISOString() ?? null,
     }
@@ -241,7 +242,7 @@ const POSTS_PER_WAITING_READ = 20
 
 /** What any Instagram read says when there is no reading account. */
 export const NO_IG_READER_MESSAGE =
-  "There is no Instagram reading account, so Instagram can't be read. Instagram shows its search to nobody signed out. Add a browser profile signed in to a throwaway Instagram account under Instagram in Settings → Behaviour."
+  "There is no Instagram reading account, so Instagram can't be read. Instagram shows its search to nobody signed out. Add a browser profile signed in to a throwaway Instagram account in the ⋮ of Projects, under Behaviour, then Instagram."
 
 export type PickedIgReader = { id: string; profileId: string; profileName: string; postsLeft: number }
 
@@ -268,7 +269,7 @@ export async function pickIgReader(userId: string, db: CustomShellDb = defaultDb
     throw new Refusal(
       readers.length === 1 && first
         ? `The Instagram reading account in ${first.profileName} can't read any more today. ${igStoppedReason(first, pool)}`
-        : `Every Instagram reading account is resting until midnight UTC. Each has seen its ${pool === "tracker" ? `${first?.trackerPerDay ?? 0} posts for IG Account Tracker` : "posts for IG Keyword Tracker"} or was stopped by Instagram. Add another under Instagram in Settings → Behaviour, or raise the number there.`
+        : `Every Instagram reading account is resting until midnight UTC. Each has seen its ${pool === "tracker" ? `${first?.trackerPerDay ?? 0} posts for IG Account Tracker` : "posts for IG Keyword Tracker"} or was stopped by Instagram. Add another in the ⋮ of Projects, under Behaviour, then Instagram, or raise the number there.`
     )
   }
   return { id: best.id, profileId: best.profileId, profileName: best.profileName, postsLeft: igPostsLeft(best, pool) }
@@ -349,7 +350,7 @@ async function ringIgReaderStopped(readerId: string, reason: string, db: CustomS
       targetId: `${readerId}:${utcDay(now)}`,
       message: `${NOTICE_HEADINGS.ig_reader} ${reader.name}`,
       detail: `${reason} It reads nothing more today; the other reading accounts carry on.`,
-      href: "/admin/settings/behaviour",
+      href: settingHref("behaviour"),
     },
     db,
     now

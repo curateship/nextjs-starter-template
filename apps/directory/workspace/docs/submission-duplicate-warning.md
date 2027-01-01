@@ -61,7 +61,7 @@ submission and tells the sender where the existing listing is:
   reader that drops buttons. An owner who missed their own page ends up looking
   after it.
 - **It sends the page instead of the claim form** when the site has claiming
-  switched off in Settings → Directory, or somebody already owns the listing.
+  switched off in Listings' left ⋮, or somebody already owns the listing.
   The sentence then stops after "already listed on Eat Drink Toronto."
 - **A draft has no button**, because it has no page a stranger could open. The
   server refuses a draft too, in case the window was stale.

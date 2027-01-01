@@ -33,7 +33,7 @@ export type ListingViewRange = (typeof LISTING_VIEW_RANGES)[number]
 export const viewRangeInput = z.union([z.literal("all"), z.literal(7), z.literal(30), z.literal(365)]).optional()
 
 export const LISTING_VIEW_RANGE_LABELS: Record<ListingViewRange, string> = {
-  all: "All",
+  all: "All time",
   7: "7 days",
   30: "30 days",
   365: "Year",

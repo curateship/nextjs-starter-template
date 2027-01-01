@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
+import type { ActorStatus } from "@/lib/video/assets"
 import {
   assetName,
   assetPrompt,
@@ -44,7 +45,6 @@ import { discardGeneratedAsset, saveGeneratedAsset } from "./media"
 const actorImage = alias(customShellMedia, "actor_image")
 const actorReference = alias(customShellMedia, "actor_reference")
 
-export type ActorStatus = "active" | "inactive"
 
 /** One picture on an actor's character sheet. */
 export type ActorSheetPicture = {

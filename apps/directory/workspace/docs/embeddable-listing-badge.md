@@ -1,8 +1,8 @@
 # Embeddable listing badge
 
 Directory admins can allow listing owners to share a small badge on another
-website. The switch is off by default and lives at **Settings → CMS → Listing
-badges**. It saves immediately when changed.
+website. The switch is off by default: **Badges in the left ⋮ of Listings**. It saves
+immediately when changed.
 
 An owner of a published listing opens **My listings**, chooses the small badge
 or larger card, chooses light or dark, and copies the one-line frame code.
@@ -17,7 +17,7 @@ the line is drawn only when that id is a badge this listing won on this site;
 any other value draws the plain badge.
 
 Somebody who looks after their own page can have a badge too, at
-`/embed/person/<id>`, with a switch of its own in Settings → Directory → People.
+`/embed/person/<id>`, with a switch of its own, Badges in People's left ⋮.
 It shows their photo, name and the site's name, and everything below holds for it
 (`people-claims.md`).
 

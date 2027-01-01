@@ -118,7 +118,9 @@ describe("the shared file's Report window", () => {
     await press("Send report")
 
     expect(api.report).not.toHaveBeenCalled()
-    expect(api.error).toHaveBeenCalledWith("Pick a reason first.")
+    // Said under the box, never in a red pop-up.
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe("Pick a reason first.")
+    expect(api.error).not.toHaveBeenCalled()
     expect(document.querySelector("[data-invalid]")).not.toBeNull()
   })
 

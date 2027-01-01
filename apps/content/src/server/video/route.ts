@@ -31,7 +31,7 @@ import { getGoogleMapsKey } from "@/server/video/settings"
  * price. Only Google's own address is ever fetched.
  */
 
-const NO_MAPS_KEY_MESSAGE = "Paste a Google Maps key on Settings → YouTube first."
+const NO_MAPS_KEY_MESSAGE = "Paste a Google Maps key first, in the ⋮ of Projects, under Google Maps."
 const GOOGLE_TIMEOUT_MS = 15_000
 
 async function requireKey(database: CustomShellDb) {

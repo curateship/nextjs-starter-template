@@ -27,6 +27,7 @@ import {
 import { readDashboardRowsPerPage } from "@/server/shell-settings"
 import {
   ADMIN_PAGE_SIZE_MAX,
+  BLOCK_SORT_COLUMNS,
   BLOCK_TABS,
   FOLLOW_SORT_COLUMNS,
   FOLLOW_TABS,
@@ -62,7 +63,10 @@ const pageFields = {
   search: z.string().trim().max(120).default(""),
   user: userSchema,
   page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
 }
 
 // ---------------------------------------------------------------------------
@@ -77,21 +81,16 @@ const followsQuerySchema = z.object({
 })
 export type FollowsQuery = z.input<typeof followsQuerySchema>
 
-async function readFollowsList(data: z.output<typeof followsQuerySchema>) {
+async function readFollowsList(data: z.output<typeof followsQuerySchema> & { pageSize: number }) {
   if (data.tab === "cheers") return { tab: "cheers" as const, ...(await listAdminCheers(data)) }
   return { tab: "follows" as const, ...(await listAdminFollows(data)) }
 }
 
-const listFollowsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(followsQuerySchema)
-  .handler(({ data }) => readFollowsList(data))
-
 const loadFollowsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(followsQuerySchema.omit({ pageSize: true }))
+  .inputValidator(followsQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await readFollowsList({ ...data, pageSize }), pageSize }
   })
 
@@ -108,24 +107,24 @@ const deleteFollowsFn = createServerFn({ method: "POST" })
 // Blocks, read-only
 // ---------------------------------------------------------------------------
 
-const blocksQuerySchema = z.object({ tab: z.enum(BLOCK_TABS).default("blocks"), ...pageFields })
+const blocksQuerySchema = z.object({
+  tab: z.enum(BLOCK_TABS).default("blocks"),
+  sort: z.enum(BLOCK_SORT_COLUMNS).optional(),
+  direction: z.enum(["asc", "desc"]).default("desc"),
+  ...pageFields,
+})
 export type BlocksQuery = z.input<typeof blocksQuerySchema>
 
-async function readBlocksList(data: z.output<typeof blocksQuerySchema>) {
+async function readBlocksList(data: z.output<typeof blocksQuerySchema> & { pageSize: number }) {
   if (data.tab === "most") return { tab: "most" as const, ...(await listMostBlocked(data)) }
   return { tab: "blocks" as const, ...(await listAdminBlocks(data)) }
 }
 
-const listBlocksFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(blocksQuerySchema)
-  .handler(({ data }) => readBlocksList(data))
-
 const loadBlocksPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(blocksQuerySchema.omit({ pageSize: true }))
+  .inputValidator(blocksQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await readBlocksList({ ...data, pageSize }), pageSize }
   })
 
@@ -140,16 +139,11 @@ const groupsQuerySchema = z.object({
 })
 export type GroupsQuery = z.input<typeof groupsQuerySchema>
 
-const listGroupsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(groupsQuerySchema)
-  .handler(({ data }) => listAdminGroups(data))
-
 const loadGroupsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(groupsQuerySchema.omit({ pageSize: true }))
+  .inputValidator(groupsQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminGroups({ ...data, pageSize }), pageSize }
   })
 
@@ -163,13 +157,10 @@ const deleteGroupsFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ ids: idsSchema }))
   .handler(({ data, context }) => deleteAdminGroups({ ids: data.ids, actorUserId: context.user.id }))
 
-export const listPomodoroFollows = (data: FollowsQuery) => listFollowsFn({ data })
-export const loadPomodoroFollowsPage = (data: Omit<FollowsQuery, "pageSize">) => loadFollowsPageFn({ data })
+export const loadPomodoroFollowsPage = (data: FollowsQuery) => loadFollowsPageFn({ data })
 export const deletePomodoroFollows = (tab: (typeof FOLLOW_TABS)[number], ids: string[]) =>
   deleteFollowsFn({ data: { tab, ids } })
-export const listPomodoroBlocks = (data: BlocksQuery) => listBlocksFn({ data })
-export const loadPomodoroBlocksPage = (data: Omit<BlocksQuery, "pageSize">) => loadBlocksPageFn({ data })
-export const listPomodoroGroups = (data: GroupsQuery) => listGroupsFn({ data })
-export const loadPomodoroGroupsPage = (data: Omit<GroupsQuery, "pageSize">) => loadGroupsPageFn({ data })
+export const loadPomodoroBlocksPage = (data: BlocksQuery) => loadBlocksPageFn({ data })
+export const loadPomodoroGroupsPage = (data: GroupsQuery) => loadGroupsPageFn({ data })
 export const loadPomodoroGroup = (groupId: string) => loadGroupFn({ data: { groupId } })
 export const deletePomodoroGroups = (ids: string[]) => deleteGroupsFn({ data: { ids } })

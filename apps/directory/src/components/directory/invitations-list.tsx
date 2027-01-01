@@ -10,16 +10,21 @@ import { RecordDetails } from "@/components/shared/record-details"
 import { RecordNotice } from "@/components/shared/record-status"
 import { type ActionView, type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT, StatusLabel, type StatusTone } from "@/components/shared/status-label"
-import { NoneCell } from "@/components/shared/table-cells"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { getOutreachErrorMessage } from "@/lib/api/directory/outreach"
 import { type BulkChange, namesInASentence } from "@/lib/bulk-change"
-import { type InvitationSortColumn, invitationSortDirection, invitationSortOf } from "@/lib/directory/invitation-sort"
+import {
+  INVITATION_STATUSES,
+  type InvitationSortColumn,
+  invitationSortDirection,
+  invitationSortOf,
+  type InvitationStatus,
+} from "@/lib/directory/invitation-sort"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
+import { readOneOf, useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 /**
  * The invitations to look after a page: one list for a listing's owner, in
@@ -30,8 +35,6 @@ import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 /** One send carries this many, the most the server takes at once. */
 const SEND_GROUP = 50
-
-type InvitationStatus = "ready" | "sent" | "failed" | "opted_out"
 
 const STATUS: Record<InvitationStatus, { label: string; tone: StatusTone }> = {
   ready: { label: "Ready", tone: "coming" },
@@ -73,6 +76,7 @@ export function InvitationsList<Row extends Invitation>({
   asks,
   problem,
   noun,
+  standings = INVITATION_STATUSES,
   search,
   frame,
   onChanged,
@@ -92,7 +96,9 @@ export function InvitationsList<Row extends Invitation>({
   problem?: string | null
   /** Who they are: "listing", "listings". */
   noun: { one: string; many: string }
-  search: { q?: string; open?: string; sort?: string; direction?: "asc" | "desc" }
+  /** The standings one can have here, for Filter. People has no Failed: one that didn't go can be sent again. */
+  standings?: readonly InvitationStatus[]
+  search: { q?: string; open?: string; status?: string; sort?: string; direction?: "asc" | "desc" }
   frame: CrmFrame
   onChanged: () => Promise<unknown>
   tabs?: React.ReactNode
@@ -108,6 +114,7 @@ export function InvitationsList<Row extends Invitation>({
 }) {
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
+  const status = readOneOf(search.status, standings)
   const { sort, direction } = invitationSortOf(search)
   const onSort = useListSort<InvitationSortColumn>({ sort, direction }, invitationSortDirection)
   const describeError = getOutreachErrorMessage
@@ -117,8 +124,8 @@ export function InvitationsList<Row extends Invitation>({
     rows,
     tickable: rows.filter((row) => asks.some((ask) => ask.ready(row))).map((row) => row.id),
     openId: search.open,
-    filterKey: q,
-    listKey: [q, sort, direction, page.page, page.pageSize].join("|"),
+    filterKey: [q, status].join("|"),
+    listKey: [q, status, sort, direction, page.page, page.pageSize].join("|"),
     work,
     describeError,
   })
@@ -177,14 +184,27 @@ export function InvitationsList<Row extends Invitation>({
         list={list}
         rows={rows}
         search={{ value: q, label: `Search ${noun.many} to invite by name or email` }}
+        filters={{
+          filters: [
+            {
+              id: "status",
+              label: "Status",
+              all: "All statuses",
+              value: status,
+              options: standings.map((each) => ({ value: each, label: STATUS[each].label })),
+              onPick: (next) => setListSearch({ status: next, page: undefined }),
+            },
+          ],
+          onClear: () => setListSearch({ status: undefined, page: undefined }),
+        }}
         main={{ key: "name", label: noun.one[0]!.toUpperCase() + noun.one.slice(1), cell: (row) => ({ lead: lead(row), name: row.name, line: row.email }) }}
         columns={[
-          { key: "status" as InvitationSortColumn, label: "Status", sortable: false, cell: (row) => <StatusLabel tone={STATUS[row.status].tone}>{STATUS[row.status].label}</StatusLabel> },
+          { key: "status" as InvitationSortColumn, label: "Status", sortable: false, width: 130, cell: (row) => <StatusLabel tone={STATUS[row.status].tone}>{STATUS[row.status].label}</StatusLabel> },
           {
             key: "invited",
             label: "Invited on",
-            className: "hidden md:hidden @xl:table-cell",
-            cell: (row) => (row.sentAt ? formatDate(row.sentAt) : <NoneCell />),
+            width: 130,
+            cell: (row) => (row.sentAt ? formatDate(row.sentAt) : "Never"),
           },
         ]}
         sort={sort}
@@ -198,7 +218,7 @@ export function InvitationsList<Row extends Invitation>({
           }),
         }}
         pager={page}
-        empty={q.trim() ? <NoMatches words={q} noun={noun.many} onClear={() => setListSearch({ q: undefined, page: undefined })} /> : nothing}
+        empty={q.trim() || status ? <NoMatches words={q} noun={noun.many} onClear={() => setListSearch({ q: undefined, status: undefined, page: undefined })} /> : nothing}
       />
     ),
     right: {
@@ -249,7 +269,7 @@ export function InvitationsList<Row extends Invitation>({
         <EmptyRecord
           title="Invitation"
           icon={<SendIcon aria-hidden />}
-          line={page.total ? `Click a ${noun.one} to see its invitation here.` : q.trim() ? NO_MATCH_LINE : "Nobody to invite yet."}
+          line={page.total ? `Click a ${noun.one} to see its invitation here.` : q.trim() || status ? NO_MATCH_LINE : "Nobody to invite yet."}
           hideLabel="Hide the invitation"
         />
       ),

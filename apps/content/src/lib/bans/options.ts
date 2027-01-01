@@ -69,7 +69,7 @@ export const THROWAWAY_FIRST_MS = 24 * 3_600_000
 
 /**
  * Half of a limit, never under one, so a slowed account can still do
- * something. "Half pace" is half of every hourly and daily limit in Settings
+ * something. "Half pace" is half of every hourly and daily limit in the ⋮ of Projects
  * → Behaviour, and half the automatic actions a day.
  */
 export function halfOf(limit: number): number {

@@ -114,8 +114,9 @@ edited. Tyler's answers of 12 Nov 2026 are in
 
 - **The page** is each person's own, under a cover, written on like any page
   of "/" blocks and saved 700ms after typing stops. Its header has the + that adds a
-  record and the ⋮, which holds Settings (Cover photo and Lock blocks) and Widgets,
-  Overview's rows and spots. Both are the shell's
+  record and the ⋮, which holds Settings (New, Cover photo, Content's own settings in three toggles, and Lock
+  blocks; [where-settings-live.md](where-settings-live.md)), Editors, with the editors' settings, and Widgets, Overview's rows and
+  spots. Both are the shell's
   (`docs/shell/three-panel-pieces.md`). It is stored in `promo_projects_pages`, one row per person
   (`drizzle/0233_promo_projects_dashboard.sql`).
 - **The Dashboards block** lists Overview, Projects, Accounts, Messages,
@@ -239,12 +240,14 @@ dashboard goes back to the section and row it was on.
   (`src/lib/social/last-picked-project.ts`).
   The right panel is the project's summary, its square picture in the header
   before its name, which a click renames, the picture changed by a click
-  ([project-and-flow-pictures.md](project-and-flow-pictures.md)). Its cards:
-  - **Details:** what it makes, its accounts, posts and last post.
+  ([project-and-flow-pictures.md](project-and-flow-pictures.md)). Its Details has three tabs:
+  - **General:** Name, Status (Active or Paused, where Paused is the ⋮'s Pause this project),
+    Description, its accounts, posts and last post.
   - **Networks:** each with "2 need you" or "1 to answer".
   - **Content:** Drafts, the videos and carousels still in their editors, Exported,
     the finished copies, posted ones included, since each was exported first, and
-    Uploaded, the files uploaded as they were ([content-status.md](content-status.md)).
+    Uploaded, the files uploaded as they were ([content-status.md](content-status.md)). Each
+    number opens its Content page with that status picked. The list and Filter have Status too.
   Its footer has Open project, and a ⋮ with Pin, Pause this project, Duplicate and
   Delete.
 - **Accounts and Messages** are described in their own docs:

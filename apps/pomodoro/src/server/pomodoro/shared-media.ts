@@ -486,7 +486,7 @@ export async function hasSavedSharedMedia(userId: string, mediaId: string) {
 /**
  * The columns a change of the Share tick writes, after checking the rules:
  * an admin's take-down holds, the member confirmed the right to share, the
- * daily limit, and an admin's first check (Settings → App settings → Safety).
+ * daily limit, and an admin's first check (Uploads and sharing, in Flowfly's left ⋮).
  * Unsharing is never limited and never counts. An unchanged tick writes
  * nothing.
  */

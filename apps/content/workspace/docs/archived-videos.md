@@ -102,10 +102,9 @@ file's times are read through them.
 
 ## Its right panel
 
-No player, Video card, Exports or share link. In order: Addresses, Status,
-Description, Thumbnail, Subtitles, What AI made (when the
-export kept a list), Came from and Watched on YouTube. Status and What AI made
-are cards here, since there is no Video card to hold them.
+No player, Video card, Exports or share link. Details is first, with what it came from and
+where it went out as its tabs ([record-menu.md](record-menu.md)). Then Addresses, Description,
+Thumbnail, Subtitles, What AI made (when the export kept a list) and Watched on YouTube.
 
 - **Addresses** has two boxes, "YouTube address" and "Cloud drive address".
   The card was titled "YouTube and cloud drive" until 22 Dec 2026, which read

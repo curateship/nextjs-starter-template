@@ -38,6 +38,7 @@ import { useSearchBoxText } from "@/lib/nav/list-search"
  */
 export function DealsHero({
   crumbs,
+  title,
   intro,
   current,
   radius,
@@ -48,7 +49,8 @@ export function DealsHero({
 }: {
   /** The breadcrumbs, drawn inside the band above the title. */
   crumbs: React.ReactNode
-  /** "Deals on now at Eat Drink Toronto." */
+  title: string
+  /** "Current offers from places on Eat Drink Toronto." */
   intro: string
   /** The address as it stands, so a box keeps what it is not changing. */
   current: DealsPageSearch
@@ -69,7 +71,7 @@ export function DealsHero({
     <PublicHeroBand>
       {crumbs}
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-bold tracking-tight md:text-5xl">Deals</h1>
+        <h1 className="text-4xl font-bold tracking-tight md:text-5xl">{title}</h1>
         <p className="text-base text-muted-foreground">{intro}</p>
       </div>
 

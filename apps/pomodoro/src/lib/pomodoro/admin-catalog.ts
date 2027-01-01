@@ -38,6 +38,7 @@ export const CATALOG_SORT_COLUMNS = [
   "position",
   "name",
   "status",
+  "access",
   "chosen",
   "added",
 ] as const
@@ -125,7 +126,7 @@ export function measureAudioFile(file: File) {
   })
 }
 
-export type CatalogSearch = {
+type CatalogSearch = {
   q?: string
   status?: CatalogStatusFilter
   access?: CatalogAccessFilter

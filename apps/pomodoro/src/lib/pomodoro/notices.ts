@@ -195,12 +195,13 @@ const STREAK_PATTERN = / hit a \d+-day streak\.$/
 const BADGE_PREFIX = "You earned "
 const READY_SUFFIX = " is ready."
 const FAILED_PATTERN = / couldn't be (made|prepared)\.$/
-const CREDITS_PATTERN = /^(1|No) AI (background|soundscape)s? left this month\.$/
+// "soundscape" is what an AI sound was called until 1 Jan 2027.
+const CREDITS_PATTERN = /^(1|No) AI (background|sound|soundscape)s? left this month\.$/
 const STREAK_REMINDER_PATTERN = /^One session today keeps your \d+-day streak\.$/
 const REPORT_NEW_PREFIX = "New report: "
 const FOLLOWED_SHARE_PATTERN = / shared (a new (sound|background)|\d+ new files)\.$/
 const SHARE_WEEKLY_PATTERN = /^Your .+ was added by \d+ (people|person) this week\.$/
-const SHARE_REMOVED_PREFIX = "An admin stopped sharing "
+const SHARE_REMOVED_PREFIX = "The Flowfly team stopped sharing "
 const SHARE_WAITING_PATTERN = /^(A shared file is|\d+ shared files are) waiting for a check\.$/
 const REPORTS_NEW_FOLDED = /^\d+ new reports\.$/
 
@@ -331,7 +332,7 @@ export function badgeMessage(badgeNames: readonly string[]) {
 }
 
 /** What a finished file is called in a notice. */
-export type ReadyFile = "AI background" | "AI soundscape" | "AI look" | "upload"
+export type ReadyFile = "AI background" | "AI sound" | "AI look" | "upload"
 
 export function mediaReadyMessage(file: ReadyFile) {
   return `Your ${file}${READY_SUFFIX}`
@@ -352,9 +353,10 @@ export function creditsLowMessage(
   kind: "background" | "soundscape",
   left: 0 | 1
 ) {
+  const thing = kind === "soundscape" ? "sound" : kind
   return left === 1
-    ? `1 AI ${kind} left this month.`
-    : `No AI ${kind}s left this month.`
+    ? `1 AI ${thing} left this month.`
+    : `No AI ${thing}s left this month.`
 }
 
 /**
@@ -392,7 +394,7 @@ export function shareWeeklyDetail(total: number) {
 }
 
 /**
- * An admin took one of your files off sharing (task 05, part 4). The
+ * The team took one of your files off sharing (task 05, part 4). The
  * detail is the reason the admin gave; the file itself stays yours.
  */
 export function shareRemovedMessage(fileName: string) {
@@ -448,9 +450,9 @@ export const REPORT_REVIEWED_MESSAGE = "Thanks, your report was reviewed."
  * An admin changed or closed the host's room (admin task 04). It never says
  * which admin.
  */
-const ROOM_CHANGED_PREFIX = "An admin "
+const ROOM_CHANGED_PATTERN = /^The Flowfly team (changed|closed) your room /
 export function roomChangedMessage(roomName: string, what: "changed" | "closed") {
-  return `${ROOM_CHANGED_PREFIX}${what} your room ${roomName}.`
+  return `The Flowfly team ${what} your room ${roomName}.`
 }
 
 /**
@@ -458,17 +460,17 @@ export function roomChangedMessage(roomName: string, what: "changed" | "closed")
  * heading. A suspension names its end, or says it lasts until lifted.
  */
 export const ADMIN_WARNING_MESSAGE = "You have a warning from the Flowfly team."
-export const PROFILE_RESTORED_MESSAGE = "Your public profile is visible again."
+export const PROFILE_RESTORED_MESSAGE = "Your public page is visible again."
 const SUSPENDED_PREFIX = "You can't use rooms "
 export function roomsSuspendedMessage(until: string | null) {
   return until ? `${SUSPENDED_PREFIX}until ${until}.` : `${SUSPENDED_PREFIX}for now.`
 }
 
 /**
- * Admin task 06. An admin changed your public profile's handle, name or bio,
+ * Admin task 06. An admin changed your public page's handle, name or bio,
  * put back a streak day, or deleted a group you were in. None says which admin.
  */
-const PROFILE_EDITED_PREFIX = "The Flowfly team changed your public profile"
+const PROFILE_EDITED_PREFIX = "The Flowfly team changed your public page"
 export function profileEditedMessage(fields: readonly string[]) {
   return `${PROFILE_EDITED_PREFIX}: ${fields.join(", ")}.`
 }
@@ -557,7 +559,7 @@ export function groupMilestoneMessage(groupName: string, hours: number) {
  * and none says which admin.
  */
 const PROJECT_CHANGED_PATTERN =
-  /^The Flowfly team (renamed|changed|changed the target on|archived|brought back) your project /
+  /^The Flowfly team (renamed|changed|changed the goal on|archived|brought back) your project /
 const PROJECT_DELETED_PREFIX = "The Flowfly team deleted your project "
 export function projectChangedMessage(
   projectName: string,
@@ -569,8 +571,8 @@ export function projectChangedMessage(
   if (name !== undefined && !target)
     return `The Flowfly team renamed your project ${projectName} to ${name}.`
   if (name === undefined)
-    return `The Flowfly team changed the target on your project ${projectName}.`
-  return `The Flowfly team changed your project ${projectName}: it is now ${name}, with a new target.`
+    return `The Flowfly team changed the goal on your project ${projectName}.`
+  return `The Flowfly team changed your project ${projectName}: it is now ${name}, with a new goal.`
 }
 export function projectDeletedMessage(projectName: string) {
   return `${PROJECT_DELETED_PREFIX}${projectName}. Its tasks are kept.`
@@ -593,9 +595,24 @@ export function hostRoomNotOpeningMessage(roomName: string, weekly: boolean) {
     : `Your room ${roomName} won't open. Hosting comes back with Pro.`
 }
 
-/** An operator hid your public profile. Never says who, or who reported it. */
+/** An admin hid your public page. Never says who, or who reported it. */
 export const PROFILE_HIDDEN_MESSAGE =
-  "Your public profile has been hidden. See Settings for what to do."
+  "Your public page has been hidden. See Settings › Public page for what to do."
+
+/**
+ * A saved notice with its old wording put into today's, so a bell full of old
+ * ones still reads back as the right kinds. The app was Pomoder until 29 Oct
+ * 2026. Until 1 Jan 2027 the team was "An admin", a public page was a "public
+ * profile", and a project's goal was its "target".
+ */
+function inTodaysWords(message: string | null) {
+  return message
+    ?.replace("Pomoder team", "Flowfly team")
+    .replace(/^An admin (?=stopped sharing |changed your room |closed your room )/, "The Flowfly team ")
+    .replace(/^(Your|The Flowfly team changed your) public profile/, "$1 public page")
+    .replace(/^(The Flowfly team changed the) target on your project /, "$1 goal on your project ")
+    .replace("See Settings for what to do.", "See Settings › Public page for what to do.")
+}
 
 /**
  * Which kind a notice is, from its own words, for the first paint of a row.
@@ -612,9 +629,7 @@ export function noticeKindFromWords(notice: {
   type: string
   message: string | null
 }): PomodoroNoticeKind | null {
-  // Notices saved before the app was renamed on 29 Oct 2026 still say
-  // "the Pomoder team", so they read back as the same kind.
-  const message = notice.message?.replace("Pomoder team", "Flowfly team")
+  const message = inTodaysWords(notice.message)
   if (notice.type !== "app_activity" || !message) return null
   if (message.includes(ROOM_JOIN_INFIX)) return "room_join"
   if (message.includes(ROOM_LEAVE_INFIX)) return "room_leave"
@@ -655,8 +670,7 @@ export function noticeKindFromWords(notice: {
   if (message.startsWith(GROUP_DELETED_PREFIX)) return "group_deleted"
   if (message.startsWith(PROJECT_DELETED_PREFIX)) return "project_deleted"
   if (PROJECT_CHANGED_PATTERN.test(message)) return "project_changed"
-  if (message.startsWith(ROOM_CHANGED_PREFIX) && message.includes(" your room "))
-    return "room_changed"
+  if (ROOM_CHANGED_PATTERN.test(message)) return "room_changed"
   if (message === PROFILE_HIDDEN_MESSAGE) return "profile_hidden"
   if (STREAK_REMINDER_PATTERN.test(message)) return "streak_reminder"
   if (

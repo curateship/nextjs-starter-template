@@ -33,6 +33,13 @@ export const WRAP_ROW_NAMES =
   "@max-[8.5rem]/left-panel:[&_[data-fold-heading]_h2]:text-[0.8125rem] @max-[8.5rem]/left-panel:[&_[data-fold-heading]_h2_*]:text-[0.8125rem] " +
   // A row with its count beside it (Anti Detect's Projects) gives the name the whole line while the panel is narrow.
   "@max-[11rem]/left-panel:[&_button:has(>[data-row-name])]:flex @max-[11rem]/left-panel:[&_button:has(>[data-row-name])]:flex-wrap @max-[11rem]/left-panel:[&_button:has(>[data-row-name])]:gap-y-0.5 " +
+  // "Connected", its dot and its count stay on one line, picked or not (Polish/23 Part 15): 4px between them, the
+  // count with no grey box, as the Dashboards rows have it this narrow, and a small bar in the row's own left padding.
+  "@max-[11rem]/left-panel:[&_button:has(>[data-row-name])]:gap-x-1 " +
+  "@max-[11rem]/left-panel:[&_:has(>[data-row-name])>*:last-child:not([data-row-name])]:bg-transparent @max-[11rem]/left-panel:[&_:has(>[data-row-name])>*:last-child:not([data-row-name])]:px-0 @max-[11rem]/left-panel:[&_:has(>[data-row-name])>*:last-child:not([data-row-name])]:text-xs " +
+  "@max-[11rem]/left-panel:[&_button>[data-row-name]]:relative @max-[11rem]/left-panel:[&_button>[data-row-name]>[data-dashboards-bar]]:absolute " +
+  "@max-[11rem]/left-panel:[&_button>[data-row-name]>[data-dashboards-bar]]:-left-2 @max-[11rem]/left-panel:[&_button>[data-row-name]>[data-dashboards-bar]]:mr-0 " +
+  "@max-[11rem]/left-panel:[&_button>[data-row-name]>[data-dashboards-bar]]:max-w-1.5 " +
   "@max-[11rem]/left-panel:[&_button:has(>[data-row-name])>*:last-child:not([data-row-name])]:ml-auto " +
   "[&_.truncate]:leading-snug [&_.truncate]:whitespace-normal " +
   "[&_[data-side-rows-all]>button]:flex [&_[data-side-rows-all]>button]:flex-wrap " +

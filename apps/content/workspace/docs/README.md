@@ -19,7 +19,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   links, the links between the three inside the app, the words on screen
   that name Content and never the old apps (Add to project, Make a draft),
   and the three apps retired.
-- [claude-key.md](claude-key.md) — the key on Settings, App settings, Claude
+- [where-settings-live.md](where-settings-live.md) — which dashboard's ⋮ holds each of
+  Content's settings, the links that open one, and where the old addresses go.
+- [claude-key.md](claude-key.md) — the key in the ⋮ of Projects, under Claude,
   that lets Claude Code read and save video drafts: its five addresses, what a
   save is refused for, and the History version kept before each one.
 - [post-views-over-time.md](post-views-over-time.md) — a post's views kept
@@ -220,7 +222,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   carousel slides and thumbnail words can be drawn in, their licences, how the preview and the export stay
   in step, and what the extra files cost to download.
 - [caption-look.md](caption-look.md) — the look every new caption starts
-  from, saved on Settings, Captions: font, outline, capitals, words at a time,
+  from, saved in the ⋮ of Projects, under Captions: font, outline, capitals, words at a time,
   the Plain, Karaoke and Bold presets, which windows use it, and why captions
   already on a project never change.
 - [safe-box.md](safe-box.md) — keeping new captions out of the strips TikTok,
@@ -252,7 +254,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   its captions, and what happens when its file is deleted.
 - [script-check.md](script-check.md) — the Read a script with AI window's run length as you
   type and its "Check it" button: the five rules, where they came from, why it
-  is a checklist and not a prediction, the banned words on Settings → Scripts,
+  is a checklist and not a prediction, the banned words in the ⋮ of Projects, under Scripts,
   and what a check costs.
 - [voice-direction.md](voice-direction.md) — directing the voice with
   [whispering] and pauses, how a pause is sent to each model, steadiness and
@@ -363,8 +365,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   "(unsaved edits)" project that keeps the work of whichever window saves
   second.
 - [wan-and-seedance.md](wan-and-seedance.md) — the two other video models
-  beside Google's, Wan 2.7 and Seedance 1.5 Pro: their keys and regions on
-  Settings → AI video, what each takes (actor pictures, an end picture, a
+  beside Google's, Wan 2.7 and Seedance 1.5 Pro: their keys and regions in
+  the ⋮ of Projects, under AI video, what each takes (actor pictures, an end picture, a
   voiceover), their prices, the meter rows Video writes for them, and Try on
   all models.
 - [longer-ai-clips.md](longer-ai-clips.md) — the video model (Gemini Omni
@@ -555,7 +557,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   the preview plays.
 - [smooth-cuts.md](smooth-cuts.md) — every cut between two pieces of footage
   gets a short sound fade and picture crossfade on its own, what it leaves
-  alone, and the Walk editing switch in Settings.
+  alone, and the Walk editing switch.
 - [shorts-from-a-walk.md](shorts-from-a-walk.md) — Make a Short: picked
   video clips of a wide video become a new tall video in the same project.
 - [clip-menu.md](clip-menu.md) — the right-click menu every timeline clip
@@ -709,7 +711,7 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   a Medium article or a Reddit comment, post ideas, newsletter issues, groups
   and company pages.
 - [People on LinkedIn](linkedin/people.md): connection requests with an AI note, under
-  a weekly number in Settings → Behaviour (20 to begin with), accepting the
+  a weekly number in the ⋮ of Projects, under Behaviour (20 to begin with), accepting the
   requests waiting, and who viewed a profile.
 - [LinkedIn accounts](linkedin/accounts.md): adding one, the emailed code,
   restriction screens, the warm-up, workday hours, Premium, the numbers week
@@ -784,7 +786,7 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [Behaving like a person](accounts/behaving-like-a-person.md) — the reader
   browser that searches so accounts never do, the visit around every comment,
   waking hours, warm-up, the pace limit for young accounts, clicks and
-  scrolls like a hand, and help-only comments that build karma. Settings → Behaviour.
+  scrolls like a hand, and help-only comments that build karma. The ⋮ of Projects, under Behaviour.
 - [Important and throwaway accounts](accounts/important-and-throwaway.md): the
   two groups, marking one important for good, and everything Promo refuses
   that would link them.
@@ -838,8 +840,8 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   a list, the re-test that reaches every proxy, the dead-proxy notice, the
   record of each proxy's outside address, and what each costs and when it renews.
 - [A proxy's quality](browser/proxy-quality.md): the checks, the Good, Watch
-  or Bad grade, what a Bad proxy is kept from, Replace it, and Settings →
-  Proxies, with Tyler's answers of 9 Dec 2026.
+  or Bad grade, what a Bad proxy is kept from, Replace it, and the ⋮ of Anti Detect,
+  under Proxies, with Tyler's answers of 9 Dec 2026.
 
 ### Phones
 
@@ -857,7 +859,7 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [Jobs on phones](phones/phone-jobs.md): a phone account's jobs through the
   same job list, one at a time per phone and side by side across phones, the
   phones' own limit, waking hours on the phone's clock, an offline phone
-  refusing at once, pausing the rack, and Settings → Phones.
+  refusing at once, pausing the rack, and the ⋮ of Anti Detect, under Phones.
 - [A phone's screen](phones/screen-window.md): the live picture on the Screen
   tab and the bigger window, asked for only while it is on screen, control
   and the hold while a person taps, authenticator codes and texted codes.
@@ -924,10 +926,10 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 
 - [viral-dashboard.md](viral-dashboard.md): Vault, Hooks and Formats, the tabs of the Projects dashboard's Viral row, once rows of Viral's own dashboard.
 - [sorts-and-score.md](sorts-and-score.md): the twelve sorts, Rising fast, the follower filter, the 0 to 100 score and the Outlier figure, on IG Research's finds.
-- [ai-analysis.md](ai-analysis.md): Analyse with AI, what it writes, who writes it (Settings → AI writer), and what it costs.
+- [ai-analysis.md](ai-analysis.md): Analyse with AI, what it writes, who writes it (the ⋮ of Projects, under AI writer), and what it costs.
 - [vault.md](vault.md): the vault, its copies of the video, status and tags, the board, copying to another project, saved posts, your own ideas, editing a script, and Download to computer.
-- [library.md](library.md): the Hooks and Formats rows: Hooks across every project and your own, hook types and Settings → Hook types, Write hooks like this, and saved Formats that write scripts.
-- [storage.md](storage.md): Settings → Storage and the button that deletes downloaded copies nobody opened for 30 days.
+- [library.md](library.md): the Hooks and Formats rows: Hooks across every project and your own, hook types and the ⋮ of Projects, under Hook types, Write hooks like this, and saved Formats that write scripts.
+- [storage.md](storage.md): the ⋮ of Projects, under Storage, and the button that deletes downloaded copies nobody opened for 30 days.
 - [phone-save.md](phone-save.md): sharing a video to Viral from an Android or iPhone.
 - [send-to-video.md](send-to-video.md): Send to Video and the messages between Viral and Video.
 - [promo-connection.md](promo-connection.md): Write a post for Promo, and Promo reporting your posts back. Reading X, LinkedIn and Reddit through Promo went on 30 Nov 2026.

@@ -35,7 +35,7 @@ export const SCRIPT_STRETCH_SECONDS = 30
 
 /**
  * The words a script must never use, until somebody saves a list of their own
- * on Settings → Scripts. Once a list is saved it replaces these entirely.
+ * in the ⋮ of Projects, under Scripts. Once a list is saved it replaces these entirely.
  */
 export const SCRIPT_STARTER_BANNED_WORDS = [
   "delve",

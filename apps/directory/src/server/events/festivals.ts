@@ -88,6 +88,8 @@ export type FestivalSummary = Omit<EventFestival, "body"> & {
   dates: string | null
   /** Every event in it. */
   events: number
+  /** How many of those Events has a row for. A repeat's later dates are under its first one there. */
+  listed: number
   /** How many of those a visitor sees. */
   shown: number
 }
@@ -179,6 +181,7 @@ function heldBy(workspaceId: string, database: CustomShellDb) {
     .select({
       festivalId: siteEvents.festivalId,
       events: sql<number>`count(*)::int`.as("held_events"),
+      listed: sql<number>`(count(*) filter (where ${siteEvents.seriesId} is null))::int`.as("held_listed"),
       shown: sql<number>`(count(*) filter (where ${shown}))::int`.as("held_shown"),
       firstDay: sql<
         string | null
@@ -195,6 +198,42 @@ function heldBy(workspaceId: string, database: CustomShellDb) {
     .as("held")
 }
 
+/** Which festivals a list shows: the site's own, always, narrowed by the search and the filters. */
+const festivalListWhere = (workspaceId: string, { search: typed, status }: { search?: string; status?: FestivalStatus }) => {
+  const search = typed?.trim()
+  return and(
+    eq(eventFestivals.workspaceId, workspaceId),
+    search
+      ? or(ilike(eventFestivals.title, siteSearchPattern(search)), ilike(eventFestivals.slug, siteSearchPattern(search)))
+      : undefined,
+    status ? eq(eventFestivals.status, status) : undefined
+  )
+}
+
+/** Every festival the search and the filters find, over all the pages, for Select. */
+export async function matchingFestivalIds(
+  workspaceId: string,
+  query: { search?: string; status?: FestivalStatus },
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const rows = await database.select({ id: eventFestivals.id }).from(eventFestivals).where(festivalListWhere(workspaceId, query))
+  return rows.map((row) => row.id)
+}
+
+/** How many festivals each of Filter's choices would leave. */
+export async function festivalFilterCounts(
+  workspaceId: string,
+  query: { search?: string },
+  database: CustomShellDb = db
+): Promise<Record<"status", Record<string, number>>> {
+  const rows = await database
+    .select({ status: eventFestivals.status, total: count() })
+    .from(eventFestivals)
+    .where(festivalListWhere(workspaceId, { search: query.search }))
+    .groupBy(eventFestivals.status)
+  return { status: Object.fromEntries(rows.map((row) => [row.status, row.total])) }
+}
+
 export async function listFestivals(
   workspaceId: string,
   options: {
@@ -209,20 +248,7 @@ export async function listFestivals(
 ): Promise<{ festivals: FestivalSummary[]; total: number }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
   const offset = Math.max(options.offset ?? 0, 0)
-  const search = options.search?.trim()
-
-  // The site's own festivals, always: the whole boundary for this list.
-  const where = and(
-    eq(eventFestivals.workspaceId, workspaceId),
-    search
-      ? or(
-          ilike(eventFestivals.title, siteSearchPattern(search)),
-          ilike(eventFestivals.slug, siteSearchPattern(search))
-        )
-      : undefined,
-    options.status ? eq(eventFestivals.status, options.status) : undefined
-  )
-
+  const where = festivalListWhere(workspaceId, options)
   const held = heldBy(workspaceId, database)
   const sort = options.sort ?? "dates"
   const column = {
@@ -240,6 +266,7 @@ export async function listFestivals(
       .select({
         festival: eventFestivals,
         events: held.events,
+        listed: held.listed,
         shown: held.shown,
         firstDay: held.firstDay,
         lastDay: held.lastDay,
@@ -265,6 +292,7 @@ export async function listFestivals(
             ? festivalDatesText({ startDate: row.firstDay, endDate: row.lastDay }, today)
             : null,
         events: row.events ?? 0,
+        listed: row.listed ?? 0,
         shown: row.shown ?? 0,
       }
     }),

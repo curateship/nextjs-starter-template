@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { formatDate } from "@/lib/format/format-time"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -74,15 +75,6 @@ export default function PlanSettingsPanel() {
   )
 }
 
-/** "12 November 2026". */
-function day(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(iso))
-}
-
 function PlanCard({ plan }: { plan: MyPlan }) {
   const title =
     plan.kind === "free"
@@ -116,7 +108,7 @@ function PlanCard({ plan }: { plan: MyPlan }) {
         <div className="flex flex-wrap gap-2">
           {plan.kind === "free" ? (
             <Button asChild>
-              <Link to="/plans">Get Pro</Link>
+              <Link to="/plans">See Pro plans</Link>
             </Button>
           ) : null}
           {plan.canManageBilling && plan.kind !== "free" ? (
@@ -163,22 +155,22 @@ function planLines(plan: MyPlan): { text: string; alert?: boolean }[] {
   if (plan.granted)
     lines.push({
       text: plan.periodEnd
-        ? `Given to you by the Flowfly team until ${day(plan.periodEnd)}. Nothing is billed.`
+        ? `Given to you by the Flowfly team until ${formatDate(plan.periodEnd)}. Nothing is billed.`
         : "Given to you by the Flowfly team. Nothing is billed.",
     })
   if (plan.endsAt)
     lines.push({
-      text: `Pro ends on ${day(plan.endsAt)}. You won't be charged again.`,
+      text: `Pro ends on ${formatDate(plan.endsAt)}. You won't be charged again.`,
     })
   if (plan.trialEndsAt)
     lines.push({
       text: plan.nextPayment
-        ? `Your free trial ends on ${day(plan.trialEndsAt)}. Then ${formatMoney(plan.nextPayment.amountCents, plan.nextPayment.currency)} is charged.`
-        : `Your free trial ends on ${day(plan.trialEndsAt)}.`,
+        ? `Your free trial ends on ${formatDate(plan.trialEndsAt)}. Then ${formatMoney(plan.nextPayment.amountCents, plan.nextPayment.currency)} is charged.`
+        : `Your free trial ends on ${formatDate(plan.trialEndsAt)}.`,
     })
   else if (plan.nextPayment)
     lines.push({
-      text: `Next payment: ${formatMoney(plan.nextPayment.amountCents, plan.nextPayment.currency)} on ${day(plan.nextPayment.on)}.`,
+      text: `Next payment: ${formatMoney(plan.nextPayment.amountCents, plan.nextPayment.currency)} on ${formatDate(plan.nextPayment.on)}.`,
     })
   if (plan.nextPaymentUnknown)
     lines.push({
@@ -227,8 +219,8 @@ function CreditsCard({ credits }: { credits: NonNullable<MyPlan["credits"]> }) {
         <CardTitle>AI credits this month</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <CreditRow label="Backgrounds" allowance={credits.backgrounds} />
-        <CreditRow label="Soundscapes" allowance={credits.soundscapes} />
+        <CreditRow label="AI backgrounds" allowance={credits.backgrounds} />
+        <CreditRow label="AI sounds" allowance={credits.soundscapes} />
         <p className="text-xs text-muted-foreground">
           The month&rsquo;s credits come back on {credits.returnDay}. Bought
           credits are used after them and never run out with the month.
@@ -285,7 +277,7 @@ function SpaceCard({ space }: { space: NonNullable<MyPlan["space"]> }) {
         />
         {space.boughtUntil ? (
           <p className="text-xs text-muted-foreground">
-            Includes 10 GB you bought, until {day(space.boughtUntil)}.
+            Includes 10 GB you bought, until {formatDate(space.boughtUntil)}.
           </p>
         ) : null}
         <Link

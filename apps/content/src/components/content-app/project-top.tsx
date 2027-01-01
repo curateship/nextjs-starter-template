@@ -86,7 +86,7 @@ const TAB_LABELS: Record<ProjectTab, string> = {
   flow: "Flow",
 }
 
-/** Each tab's icon, which its dropdown shows alone on a phone, where its word read "C…" (Polish/07 Part 14). */
+/** Each tab's icon, which its dropdown shows alone in a header under 768px, apart from a phone's. */
 const TAB_ICONS: Record<ProjectTab, ChoiceIcon> = {
   content: ClapperboardIcon,
   promote: MegaphoneIcon,
@@ -185,9 +185,10 @@ function TabsOrDropdown({
       ) : null}
       {/* Gives way like the header's other dropdowns, down to the tab's icon alone in a header under 768px:
           kept whole on a phone it was drawn 19px over the search button (polish batch 15), and cut it read
-          "C…" (Polish/07 Part 14). */}
-      <span ref={menuRef} data-project-tab-menu={showTabs ? undefined : "alone"} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : "flex min-w-0 shrink"}>
-        <IconChoiceMenu label="Which part of the project" value={value} onPick={onTab} choices={choices} />
+          "C…" (Polish/07 Part 14). On a phone it says its name in full, with Add and the ⋮ beside it and the
+          rest on the second row. */}
+      <span ref={menuRef} data-new-on-top="" data-project-tab-menu={showTabs ? undefined : "alone"} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : "flex min-w-0 shrink"}>
+        <IconChoiceMenu label="Which part of the project" value={value} onPick={onTab} choices={choices} named />
       </span>
     </>
   )

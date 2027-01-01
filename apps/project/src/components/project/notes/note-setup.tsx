@@ -17,11 +17,11 @@ import { useTeamId } from "@/lib/project/team-scope"
  * Which notes box: a task's own notes, New task's or quick new task's
  * description (no task yet), a meeting's notes, a project's page in its
  * left panel, the site admin's own page on My dashboard, which alone
- * offers the dashboard blocks, or a team's page on the Team dashboard, which
- * alone offers the team blocks.
+ * offers the dashboard blocks, a team's page on the Team dashboard, which
+ * alone offers the team blocks, or an employee's own page on My dashboard (`me`).
  */
 /** `projectPage` is a project's own page, `project` one of its notes. */
-export type NoteWhere = "task" | "new" | "meeting" | "project" | "projectPage" | "dashboard" | "team"
+export type NoteWhere = "task" | "new" | "meeting" | "project" | "projectPage" | "dashboard" | "team" | "me"
 
 export type NoteTask = {
   id: string

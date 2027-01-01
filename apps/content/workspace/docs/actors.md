@@ -13,7 +13,7 @@ more to hold the face steady.
 
 - **Where it is:** Assets, on the Projects dashboard and in every project
   ([Assets](assets.md)). Click an actor's card to open it on the right. The
-  Character sheet card sits under Character. A new actor's sheet starts with the picture it was made from, so
+  Character sheet card sits under Details. A new actor's sheet starts with the picture it was made from, so
   the card appears once the actor exists.
 - **Each picture's settings:** a cog shows in the picture's top right corner
   when the pointer is over it, and always on a phone. Its menu holds the
@@ -27,9 +27,10 @@ more to hold the face steady.
 - **Labels:** each picture has an optional label of up to 60 characters,
   saved when you press Enter or close the menu. Clearing the box clears the
   label.
-- **The main picture:** it is the face on the actor's card, on the projects
-  list and in the AI clip panel's actor picker. It is always the first
-  picture on the sheet. "Make main" in another picture's menu switches it.
+- **The main picture** is the first of the small ones, with a ring round it and a Main badge
+  (Tyler, 1 Jan 2027: "put main as the first image and highlighted as main"). What the sheet is
+  for is behind the "i" of its heading. The main picture is the face on the actor's card, on the projects
+  list and in the AI clip panel's actor picker. "Make main" in another picture's menu switches it.
 - **Each change saves at once.** Adding, labelling, making main and removing
   save the moment they are made. The name, description, model, status and
   tags save themselves 700ms after the last change.

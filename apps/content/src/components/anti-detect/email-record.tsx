@@ -5,21 +5,18 @@ import {
   CalendarIcon,
   FolderIcon,
   GlobeIcon,
-  HistoryIcon,
   InboxIcon,
   KeyRoundIcon,
-  LinkIcon,
   MailIcon,
   MapPinIcon,
   MonitorIcon,
-  NetworkIcon as MapIcon,
   PhoneIcon,
-  ShieldCheckIcon,
   SmartphoneIcon,
   TagIcon,
   TagsIcon,
   TimerIcon,
   UsersIcon,
+  WaypointsIcon,
 } from "lucide-react"
 
 import { listTimeText } from "@/lib/content-app/list-time"
@@ -32,12 +29,13 @@ import { AuthenticatorCode, StoredPassword } from "@/components/content-app/stor
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { FormDropdown } from "@/components/shared/clicked-dropdown"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
+import { PanelCard } from "@/components/shared/panel-card"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { STATUS_DOT } from "@/components/shared/status-label"
 import { NetworkIcon } from "@/components/social/network-icon"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -70,11 +68,12 @@ const NO_GROUP = "none"
  * - **The dot** after the address says how the email stands, and turns orange
  *   with every warning about it: a mailbox at risk, a banned email it is
  *   linked to, a country that doesn't match.
- * - **Details, Recovery, Sign-in** and, for one made here, **Where it was
- *   made** are its lines, each saving itself. A stored password is shown by
- *   the eye in its own line.
- * - **Cards:** Accounts, its Mailbox with the links and accounts found in it
- *   (`EmailMailCards`), Linked emails, Signed in on, the Link map and History.
+ * - **Details** holds its lines, each saving itself, in three tabs: General
+ *   with its recovery and, for one made here, where it was made, then Sign-in
+ *   and History. A stored password is shown by the eye in its own line.
+ * - **Mailbox** has the links and accounts found in it (`EmailMailCards`).
+ * - **Used by** is one block with four tabs: Accounts, the Emails linked to
+ *   it, the profiles it is Signed in on, and the Map of them all.
  * - **Footer:** what its row offers, Show inbox first.
  */
 export function EmailRecord({
@@ -148,157 +147,187 @@ export function EmailRecord({
             {warnings.map((warning) => (
               <RecordNotice key={warning}>{warning}</RecordNotice>
             ))}
-            <RecordDetails storageId="anti-detect-email-details">
-              <PropertyRows>
-                <PropertyTextRow icon={<MailIcon />} label="Address" value={email.address} onCommit={(address) => void save({ address })} />
-                <PropertyFact icon={<BanIcon />} label="Banned on" value={banned || "None"} tone={banned ? "plain" : "empty"} />
-                {email.recorded ? <PropertyFact icon={<BanIcon />} label="Not counted" value={`${email.recorded} ${email.recorded === 1 ? "ban" : "bans"}`} tip="Bans recorded on it that count against nothing." /> : null}
-                <PropertyMenuRow
-                  icon={<FolderIcon />}
-                  label="Folder"
-                  value={email.folder?.name ?? "None"}
-                  tone={email.folder ? "plain" : "empty"}
-                  selected={email.folder?.id ?? NO_GROUP}
-                  options={[{ value: NO_GROUP, label: "No folder" }, ...page.folders.map((folder) => ({ value: folder.id, label: folder.name }))]}
-                  onPick={(value) => void save({ folderId: value === NO_GROUP ? null : value })}
-                />
-                <PropertyMenuRow
-                  icon={<TagIcon />}
-                  label="Label"
-                  value={email.label?.name ?? "None"}
-                  tone={email.label ? "plain" : "empty"}
-                  selected={email.label?.id ?? NO_GROUP}
-                  options={[{ value: NO_GROUP, label: "No label" }, ...page.labels.map((label) => ({ value: label.id, label: label.name }))]}
-                  onPick={(value) => void save({ labelId: value === NO_GROUP ? null : value })}
-                />
-                <PropertyTextRow
-                  icon={<TagsIcon />}
-                  label="Tags"
-                  value={email.tags.join(", ")}
-                  placeholder="aged, spare"
-                  onCommit={(text) => void save({ tags: text.split(",").map((tag) => tag.trim()).filter(Boolean) })}
-                />
-                <PropertyFact icon={<CalendarIcon />} label="Added" value={listTimeText(email.createdAt)} />
-                {email.made ? null : <MadeIn email={email} />}
-              </PropertyRows>
-            </RecordDetails>
-            <PanelCard icon={<UsersIcon />} storageId="promo-email-accounts" title="Accounts" meta={email.accounts.length}>
-              {email.accounts.length ? (
-                <ul className="grid gap-2.5">
-                  {email.accounts.map((account) => (
-                    // The name has the card's whole width; its state, project and why it stopped go under it, full
-                    // width: beside "Banned" the name read "u/sample_b..." and the reason ran over four lines in a
-                    // thin column (polish batch 11).
-                    <li key={account.id} className="grid min-w-0 gap-0.5 text-sm">
-                      <span className="flex min-w-0 items-start gap-2">
-                        {isNetwork(account.platform) ? <span className="pt-0.5"><NetworkIcon network={account.platform} /></span> : null}
-                        <Link to="/admin/projects" search={{ section: "accounts", open: account.id }} className="min-w-0 font-medium [overflow-wrap:anywhere] hover:underline">
-                          {accountWords(account)}
-                        </Link>
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        <span className={cn(account.state === "banned" || account.state === "stopped" ? "text-destructive" : "text-muted-foreground")}>
-                          {ACCOUNT_STATE_LABELS[account.state]}
-                        </span>
-                        {" · "}
-                        {[account.project?.name ?? "No project", account.importance === "important" ? "Important" : null].filter(Boolean).join(" · ")}
-                      </span>
-                      {account.why ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{account.why}</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <DetailNote>Free: no account is on this email yet. Pick it when you add an account.</DetailNote>
-              )}
-            </PanelCard>
+            <RecordDetails
+              storageId="anti-detect-email-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  lines: (
+                    <PropertyRows>
+                      <PropertyTextRow icon={<MailIcon />} label="Address" value={email.address} onCommit={(address) => void save({ address })} />
+                      <PropertyFact icon={<BanIcon />} label="Banned on" value={banned || "None"} tone={banned ? "plain" : "empty"} />
+                      {email.recorded ? <PropertyFact icon={<BanIcon />} label="Not counted" value={`${email.recorded} ${email.recorded === 1 ? "ban" : "bans"}`} tip="Bans recorded on it that count against nothing." /> : null}
+                      <PropertyMenuRow
+                        icon={<FolderIcon />}
+                        label="Folder"
+                        value={email.folder?.name ?? "None"}
+                        tone={email.folder ? "plain" : "empty"}
+                        selected={email.folder?.id ?? NO_GROUP}
+                        options={[{ value: NO_GROUP, label: "No folder" }, ...page.folders.map((folder) => ({ value: folder.id, label: folder.name }))]}
+                        onPick={(value) => void save({ folderId: value === NO_GROUP ? null : value })}
+                      />
+                      <PropertyMenuRow
+                        icon={<TagIcon />}
+                        label="Label"
+                        value={email.label?.name ?? "None"}
+                        tone={email.label ? "plain" : "empty"}
+                        selected={email.label?.id ?? NO_GROUP}
+                        options={[{ value: NO_GROUP, label: "No label" }, ...page.labels.map((label) => ({ value: label.id, label: label.name }))]}
+                        onPick={(value) => void save({ labelId: value === NO_GROUP ? null : value })}
+                      />
+                      <PropertyTextRow
+                        icon={<TagsIcon />}
+                        label="Tags"
+                        value={email.tags.join(", ")}
+                        placeholder="aged, spare"
+                        onCommit={(text) => void save({ tags: text.split(",").map((tag) => tag.trim()).filter(Boolean) })}
+                      />
+                      <PropertyFact icon={<CalendarIcon />} label="Added" value={listTimeText(email.createdAt)} />
+                      <PropertyTextRow icon={<MailIcon />} label="Recovery email" value={email.recoveryEmail} placeholder="name@example.com" onCommit={(recoveryEmail) => void save({ recoveryEmail })} />
+                      <PropertyTextRow icon={<PhoneIcon />} label="Recovery phone" value={email.recoveryPhone} placeholder="+1 415 555 0100" onCommit={(recoveryPhone) => void save({ recoveryPhone })} />
+                      {/* Only an email made here has these two. */}
+                      {email.made ? (
+                        <>
+                          <PropertyFact
+                            icon={<MonitorIcon />}
+                            label="Made in profile"
+                            value={
+                              email.made.profileId ? (
+                                <Link to="/admin/anti-detect" search={{ section: "profiles", open: email.made.profileId }} className="hover:underline">
+                                  {email.made.profileName}
+                                </Link>
+                              ) : (
+                                email.made.profileName
+                              )
+                            }
+                          />
+                          <PropertyFact icon={<GlobeIcon />} label="Made on proxy" value={[email.made.proxyName, email.made.proxyIp].filter(Boolean).join(", ") || "None"} />
+                        </>
+                      ) : null}
+                      <MadeIn email={email} />
+                    </PropertyRows>
+                  ),
+                },
+                {
+                  key: "sign-in",
+                  name: "Sign-in",
+                  lines: (
+                    <>
+                      <PropertyRows>
+                        <SecretRow icon={<KeyRoundIcon />} label="Password" stored={email.hasPassword} onSave={(password) => save({ password })}>
+                          <StoredPassword read={() => showEmailPassword(email.id)} describeError={getEmailsErrorMessage} />
+                        </SecretRow>
+                        <SecretRow
+                          icon={<SmartphoneIcon />}
+                          label="Authenticator"
+                          stored={email.hasAuthenticator}
+                          placeholder="The secret letters, or the otpauth:// link"
+                          onSave={(totpSecret) => save({ totpSecret })}
+                        />
+                        {email.hasAuthenticator ? <PropertyFact icon={<TimerIcon />} label="Code" value={<AuthenticatorCode id={email.id} read={loadEmailCode} describeError={getEmailsErrorMessage} />} /> : null}
+                        <PropertyFact
+                          icon={<InboxIcon />}
+                          label="Inbox reader"
+                          value={email.webInbox ? (email.webInbox === "gmail" ? "Reads Gmail" : "Reads Outlook") : "Not for this provider"}
+                          tone={email.webInbox ? "plain" : "empty"}
+                          tip={email.webInbox ? "Once a day, for codes, confirm links, ban emails and warnings." : "Only Gmail and Outlook are read."}
+                        />
+                      </PropertyRows>
+                      {unfinished ? <UnfinishedEmailLine work={unfinished} onShowBrowser={() => onShowBrowser(unfinished.profileId)} /> : null}
+                    </>
+                  ),
+                },
+                { key: "history", name: "History", lines: <EmailHistory emailId={email.id} /> },
+              ]}
+            />
             <EmailMailCards email={email} onShowInbox={onShowInbox} onOpenMailbox={onOpenMailbox} onChanged={onChanged} />
-            <PanelCard icon={<KeyRoundIcon />} storageId="promo-email-sign-in" title="Sign-in">
-              <PropertyRows>
-                <SecretRow icon={<KeyRoundIcon />} label="Password" stored={email.hasPassword} onSave={(password) => save({ password })}>
-                  <StoredPassword read={() => showEmailPassword(email.id)} describeError={getEmailsErrorMessage} />
-                </SecretRow>
-                <SecretRow
-                  icon={<SmartphoneIcon />}
-                  label="Authenticator"
-                  stored={email.hasAuthenticator}
-                  placeholder="The secret letters, or the otpauth:// link"
-                  onSave={(totpSecret) => save({ totpSecret })}
-                />
-                {email.hasAuthenticator ? <PropertyFact icon={<TimerIcon />} label="Code" value={<AuthenticatorCode id={email.id} read={loadEmailCode} describeError={getEmailsErrorMessage} />} /> : null}
-                <PropertyFact
-                  icon={<InboxIcon />}
-                  label="Inbox reader"
-                  value={email.webInbox ? (email.webInbox === "gmail" ? "Reads Gmail" : "Reads Outlook") : "Not for this provider"}
-                  tone={email.webInbox ? "plain" : "empty"}
-                  tip={email.webInbox ? "Once a day, for codes, confirm links, ban emails and warnings." : "Only Gmail and Outlook are read."}
-                />
-              </PropertyRows>
-              {unfinished ? <UnfinishedEmailLine work={unfinished} onShowBrowser={() => onShowBrowser(unfinished.profileId)} /> : null}
-            </PanelCard>
-            <RecordGroup storageId="anti-detect-email-recovery" icon={<ShieldCheckIcon />} title="Recovery">
-              <PropertyTextRow icon={<MailIcon />} label="Email" name="Recovery email" value={email.recoveryEmail} placeholder="name@example.com" onCommit={(recoveryEmail) => void save({ recoveryEmail })} />
-              <PropertyTextRow icon={<PhoneIcon />} label="Phone" name="Recovery phone" value={email.recoveryPhone} placeholder="+1 415 555 0100" onCommit={(recoveryPhone) => void save({ recoveryPhone })} />
-            </RecordGroup>
-            {/* Only an email made here has these. */}
-            {email.made ? (
-              <RecordGroup storageId="anti-detect-email-made" icon={<MapPinIcon />} title="Where it was made">
-                <PropertyFact
-                  icon={<MonitorIcon />}
-                  label="Profile"
-                  value={
-                    email.made.profileId ? (
-                      <Link to="/admin/anti-detect" search={{ section: "profiles", open: email.made.profileId }} className="hover:underline">
-                        {email.made.profileName}
-                      </Link>
-                    ) : (
-                      email.made.profileName
-                    )
-                  }
-                />
-                {/* Its country is the next line's. */}
-                <PropertyFact icon={<GlobeIcon />} label="Proxy" value={[email.made.proxyName, email.made.proxyIp].filter(Boolean).join(", ") || "None"} />
-                <MadeIn email={email} />
-              </RecordGroup>
-            ) : null}
-            <PanelCard icon={<LinkIcon />} storageId="promo-email-linked" title="Linked emails" meta={email.linked.length || undefined}>
-              {email.linked.length ? (
-                <ul className="grid gap-1.5">
-                  {email.linked.map((link) => (
-                    <li key={link.id} className="flex min-w-0 items-center justify-between gap-2 text-sm">
-                      <Link to="/admin/anti-detect" search={{ section: "emails", open: link.id }} className="truncate font-medium hover:underline">
-                        {link.address}
-                      </Link>
-                      <span className={cn("shrink-0 text-xs", link.banned ? "text-destructive" : "text-muted-foreground")}>
-                        {link.banned ? "Banned" : `by ${link.through}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <DetailNote>No other saved email names this one as its recovery email, or shares its recovery phone.</DetailNote>
-              )}
-            </PanelCard>
-            <PanelCard icon={<MonitorIcon />} storageId="promo-email-signed-in-on" title="Signed in on" meta={email.signIns.length || undefined}>
-              {email.signIns.length ? (
-                <ul className="grid gap-1.5">
-                  {email.signIns.map((row) => (
-                    <li key={row.profileId} className="flex min-w-0 items-center justify-between gap-2 text-sm">
-                      <Link to="/admin/anti-detect" search={{ section: "profiles", open: row.profileId }} className="truncate font-medium hover:underline">
-                        {row.profileName}
-                      </Link>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {row.signedIn ? "Open" : "Signed out"} · {listTimeText(row.seenAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <DetailNote>
-                  Not seen open in any browser profile yet. A profile shows here once this mailbox is made in it, or once the daily read finds it signed in there.
-                </DetailNote>
-              )}
-            </PanelCard>
-            <PanelCard icon={<MapIcon />} storageId="promo-email-link-map" title="Link map">
+            <RecordTabs
+              icon={<UsersIcon />}
+              storageId="promo-email-accounts"
+              title="Used by"
+              tabs={[
+                {
+                  key: "accounts",
+                  name: "Accounts",
+                  lines: email.accounts.length ? (
+                  <ul className="grid gap-2.5">
+                    {email.accounts.map((account) => (
+                      // The name has the card's whole width; its state, project and why it stopped go under it, full
+                      // width: beside "Banned" the name read "u/sample_b..." and the reason ran over four lines in a
+                      // thin column (polish batch 11).
+                      <li key={account.id} className="grid min-w-0 gap-0.5 text-sm">
+                        <span className="flex min-w-0 items-start gap-2">
+                          {isNetwork(account.platform) ? <span className="pt-0.5"><NetworkIcon network={account.platform} /></span> : null}
+                          <Link to="/admin/projects" search={{ section: "accounts", open: account.id }} className="min-w-0 font-medium [overflow-wrap:anywhere] hover:underline">
+                            {accountWords(account)}
+                          </Link>
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          <span className={cn(account.state === "banned" || account.state === "stopped" ? "text-destructive" : "text-muted-foreground")}>
+                            {ACCOUNT_STATE_LABELS[account.state]}
+                          </span>
+                          {" · "}
+                          {[account.project?.name ?? "No project", account.importance === "important" ? "Important" : null].filter(Boolean).join(" · ")}
+                        </span>
+                        {account.why ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{account.why}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <DetailNote>Free: no account is on this email yet. Pick it when you add an account.</DetailNote>
+                  ),
+                },
+                {
+                  key: "emails",
+                  name: "Emails",
+                  lines: email.linked.length ? (
+                  <ul className="grid gap-1.5">
+                    {email.linked.map((link) => (
+                      <li key={link.id} className="flex min-w-0 items-center justify-between gap-2 text-sm">
+                        <Link to="/admin/anti-detect" search={{ section: "emails", open: link.id }} className="truncate font-medium hover:underline">
+                          {link.address}
+                        </Link>
+                        <span className={cn("shrink-0 text-xs", link.banned ? "text-destructive" : "text-muted-foreground")}>
+                          {link.banned ? "Banned" : `by ${link.through}`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <DetailNote>No other saved email names this one as its recovery email, or shares its recovery phone.</DetailNote>
+                  ),
+                },
+                {
+                  key: "signed-in",
+                  name: "Signed in",
+                  lines: email.signIns.length ? (
+                  <ul className="grid gap-1.5">
+                    {email.signIns.map((row) => (
+                      <li key={row.profileId} className="flex min-w-0 items-center justify-between gap-2 text-sm">
+                        <Link to="/admin/anti-detect" search={{ section: "profiles", open: row.profileId }} className="truncate font-medium hover:underline">
+                          {row.profileName}
+                        </Link>
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {row.signedIn ? "Open" : "Signed out"} · {listTimeText(row.seenAt)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <DetailNote>
+                    Not seen open in any browser profile yet. A profile shows here once this mailbox is made in it, or once the daily read finds it signed in there.
+                  </DetailNote>
+                  ),
+                },
+              ]}
+            />
+            <PanelCard
+              icon={<WaypointsIcon />}
+              storageId="promo-email-map"
+              title="Link map"
+              tip={MAP_TIP}
+            >
               <button
                 type="button"
                 className="block w-full rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -308,9 +337,6 @@ export function EmailRecord({
                 <EmailLinkMap email={email} />
               </button>
             </PanelCard>
-            <PanelCard icon={<HistoryIcon />} storageId="promo-email-history" title="History">
-              <EmailHistory emailId={email.id} />
-            </PanelCard>
           </>
         }
         footer={<RecordFooter kind="anti-detect-email" defaults={["inbox", "mailbox", "bans"]} label="More for this email" actions={actions} />}
@@ -318,7 +344,7 @@ export function EmailRecord({
       <FormDropdown
         open={mapOpen}
         title="Link map"
-        tip="Its accounts, what each runs on and the proxy it goes out through. Red is banned."
+        tip={MAP_TIP}
         width="44rem"
         onClose={() => setMapOpen(false)}
       >
@@ -327,6 +353,9 @@ export function EmailRecord({
     </>
   )
 }
+
+/** What the map of an email's links shows, behind the "i" of its block and of its large one. */
+const MAP_TIP = "Its accounts, what each runs on and the proxy it goes out through. Red is banned."
 
 /** "u/name", or the network and "not signed in" for one whose handle was never read. */
 function accountWords(account: EmailAccount): string {

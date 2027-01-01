@@ -83,6 +83,10 @@ the page's own save still shows. `use-reported-save-status.ts` holds that rule.
 An app adds rows to the App settings card through `settings.tabs` in its
 `src/app/options.ts`. Those rows are the whole of that card.
 
+A row that left for a dashboard's ⋮ goes in `settings.moved`, its id and the address
+that holds it now, and its old Settings address opens that one. With no tabs left
+the card is not drawn.
+
 **An app may also take over a Members or Public row.** It registers a tab with
 that row's id, and its own screen takes that place and keeps the position in the
 Platform card, so a claimed Public → Styling row sits between Navigation and SEO whoever draws

@@ -17,7 +17,7 @@ Register in that spot, or only an orange Log in on a phone.
   gets, so a row leading there would look broken.
 - **Plan and billing** opens Settings → Plan (`/settings?tab=plan`), for
   everyone signed in. See [The Plan tab](plan-tab.md).
-- **Upgrade to Pro** opens `/plans`, and only Free accounts see it.
+- **See Pro plans** opens `/plans`, and only Free accounts see it.
 - **Admin** opens `/admin`, and only admins see it. The `/admin` route checks
   the role again, so hiding the row is not the only guard.
 - **Dark mode** is a row with a tick, just above Log out. Tyler, 10 Oct 2026:

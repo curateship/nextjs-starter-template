@@ -13,6 +13,7 @@ import {
   whoCanStillSee,
   type ProjectDb,
 } from "@/server/project/access"
+import { binnedMilestones, purgeBinnedMilestones } from "@/server/project/milestones"
 import { binnedProjectNotes, purgeBinnedNotes } from "@/server/project/project-notes"
 import { taskRef, writeTaskNotices, type TaskNotice } from "@/server/project/notices"
 import {
@@ -245,8 +246,8 @@ export async function tellWaitingTasks(actor: Actor, doneTaskId: string, tx: Pro
 }
 
 export type BinEntry = {
-  /** A deleted task, or a deleted note from the project's notes. */
-  kind: "task" | "note"
+  /** A deleted task, or a deleted note or milestone of the project's. */
+  kind: "task" | "note" | "milestone"
   id: string
   title: string
   deletedAt: string
@@ -289,14 +290,19 @@ export async function loadProjectBin(
     deletedByName: row.deletedByName,
     canRestore: runs || row.createdBy === userId,
   }))
-  // Anyone who sees the project's bin may bring a note back.
+  // Anyone who sees the project's bin may bring a note or a milestone back, as anyone may delete one.
   const notes: BinEntry[] = (await binnedProjectNotes(projectId, database)).map((note) => ({
     kind: "note",
     ...note,
     canRestore: true,
   }))
+  const milestones: BinEntry[] = (await binnedMilestones(projectId, database)).map((milestone) => ({
+    kind: "milestone",
+    ...milestone,
+    canRestore: true,
+  }))
   return {
-    entries: [...tasks, ...notes].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt)),
+    entries: [...tasks, ...notes, ...milestones].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt)),
     canEmpty: runs,
   }
 }
@@ -346,6 +352,7 @@ export async function emptyProjectBin(
     .where(and(eq(projectTasks.projectId, projectId), isNotNull(projectTasks.deletedAt)))
   for (const { id } of binned) await purgeTask(id, database, storage)
   await purgeBinnedNotes(projectId, database)
+  await purgeBinnedMilestones(projectId, database)
 }
 
 /** The tasks waiting on this one, for its "Holding up" line. */

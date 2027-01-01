@@ -1,9 +1,7 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { CheckCheckIcon, InboxIcon, ListChecksIcon, Loader2Icon } from "lucide-react"
-import { toast } from "sonner"
 
-import { PanelCard } from "@/components/project/panel-card"
 import { NotificationRow } from "@/components/shared/notification-row"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import type { BlockEditing } from "@/components/project/notes/note-block-drawings"
@@ -33,9 +31,9 @@ type InboxTab = "all" | "unread"
  * drew them on 13 Oct 2026: "Inbox · 5 unread" with Mark all read, then
  * All and Unread. Tasks, Flows and News went on 11 Nov 2026 (Tyler: "remove
  * this 3 tabs"). Clicking one goes where the
- * bell would take it and marks it read. A card on the left since 23 Oct 2026,
- * when the right panel became the open task's alone; on the site admin's, behind
- * an inbox icon instead (25 Oct 2026). It shows 6, and Load
+ * bell would take it and marks it read. A "/" block on everyone's own page at
+ * the left of My dashboard. Mark all read shows only while something is unread.
+ * It shows 6, and Load
  * more shows 6 more, fetching the next page once the loaded ones run out
  * (Tyler, 23 Oct 2026: "the inbox should have 6 open and a button to load more").
  */
@@ -52,12 +50,8 @@ export function InboxCard({
   block,
 }: {
   inbox: InboxPage
-  /**
-   * Drawn as a "/" block on the site admin's own page (Tyler, 11 Nov 2026:
-   * "turn look back and inbox tabs into blocks"), with Delete block in its ⋮
-   * while the page can be written in.
-   */
-  block?: BlockEditing
+  /** What its "/" block can do on the page (Tyler, 11 Nov 2026: "turn look back and inbox tabs into blocks"). */
+  block: BlockEditing
 }) {
   const { notifications: firstPage, nextCursor } = inbox
   const navigate = useNavigate()
@@ -139,10 +133,6 @@ export function InboxCard({
   }
 
   async function markAllRead() {
-    if (unread === 0) {
-      toast.message("Everything here is read.")
-      return
-    }
     if (markingAll) return
     setMarkingAll(true)
     try {
@@ -222,21 +212,11 @@ export function InboxCard({
       tabs={INBOX_TABS.map((item) => (item.value === "unread" && unread ? { ...item, count: unread } : item))}
     />
   )
-  if (block) {
-    return (
-      <ProjectBlockCard editing={block} kind="inbox" title="Inbox" icon={<InboxIcon className="size-4" />} count={unread || undefined}>
-        {markAllButton ? <QuietHeadingButtons>{markAllButton}</QuietHeadingButtons> : null}
-        {tabs}
-        <div className={TILE_BODY}>
-          {list}
-        </div>
-      </ProjectBlockCard>
-    )
-  }
-  const meta = unread ? `${unread} unread` : undefined
   return (
-    <PanelCard storageId="project-my-inbox" icon={<InboxIcon className="size-4" />} title="Inbox" meta={meta} action={markAllButton} top={tabs}>
-      {list}
-    </PanelCard>
+    <ProjectBlockCard editing={block} kind="inbox" title="Inbox" icon={<InboxIcon className="size-4" />} count={unread || undefined}>
+      {unread ? <QuietHeadingButtons>{markAllButton}</QuietHeadingButtons> : null}
+      {tabs}
+      <div className={TILE_BODY}>{list}</div>
+    </ProjectBlockCard>
   )
 }

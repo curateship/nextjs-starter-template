@@ -23,6 +23,11 @@ person in and sends them to `/home`, which forwards them to where their role
 lands. A reset of a password that already existed signs the person out
 everywhere and asks them to sign in again.
 
+Logging in and signing up both go back to the page they started from, such as a
+room invite, named as `redirect` in the address. Signing up carries it through
+the confirm-your-email link, which may be opened in another browser, and through
+Google. Only an address inside the site is kept (`safeRedirectPath`).
+
 ## Sessions and devices
 
 A successful sign in creates a server session and sets the session cookie. The

@@ -11,7 +11,7 @@ import {
 } from "@/lib/api/pomodoro/groups"
 import { formatDateTime, formatUtcDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
-import { formatFocusDuration } from "@/lib/pomodoro/focus-history"
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 import { groupEventLine, memberLabel } from "@/lib/pomodoro/groups"
 import { dismissErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -146,7 +146,7 @@ export function PastWeeksCard({
       {weeks.failed ? (
         <ErrorRow message="Past weeks could not be loaded." onRetry={weeks.retry} />
       ) : weeks.value === null ? (
-        <LoadingRow label="Loading past weeks" />
+        <LoadingRow label="Loading past weeks…" />
       ) : withFocus.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No finished week has any focus in it yet. Each Monday, last
@@ -183,7 +183,7 @@ export function PastWeeksCard({
                         {row.isYou ? " (you)" : ""}
                       </span>
                       <span className="shrink-0 font-mono tabular-nums">
-                        {formatFocusDuration(row.focusSeconds)}
+                        {formatFocusTime(row.focusSeconds)}
                       </span>
                     </li>
                   ))}
@@ -220,7 +220,7 @@ export function GroupActivityCard({
       {events.failed ? (
         <ErrorRow message="The activity could not be loaded." onRetry={events.retry} />
       ) : events.value === null ? (
-        <LoadingRow label="Loading the activity" />
+        <LoadingRow label="Loading the activity…" />
       ) : events.value.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nothing yet. Joins, leaves, removals and changes to the name or the

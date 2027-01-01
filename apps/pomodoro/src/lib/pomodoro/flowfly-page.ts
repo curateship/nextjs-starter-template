@@ -1,4 +1,4 @@
-import { BotIcon, DoorOpenIcon, InboxIcon, TargetIcon, TrophyIcon, type LucideIcon } from "lucide-react"
+import { BotIcon, DoorOpenIcon, ListChecksIcon, TargetIcon, TrophyIcon, type LucideIcon } from "lucide-react"
 
 import type { WidgetLayout, WidgetOffer } from "@/lib/admin-dashboard/overview-widgets"
 import { withFixedBlock } from "@/lib/notes/fixed-block"
@@ -15,10 +15,11 @@ import type { NoteNode } from "@/lib/notes/note-blocks"
 /** The Dashboards block: Overview and the six sections, one row each. Fixed. */
 export const FLOWFLY_SECTIONS_NODE = "notePomodoroFlowflySections"
 
-/** Waiting on you: reports to decide, shared files to approve and held chat lines (Tyler's pick). */
-export const FLOWFLY_WAITING_NODE = "notePomodoroFlowflyWaiting"
-
-export const FLOWFLY_PAGE_BLOCK_TYPES = [FLOWFLY_SECTIONS_NODE, FLOWFLY_WAITING_NODE] as const
+/**
+ * The Waiting on you block went on 1 Jan 2027, when its work became Safety's
+ * Needs you tab. A page that still holds it is read without it.
+ */
+export const FLOWFLY_PAGE_BLOCK_TYPES = [FLOWFLY_SECTIONS_NODE] as const
 
 /** What a refused save of the page says. */
 export const FLOWFLY_PAGE_ERRORS = {
@@ -26,11 +27,11 @@ export const FLOWFLY_PAGE_ERRORS = {
   locked: "The page is locked. Unlock the notes in its ⋮ first.",
 } as const
 
-/** A page nobody has written on: Dashboards, then Waiting on you. */
+/** A page nobody has written on: the Dashboards block. */
 export function defaultFlowflyPage(): NoteNode {
   return {
     type: "doc",
-    content: [{ type: FLOWFLY_SECTIONS_NODE }, { type: FLOWFLY_WAITING_NODE }, { type: "paragraph" }],
+    content: [{ type: FLOWFLY_SECTIONS_NODE }, { type: "paragraph" }],
   }
 }
 
@@ -42,7 +43,7 @@ export function withFlowflySectionsBlock(body: NoteNode): NoteNode {
 /** Overview's widgets, Tyler's five picks of 13 Nov 2026. */
 const FLOWFLY_WIDGETS = [
   { id: "focus-today", label: "Focus today", icon: TargetIcon },
-  { id: "waiting", label: "Waiting", icon: InboxIcon },
+  { id: "waiting", label: "Needs you", icon: ListChecksIcon },
   { id: "rooms-live", label: "Rooms live now", icon: DoorOpenIcon },
   { id: "madeup-today", label: "Made-up members", icon: BotIcon },
   { id: "top-focusers", label: "Top focusers", icon: TrophyIcon },
@@ -54,11 +55,7 @@ export const FLOWFLY_WIDGET_IDS: readonly string[] = FLOWFLY_WIDGETS.map((widget
 
 export const FLOWFLY_WIDGET_OFFER: WidgetOffer = { choices: FLOWFLY_WIDGETS }
 
-export function findFlowflyWidget(id: string) {
-  return FLOWFLY_WIDGETS.find((widget) => widget.id === id)
-}
-
-/** Tyler's answer: two on top (Focus today, Waiting), three below. */
+/** Tyler's answer: two on top (Focus today, Needs you), three below. */
 export const DEFAULT_FLOWFLY_WIDGETS: WidgetLayout = {
   top: { columns: 2, spots: ["focus-today", "waiting"] },
   bottom: { columns: 3, spots: ["rooms-live", "madeup-today", "top-focusers"] },

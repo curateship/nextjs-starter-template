@@ -1,19 +1,13 @@
 import * as React from "react"
 import {
   CalendarClockIcon,
-  CheckIcon,
-  CopyIcon,
   Loader2Icon,
   MailIcon,
   RepeatIcon,
 } from "lucide-react"
 
+import { CopyLinkButton } from "@/components/pomodoro/copy-link-button"
 import { Button } from "@/components/ui/button"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import type { listMyRepeats, listUpcoming } from "@/lib/api/pomodoro/rooms"
 import {
   RoomCard,
@@ -30,7 +24,7 @@ import {
 export type UpcomingRoomRow = Awaited<ReturnType<typeof listUpcoming>>[number]
 export type MyRepeatRow = Awaited<ReturnType<typeof listMyRepeats>>[number]
 
-/** What the two series buttons act on: the rule, with words for the question. */
+/** What the two weekly buttons act on: the rule, with words for the question. */
 export type SeriesTarget = {
   repeatId: string
   name: string
@@ -184,7 +178,7 @@ function SeriesActions({
         Cancel this week
       </Button>
       <Button variant="destructive" disabled={busy} onClick={onCancelSeries}>
-        Cancel the series
+        Cancel every week
       </Button>
     </div>
   )
@@ -225,7 +219,7 @@ function SeriesCard({
             {rule.inviteCount
               ? ` · ${rule.inviteCount} ${rule.inviteCount === 1 ? "invite" : "invites"} each week`
               : ""}
-            {rule.visibility === "unlisted" ? " · unlisted" : ""}
+            {rule.visibility === "unlisted" ? " · invite link only" : ""}
           </>
         }
       >
@@ -245,25 +239,12 @@ function UpcomingRoomCard({
   room: UpcomingRoomRow
   busy: boolean
   onCancel: () => void
-  /** Cancel this week and Cancel the series, when the host's own rule booked it. */
+  /** Cancel this week and Cancel every week, when the host's own rule booked it. */
   seriesActions: React.ReactNode
 }) {
-  const [copied, setCopied] = React.useState(false)
-  const [copyFailed, setCopyFailed] = React.useState(false)
   const startsAt = new Date(room.startsAt)
   const inviteUrl = `${window.location.origin}/rooms/${room.slug}`
   const readerTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
-
-  const copyInvite = async () => {
-    setCopyFailed(false)
-    try {
-      await navigator.clipboard.writeText(inviteUrl)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2_000)
-    } catch {
-      setCopyFailed(true)
-    }
-  }
 
   return (
     <RoomCard roomId={room.id} background={room.background} sound={room.sound}>
@@ -285,7 +266,7 @@ function UpcomingRoomCard({
       {room.mine && room.invitedCount > 0 ? (
         <RoomCardDetail>
           <MailIcon className="size-3.5" aria-hidden="true" />
-          {room.emailedCount} of {room.invitedCount} invitations sent
+          {room.emailedCount} of {room.invitedCount} invites sent
         </RoomCardDetail>
       ) : null}
       <RoomCardAction
@@ -293,34 +274,13 @@ function UpcomingRoomCard({
           <>
             {room.mine ? "You are hosting" : `${room.hostName} is hosting`} ·{" "}
             {room.focusMinutes} min focus
-            {room.mine && room.visibility === "unlisted" ? " · unlisted" : ""}
+            {room.mine && room.visibility === "unlisted" ? " · invite link only" : ""}
           </>
         }
       >
         {room.mine ? (
           <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  disabled={busy}
-                  aria-label={
-                    copied ? "Invite link copied" : "Copy the invite link"
-                  }
-                  onClick={() => void copyInvite()}
-                >
-                  {copied ? (
-                    <CheckIcon aria-hidden="true" />
-                  ) : (
-                    <CopyIcon aria-hidden="true" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {copied ? "Invite link copied" : "Copy the invite link"}
-              </TooltipContent>
-            </Tooltip>
+            <CopyLinkButton link={inviteUrl} disabled={busy} />
             {/* Destructive, because it removes a booking. The label says what
                 it cancels, since "Cancel" alone reads like closing a window.
                 A weekly room has its own two buttons below instead. */}
@@ -344,11 +304,6 @@ function UpcomingRoomCard({
         ) : null}
       </RoomCardAction>
       {seriesActions}
-      {copyFailed ? (
-        <p className="px-3 text-xs text-[var(--p-text-subtle)]">
-          Copying failed. The link is {inviteUrl}
-        </p>
-      ) : null}
     </RoomCard>
   )
 }

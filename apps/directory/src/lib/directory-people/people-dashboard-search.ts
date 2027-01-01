@@ -1,9 +1,11 @@
+import { ALL_TAB, type OrAll, readFilled } from "@/lib/directory/all-tab"
+import { DASHBOARD_SETTINGS, type DashboardSetting } from "@/lib/directory/setting-names"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { PERSON_GAPS, type PersonGap } from "@/lib/directory-people/person-fields"
 import { PEOPLE_SORT_COLUMNS, PEOPLE_TABS, type PeopleSortColumn, type PeopleTab } from "@/lib/directory-people/person-sort"
 import { SPOT_SORTS, type SpotSort } from "@/lib/directory/featured-spots"
 import { readListingViewRange, type ListingViewRange } from "@/lib/directory/listing-sort"
-import { INVITATION_SORTS, type InvitationSortColumn } from "@/lib/directory/invitation-sort"
+import { INVITATION_SORTS, PERSON_INVITATION_STATUSES, type InvitationSortColumn } from "@/lib/directory/invitation-sort"
 import { REQUEST_SORTS, type RequestSort } from "@/lib/directory/request-sort"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
@@ -56,16 +58,20 @@ export const PEOPLE_SECTION_LABELS: Record<PeopleSection, string> = {
 export type PeopleGapFilter = "any" | PersonGap
 
 /** Claims that aren't waiting any more, or every one. */
-const CLAIM_STATUSES = ["approved", "rejected", "all"] as const
+export const CLAIM_STATUSES = ["approved", "rejected", "all"] as const
 export type PeopleClaimStatus = (typeof CLAIM_STATUSES)[number]
 
 export type PeopleSearch = {
+  /** The row of the left ⋮ an address opens (`lib/directory/setting-names.ts`), then leaves it. */
+  setting?: DashboardSetting<"people">
   section?: Exclude<PeopleSection, "people">
   /** The record open on the right. */
   open?: string
   q?: string
   /** People: Published is the default. */
-  tab?: Exclude<PeopleTab, "published">
+  tab?: OrAll<Exclude<PeopleTab, "published">>
+  /** Only the records with something filled in under this section of custom fields. */
+  filled?: string
   role?: string
   /** One listing's people. */
   place?: string
@@ -73,8 +79,8 @@ export type PeopleSearch = {
   /** Whether somebody looks after their own page. */
   claimed?: "yes" | "no"
   days?: Exclude<ListingViewRange, "all">
-  /** Claims: the waiting ones are the default. */
-  status?: PeopleClaimStatus
+  /** Claims: the waiting ones are the default. Invitations: every one. */
+  status?: PeopleClaimStatus | (typeof PERSON_INVITATION_STATUSES)[number]
   /** Featured people: ended spots too. */
   spots?: "all"
   /** Each list takes its own columns from it. */
@@ -88,21 +94,25 @@ export type PeopleSearch = {
 export const PEOPLE_PLACE_KEY = "directory-people-place"
 
 /** What each row keeps between visits (`useDashboard`). */
-export const PEOPLE_FILTERS = ["tab", "role", "gap", "claimed", "days", "status", "spots", "sort", "direction", "size"] as const satisfies readonly (keyof PeopleSearch)[]
+export const PEOPLE_FILTERS = ["tab", "filled", "role", "gap", "claimed", "days", "status", "spots", "sort", "direction", "size"] as const satisfies readonly (keyof PeopleSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
 /** The address read safely: anything unknown falls back to the default. */
 export function readPeopleDashboardSearch(search: Record<string, unknown>): PeopleSearch {
   const out: PeopleSearch = {}
+  const setting = readOneOf(search.setting, DASHBOARD_SETTINGS.people)
+  if (setting) out.setting = setting
   const section = readOneOf(search.section, PEOPLE_SECTIONS)
   if (section && section !== "people") out.section = section
   const { open } = readOpenSearch(search)
   if (open && ID.test(open)) out.open = open
   const q = readSearchText(search.q)
   if (q) out.q = q
-  const tab = readOneOf(search.tab, PEOPLE_TABS)
+  const tab = readOneOf(search.tab, [...PEOPLE_TABS, ALL_TAB])
   if (tab && tab !== "published") out.tab = tab
+  const filled = readFilled(search.filled)
+  if (filled) out.filled = filled
   if (typeof search.role === "string" && ID.test(search.role)) out.role = search.role
   if (typeof search.place === "string" && ID.test(search.place)) out.place = search.place
   const gap = readOneOf(search.gap, ["any", ...PERSON_GAPS] as const)
@@ -111,7 +121,7 @@ export function readPeopleDashboardSearch(search: Record<string, unknown>): Peop
   if (claimed) out.claimed = claimed
   const days = readListingViewRange(search.days)
   if (days && days !== "all") out.days = days
-  const status = readOneOf(search.status, CLAIM_STATUSES)
+  const status = readOneOf(search.status, section === "invitations" ? PERSON_INVITATION_STATUSES : CLAIM_STATUSES)
   if (status) out.status = status
   if (search.spots === "all") out.spots = "all"
   const sort = readOneOf(search.sort, [...PEOPLE_SORT_COLUMNS, ...REQUEST_SORTS, ...INVITATION_SORTS, ...SPOT_SORTS])

@@ -49,7 +49,7 @@ export function FormatsSection({ data, search, frame, onChanged, tabs }: Section
   const formats = React.useMemo(() => data.library.formats.map((format) => edits[format.id] ?? format), [edits, data.library.formats])
   const words = search.q?.toLowerCase() ?? ""
   // Every heading sorts, kept in this browser (Tyler, 1 Dec 2026: "Every table header should be sortable").
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<FormatColumn>("content-formats-list", FORMAT_COLUMNS, { sort: "format", direction: "asc" }, formatStartsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<FormatColumn>("content-formats-list", FORMAT_COLUMNS, { sort: "format", direction: "asc" }, formatStartsOn)
   const shown = sortRows(
     words
       ? formats.filter((format) =>
@@ -119,14 +119,15 @@ export function FormatsSection({ data, search, frame, onChanged, tabs }: Section
             label: "Length",
             className: "hidden md:hidden @lg:table-cell",
             cellClassName: "tabular-nums whitespace-nowrap",
-            cell: (format) => secondsWords(formatSeconds(format)),
+            cell: (format) => `About ${secondsWords(formatSeconds(format))}`,
           },
           { key: "saved", label: "Saved", className: "hidden md:hidden @xl:table-cell", cell: (format) => <When at={format.createdAt} /> },
         ]}
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("format", "asc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`, "Each one goes with every script written from it.")] }}
         empty={

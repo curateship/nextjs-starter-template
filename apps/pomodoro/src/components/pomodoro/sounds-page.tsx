@@ -1,6 +1,7 @@
 import * as React from "react"
 import { LockIcon, PauseIcon, PlayIcon } from "lucide-react"
 
+import { useProductAuth } from "@/lib/pomodoro/auth-state"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Tooltip,
@@ -56,7 +57,17 @@ import { filterByTags, tickedFromPool } from "@/lib/pomodoro/media-pool"
  * on 9 Oct and went on 10 Oct, because it fought the click. The card outlined in orange is the sound
  * of the room you are in.
  */
-export function SoundsPage() {
+export function SoundsPage({
+  view: asked,
+  onViewChange,
+}: {
+  /** The catalogue, or the files members share (task 03, part 3). */
+  view: MediaPageView
+  onViewChange: (view: MediaPageView) => void
+}) {
+  const { authenticated, known } = useProductAuth()
+  // Saved is a member's own, so a signed-out visitor with the link sees the catalogue.
+  const view = asked === "saved" && known && !authenticated ? "catalogue" : asked
   const media = useRoomMedia()
   const preview = usePreviewAudio()
   const { signedIn, openPlans } = useOpenPlans()
@@ -66,8 +77,6 @@ export function SoundsPage() {
   )
   const filtered = filterByTags(sounds, ticked)
   const { page, pages, first, shown, setPage } = useCatalogPage(filtered)
-  // The catalogue, or the files members share (task 03, part 3).
-  const [view, setView] = React.useState<MediaPageView>("catalogue")
   // The shared view's tag and the tags it offers, drawn where the
   // catalogue's filter is so the controls beside it never move.
   const [sharedTag, setSharedTag] = React.useState<string | null>(null)
@@ -97,7 +106,7 @@ export function SoundsPage() {
               // A preview stops with its tab, so it never plays on under a
               // tab with no card left to stop it.
               preview.stop()
-              setView(next)
+              onViewChange(next)
             }}
           />
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto sm:justify-end">
@@ -134,7 +143,7 @@ export function SoundsPage() {
             onTags={setSharedTags}
           />
         ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex scroll-mt-20 flex-col gap-6">
           <PreviewStatus failed={preview.failed} muted={preview.muted} />
           <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
             {shown.map((sound) => {

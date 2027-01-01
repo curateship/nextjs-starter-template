@@ -59,10 +59,10 @@ export function RentalApplicationsSection({ data: { page }, search, counts, fram
         {
           key: "about",
           label: "Property",
-          className: "hidden md:hidden @lg:table-cell",
+          width: 140,
           cell: (row) => <PropertyCell about={row}>{row.propertyTitle}</PropertyCell>,
         },
-        { key: "when", label: "Applied", className: "hidden md:hidden @2xl:table-cell", cell: (row) => formatDate(row.createdAt) },
+        { key: "when", label: "Applied", width: 120, cell: (row) => formatDate(row.createdAt) },
       ]}
       stages={{
         all: RENTAL_STAGES,
@@ -79,7 +79,7 @@ export function RentalApplicationsSection({ data: { page }, search, counts, fram
           send: saveNotGoingAhead,
         },
       }}
-      narrowed={onlyProperty(search, page.property, (title) => `Only people who applied to rent ${title}.`)}
+      narrowed={onlyProperty(search, page.property)}
       remove={{
         run: removeRentalApplications,
         withIt: (many) => (many ? "Their files are deleted too." : "Its files are deleted too."),

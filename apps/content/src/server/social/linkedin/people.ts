@@ -145,8 +145,8 @@ export async function queueLinkedinConnect(
     if ((await connectsThisWeek(userId, account.id, tx, now)) >= connectsPerWeek) {
       throw new Refusal(
         state.slow
-          ? `${state.slow}: this account may send ${connectsPerWeek} connection requests in 7 days, half the number in Settings → Behaviour, and has. Try again in a few days.`
-          : `This account sent ${connectsPerWeek} connection requests in the last 7 days, the number in Settings → Behaviour. LinkedIn restricts accounts that send too many. Try again in a few days.`
+          ? `${state.slow}: this account may send ${connectsPerWeek} connection requests in 7 days, half the number in the ⋮ of Projects, under Behaviour, and has. Try again in a few days.`
+          : `This account sent ${connectsPerWeek} connection requests in the last 7 days, the number in the ⋮ of Projects, under Behaviour. LinkedIn restricts accounts that send too many. Try again in a few days.`
       )
     }
     const connectId = uuid()

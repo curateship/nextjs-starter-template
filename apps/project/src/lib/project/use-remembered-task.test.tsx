@@ -94,6 +94,18 @@ describe("the task My dashboard opens by itself", () => {
     expect(opened()).toEqual(["a"])
   })
 
+  it("opens the row below a deleted task, or the one above when it was the last", async () => {
+    await show("b", ["a", "b", "c"])
+    await show("b", ["a", "c"])
+    await show(undefined, ["a", "c"])
+    expect(opened()).toEqual(["c"])
+    navigate.mockClear()
+    await show("c", ["a", "c"])
+    await show("c", ["a"])
+    await show(undefined, ["a"])
+    expect(opened()).toEqual(["a"])
+  })
+
   it("opens nothing when there are no tasks", async () => {
     await show(undefined, [])
     expect(opened()).toEqual([])

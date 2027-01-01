@@ -9,6 +9,7 @@ import {
   MAX_REAL_ESTATE_FLOOR_PLANS,
   MAX_REAL_ESTATE_GALLERY_IMAGES,
 } from "@/lib/directory/listing-details"
+import { lastMomentOf, siteDay } from "@/lib/directory/last-day"
 import type { ListingViewRange } from "@/lib/directory/listing-sort"
 import { readListingTypeColor } from "@/lib/directory/listing-types"
 import type { PropertyReportReason } from "@/lib/directory/report-reasons"
@@ -54,6 +55,7 @@ import { locateAddress } from "@/server/directory/geocode"
 import { pageViewsOf } from "@/server/directory/page-views"
 import { forgetAddressesOf, releaseAddress, saveKeepingOldAddress } from "@/server/directory/old-addresses"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
+import { siteTimeZone } from "@/server/directory/settings"
 import { noteRealEstatePrice } from "@/server/real-estate/price-changes"
 import { categories, directoryListings } from "@/server/directory/schema"
 import { firstFreeSlug as firstFreeSlugRule, requireFreeSlug as requireFreeSlugRule } from "@/server/directory/slug-rules"
@@ -100,6 +102,7 @@ export const REAL_ESTATE_ERRORS = {
   listingClosed: "That listing is closed for good, so it can't have an active property.",
   reservedSlug: "That address part is kept for one of the Real estate pages. Pick another one.",
   notActive: "That property is not active any more.",
+  paidDays: "These days were paid for, so they can't be made fewer. Pick a later day.",
   buildingIsRental: "A building with units is for rent. Delete its units before making it for sale.",
   buildingPrice: "A building's rent comes from its units. Change it under Units.",
 } as const
@@ -377,7 +380,9 @@ function theseRealEstate(workspaceId: string, ids: string[]) {
 // The list
 // ---------------------------------------------------------------------------
 
-function onTab(tab: RealEstateTab): SQL {
+/** With no tab, every property. A poster's change is a second copy of one, so it is not a property of its own. */
+function onTab(tab: RealEstateTab | undefined): SQL {
+  if (!tab) return isAProperty
   return tab === "waiting" ? inArray(siteRealEstate.status, [...WAITING_STATUSES]) : eq(siteRealEstate.status, tab)
 }
 
@@ -399,12 +404,12 @@ function sortBy(workspaceId: string, { tab, viewDays }: RealEstateQuery, column:
     case "views":
       return pageViewsOf(REAL_ESTATE_PATH_PREFIX, workspaceId, siteRealEstate.slug, viewDays ?? "all", database)
     case "date":
-      return TAB_DATE[tab]
+      return TAB_DATE[tab ?? "draft"]
   }
 }
 
 export type RealEstateQuery = RealEstateNarrowing & {
-  tab: RealEstateTab
+  tab?: RealEstateTab
   /** The days Views are counted over, when the list is sorted by them. */
   viewDays?: ListingViewRange
   sort?: RealEstateSortColumn
@@ -422,7 +427,7 @@ export async function listRealEstate(
   const where = and(eq(siteRealEstate.workspaceId, workspaceId), onTab(query.tab), narrowedRealEstate(query))
   const sort = query.sort ?? "date"
   const by = sortBy(workspaceId, query, sort, database)
-  const direction = query.direction ?? realEstateSortDirection(sort, query.tab)
+  const direction = query.direction ?? realEstateSortDirection(sort, query.tab ?? "draft")
   const order = [
     // What waits for the admin stands above what waits for the owner.
     ...(query.tab === "waiting" ? [sql`${siteRealEstate.status} = 'unpaid'`] : []),
@@ -433,6 +438,42 @@ export async function listRealEstate(
     database.select({ total: count() }).from(siteRealEstate).leftJoin(directoryListings, listingOfRealEstate).where(where),
   ])
   return { properties, total: found?.total ?? 0 }
+}
+
+/** Every property the tab, the search and the filters find, over all the pages, for Select. */
+export async function matchingRealEstateIds(
+  workspaceId: string,
+  query: RealEstateNarrowing & { tab?: RealEstateTab },
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const rows = await database
+    .select({ id: siteRealEstate.id })
+    .from(siteRealEstate)
+    .leftJoin(directoryListings, listingOfRealEstate)
+    .where(and(eq(siteRealEstate.workspaceId, workspaceId), onTab(query.tab), narrowedRealEstate(query)))
+  return rows.map((row) => row.id)
+}
+
+/** How many properties on this tab each of Filter's choices would leave, with the other filters kept on. */
+export async function realEstateFilterCounts(
+  workspaceId: string,
+  query: RealEstateNarrowing & { tab?: RealEstateTab },
+  database: CustomShellDb = db
+): Promise<{ kind: Record<string, number>; deal: Record<string, number> }> {
+  const by = async (column: typeof siteRealEstate.kindId | typeof siteRealEstate.deal, others: RealEstateNarrowing) => {
+    const rows = await database
+      .select({ value: column, total: count() })
+      .from(siteRealEstate)
+      .leftJoin(directoryListings, listingOfRealEstate)
+      .where(and(eq(siteRealEstate.workspaceId, workspaceId), onTab(query.tab), narrowedRealEstate(others)))
+      .groupBy(column)
+    return Object.fromEntries(rows.map((row) => [row.value ?? "", row.total]))
+  }
+  const [kind, deal] = await Promise.all([
+    by(siteRealEstate.kindId, { ...query, kindId: undefined }),
+    by(siteRealEstate.deal, { ...query, deal: undefined }),
+  ])
+  return { kind, deal }
 }
 
 /**
@@ -653,12 +694,13 @@ export function realEstatePublishProblem(
  */
 export async function createRealEstate(
   workspaceId: string,
-  input: { title: string; deal: Deal; listingId: string | null; listerName?: string },
+  input: { title: string; deal: Deal; listingId: string | null; listerName?: string; kindId?: string | null },
   by: { userId: string; email: string },
   database: CustomShellDb = db
 ): Promise<{ id: string }> {
   const { title } = cleanRealEstateDetails({ ...emptyRealEstateDetails(), title: input.title })
   if (input.listingId) await requireListerListing(workspaceId, input.listingId, database)
+  const kindId = await requireRealEstateKind(workspaceId, input.kindId ?? null, database)
   const at = now()
   const slug = await freeRealEstateSlug(workspaceId, title, database)
   const id = uuid()
@@ -668,6 +710,7 @@ export async function createRealEstate(
     deal: input.deal,
     title,
     slug,
+    kindId,
     listingId: input.listingId,
     listerName: cleanListerName(input.listerName ?? ""),
     enquiryEmail: by.email.toLowerCase(),
@@ -686,6 +729,8 @@ export type RealEstatePatch = Partial<RealEstateDetails> & {
   /** One of this site's listings as who listed it, or null for a typed name. */
   listingId?: string | null
   listerName?: string
+  /** The last day an active property is up, as "2027-01-14" on the site's clock. */
+  endsOn?: string
 }
 
 /** The statuses an admin may change a property in. One that waits was sent by somebody, and is answered instead. */
@@ -700,14 +745,26 @@ export async function updateRealEstate(
   workspaceId: string,
   id: string,
   patch: RealEstatePatch,
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  options: { client?: PostingStripe } = {}
 ): Promise<SiteRealEstate> {
+  // A Keep it up page that is open asks money for days from the old end. One paid for a moment ago counts first.
+  if (patch.endsOn !== undefined) await closeOpenCheckouts(workspaceId, { ids: [id] }, { database, ...options })
   const before = await findRealEstate(workspaceId, id, database)
   if (!before || before.changesPropertyId) throw new Error(REAL_ESTATE_ERRORS.gone)
   if (!EDITABLE.includes(before.status)) throw new Error(REAL_ESTATE_ERRORS.notEditable)
 
-  const { slug: wantedSlug, listingId, listerName, ...details } = patch
-  const values: PgUpdateSetSource<typeof siteRealEstate> = { updatedAt: now() }
+  const { slug: wantedSlug, listingId, listerName, endsOn, ...details } = patch
+  const at = now()
+  const values: PgUpdateSetSource<typeof siteRealEstate> = { updatedAt: at }
+  if (endsOn !== undefined) {
+    if (before.status !== "active" || !before.endsAt) throw new Error(REAL_ESTATE_ERRORS.notActive)
+    const timeZone = await siteTimeZone(workspaceId, database)
+    const day = siteDay(timeZone, before.endsAt)
+    if (before.pays && before.paidAt && endsOn < day) throw new Error(REAL_ESTATE_ERRORS.paidDays)
+    // The day it has already keeps its own hour. A new one is reminded about again, seven days before it.
+    if (endsOn !== day) values.endsAt = lastMomentOf(endsOn, timeZone, at)
+  }
   const touched = REAL_ESTATE_DETAIL_KEYS.filter((key) => details[key] !== undefined)
   if (touched.length) {
     if (before.units.length) {
@@ -758,7 +815,15 @@ export async function updateRealEstate(
         const [updated] = await inner
           .update(siteRealEstate)
           .set(values)
-          .where(and(thisRealEstate(workspaceId, id), inArray(siteRealEstate.status, [...EDITABLE]), isAProperty))
+          .where(
+            and(
+              thisRealEstate(workspaceId, id),
+              inArray(siteRealEstate.status, endsOn === undefined ? [...EDITABLE] : ["active"]),
+              // Days that were paid for while this was being saved are never written over.
+              endsOn === undefined ? undefined : sql`${siteRealEstate.endsAt} = ${before.endsAt!.toISOString()}::timestamptz`,
+              isAProperty
+            )
+          )
           .returning()
         return updated
       }

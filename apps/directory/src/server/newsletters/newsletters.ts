@@ -48,6 +48,15 @@ export async function listNewsletters(
 ) {
   const where = and(ofSite(workspaceId), inView(options.view), options.words ? ilike(B.subject, siteSearchPattern(options.words)) : undefined)
   const order = options.direction === "asc" ? asc : desc
+  const by = {
+    subject: [sql`lower(${B.subject})`],
+    // By the word on the label, where a skipped draft says Skipped.
+    status: [sql`case when ${D.skippedAt} is not null then 'skipped' else ${B.status} end`],
+    template: [sql`lower(${D.templateName})`],
+    written: [D.writtenAt],
+    // Not sent, then waiting for its time by that time, then the least and the most sent.
+    progress: [sql`case ${B.status} when 'draft' then 0 when 'scheduled' then 1 else 2 end`, B.totalSent, sql`coalesce(${B.scheduledAt}, 'epoch'::timestamptz)`],
+  }[options.sort]
   const [rows, [counted]] = await Promise.all([
     database
       .select({
@@ -67,7 +76,7 @@ export async function listNewsletters(
       .from(B)
       .innerJoin(D, eq(D.broadcastId, B.id))
       .where(where)
-      .orderBy(order(options.sort === "subject" ? sql`lower(${B.subject})` : D.writtenAt), desc(B.id))
+      .orderBy(...by.map((column) => order(column)), desc(D.writtenAt), desc(B.id))
       .limit(options.limit)
       .offset(options.offset),
     database.select({ total }).from(B).innerJoin(D, eq(D.broadcastId, B.id)).where(where),

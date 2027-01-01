@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ExternalLinkIcon } from "lucide-react"
 
+import { SettingLink } from "@/components/directory/setting-link"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -54,9 +55,17 @@ export function MapPinFields({
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">
-        {fromAddress
-          ? "The pin fills in from the street address and puts the listing on the site's map. To place it yourself, paste a link from Google Maps."
-          : "The pin puts the listing on the site's map. It fills in from the street address once this site has the Google key in Settings → Directory → Search by town or postal code. Until then, open the place in Google Maps and paste the link from the browser's address bar."}
+        {fromAddress ? (
+          "The pin fills in from the street address and puts the listing on the site's map. To place it yourself, paste a link from Google Maps."
+        ) : (
+          <>
+            The pin puts the listing on the site&apos;s map. It fills in from the street address once this site has its{" "}
+            <SettingLink on="listings" setting="town-search">
+              key for search by town
+            </SettingLink>
+            . Until then, open the place in Google Maps and paste the link from the browser&apos;s address bar.
+          </>
+        )}
       </p>
       <div className="grid gap-2">
         <FieldLabel htmlFor="listing-google-maps-url">Google Maps link</FieldLabel>

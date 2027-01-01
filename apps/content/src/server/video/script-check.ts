@@ -17,7 +17,7 @@ import type { SpendTag } from "@/server/video/project-spend"
  *
  * One question to whichever AI is chosen for writing, with the script and the
  * five rules, and one answer back naming every rule. The banned words are
- * whatever is saved on Settings → Scripts. It goes on the meter as
+ * whatever is saved in the ⋮ of Projects, under Scripts. It goes on the meter as
  * "script_check". The Voice window calls it from "Check it"; anything else
  * that writes a script for reading aloud can call it the same way.
  */

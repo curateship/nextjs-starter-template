@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { TriangleAlertIcon } from "lucide-react"
 
+import type { FlowflySearch } from "@/lib/pomodoro/flowfly-search"
 import { loadSafetyPauses } from "@/lib/api/pomodoro/app-settings"
 import { POMODORO_SETTINGS_TABS } from "@/lib/pomodoro/app-settings"
 
@@ -32,9 +33,8 @@ export function anyPaused(pauses: Pauses | null | undefined) {
 }
 
 /**
- * Says a pause switch is on, so nobody forgets one after a spam wave. Shown
- * in every Pomoder admin table and on the settings page; the shell's own
- * admin pages have no slot for it.
+ * Says a pause is on, so nobody forgets one after a spam wave. Shown over
+ * every Flowfly list; the shell's own admin pages have no slot for it.
  */
 export function SafetyPauseLine({ pauses }: { pauses: Pauses }) {
   if (!anyPaused(pauses)) return null
@@ -49,9 +49,12 @@ export function SafetyPauseLine({ pauses }: { pauses: Pauses }) {
       <TriangleAlertIcon className="size-4 shrink-0" />
       <span>
         {what} for every member.{" "}
-        <Link to="/admin/settings/$tab"
-                          params={{ tab: POMODORO_SETTINGS_TABS.safety }} className="underline underline-offset-4">
-          Switch it off in Settings
+        <Link
+          to="/admin/flowfly"
+          search={(now: FlowflySearch) => ({ ...now, settings: POMODORO_SETTINGS_TABS.safety })}
+          className="underline underline-offset-4"
+        >
+          Turn it off in Settings
         </Link>
       </span>
     </p>

@@ -17,20 +17,22 @@ import {
   createFestival,
   deleteFestivals,
   duplicateFestival,
+  type EventFestival,
+  type FestivalChoice,
   festivalChoices,
+  type FestivalEvent,
+  type FestivalEventChoice,
+  festivalFilterCounts,
+  type FestivalForEdit,
+  type FestivalJoin,
+  type FestivalSummary,
   findFestivalForEdit,
   listFestivals,
+  matchingFestivalIds,
   searchEventsForFestival,
   setFestivalsStatus,
   takeEventOutOfFestival,
   updateFestival,
-  type EventFestival,
-  type FestivalChoice,
-  type FestivalEvent,
-  type FestivalEventChoice,
-  type FestivalForEdit,
-  type FestivalJoin,
-  type FestivalSummary,
 } from "@/server/events/festivals"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
@@ -100,6 +102,32 @@ export function loadFestivalsPage(input: {
   limit?: number
 }) {
   return loadFestivalsPageFn({ data: input })
+}
+
+const matchingInput = z.object({
+  search: z.string().max(120).optional(),
+  status: statusInput.optional(),
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => matchingFestivalIds(await workspaceIdForRequest(context.user.id), data))
+
+/** Every festival these find, over all the pages. */
+export function loadMatchingFestivals(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => festivalFilterCounts(await workspaceIdForRequest(context.user.id), data))
+
+/** How many festivals each of Filter's choices would leave. */
+export function loadFestivalFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 const loadFestivalForEditFn = createServerFn({ method: "GET" })

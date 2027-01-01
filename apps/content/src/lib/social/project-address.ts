@@ -9,7 +9,7 @@ import { REDDIT_VIEWS, type RedditView } from "@/lib/social/reddit/options"
 import { X_COMMENT_VIEWS, X_VIEWS, type XView } from "@/lib/social/x/options"
 import { commentingAddress, type CommentingSearch } from "@/lib/content-app/commenting-search"
 import { isCommentingNetwork, type Side } from "@/lib/social/sides"
-import { NAMED_ASSET_KINDS } from "@/lib/video/assets"
+import { ACTOR_STATUSES, type ActorStatus, NAMED_ASSET_KINDS } from "@/lib/video/assets"
 import type { ExtraKind } from "@/lib/video/extras"
 
 /**
@@ -61,6 +61,8 @@ export type ProjectSearch = Omit<ArchiveSearch, "project" | "open"> &
   platform?: Network
   /** Assets: one kind of extra, or the voices; none is Actors. */
   asset?: ProjectAssetKind
+  /** Assets' Actors: one status, from Filter. */
+  actor?: ActorStatus
   network?: Network
   /** Commenting on other people's posts; none is your own posts. */
   side?: "commenting"
@@ -122,6 +124,7 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
     step: search.pane === "flow" ? id(search.step) : undefined,
     q: (search.pane === "flow" || search.network) && typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 120) : undefined,
     asset: search.pane === "assets" ? oneOf(search.asset, PROJECT_ASSET_KINDS) : undefined,
+    actor: search.pane === "assets" && !search.asset ? oneOf(search.actor, ACTOR_STATUSES) : undefined,
     platform: isNetwork(search.platform) ? search.platform : undefined,
     // The router reads a bare 1 as a number, so both spellings count.
     promote: search.promote === "1" || search.promote === 1 ? "1" : undefined,

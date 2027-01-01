@@ -172,7 +172,7 @@ browser asked for the real choice only after the page was up. Tyler, with rain
 saved, saw the lofi girl and then rain on every load: 320ms on `/` and 570ms on
 `/timer`, measured, longer on a slower connection. Every reader of the
 background shares the loader's answer through `MediaBootstrapContext`: the
-hero, the header's Background pill, Zen mode and the backgrounds page.
+hero, the header's Sound and background button, Zen mode and the backgrounds page.
 
 - **The loader's answer is used once.** After the first render the store is the
   truth, so a background picked on the page is never put back by a stale page

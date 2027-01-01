@@ -18,7 +18,7 @@ import { DESIGN_HEIGHT } from "@/lib/video/timeline-utils"
  * Each platform's box is four numbers, how far in from each edge its own
  * things reach, in pixels on a 1080 by 1920 frame. None of the platforms
  * publishes them as a spec of their own, so they are settings anyone can
- * change on Settings → Captions, and these are only where they start.
+ * change in the ⋮ of Projects, under Captions, and these are only where they start.
  *
  * Only tall (9:16) video has a box. Tyler chose that on 23 Sep 2026 for the
  * old stage guides, because the platforms say nothing about other shapes, and

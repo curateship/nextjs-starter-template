@@ -1,6 +1,8 @@
 import * as React from "react"
 import { UsersIcon } from "lucide-react"
 
+import { useSiteSettings } from "@/components/directory/dashboard-settings/site-settings"
+import { SettingLink } from "@/components/directory/setting-link"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import type { PeopleLoaded, PeopleSectionProps } from "@/components/directory-people/people-dashboard/load-section"
 import { NeedRecord } from "@/components/directory-people/people-dashboard/need-records"
@@ -23,6 +25,7 @@ const NOUN = { one: "request", many: "requests" }
  * take-down opens the person, and the rest open what was sent.
  */
 export function PersonNeedsSection({ data, tab, search, frame, onChanged }: PeopleSectionProps<Extract<PeopleLoaded, { section: "people" }>> & { tab: "needs" | "waiting" }) {
+  const settings = useSiteSettings()
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
   const { needs, tabCounts, total } = data.page
@@ -72,7 +75,13 @@ export function PersonNeedsSection({ data, tab, search, frame, onChanged }: Peop
           ) : tab === "needs" ? (
             "Nothing needs you."
           ) : (
-            "Nothing is waiting."
+            settings.data?.people.suggestions === false ? (
+              <>
+                Suggestions are off, so visitors can&apos;t suggest a person. <SettingLink setting="suggestions">Turn them on</SettingLink>
+              </>
+            ) : (
+              "Nothing is waiting."
+            )
           )
         }
       />

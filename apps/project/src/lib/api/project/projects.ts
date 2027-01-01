@@ -19,11 +19,11 @@ import { inTeam } from "@/server/project/access"
 import {
   createMilestone,
   deleteMilestone,
+  restoreMilestone,
   setTaskMilestone,
   updateMilestone,
 } from "@/server/project/milestones"
 import { loadProjectActivity } from "@/server/project/project-activity"
-import { eachOf } from "@/server/project/teams"
 import {
   addProjectMember,
   copyProject,
@@ -89,17 +89,6 @@ const setArchivedFn = createServerFn({ method: "POST" })
     setProjectArchived(context.user.id, data.projectId, data.archived)
   )
 
-const setManyArchivedFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
-  .inputValidator(
-    z.object({ projectIds: z.array(id).min(1).max(200), archived: z.boolean() })
-  )
-  .handler(async ({ data, context }) =>
-    eachOf(data.projectIds, (projectId) =>
-      setProjectArchived(context.user.id, projectId, data.archived)
-    )
-  )
-
 const addMemberFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ projectId: id, userId: id }))
@@ -159,6 +148,11 @@ const deleteMilestoneFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ milestoneId: id }))
   .handler(async ({ data, context }) => deleteMilestone(context.user.id, data.milestoneId))
 
+const restoreMilestoneFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ milestoneId: id }))
+  .handler(async ({ data, context }) => restoreMilestone(context.user.id, data.milestoneId))
+
 const taskMilestoneFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(taskMilestoneSchema)
@@ -181,9 +175,6 @@ export function saveStatusOrder(data: z.input<typeof statusOrderSchema>) {
 }
 export function archiveProject(projectId: string, archived: boolean) {
   return setArchivedFn({ data: { projectId, archived } })
-}
-export function archiveProjects(projectIds: string[], archived: boolean) {
-  return setManyArchivedFn({ data: { projectIds, archived } })
 }
 export function addMemberToProject(projectId: string, userId: string) {
   return addMemberFn({ data: { projectId, userId } })
@@ -214,6 +205,10 @@ export function saveMilestone(data: z.input<typeof updateMilestoneSchema>) {
 }
 export function removeMilestone(milestoneId: string) {
   return deleteMilestoneFn({ data: { milestoneId } })
+}
+/** Out of the project's Bin, with its tasks. */
+export function bringBackMilestone(milestoneId: string) {
+  return restoreMilestoneFn({ data: { milestoneId } })
 }
 export function saveTaskMilestone(taskId: string, milestoneId: string | null) {
   return taskMilestoneFn({ data: { taskId, milestoneId } })

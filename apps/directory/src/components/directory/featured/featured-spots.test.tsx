@@ -134,7 +134,7 @@ it("names the ones that would not end, and leaves them ticked", async () => {
     if (row.id === "free") throw new Error("That spot is no longer active.")
   })
   await open("paid")
-  await click("Mass select")
+  await click("Select")
   const boxes = [...document.querySelectorAll<HTMLElement>("#middle tbody [role=checkbox]")]
   // The ended one can't be ticked.
   expect(boxes).toHaveLength(2)

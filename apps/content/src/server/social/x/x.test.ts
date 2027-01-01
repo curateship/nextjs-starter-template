@@ -308,7 +308,7 @@ describe("X", () => {
       expect(calls.xSearch).not.toHaveBeenCalled()
       const notices = await db.select().from(customShellNotifications)
       expect(notices.some((notice) => notice.message?.startsWith("X search account stopped:"))).toBe(true)
-      expect((await db.select().from(promoNotices))[0].href).toBe("/admin/settings/behaviour")
+      expect((await db.select().from(promoNotices))[0].href).toBe("/admin/projects?settings=behaviour")
     })
 
     it("opens the browser profile from the notice when the search account is signed out", async () => {
@@ -423,7 +423,7 @@ describe("X", () => {
       await expect(queueXReply(userId, { findId: find.id, accountId, text: "We plan on Sundays." }, db)).resolves.toBeTruthy()
     })
 
-    it("refuses a young account's reply past the day's number in Settings → Behaviour", async () => {
+    it("refuses a young account's reply past the day's number in the ⋮ of Projects, under Behaviour", async () => {
       await saveXSettings(userId, { ...(await readXSettings(userId, db)), repliesPerDay: 2, repliesPerHour: 2 }, db)
       await db.update(promoAccounts).set({ xJoinedAt: new Date(Date.now() - 30 * DAY) }).where(eq(promoAccounts.id, accountId))
       const posted = new Date(Date.now() - 2 * HOUR)
@@ -485,7 +485,7 @@ describe("X", () => {
       expect(await db.select().from(promoJobs).where(eq(promoJobs.kind, "x_follow"))).toHaveLength(1)
     })
 
-    it("refuses the sixth follow in a day at the number in Settings → Behaviour", async () => {
+    it("refuses the sixth follow in a day at the number in the ⋮ of Projects, under Behaviour", async () => {
       await db.update(promoAccounts).set({ xFollowBack: true }).where(eq(promoAccounts.id, accountId))
       const { queueFollowBack } = await import("./follows")
       for (const handle of ["a1", "a2", "a3", "a4", "a5"]) expect(await queueFollowBack(userId, accountId, handle, db)).toBeNull()

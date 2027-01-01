@@ -74,7 +74,7 @@ describe("readPixabayLink", () => {
       reason: "is a photo, paste it on Backgrounds",
     })
     expect(readPixabayLink("https://pixabay.com/videos/sea-1/", "sound")).toMatchObject({
-      reason: "is a film, paste it on Backgrounds",
+      reason: "is a video, paste it on Backgrounds",
     })
     expect(readPixabayLink("https://pixabay.com/music/beats-1/", "theme")).toMatchObject({
       reason: "is a music link, paste it on Sounds",

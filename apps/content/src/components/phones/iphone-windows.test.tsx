@@ -97,7 +97,7 @@ function phone(patch: Partial<PhoneRecord>): PhoneRecord {
  * The windows that say different things for an iPhone (phone farm file 08),
  * rendered from the real components with the server faked: the Setup tab's
  * Check iCloud and wipe words, the screen window's swipe keys and texted-code
- * line, the second test-phone slot in Settings → Phones, and the Self-test
+ * line, the second test-phone slot in the ⋮ of Anti Detect, under Phones, and the Self-test
  * window's iPhone side with App Store wording.
  */
 describe("iPhone windows", () => {
@@ -165,7 +165,7 @@ describe("iPhone windows", () => {
     expect(button("Recent apps")).toBeDefined()
   })
 
-  it("has a test-phone slot per kind in Settings → Phones, each listing its own kind only", async () => {
+  it("has a test-phone slot per kind in the ⋮ of Anti Detect, under Phones, each listing its own kind only", async () => {
     settingsApi.loadPhoneSettings.mockResolvedValue({
       maxWorking: 5,
       screenshotDays: 7,
@@ -179,8 +179,8 @@ describe("iPhone windows", () => {
       ],
     })
     await render(<PhoneSettingsPanel />)
-    expect(text()).toContain("The Android the daily self-test runs on")
-    expect(text()).toContain("The iPhone the daily self-test runs on")
+    expect(text()).toContain("Self-test Android")
+    expect(text()).toContain("Self-test iPhone")
     const iphoneSlot = document.getElementById("promo-phones-test-iphone")!
     expect(iphoneSlot.textContent).toContain("iPhone 12")
     const androidSlot = document.getElementById("promo-phones-test-phone")!

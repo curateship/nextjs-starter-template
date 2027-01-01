@@ -1,21 +1,22 @@
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { loadCustomSectionRows, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
+import { type CustomSection, loadCustomSectionRows, loadCustomSections, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
 import { spotsAsked } from "@/lib/api/directory/featured-spots-input"
 import { loadPersonClaims, type PersonClaimsPage } from "@/lib/api/directory-people/claims"
 import { loadFeaturedPeoplePage, type FeaturedPeoplePage } from "@/lib/api/directory-people/featured"
 import { loadInvitations, type InvitationsPage } from "@/lib/api/directory-people/invitations"
 import { loadPeoplePage, type PeoplePage } from "@/lib/api/directory-people/people"
 import { loadPeopleRoles } from "@/lib/api/directory-people/roles"
-import { peopleSectionOf, type PeopleSearch } from "@/lib/directory-people/people-dashboard-search"
+import { CLAIM_STATUSES, type PeopleSearch, peopleSectionOf } from "@/lib/directory-people/people-dashboard-search"
 import type { PeopleRole } from "@/lib/directory-people/person-roles"
 import { PEOPLE_SORT_COLUMNS } from "@/lib/directory-people/person-sort"
-import { invitationSortOf } from "@/lib/directory/invitation-sort"
+import { invitationSortOf, PERSON_INVITATION_STATUSES } from "@/lib/directory/invitation-sort"
 import { REQUEST_SORTS, requestSortOf } from "@/lib/directory/request-sort"
+import { readOneOf } from "@/lib/nav/list-search"
 
 /** What the route reads for the People dashboard's row showing. Each row reads only its own records. */
 export type PeopleLoaded =
   | { section: "overview" }
-  | { section: "people"; page: PeoplePage; roles: PeopleRole[] }
+  | { section: "people"; page: PeoplePage; roles: PeopleRole[]; sections: CustomSection[] }
   | { section: "fields"; sections: CustomSectionSummary[]; roles: PeopleRole[] }
   | { section: "roles"; roles: PeopleRole[] }
   | { section: "claims"; page: PersonClaimsPage }
@@ -36,19 +37,21 @@ export async function loadPeopleSection(search: PeopleSearch): Promise<PeopleLoa
   switch (section) {
     case "overview":
       return { section }
-    case "claims":
+    case "claims": {
+      const asked = readOneOf(search.status, CLAIM_STATUSES)
       return {
         section,
         page: await loadPersonClaims({
-          ...requestSortOf(search, search.status !== undefined),
-          status: search.status === "all" ? undefined : (search.status ?? "pending_review"),
+          ...requestSortOf(search, asked !== undefined),
+          status: asked === "all" ? undefined : (asked ?? "pending_review"),
           search: search.q,
           page: search.page,
           limit: search.size,
         }),
       }
+    }
     case "invitations":
-      return { section, page: await loadInvitations({ search: search.q, page: search.page, limit: search.size, ...invitationSortOf(search) }) }
+      return { section, page: await loadInvitations({ status: readOneOf(search.status, PERSON_INVITATION_STATUSES), search: search.q, page: search.page, limit: search.size, ...invitationSortOf(search) }) }
     case "featured":
       return {
         section,
@@ -61,13 +64,14 @@ export async function loadPeopleSection(search: PeopleSearch): Promise<PeopleLoa
       return { section, sections, roles }
     }
     case "people": {
-      const [page, roles] = await Promise.all([
+      const [page, roles, sections] = await Promise.all([
         loadPeoplePage({
           tab: search.tab ?? "published",
           q: search.q,
           roleId: search.role,
           listingId: search.place,
           gap: search.gap,
+          filled: search.filled,
           claimed: search.claimed && search.claimed === "yes",
           views: search.days,
           sort: [...PEOPLE_SORT_COLUMNS, ...REQUEST_SORTS].find((each) => each === search.sort),
@@ -76,8 +80,9 @@ export async function loadPeopleSection(search: PeopleSearch): Promise<PeopleLoa
           limit: search.size,
         }),
         loadPeopleRoles(),
+        loadCustomSections("person"),
       ])
-      return { section, page, roles }
+      return { section, page, roles, sections }
     }
   }
 }

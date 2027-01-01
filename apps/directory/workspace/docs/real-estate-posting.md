@@ -16,9 +16,12 @@ real-estate/01, Parts 10 to 14. `real-estate.md` covers the property itself.
 
 ## The settings
 
-Settings → Directory → Real estate holds six answers, and each saves itself.
+They are in the left ⋮ of the Real estate dashboard, under Properties from
+owners. **Who can add** holds the first two, **Property fees** the prices, the
+free ones and the currency, and **Payment rate** is a row of its own. Each saves
+itself (`dashboard-settings.md`).
 
-- **Who can add properties:** a tick for each of the site's listing Types.
+- **Who can add:** a tick for each of the site's listing Types.
   None ticked means only the admin adds properties.
 - **Free properties for each listing:** 2 to start with, from 0 to 100.
 - **Price, for sale** and **Price, for rent:** what one more property costs.
@@ -31,8 +34,8 @@ Settings → Directory → Real estate holds six answers, and each saves itself.
   public form is off.
 - **An answer that can't be saved turns its box red,** with the reason under
   it, until it is put right. Nothing is saved for that box until then.
-- **If the card can't be read,** it says so with Try again.
-- **Rate for the payment estimate, in percent:** the yearly rate a property
+- **If they can't be read,** the ⋮ says so with Try again.
+- **Payment rate:** the yearly rate a property
   for sale starts its monthly payment estimate from. Empty means no page shows
   an estimate (`real-estate-property-page.md`).
 - **Copying a site** copies these answers, with the copy's own Types ticked.
@@ -298,7 +301,7 @@ it. The local database has no Stripe keys, so a Pay button answers "This site
 can't take a payment right now" and the public form is off until keys are
 saved in Settings → Payments.
 
-1. Open http://localhost:3015/admin/settings/directory and unfold Real estate.
+1. Open http://localhost:3015/admin/real-estate?setting=who-can-add
 2. Open http://localhost:3015/my-listings and find "Properties at 43 Down".
    Five properties show the five states.
 3. Open http://localhost:3015/admin/real-estate?tab=waiting. Garden suite on

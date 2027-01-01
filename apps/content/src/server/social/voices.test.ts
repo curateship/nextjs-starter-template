@@ -14,7 +14,7 @@ import {
   type TestDatabase,
 } from "@/server/test-support"
 
-import { saveAccount } from "./accounts"
+import { setAccountVoice } from "./account-list"
 import { promoAccounts, promoVoices } from "./schema"
 import {
   createVoice,
@@ -150,18 +150,18 @@ describe("voices shared by accounts", () => {
       "does not exist"
     )
     expect(await deleteVoices(userId, [theirs], db)).toEqual({ deleted: [] })
-    await expect(saveAccount(userId, { profileId: null, phoneId: null, voiceId: theirs }, db)).rejects.toThrow(
-      "That voice does not exist."
-    )
+    await db.insert(promoAccounts).values({ id: "mine", userId, platform: "reddit" })
+    await expect(setAccountVoice(userId, "mine", theirs, db)).rejects.toThrow("That voice does not exist.")
   })
 
-  it("saves the account's pick and reads it back by name", async () => {
+  it("saves the account's pick", async () => {
     const voiceId = await createVoice(userId, { name: "Main voice", ...words }, db)
 
-    const saved = await saveAccount(userId, { profileId: null, phoneId: null, voiceId }, db)
+    await db.insert(promoAccounts).values({ id: "mine", userId, platform: "reddit" })
 
-    expect(saved.voice).toEqual({ id: voiceId, name: "Main voice" })
-    const [row] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, saved.id))
+    await setAccountVoice(userId, "mine", voiceId, db)
+
+    const [row] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, "mine"))
     expect(row.voiceId).toBe(voiceId)
   })
 })

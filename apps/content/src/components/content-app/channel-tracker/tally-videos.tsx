@@ -6,6 +6,7 @@ import { pinAction } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { watchAction } from "@/components/content-app/channel-tracker/video-player"
+import { When } from "@/components/content-app/when"
 import { NoneCell } from "@/components/shared/table-cells"
 import type { TallyVideo, VideoKind, VideoMoney, VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 import { isOutlier, timesText } from "@/lib/content-app/outliers"
@@ -56,7 +57,7 @@ export function videosTable({
     { key: "money", label: "Earned", className: MONEY_COLUMN, cellClassName: "tabular-nums", cell: (video) => earned(video)?.text ?? <NoneCell /> },
     { key: "length", label: "Length", className: LATE_COLUMN, cellClassName: "tabular-nums", cell: (video) => formatDuration(video.durationSeconds) || <NoneCell /> },
     { key: "likes", label: "Likes", className: LATE_COLUMN, cellClassName: "tabular-nums", cell: (video) => <CountCell value={video.likes} /> },
-    { key: "posted", label: "Posted", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell"), cell: (video) => postedWords(video) },
+    { key: "posted", label: "Posted", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell"), cell: (video) => (video.roughDate ? postedWords(video) : <When at={video.postedAt} />) },
   ]
   const upright = kind === "short"
   const grid: Pick<ListGrid<TallyVideo>, "card" | "columns" | "picture"> = {

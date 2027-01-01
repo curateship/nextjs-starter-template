@@ -637,7 +637,7 @@ export function rethrowShotsFull(error: unknown): never {
 
 /**
  * Which companies can make a shot right now: Google with a Gemini key in
- * Settings → AI, Wan and Seedance with their keys in Settings → AI video.
+ * Settings → AI, Wan and Seedance with their keys in the ⋮ of Projects, under AI video.
  */
 export async function companiesReady(): Promise<Record<VideoCompany, boolean>> {
   const [gemini, wan, seedance] = await Promise.all([
@@ -650,7 +650,7 @@ export async function companiesReady(): Promise<Record<VideoCompany, boolean>> {
 
 /**
  * What the AI clip panel and Make it move start on: the companies with a
- * key, the one new shots start on (Settings → AI video, or Google when that
+ * key, the one new shots start on (the ⋮ of Projects, under AI video, or Google when that
  * one has no key), and each company's starting size, length and sound.
  */
 export type VideoChoices = {
@@ -689,7 +689,7 @@ export async function videoChoices(): Promise<VideoChoices> {
 export function missingKeyMessage(company: VideoCompany) {
   return company === "gemini"
     ? "Add a Google Gemini key in Settings first"
-    : `Add a ${COMPANY_NAMES[company]} key in Settings → AI video first`
+    : `Add a ${COMPANY_NAMES[company]} key first, in the ⋮ of Projects, under AI video`
 }
 
 /** How one shot is to be made: by whom, at what size, and with what extras. */
@@ -908,7 +908,7 @@ export async function createGeneration(
 
   // Google's next shot starts on this size. Saved before the shot is
   // written, so a save that fails never leaves a shot made behind an error.
-  // Wan's and Seedance's start on what Settings → AI video says.
+  // Wan's and Seedance's start on what the ⋮ of Projects, under AI video says.
   if (making.company === "gemini") {
     await saveAiDefaults({ videoQuality: sizeFor("gemini", making.quality) })
   }

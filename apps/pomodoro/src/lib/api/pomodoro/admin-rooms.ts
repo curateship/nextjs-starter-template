@@ -116,20 +116,18 @@ const inviteQuerySchema = z.object({
   sort: z.enum(INVITE_SORT_COLUMNS).default("created"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
 })
 export type InviteQuery = z.input<typeof inviteQuerySchema>
 
-const listInvitesFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(inviteQuerySchema)
-  .handler(({ data }) => listAdminInvites(data))
-
 const loadInvitesPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(inviteQuerySchema.omit({ pageSize: true }))
+  .inputValidator(inviteQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminInvites({ ...data, pageSize }), pageSize }
   })
 
@@ -189,8 +187,7 @@ export const featurePomodoroRooms = (ids: string[], featured: boolean) =>
   featureRoomsFn({ data: { ids, featured } })
 export const featurePomodoroRoomRepeats = (ids: string[], featured: boolean) =>
   featureRepeatsFn({ data: { ids, featured } })
-export const listPomodoroInvites = (data: InviteQuery) => listInvitesFn({ data })
-export const loadPomodoroInvitesPage = (data: Omit<InviteQuery, "pageSize">) =>
+export const loadPomodoroInvitesPage = (data: InviteQuery) =>
   loadInvitesPageFn({ data })
 export const cancelPomodoroInvites = (ids: string[]) => cancelInvitesFn({ data: { ids } })
 export const listPomodoroRoomPresets = () => listPresetsFn()

@@ -1,242 +1,217 @@
-import * as React from "react"
-import { BanIcon, EyeOffIcon, ShieldAlertIcon, UndoIcon } from "lucide-react"
+import { AtSignIcon, BanIcon, CalendarOffIcon, CircleDotIcon, DoorOpenIcon, EyeIcon, EyeOffIcon, MessageSquareWarningIcon, ShieldAlertIcon, ShieldIcon, UndoIcon, type LucideIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { SelectedMenuRow } from "@/components/shared/mass-select"
-import { ViewMenu } from "@/components/shared/view-menu"
-import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
-import { MainCell } from "@/components/crm/crm-table"
-import { AdminListTable, AdminRow, useAdminList } from "@/components/pomodoro/admin-list"
-import { MemberName } from "@/components/pomodoro/admin-member-name"
-import { AdminDeleteConfirm, useAdminDelete } from "@/components/pomodoro/admin-delete"
-import { DetailRecord, NoRecord } from "@/components/pomodoro/flowfly/detail-record"
-import { useFlowflySearch } from "@/components/pomodoro/flowfly/flowfly-context"
+import { deletesOf, FlowflyList, useFlowflyList } from "@/components/pomodoro/flowfly/flowfly-list"
+import { DateFact, DayOf, Fact, FlowflyRecord, PersonFact } from "@/components/pomodoro/flowfly/flowfly-record"
+import { STATUS_DOT, type StatusTone } from "@/components/shared/status-label"
+import { NoneCell } from "@/components/shared/table-cells"
+import type { ListColumn } from "@/components/shared/three-panel/records-list"
 import {
+  getSafetyErrorMessage,
   liftPomodoroSafety,
-  listPomodoroSafety,
   type AdminHiddenProfileRow,
   type AdminRoomBanRow,
   type AdminSuspensionRow,
 } from "@/lib/api/pomodoro/admin-safety"
-import { formatDate, formatDateTime } from "@/lib/format/format-time"
-import { plural } from "@/lib/format/plural"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useListSearchNavigate } from "@/lib/nav/list-search"
-import type { SafetyTab } from "@/lib/pomodoro/admin-lists"
+import { formatDate } from "@/lib/format/format-time"
+import type { SafetySortColumn, SafetyTab } from "@/lib/pomodoro/admin-lists"
+import { loadFlowflyRow, type FlowflyDataOf } from "@/lib/pomodoro/flowfly-load"
 
-type SafetyList =
-  | { tab: "bans"; rows: AdminRoomBanRow[]; total: number }
-  | { tab: "hidden"; rows: AdminHiddenProfileRow[]; total: number }
-  | { tab: "suspensions"; rows: AdminSuspensionRow[]; total: number }
 type SafetyRow = AdminRoomBanRow | AdminHiddenProfileRow | AdminSuspensionRow
 
-type BansSearch = { q?: string; tab?: SafetyTab; page?: number }
+const text = (value: string | null, max = "max-w-64") => (value ? <span className={`block truncate ${max}`}>{value}</span> : <NoneCell />)
+const isBan = (row: SafetyRow): row is AdminRoomBanRow => "roomName" in row
+const isHidden = (row: SafetyRow): row is AdminHiddenProfileRow => "hiddenAt" in row
+const isSuspension = (row: SafetyRow): row is AdminSuspensionRow => "endsAt" in row
 
-const VIEWS: Record<SafetyTab, { label: string; icon: React.ReactNode; noun: [string, string]; lift: string }> = {
+const created = (className: string): ListColumn<SafetyRow, SafetySortColumn> => ({
+  key: "created",
+  label: "Created",
+  className,
+  cell: (row) => <DayOf value={isHidden(row) ? row.hiddenAt : row.createdAt} />,
+})
+const by = (className: string): ListColumn<SafetyRow, SafetySortColumn> => ({
+  key: "by",
+  label: "By",
+  className,
+  cell: (row) => (isHidden(row) ? null : text(isBan(row) ? row.bannedByName : row.suspendedByName, "max-w-40")),
+})
+
+/** Bans' three lists: what each is called, how its rows end, and its own columns. */
+const KINDS: Record<
+  SafetyTab,
+  {
+    label: string
+    icon: LucideIcon
+    one: string
+    many: string
+    status: string
+    tone: StatusTone
+    search: string
+    empty: string
+    end: { label: string; icon: LucideIcon; ask: (names: string, count: number) => string; kept: string; words: string }
+    columns: ListColumn<SafetyRow, SafetySortColumn>[]
+  }
+> = {
   bans: {
     label: "Room bans",
-    icon: <BanIcon />,
-    noun: ["room ban", "room bans"],
-    lift: "They can join that room again. Nobody is told.",
+    icon: BanIcon,
+    one: "room ban",
+    many: "room bans",
+    status: "Banned from a room",
+    tone: "wrong",
+    search: "Search room bans by name, email or room",
+    empty: "No room bans yet.",
+    end: {
+      label: "Unban",
+      icon: UndoIcon,
+      ask: (names, count) => (count === 1 ? `Unban ${names}?` : `End ${names}?`),
+      kept: "it has ended already",
+      words: "They can join that room again. Nobody is told.",
+    },
+    columns: [
+      { key: "room", label: "Room", cell: (row) => (isBan(row) ? text(row.roomName) : null) },
+      by("hidden md:hidden @2xl:table-cell"),
+      created("hidden md:hidden @3xl:table-cell"),
+    ],
   },
   hidden: {
     label: "Hidden profiles",
-    icon: <EyeOffIcon />,
-    noun: ["hidden profile", "hidden profiles"],
-    lift: "Their public page reads again at once, and each owner is told in the bell.",
+    icon: EyeOffIcon,
+    one: "hidden profile",
+    many: "hidden profiles",
+    status: "Profile hidden",
+    tone: "wrong",
+    search: "Search hidden profiles by name, email or handle",
+    empty: "No hidden profiles yet.",
+    end: {
+      label: "Show profile again",
+      icon: EyeIcon,
+      ask: (names, count) => (count === 1 ? `Show ${names}'s profile again?` : `Show ${names} again?`),
+      kept: "it shows already",
+      words: "Their public page reads again at once, and each person is told in the bell.",
+    },
+    columns: [
+      {
+        key: "handle",
+        label: "Handle",
+        className: "hidden md:hidden @2xl:table-cell",
+        cell: (row) => (isHidden(row) && row.handle ? text(`@${row.handle}`, "max-w-48") : <NoneCell />),
+      },
+      { key: "reason", label: "Reported for", cell: (row) => (isHidden(row) ? text(row.reportReason) : null) },
+      created("hidden md:hidden @3xl:table-cell"),
+    ],
   },
   suspensions: {
     label: "Suspensions",
-    icon: <ShieldAlertIcon />,
-    noun: ["suspension", "suspensions"],
-    lift: "They can join, open and chat in rooms again at once. Nobody is told.",
+    icon: ShieldAlertIcon,
+    one: "suspension",
+    many: "suspensions",
+    status: "Suspended",
+    tone: "waiting",
+    search: "Search suspensions by name or email",
+    empty: "No suspensions yet.",
+    end: {
+      label: "End suspension",
+      icon: UndoIcon,
+      ask: (names, count) => (count === 1 ? `End ${names}'s suspension?` : `End ${names}?`),
+      kept: "it has ended already",
+      words: "They can join, open and chat in rooms again at once. Nobody is told.",
+    },
+    columns: [
+      { key: "reason", label: "Reason", className: "hidden md:hidden @2xl:table-cell", cell: (row) => (isSuspension(row) ? text(row.reason) : null) },
+      { key: "ends", label: "Ends", cell: (row) => (isSuspension(row) ? endsOn(row) : null) },
+      by("hidden md:hidden @4xl:table-cell"),
+      created("hidden md:hidden @5xl:table-cell"),
+    ],
   },
 }
-
-type Column = "who"
-const COLUMNS: TableHeaderColumn<Column>[] = [{ key: "who", label: "Who", column: "main", sortable: false }]
+const TABS = Object.keys(KINDS) as SafetyTab[]
+const endsOn = (row: AdminSuspensionRow) => (row.endsAt ? formatDate(row.endsAt) : "When an admin ends it")
 
 /**
- * Safety → Bans on the Flowfly dashboard: room bans, hidden profiles and
- * suspensions (admin task 05), picked in the header's view dropdown, each
- * with Lift on its row and over ticked rows. Suspensions show only while
- * they run; one ends by itself on its date. A row opens on the right with
- * who, why and since when. See `workspace/docs/admin-safety-tools.md`.
+ * Safety → Bans: room bans, hidden profiles and suspensions (admin task 05),
+ * picked in Filter, which always has one of them on. Suspensions show only
+ * while they run; one ends by itself on its date. See
+ * `workspace/docs/admin-safety-tools.md`.
  */
-export function AdminSafetyDashboard({
-  initial,
-  initialPageSize,
-}: {
-  initial: SafetyList
-  initialPageSize: number
-}) {
-  const tab: SafetyTab = initial.tab
-  const search = useFlowflySearch<BansSearch>()
-  const setListSearch = useListSearchNavigate()
-  const query = search.q ?? ""
-  const page = search.page ?? 1
-  const setPage = React.useCallback(
-    (next: number) => setListSearch({ page: next > 1 ? next : undefined }),
-    [setListSearch]
-  )
-  const load = React.useCallback(
-    async (pageSize: number) => {
-      const result = await listPomodoroSafety({ tab, search: query, page, pageSize })
-      return { rows: result.rows as SafetyRow[], total: result.total }
-    },
-    [page, query, tab]
-  )
-  const list = useAdminList<SafetyRow>({ initial, initialPageSize, page, onPageChange: setPage, load })
-  const selection = useSelection()
-  const rowIds = React.useMemo(() => list.rows.map((row) => row.id), [list.rows])
-  const [one, many] = VIEWS[tab].noun
-  const lift = useAdminDelete({
-    one,
-    many,
+export function AdminSafetyDashboard({ data }: { data: FlowflyDataOf<"bans"> }) {
+  const { tab } = data.list
+  const kind = KINDS[tab]
+  const state = useFlowflyList<SafetyRow>({
+    noun: { one: kind.one, many: kind.many },
+    rows: data.list.rows,
+    nameOf: (row) => row.name,
+    read: (id) => loadFlowflyRow("bans", id, tab),
+    describeError: getSafetyErrorMessage,
+  })
+  const ends = deletesOf<SafetyRow>(state, {
+    tick: "lift",
     run: async (ids) => {
       const { changed, skipped } = await liftPomodoroSafety(tab, ids)
       return { deleted: changed, skipped }
     },
-    verb: "lifted",
-    keptReason: "already lifted",
-    selection,
-    onDone: list.refresh,
+    label: kind.end.label,
+    icon: kind.end.icon,
+    ask: kind.end.ask,
+    kept: kind.end.kept,
+    destructive: false,
+    describe: () => kind.end.words,
   })
-  const personId = (row: SafetyRow) => ("userId" in row ? row.userId : row.id)
+  const actionsOf = (row: SafetyRow) => [ends.one(row)]
 
   return (
-    <AdminListTable
-      noun={many}
-      columns={COLUMNS}
-      sort="who"
-      direction="desc"
-      onSort={() => {}}
-      selection={{ noun: many, rowIds, state: selection }}
-      list={list}
-      page={page}
-      onPageChange={setPage}
-      search={{
-        name: "safety-search",
-        label: `Search ${many}`,
-        placeholder: tab === "bans" ? "Search name, email or room" : "Search name or email",
-        value: query,
-        onChange: (text) => setListSearch({ q: text.trim() ? text : undefined, page: undefined }),
-      }}
-      view={
-        <ViewMenu
-          label="Which bans"
-          value={tab}
-          // A search belongs to the view it was typed on, so a new view starts empty.
-          onValueChange={(value) => setListSearch({ tab: value === "bans" ? undefined : value, q: undefined, page: undefined, open: undefined })}
-          choices={(Object.keys(VIEWS) as SafetyTab[]).map((value) => ({ value, label: VIEWS[value].label }))}
-        />
-      }
-      bulk={(ids, menu) => (
-        <SelectedMenuRow
-          onClick={() => {
-            menu.close()
-            lift.ask(ids)
-          }}
+    <FlowflyList<SafetyRow, SafetySortColumn>
+      state={state}
+      title={kind.label.replace(/s$/, "")}
+      icon={kind.icon}
+      total={data.list.total}
+      pageSize={data.pageSize}
+      searchLabel={kind.search}
+      filters={[
+        { key: "tab", label: "Show", usual: "bans", another: true, options: TABS.map((value) => ({ value, label: KINDS[value].label })) },
+      ]}
+      words={["who", "room", "handle", "reason", "by"]}
+      main={{ key: "who", label: "Member", cell: (row) => ({ avatar: { name: row.name, email: row.email }, name: row.name, line: row.email }) }}
+      columns={kind.columns}
+      actions={actionsOf}
+      bulk={{ actions: [ends.ticked()] }}
+      record={(row) => (
+        <FlowflyRecord
+          key={row.id}
+          kind={`safety-${tab}`}
+          noun={kind.one}
+          avatar={<kind.icon aria-hidden />}
+          title={row.name}
+          line={row.email}
+          status={{ label: kind.status, dot: STATUS_DOT[kind.tone] }}
+          defaults={["lift"]}
+          actions={actionsOf(row)}
         >
-          <UndoIcon className="size-4" />
-          Lift
-        </SelectedMenuRow>
+          <Fact icon={<CircleDotIcon />} label="Status" value={kind.status} />
+          <PersonFact label="Member" id={"userId" in row ? row.userId : row.id} name={row.name} email={row.email} />
+          {isBan(row) ? (
+            <>
+              <Fact icon={<DoorOpenIcon />} label="Room" value={row.roomName} />
+              <Fact icon={<ShieldIcon />} label="By" value={row.bannedByName} />
+              <DateFact value={row.createdAt} />
+            </>
+          ) : isHidden(row) ? (
+            <>
+              <Fact icon={<AtSignIcon />} label="Handle" value={row.handle && `@${row.handle}`} />
+              <Fact icon={<MessageSquareWarningIcon />} label="Reported for" value={row.reportReason} />
+              <DateFact value={row.hiddenAt} />
+            </>
+          ) : (
+            <>
+              <Fact icon={<MessageSquareWarningIcon />} label="Reason" value={row.reason} />
+              <Fact icon={<CalendarOffIcon />} label="Ends" value={endsOn(row)} />
+              <Fact icon={<ShieldIcon />} label="By" value={row.suspendedByName} />
+              <DateFact value={row.createdAt} />
+            </>
+          )}
+        </FlowflyRecord>
       )}
-      bulkBusy={lift.deleting}
-      rowIds={rowIds}
-      record={{
-        label: VIEWS[tab].label.replace(/s$/, ""),
-        content: (openId) => {
-          const row = list.rows.find((each) => each.id === openId)
-          if (!row) return <NoRecord title={VIEWS[tab].label} icon={VIEWS[tab].icon} line={`No ${many} right now.`} />
-          return (
-            <DetailRecord
-              key={row.id}
-              icon={VIEWS[tab].icon}
-              title={row.name}
-              line={row.email}
-              hideLabel={`Hide the ${one}`}
-              facts={[
-                ["Who", <MemberName key="who" id={personId(row)} name={row.name} title={row.email} />],
-                ...safetyFacts(row),
-              ]}
-              state={VIEWS[tab].label.replace(/s$/, "")}
-              footer={
-                <Button type="button" variant="outline" onClick={() => lift.ask([row.id])}>
-                  <UndoIcon />
-                  Lift
-                </Button>
-              }
-            />
-          )
-        },
-      }}
-      windows={
-        <AdminDeleteConfirm
-          del={lift}
-          title={`Lift ${lift.ids.length} ${plural(lift.ids.length, one, many)}?`}
-          description={VIEWS[tab].lift}
-          confirmLabel="Lift"
-        />
-      }
-    >
-      {list.rows.map((row) => (
-        <AdminRow key={row.id} id={row.id} label={`the ${one} for ${row.name}`}>
-          <MainCell name={row.name}>
-            <span className="min-w-0 truncate text-xs text-muted-foreground">
-              <RowDetail row={row} />
-            </span>
-          </MainCell>
-        </AdminRow>
-      ))}
-    </AdminListTable>
-  )
-}
-
-/** A row's facts on the right, by kind. */
-function safetyFacts(row: SafetyRow): [string, React.ReactNode][] {
-  if ("roomName" in row) {
-    return [
-      ["Room", row.roomName],
-      ["Banned by", row.bannedByName],
-      ["When", formatDateTime(row.createdAt)],
-    ]
-  }
-  if ("hiddenAt" in row) {
-    return [
-      ["Address", row.handle ? `/u/${row.handle}` : "None"],
-      ["Hidden", row.hiddenAt ? formatDateTime(row.hiddenAt) : "None"],
-      ["Reported for", row.reportReason ?? "None"],
-    ]
-  }
-  return [
-    ["Until", row.endsAt ? formatDate(row.endsAt) : "Lifted by hand"],
-    ["Why", row.reason],
-    ["By", row.suspendedByName ?? "None"],
-  ]
-}
-
-/** What each kind of row says under the name. */
-function RowDetail({ row }: { row: SafetyRow }) {
-  if ("roomName" in row) {
-    return (
-      <>
-        Banned from {row.roomName} by {row.bannedByName} · {formatDateTime(row.createdAt)}
-      </>
-    )
-  }
-  if ("hiddenAt" in row) {
-    return (
-      <>
-        {row.handle ? `/u/${row.handle}` : "No address"} · hidden {row.hiddenAt ? formatDateTime(row.hiddenAt) : ""}
-        {row.reportReason ? ` · reported for "${row.reportReason}"` : ""}
-      </>
-    )
-  }
-  return (
-    <>
-      {row.endsAt ? `Until ${formatDate(row.endsAt)}` : "Until lifted"} · {row.reason}
-      {row.suspendedByName ? ` · by ${row.suspendedByName}` : ""}
-    </>
+      empty={kind.empty}
+    />
   )
 }

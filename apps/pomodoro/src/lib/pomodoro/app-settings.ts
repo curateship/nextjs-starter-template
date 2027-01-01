@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import type { MediaCatalog } from "@/lib/pomodoro/catalog"
+
 /**
  * Every Pomoder admin setting: its shape, its default and its limits, in one
  * browser-safe file the settings page, the server functions and the readers
@@ -340,9 +342,9 @@ export function checkBlockedWords(body: string, words: string[]) {
 }
 
 /**
- * Pomoder's tabs under Settings → App settings, each at
- * `/admin/settings/<id>`. Listed in `src/app/options.ts`; links to a tab use
- * these ids so an address never drifts from the tab it points at.
+ * What `/admin/flowfly?settings=` may name: a setting, or a group of them, in
+ * Flowfly's left ⋮. Each id is the one its page had under Settings → App
+ * settings until 1 Jan 2027, so an old address says which to open.
  */
 export const POMODORO_SETTINGS_TABS = {
   safety: "pomodoro-safety",
@@ -357,3 +359,12 @@ export const POMODORO_SETTINGS_TABS = {
   pixabay: "pomodoro-pixabay",
   madeUpMembers: "pomodoro-made-up-members",
 } as const
+
+/** A free, Live sound or background, for a setting guests get too. */
+export function freeChoices(catalog: MediaCatalog, kind: "sound" | "background", none: string, shortNone = "None") {
+  const list = kind === "sound" ? catalog.sounds : catalog.themes
+  return [
+    { value: "none", label: none, short: shortNone, empty: true },
+    ...list.filter((item) => !item.locked).map((item) => ({ value: `${kind === "sound" ? "curated" : "scene"}:${item.key}`, label: item.label })),
+  ]
+}

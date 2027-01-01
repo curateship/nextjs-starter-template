@@ -1,6 +1,8 @@
 import * as React from "react"
 import { getRouteApi, useNavigate, useRouter } from "@tanstack/react-router"
 
+import { rowAfter } from "@/components/shared/three-panel/record-actions"
+
 const authenticatedRoute = getRouteApi("/_authenticated")
 
 /**
@@ -10,9 +12,9 @@ const authenticatedRoute = getRouteApi("/_authenticated")
  *
  * On arrival with no `?task=` in the address, the task last open here opens
  * again, or the list's first row when that task is no longer listed. A link's
- * own task wins. Whenever the address loses its task after that (the task was
- * deleted, or the browser's Back undid opening it), the first row opens. The
- * move replaces the address. The task is kept in this browser, once per person.
+ * own task wins. Whenever the address loses its task after that, a deleted one
+ * gives way to the next row, and one the browser's Back undid opening to the
+ * first. The move replaces the address. The task is kept in this browser, once per person.
  *
  * Returns the id this last opened by itself, so a narrow screen stays on the
  * list instead of jumping to a task nobody pressed.
@@ -39,16 +41,24 @@ export function useRememberedTask({
   // pressing it again later shows it on a narrow screen, as the shell's
   // dashboards do (`ThreePanels`' quiet record).
   if (quiet !== null && taskId !== undefined && taskId !== quiet) setQuiet(null)
+  /** The open task, and the list as it was while it still held it. */
+  const lastOpen = React.useRef<{ taskId: string; rows: string[] } | null>(null)
   const idsJson = ids ? JSON.stringify(ids) : null
 
   React.useEffect(() => {
     if (idsJson === null || openingRef.current) return
     const arriving = !arrivedRef.current
     arrivedRef.current = true
-    if (taskId) return
     const rows = JSON.parse(idsJson) as string[]
+    if (taskId) {
+      if (rows.includes(taskId)) lastOpen.current = { taskId, rows }
+      return
+    }
     const saved = arriving ? readTask(key) : null
-    const pick = saved && rows.includes(saved) ? saved : rows[0]
+    const was = lastOpen.current
+    // Deleted, so the one below it opens, or the one above when it was the last (Shell look, part 23).
+    const next = was && !rows.includes(was.taskId) ? rowAfter(was.rows, was.taskId, was.rows.filter((id) => !rows.includes(id))) : undefined
+    const pick = saved && rows.includes(saved) ? saved : (next ?? rows[0])
     if (!pick) return
     openingRef.current = true
     // Off the effect's own pass, so the quiet id and the address change in one render.
@@ -74,17 +84,18 @@ export function useRememberedTask({
 }
 
 /**
- * After a task goes to the bin: the lists load again without it, and only then
- * does it leave the address, if it was the one open. The other way round, the
+ * After tasks go to the bin: the lists load again without them, and only then
+ * does the open one leave the address, if it was among them. The other way round, the
  * first row could still be the task just deleted, and it would open again.
  */
 export function useAfterDelete() {
   const router = useRouter()
   const navigate = useNavigate()
   return React.useCallback(
-    async (taskId: string) => {
+    async (...taskIds: string[]) => {
       await router.invalidate({ sync: true })
-      if ((router.state.location.search as { task?: string }).task !== taskId) return
+      const open = (router.state.location.search as { task?: string }).task
+      if (!open || !taskIds.includes(open)) return
       await navigate({
         to: ".",
         replace: true,

@@ -1,4 +1,5 @@
 import * as React from "react"
+import type { LinkOptions } from "@tanstack/react-router"
 import { ListPlusIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -7,6 +8,8 @@ import type { FieldAudience } from "@/components/directory/custom-section-fields
 import { CustomSectionRecord, SECTION_NOUNS } from "@/components/directory/listings-dashboard/records/custom-section-record"
 import { deleteBulk, oneByOne } from "@/components/directory/record-bulk"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { oneName } from "@/components/shared/rename-box"
+import { LinkCell } from "@/components/shared/table-cells"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { NewRecord, NewText } from "@/components/shared/three-panel/new-record"
 import { deleteAction, duplicateAction, moveActions, useRecordWork } from "@/components/shared/three-panel/record-actions"
@@ -21,10 +24,13 @@ import {
   saveCustomSectionOrder,
   saveNewCustomSection,
 } from "@/lib/api/directory/custom-sections"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import {
   CUSTOM_SECTION_LAYOUT_LABELS,
+  CUSTOM_SECTION_LAYOUTS,
   CUSTOM_SECTION_NAME_MAX,
   type CustomSectionKind,
+  type CustomSectionLayout,
   MAX_CUSTOM_SECTIONS,
 } from "@/lib/directory/custom-fields"
 import { copyName } from "@/lib/directory/copy-name"
@@ -44,6 +50,17 @@ const SECTION_EXAMPLES: Record<CustomSectionKind, string> = {
   person: "Training",
   tracker: "The building",
 }
+
+/** Each kind's own list, on the tab that holds every one of them, with only the ones a section is filled in on. */
+const FILLED_LIST = {
+  listing: (filled) => ({ to: "/admin/listings", search: { status: ALL_TAB, filled } }),
+  event: (filled) => ({ to: "/admin/events", search: { tab: ALL_TAB, filled } }),
+  job: (filled) => ({ to: "/admin/jobs", search: { tab: ALL_TAB, filled } }),
+  property: (filled) => ({ to: "/admin/real-estate", search: { tab: ALL_TAB, filled } }),
+  post: (filled) => ({ to: "/admin/posts", search: { tab: ALL_TAB, filled } }),
+  person: (filled) => ({ to: "/admin/people", search: { tab: ALL_TAB, filled } }),
+  tracker: (filled) => ({ to: "/admin/city-tracker", search: { tab: ALL_TAB, filled } }),
+} satisfies Record<CustomSectionKind, (filled: string) => Pick<LinkOptions, "to" | "search">>
 
 /**
  * The Fields row: the sections of fields a site invents for one kind of
@@ -159,20 +176,44 @@ export function FieldsSection({
         cell: (section) => ({ name: section.name, line: section.fields.map((field) => field.label).join(" · ") || "No fields yet" }),
       }}
       columns={[
-        { key: "fields", label: "Fields", sortable: false, className: "hidden md:hidden @md:table-cell", cellClassName: "tabular-nums", cell: (section) => section.fields.length },
-        { key: "layout", label: "Arrangement", sortable: false, className: "hidden md:hidden @2xl:table-cell", cell: (section) => CUSTOM_SECTION_LAYOUT_LABELS[section.layout] },
+        { key: "fields", label: "Fields", sortable: false, width: 90, cellClassName: "tabular-nums", cell: (section) => section.fields.length },
+        {
+          key: "layout",
+          label: "Arrangement",
+          sortable: false,
+          width: 150,
+          change: (section) => ({
+            label: `Arrangement of ${section.name}`,
+            value: section.layout,
+            options: CUSTOM_SECTION_LAYOUTS.map((value) => ({ value, label: CUSTOM_SECTION_LAYOUT_LABELS[value] })),
+            onPick: (layout) => work.saves(section.id, () => saveCustomSection({ id: section.id, layout: layout as CustomSectionLayout })),
+            children: (shown) => CUSTOM_SECTION_LAYOUT_LABELS[shown as CustomSectionLayout],
+          }),
+        },
         {
           key: "used",
           label: "Filled in on",
           sortable: false,
-          className: "hidden md:hidden @xl:table-cell",
+          width: 130,
           cellClassName: "tabular-nums",
-          cell: (section) => `${section.used.toLocaleString("en-US")} ${plural(section.used, noun.one, noun.many)}`,
+          cell: (section) => {
+            const words = `${section.used.toLocaleString("en-US")} ${plural(section.used, noun.one, noun.many)}`
+            return section.used ? (
+              <LinkCell {...FILLED_LIST[kind](section.slug)} aria-label={`Open the ${words} with something in ${section.name}`}>
+                {words}
+              </LinkCell>
+            ) : (
+              words
+            )
+          },
         },
       ]}
       sort="name"
       direction="asc"
       onSort={() => undefined}
+      rename={(section) =>
+        oneName(section.name, CUSTOM_SECTION_NAME_MAX, (name) => work.saves(section.id, () => saveCustomSection({ id: section.id, name })))
+      }
       actions={actionsOf}
       bulk={{ actions: [deleteBulk(list, whatGoes(ticked), () => remove(ticked))] }}
       empty={

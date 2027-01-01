@@ -17,7 +17,7 @@ import { promoXSearchers } from "./x/schema"
 import { profileReadsInstagram } from "@/server/content-app/ig-research/readers"
 
 /**
- * How every account behaves, whatever it runs on. Settings → Behaviour.
+ * How every account behaves, whatever it runs on. the ⋮ of Projects, under Behaviour.
  *
  * Tyler, 9 Oct 2026: the fingerprint is probably not what gets an account
  * caught, the behaviour is. So an account never searches, keeps waking hours
@@ -167,7 +167,7 @@ export async function readerProfile(
     .limit(1)
   if (holder) {
     throw new Refusal(
-      `The reader browser ${profile.name} now holds an account, so nothing is read in it. Pick another reader in Settings → Behaviour.`
+      `The reader browser ${profile.name} now holds an account, so nothing is read in it. Pick another reader in the ⋮ of Projects, under Behaviour.`
     )
   }
   return profile
@@ -330,7 +330,7 @@ export type BehaviourView = {
   accounts: BehaviourAccount[]
 }
 
-/** What Settings → Behaviour draws: the settings, the possible readers, and each account's clock and warm-up. */
+/** What the ⋮ of Projects, under Behaviour draws: the settings, the possible readers, and each account's clock and warm-up. */
 export async function readBehaviourView(
   userId: string,
   db: CustomShellDb = defaultDb,

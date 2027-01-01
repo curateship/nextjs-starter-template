@@ -58,10 +58,10 @@ export function ProjectBlockCard({
     <div className={ONE_LINE_TITLE}>
     <BlockCard
       editable={editing.editable}
-      onRemove={editing.editable && !fixed ? editing.remove : undefined}
+      onRemove={!fixed && (editing.editable || editing.removeLocked) ? editing.remove : undefined}
+      onRemoveLocked={fixed ? undefined : editing.removeLocked}
       // Move up and Move down between its own rows and Delete block, as on every shell block.
-      // A fixed block on a locked page hands in its own moves, which save through the lock.
-      moves={editing.editable || fixed ? editing.moves : undefined}
+      moves={editing.moves}
       kind={kind}
       title={title}
       icon={icon}
@@ -202,4 +202,11 @@ export function TileHeading({ children, count, className }: { children: React.Re
 }
 
 /** The tile's own padding for a block whose body is not rows. */
-export const TILE_BODY = "grid min-w-0 gap-3 p-3"
+export const TILE_BODY = "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-3"
+
+/**
+ * The Daily card's sections straight on a block's tile, with no grey box of
+ * their own (Tyler, 9 Nov 2026: "remove this gray container").
+ */
+export const FLAT_SECTIONS =
+  "[&_[data-daily-section]]:rounded-none [&_[data-daily-section]]:border-0 [&_[data-daily-section]]:bg-transparent [&_[data-daily-section]]:p-0"

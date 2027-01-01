@@ -1,5 +1,6 @@
 import { and, eq, ilike, isNull, or, sql } from "drizzle-orm"
 
+import { filledIn } from "@/server/directory/custom-sections"
 import { directoryListings } from "@/server/directory/schema"
 import { siteRealEstate } from "@/server/real-estate/schema"
 
@@ -26,14 +27,15 @@ export const isAProperty = isNull(siteRealEstate.changesPropertyId)
 export const realEstateListerName = sql<string>`coalesce(${directoryListings.title}, ${siteRealEstate.listerName})`
 
 /** What narrows the dashboard's Properties list, and with it every tab's count. */
-export type RealEstateNarrowing = { search?: string; kindId?: string; deal?: string }
+export type RealEstateNarrowing = { search?: string; kindId?: string; deal?: string; filled?: string }
 
 /** Read with the listing joined, whose name is part of the words searched. */
-export function narrowedRealEstate({ search, kindId, deal }: RealEstateNarrowing) {
+export function narrowedRealEstate({ search, kindId, deal, filled }: RealEstateNarrowing) {
   const pattern = search?.trim() ? `%${search.trim()}%` : null
   return and(
     kindId ? eq(siteRealEstate.kindId, kindId) : undefined,
     deal ? eq(siteRealEstate.deal, deal) : undefined,
+    filled ? filledIn(siteRealEstate.customValues, filled) : undefined,
     pattern
       ? or(ilike(siteRealEstate.title, pattern), ilike(siteRealEstate.address, pattern), sql`${realEstateListerName} ilike ${pattern}`)
       : undefined

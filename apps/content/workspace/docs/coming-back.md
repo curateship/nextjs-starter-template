@@ -26,6 +26,8 @@ in `workspace/tasks/Polish/09-reopen-where-you-were-and-60-picks.md`.
   app, goes back to the kept page. Pressing Projects while a page of Projects
   shows still goes to the dashboard (Tyler, 28 Nov 2026: "clicking on project
   should link back to projects page").
+- **The left panel's order** is kept in this browser too, so its rows don't swap places while
+  the saved order is read.
 - **The Dashboards block's Projects row** reopens the project page that
   showed last, on the tab it was on, once you have gone to another row
   (Tyler, 7 Dec 2026: "project doesnt get rememeered. a level in (where

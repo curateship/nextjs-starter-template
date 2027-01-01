@@ -1,6 +1,7 @@
 import * as React from "react"
 import { HistoryIcon, PlayIcon } from "lucide-react"
 
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { type ListFilter, useListFilters } from "@/components/content-app/list-filters"
 import { useLocalList } from "@/components/content-app/local-list"
 import { PageList } from "@/components/content-app/page-list"
@@ -65,6 +66,7 @@ export function RunsTab({
   heading,
   frame,
   primary,
+  onRunFlow,
   filterProjects = null,
 }: {
   runs: FlowRunListItem[]
@@ -73,6 +75,8 @@ export function RunsTab({
   frame: CrmFrame
   /** Run a flow, on a project's Flow tab. */
   primary?: React.ReactNode
+  /** Opens it, for the empty list's own button. */
+  onRunFlow?: () => void
   /** The projects Filter offers, on the Flow row; null where the list is one project's already. */
   filterProjects?: { id: string; name: string }[] | null
 }) {
@@ -80,7 +84,7 @@ export function RunsTab({
   const { refresh, projectId: placeProject } = useFlowPlace()
   const q = search.q ?? ""
   const project = filterProjects ? search.project : undefined
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<RunSort>("content-flow-runs", SORTS, { sort: "started", direction: "desc" }, startsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<RunSort>("content-flow-runs", SORTS, { sort: "started", direction: "desc" }, startsOn)
   const rows = React.useMemo(() => {
     const query = q.trim().toLowerCase()
     const sign = direction === "asc" ? 1 : -1
@@ -137,7 +141,7 @@ export function RunsTab({
       work: () => list.changeMany(ids, () => deleteEach(ids, deleteFlowRuns, getFlowErrorMessage), { leave: true, could: "could not be deleted" }),
     })
   const actionsOf = (run: FlowRunListItem): RecordAction[] => [
-    { tick: "open", label: "Open the run", short: "Open", icon: PlayIcon, primary: true, act: () => goToRun(run.id) },
+    { tick: "open", label: "Open run", short: "Open", icon: PlayIcon, primary: true, act: () => goToRun(run.id) },
     deleteThese([run.id], `Delete ${run.flowName}?`),
   ]
   const narrowed = Boolean(q.trim() || project)
@@ -206,15 +210,18 @@ export function RunsTab({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("started", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`)] }}
         onEnter={goToRun}
         empty={
           narrowed ? (
             <NoMatches words={q} noun="runs" onClear={filters.clearAll} />
-          ) : placeProject ? (
-            "No runs yet. Run a flow to make this project's first one."
+          ) : onRunFlow ? (
+            <InView>
+              <EmptyLine line="No runs yet." action={<EmptyLineButton label="Run a flow" icon={<PlayIcon className="size-4" />} onClick={onRunFlow} />} />
+            </InView>
           ) : (
             "No runs yet. Run a flow from the Flows tab to make the first one."
           )

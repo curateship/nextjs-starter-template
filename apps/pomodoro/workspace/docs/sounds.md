@@ -217,12 +217,12 @@ the timer all talk to the same module. React reads it through
   header's play button, the timer's running edge and the hosted room's
   clock.
 - **A reload never autoplays.** The player hydrates paused; a browser that
-  blocks playback shows "Your browser paused the sound. Press play to
+  blocks playback shows "Your browser paused the sound. Click play to
   resume."
 - **Sleep timer** (15/30/60 min, moon button) fades the sound out at its
   deadline and never touches the focus timer.
 - **Completion alerts:** a two-tone chime (Web Audio, no file) plus a
-  browser notification, switched on by the one checkbox in Settings →
+  browser notification, turned on by the one switch in Settings →
   Timer — the only place notification permission is ever requested. A gate
   keyed on the countdown's end moment fires each alert exactly once
   (`completion-alerts.ts`, unit-tested).

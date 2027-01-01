@@ -86,7 +86,7 @@ export async function askWriter<T>({
         prompt,
         schema,
         label,
-        settingsTab: "AI",
+        picked: "Settings → AI",
         timeoutMs,
       })
       return {

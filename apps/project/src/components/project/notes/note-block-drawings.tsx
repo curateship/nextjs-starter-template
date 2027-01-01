@@ -105,6 +105,8 @@ export type BlockEditing = {
   remove: () => void
   /** Move up and Move down, worked out when asked; left out where the block reads only. */
   moves?: () => BlockMenuItem[]
+  /** Delete block on a locked page, asked first: unlocks the page and saves it without the block. */
+  removeLocked?: () => Promise<void>
 }
 
 function ToolButton({ label, icon: Icon, onClick }: { label: string; icon: LucideIcon; onClick: () => void }) {

@@ -494,7 +494,7 @@ async function sendOneWinner(
   const recipients = members.filter((member) => !cutOff.has(member))
   const message = groupWinnerMessage(
     // Alphabetical, so a tie reads the same however the accounts sort.
-    winners.map((row) => row.name ?? "Somebody").sort((a, b) => a.localeCompare(b)),
+    winners.map((row) => row.name ?? "Someone").sort((a, b) => a.localeCompare(b)),
     groupName,
     focusWords(best)
   )

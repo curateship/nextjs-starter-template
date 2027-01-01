@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
  * cell). Lists an app drew for itself still use it until they move.
  */
 export function MassSelectButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
-  const label = on ? "Hide select" : "Mass select"
+  const label = on ? "Hide select" : "Select"
   return (
     <DashboardToolbarButton type="button" variant={on ? "secondary" : "ghost"} aria-pressed={on} aria-label={label} onClick={onToggle}>
       <ListChecksIcon className="size-4" />
@@ -52,7 +52,7 @@ export function MassSelectChip({
           "opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
       )}
     >
-      {on ? "Hide select" : "Mass select"}
+      {on ? "Hide select" : "Select"}
     </Button>
   )
 }

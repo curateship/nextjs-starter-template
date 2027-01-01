@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto"
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
 import { cleanContactLinks } from "@/lib/directory/contact-links"
-import type { InvitationSort } from "@/lib/directory/invitation-sort"
+import type { InvitationSort, InvitationStatus } from "@/lib/directory/invitation-sort"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { escapeHtml } from "@/lib/email/escape-html"
 import { now, uuid } from "@/server/auth/security"
@@ -162,6 +162,53 @@ function pageBounds(options: { limit?: number; offset?: number }) {
 }
 
 /**
+ * The reachable listings with how each one's invitation stands, narrowed to a
+ * search and a standing. The page and its total both read it, so they agree.
+ */
+function invitedListings(workspaceId: string, pattern: string | null, status: InvitationStatus | null) {
+  const last = (kind: OutreachKind) => sql`(
+      select h.created_at, h.status, h.error
+      from directory_claim_outreach h
+      where h.workspace_id = ${workspaceId}
+        and h.listing_id = r.id
+        and h.to_email = r.email
+        and h.kind = ${kind}
+      order by h.created_at desc
+      limit 1
+    )`
+  return sql`${reachableListings(workspaceId)},
+    joined as (
+      select
+        r.id, r.title, r.slug, r.image, r.email,
+        o.created_at as sent_at,
+        o.status as send_status,
+        coalesce(o.error, '') as error,
+        r.may_post,
+        p.created_at as property_sent_at,
+        p.status as property_send_status,
+        exists (
+          select 1 from directory_claim_outreach_opt_outs x
+          where lower(x.email) = r.email
+        ) as opted_out
+      from reachable r
+      left join lateral ${last("claim")} o on true
+      left join lateral ${last("property")} p on true
+      where ${pattern}::text is null
+         or r.title ilike ${pattern}
+         or r.email ilike ${pattern}
+    ),
+    invited as (
+      select * from joined
+      where ${status}::text is null or ${status} = case
+        when opted_out then 'opted_out'
+        when send_status = 'failed' then 'failed'
+        when send_status is not null then 'sent'
+        else 'ready'
+      end
+    )`
+}
+
+/**
  * Published listings on this site that nobody owns yet and that can be written
  * to, one page at a time.
  *
@@ -175,6 +222,8 @@ export async function outreachListings(
   options: {
     /** Matches the listing's title or its contact address. */
     search?: string
+    /** Only the ones whose invitation stands here. */
+    status?: InvitationStatus
     limit?: number
     offset?: number
   } & InvitationSort = {},
@@ -184,48 +233,14 @@ export async function outreachListings(
   const search = options.search?.trim()
   const pattern = search ? `%${search}%` : null
   const turned = options.direction === "desc" ? sql`desc nulls last` : sql`asc nulls last`
-  const order = options.sort === "invited" ? sql`o.created_at ${turned}, lower(r.title)` : sql`lower(r.title) ${turned}`
+  const order = options.sort === "invited" ? sql`i.sent_at ${turned}, lower(i.title)` : sql`lower(i.title) ${turned}`
 
+  const listed = invitedListings(workspaceId, pattern, options.status ?? null)
   const result = await database.execute(sql`
-    with ${reachableListings(workspaceId)}
-    select
-      r.id, r.title, r.slug, r.image, r.email,
-      o.created_at as sent_at,
-      o.status as send_status,
-      coalesce(o.error, '') as error,
-      r.may_post,
-      p.created_at as property_sent_at,
-      p.status as property_send_status,
-      exists (
-        select 1 from directory_claim_outreach_opt_outs x
-        where lower(x.email) = r.email
-      ) as opted_out,
-      count(*) over () as total
-    from reachable r
-    left join lateral (
-      select h.created_at, h.status, h.error
-      from directory_claim_outreach h
-      where h.workspace_id = ${workspaceId}
-        and h.listing_id = r.id
-        and h.to_email = r.email
-        and h.kind = 'claim'
-      order by h.created_at desc
-      limit 1
-    ) o on true
-    left join lateral (
-      select h.created_at, h.status
-      from directory_claim_outreach h
-      where h.workspace_id = ${workspaceId}
-        and h.listing_id = r.id
-        and h.to_email = r.email
-        and h.kind = 'property'
-      order by h.created_at desc
-      limit 1
-    ) p on true
-    where ${pattern}::text is null
-       or r.title ilike ${pattern}
-       or r.email ilike ${pattern}
-    order by ${order}, r.id asc
+    with ${listed}
+    select i.*, count(*) over () as total
+    from invited i
+    order by ${order}, i.id asc
     limit ${limit} offset ${offset}
   `)
 
@@ -241,7 +256,7 @@ export async function outreachListings(
     list.length > 0
       ? Number(list[0]!.total)
       : offset > 0
-        ? await countReachable(workspaceId, pattern, database)
+        ? Number((await database.execute(sql`with ${listed} select count(*)::int as total from invited`)).rows[0]?.total ?? 0)
         : 0
 
   return {
@@ -265,39 +280,6 @@ export async function outreachListings(
     total,
   }
 }
-
-/**
- * How many listings the ready list has in all, for the rare page that came back
- * empty. Deliberately the same `reachable` set as the query above it.
- */
-async function countReachable(
-  workspaceId: string,
-  pattern: string | null,
-  database: CustomShellDb
-): Promise<number> {
-  const result = await database.execute(sql`
-    with candidate as (
-      select l.id, l.title, ${contactEmailSql} as email
-      from directory_listings l
-      where l.workspace_id = ${workspaceId}
-        and l.status = 'published'
-        and not exists (
-          select 1 from directory_claims c
-          where c.listing_id = l.id
-            and c.workspace_id = ${workspaceId}
-            and c.status = 'approved'
-        )
-    )
-    select count(*)::int as total
-    from candidate c
-    where c.email is not null
-      and c.email ~ ${EMAIL_SHAPE}
-      and (${pattern}::text is null or c.title ilike ${pattern} or c.email ilike ${pattern})
-  `)
-
-  return Number((result.rows as { total: number }[])[0]?.total ?? 0)
-}
-
 
 /**
  * The durable send record, one page at a time, including listings that have

@@ -28,7 +28,7 @@ with Medium's panels. It came from
   pace apply.
 - **A new Medium account warms up for "7 days".**
 - **A young account's pace is the "Same as Reddit"**: 2 an hour and 6 a day for
-  its first 90 days, the numbers in Settings → Behaviour.
+  its first 90 days, the numbers in the ⋮ of Projects, under Behaviour.
 - **The too-similar check "Refuse it".** Post is refused and the other account's
   piece is named.
 - **"Any Medium account, always"** may publish articles. The first answer was
@@ -106,7 +106,7 @@ one answer. [How Medium is read](how-medium-is-read.md) has the addresses.
 - **Members-only stories** show a lock. A stranger reads only their opening, so
   the AI answers that opening.
 - **Searching again by itself.** Every switched-on Medium keyword is searched
-  again once its last search is the hours set in Settings → Behaviour old, while
+  again once its last search is the hours set in the ⋮ of Projects, under Behaviour, old, while
   the reader is awake, the same as Reddit's.
 
 ### The order

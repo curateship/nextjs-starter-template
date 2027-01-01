@@ -9,7 +9,7 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellUsers } from "@/server/schema"
 
 /**
- * Claude's key (`workspace/docs/claude-key.md`): made on Settings → Claude,
+ * Claude's key (`workspace/docs/claude-key.md`): made in the ⋮ of Projects, under Claude,
  * one per admin, and carried by the walking-tour skill as
  * `Authorization: Bearer <key>`. Only its hash is kept, so it is shown once
  * and never again. Making a new one ends the old one at once.

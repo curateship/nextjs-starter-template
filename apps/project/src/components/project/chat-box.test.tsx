@@ -3,6 +3,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { PollView } from "@/components/project/chat-poll"
 import { ProjectChat } from "@/components/project/project-chat"
 import { ChatThread } from "@/components/project/task-chat"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -32,6 +33,8 @@ vi.mock("@tanstack/react-router", () => ({
   getRouteApi: () => ({ useLoaderData: () => ({ user: { id: "me", name: "Tyler", role: "admin" } }) }),
 }))
 vi.mock("@/lib/api/project/chat", () => ({
+  sendChatPoll: async () => undefined,
+  voteOnChatPoll: async () => undefined,
   sendChatMessage: async () => undefined,
   loadProjectChatPage: (_projectId: string, page: { before?: { id: string } }) => pages.load(page),
 }))
@@ -219,4 +222,19 @@ describe("clicking a quoted reply in the project's chat", () => {
     await vi.waitFor(() => expect(errors).toEqual(["That message isn't in this chat any more."]))
     expect(shown()).toBe(3)
   })
+})
+
+it("turns a new poll's empty question and choices red, and sends nothing", async () => {
+  const change = vi.fn(async () => true)
+  await act(async () =>
+    root.render(
+      <TooltipProvider>
+        <PollView projectId="p" change={change} back={false} onLeave={() => undefined} onClose={() => undefined} />
+      </TooltipProvider>
+    )
+  )
+  await act(async () => void host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })))
+  expect(change).not.toHaveBeenCalled()
+  expect(host.querySelectorAll("[aria-invalid=true]")).toHaveLength(3)
+  expect(host.textContent).toContain("Write the question first.")
 })

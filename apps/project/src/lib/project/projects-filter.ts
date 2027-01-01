@@ -1,8 +1,10 @@
 import * as React from "react"
 import { getRouteApi, redirect } from "@tanstack/react-router"
 
+import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
+import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 import { readClientFilter } from "@/lib/project/clients"
-import { readId } from "@/lib/project/team-route"
+import { readId } from "@/lib/project/read-id"
 
 const authenticatedRoute = getRouteApi("/_authenticated")
 
@@ -38,6 +40,38 @@ export function readProjectsFilter(search: Record<string, unknown>): ProjectsFil
     ...(client ? { client } : {}),
     ...(category ? { category } : {}),
     ...(search.group === "client" ? { group: "client" as const } : {}),
+  }
+}
+
+const PROJECT_SORTS = ["name", "team", "client", "category", "due", "progress", "status", "lead", "open"] as const
+export type ProjectsSort = (typeof PROJECT_SORTS)[number]
+
+/** What the address says of the list itself, which no browser remembers. */
+export type ProjectsList = {
+  q?: string
+  /** Left out, the address is on Active. */
+  tab?: "archived"
+  sort?: ProjectsSort
+  direction?: "asc" | "desc"
+  page?: number
+  size?: number
+}
+
+export function readProjectsList(search: Record<string, unknown>): ProjectsList {
+  return {
+    q: readSearchText(search.q),
+    tab: readOneOf(search.tab, ["archived"]),
+    sort: readOneOf(search.sort, PROJECT_SORTS),
+    ...readListPage(search),
+  }
+}
+
+/** The direction, the page and its size, as every list here keeps them. */
+export function readListPage(search: Record<string, unknown>) {
+  return {
+    direction: readDirection(search.direction),
+    page: readPage(search.page),
+    size: DASHBOARD_ROWS_PER_PAGE_OPTIONS.find((size) => size === Number(search.size)),
   }
 }
 

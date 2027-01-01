@@ -96,10 +96,10 @@ describe("who is signed in inside a profile", () => {
 describe("what deleting a profile signs out", () => {
   it("names the accounts, signed in or not", () => {
     expect(deleteSignOutWords([{ platform: "reddit", handle: "a_persona" }])).toBe(
-      "The Reddit account u/a_persona inside is signed out, and kept with no profile until one is picked in Settings."
+      "The Reddit account u/a_persona inside is signed out, and kept with no profile until one is picked under Runs on, in its right panel."
     )
     expect(deleteSignOutWords([{ platform: "reddit", handle: "" }])).toBe(
-      "The Reddit account inside is signed out, and kept with no profile until one is picked in Settings."
+      "The Reddit account inside is signed out, and kept with no profile until one is picked under Runs on, in its right panel."
     )
     expect(deleteSignOutWords([])).toBeNull()
   })

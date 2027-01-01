@@ -45,6 +45,9 @@ export function rememberedLoad<T>(name: string): T | null {
  * reloads the whole page (`use-switch-workspace.ts`), which empties it, so
  * one site's copy is never shown on another. Somebody else signing in does the
  * same (`tab-person.ts`), so one person's copy is never shown to the next.
+ *
+ * `seed` is the same value as the route read it, for a page drawn whole on the
+ * first paint. It is read again behind it, as a kept copy is.
  */
 export function useLoad<T>(
   load: () => Promise<T>,
@@ -53,11 +56,12 @@ export function useLoad<T>(
     keys?: React.DependencyList
     onLoad?: (value: T) => void
     remember?: string
+    seed?: T | null
   } = {}
 ) {
   const remember = options.remember
-  const [data, setData] = React.useState<T | null>(() =>
-    remember ? rememberedLoad<T>(remember) : null
+  const [data, setData] = React.useState<T | null>(
+    () => options.seed ?? (remember ? rememberedLoad<T>(remember) : null)
   )
   React.useEffect(() => {
     if (remember && data !== null) remembered.set(remember, data)

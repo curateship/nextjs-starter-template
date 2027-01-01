@@ -2,7 +2,7 @@
 
 Every cut between two pieces of footage plays smoothly in the preview and the
 export, with nothing set by hand (`src/lib/video/smooth-cuts.ts`). Tyler, 8
-Dec 2026: "On their own", with a switch in Settings to turn it off.
+Dec 2026: "On their own", with a switch to turn it off.
 
 At each place two footage clips meet on a lane:
 
@@ -38,6 +38,6 @@ drawn without smoothing, so a frame right on a cut shows one clip, not the blend
 
 ## The switch
 
-Settings → App settings → YouTube → **Walk editing** → **Smooth every cut**,
+The ⋮ of Projects, under Walk editing, **Smooth every cut**,
 on to start with, saved as it is pressed (`video_settings.walk_edit`,
 drizzle/0297). It is one setting for every video.

@@ -357,7 +357,7 @@ async function ipqsReading(ip: string, stamp: string, db: CustomShellDb, now: Da
   try {
     key = await getIpqsKey(db)
   } catch {
-    return { at: stamp, error: "The saved IPQualityScore key can no longer be read. Paste it again on Settings → Proxies." }
+    return { at: stamp, error: "The saved IPQualityScore key can no longer be read. Paste it again in the ⋮ of Anti Detect, under Proxies." }
   }
   if (!key) return { at: stamp, skipped: "no key" }
   if (!(await takeIpqsLookup(db, now))) return { at: stamp, skipped: "used up" }

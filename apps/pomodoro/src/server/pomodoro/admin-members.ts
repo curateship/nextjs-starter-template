@@ -14,6 +14,7 @@ import {
   pomodoroFollows,
   pomodoroMediaUploads,
   pomodoroProfiles,
+  pomodoroSimulatedAccounts,
   pomodoroStreakFixes,
   pomodoroSuspensions,
   roomMemberships,
@@ -56,6 +57,8 @@ export async function loadMemberWindow(userId: string) {
       createdAt: users.createdAt,
       handle: pomodoroProfiles.handle,
       publicDisplayName: pomodoroProfiles.publicDisplayName,
+      bio: pomodoroProfiles.bio,
+      pausedAt: pomodoroSimulatedAccounts.pausedAt,
       profilePublic: pomodoroProfiles.profilePublic,
       hiddenAt: pomodoroProfiles.hiddenAt,
       leaderboardOptIn: pomodoroProfiles.leaderboardOptIn,
@@ -66,6 +69,7 @@ export async function loadMemberWindow(userId: string) {
     .from(users)
     .leftJoin(pomodoroProfiles, eq(pomodoroProfiles.userId, users.id))
     .leftJoin(userPreferences, eq(userPreferences.userId, users.id))
+    .leftJoin(pomodoroSimulatedAccounts, eq(pomodoroSimulatedAccounts.userId, users.id))
     .where(eq(users.id, userId))
     .limit(1)
   if (!person) throw new Error("MEMBER_NOT_FOUND")
@@ -159,6 +163,9 @@ export async function loadMemberWindow(userId: string) {
       joinedAt: person.createdAt,
       handle: person.handle,
       publicDisplayName: person.publicDisplayName,
+      bio: person.bio,
+      /** A made-up member an admin has paused. */
+      paused: Boolean(person.pausedAt),
       profilePublic: person.profilePublic ?? false,
       profileHidden: Boolean(person.hiddenAt),
       leaderboardOptIn: person.leaderboardOptIn ?? false,

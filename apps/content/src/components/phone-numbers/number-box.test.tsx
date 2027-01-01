@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { NumberView } from "@/lib/api/phone-numbers"
 
 vi.mock("@tanstack/react-router", () => ({
+  getRouteApi: () => ({ useLoaderData: () => ({}) }),
   Link: ({ children }: { children: React.ReactNode }) => <a data-link="">{children}</a>,
 }))
 const toasts = vi.hoisted(() => ({ shown: [] as string[] }))
@@ -117,10 +118,10 @@ describe("Get a number box", () => {
   })
 
   it("says why it can't buy, with no button to press", async () => {
-    api.quoteNumber.mockRejectedValue(new Error("Paste your TextVerified API key in Settings, Numbers first."))
+    api.quoteNumber.mockRejectedValue(new Error("Paste your TextVerified API key first, in the ⋮ of Anti Detect, under Numbers."))
     await render()
-    expect(text()).toContain("Paste your TextVerified API key in Settings, Numbers first.")
-    expect(text()).toContain("Open Settings, Numbers")
+    expect(text()).toContain("Paste your TextVerified API key first, in the ⋮ of Anti Detect, under Numbers.")
+    expect(text()).toContain("Open Numbers' settings")
     expect(button("Get a number")).toBeUndefined()
     // A real refusal: asking again changes nothing, so there is no Try again.
     expect(button("Try again")).toBeUndefined()

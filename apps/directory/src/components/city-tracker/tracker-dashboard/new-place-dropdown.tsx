@@ -3,6 +3,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router"
 import { SamePlaceNote } from "@/components/city-tracker/tracker-dashboard/same-place-note"
 import { TrackerDateFields } from "@/components/city-tracker/tracker-date-fields"
 import { NewListingPick } from "@/components/directory/new-listing-pick"
+import { NewType } from "@/components/directory/type-choices"
 import { NewChoice, NewQuestion, NewRecord, NewText } from "@/components/shared/three-panel/new-record"
 import { getTrackerErrorMessage, saveNewTrackerPlace } from "@/lib/api/city-tracker/places"
 import type { ListingChoice } from "@/lib/api/posts/posts"
@@ -14,6 +15,7 @@ import {
   TRACKER_NAME_MAX,
   TRACKER_STATUS_LABELS,
   TRACKER_STATUSES,
+  type TrackerKind,
   type TrackerStatus,
 } from "@/lib/city-tracker/tracker-fields"
 import { dayFromPicker } from "@/lib/events/picker-day"
@@ -33,6 +35,7 @@ const EMPTY = {
   /** Undefined while it is half typed. */
   date: null as TrackerDate | null | undefined,
   listing: null as ListingChoice | null,
+  kindId: "",
 }
 const STATUSES = TRACKER_STATUSES.map((status) => ({ value: status, label: TRACKER_STATUS_LABELS[status] }))
 
@@ -46,7 +49,16 @@ const withStatus = (status: TrackerStatus) => ({
  * New place: a name, an address, a status and its date, and the listing it is.
  * Only a name is needed. It is a draft, and opens on the right for the rest.
  */
-export function NewPlaceDropdown({ left }: { left?: boolean }) {
+export function NewPlaceDropdown({
+  left,
+  kinds = [],
+  filtered,
+}: {
+  left?: boolean
+  kinds?: TrackerKind[]
+  /** What the list is filtered to. */
+  filtered?: { kind?: string; status?: TrackerStatus }
+}) {
   const router = useRouter()
   const navigate = useNavigate()
   return (
@@ -60,15 +72,18 @@ export function NewPlaceDropdown({ left }: { left?: boolean }) {
       })}
       // The boxes are drawn again, and a half typed date is not kept in them.
       onOpen={({ values, set }) => {
-        if (values.date === undefined) set(withStatus(values.status))
+        set({ kindId: kinds.some((kind) => kind.id === filtered?.kind) ? filtered!.kind! : "" })
+        if (filtered?.status) set(withStatus(filtered.status))
+        else if (values.date === undefined) set(withStatus(values.status))
       }}
       describeError={getTrackerErrorMessage}
-      create={({ name, address, status, date, listing }) =>
+      create={({ name, address, status, date, listing, kindId }) =>
         saveNewTrackerPlace({
           name: name.trim(),
           address: address.trim() || undefined,
           standing: { status, date },
           listingId: listing?.id,
+          kindId: kindId || null,
         })
       }
       onCreated={async (made) => {
@@ -130,6 +145,7 @@ export function NewPlaceDropdown({ left }: { left?: boolean }) {
                 onPick={(picked) => form.set({ listing: picked, name: name.trim() ? name : picked.title })}
               />
             </NewQuestion>
+            <NewType form={form} kinds={kinds} filtered={filtered?.kind === "none" ? undefined : filtered?.kind} />
           </>
         )
       }}

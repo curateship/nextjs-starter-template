@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite"
+import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { createListingType } from "@/server/directory/listing-types"
@@ -209,6 +210,25 @@ describe("the ready list pages and counts on the server", () => {
 
     expect(past.listings).toEqual([])
     expect(past.total).toBe(3)
+  })
+
+  it("narrows to where an invitation stands, and the total says how many", async () => {
+    const admin = await insertUser(database, { role: "admin" })
+    const site = await insertWorkspace(database, { name: "Alpha" })
+    const make = (name: string) => contactListing(site.id, name, `${name.toLowerCase()}@example.com`)
+    const [sent, failed, gone] = [await make("Sent"), await make("Failed"), await make("Gone")]
+    await make("Ready")
+    await sendClaimOutreach(site.id, admin.id, [sent.id, failed.id, gone.id], database)
+    await database.update(directoryClaimOutreach).set({ status: "failed" }).where(eq(directoryClaimOutreach.listingId, failed.id))
+    // Asking not to be written to counts before how the last send went.
+    await recordOutreachOptOut("gone@example.com", database)
+
+    for (const [status, title] of [["ready", "Ready"], ["sent", "Sent"], ["failed", "Failed"], ["opted_out", "Gone"]] as const) {
+      const { listings, total } = await outreachListings(site.id, { status }, database)
+      expect([status, listings.map((row) => row.title), total]).toEqual([status, [title], 1])
+    }
+    expect(await outreachListings(site.id, { status: "sent", search: "nobody" }, database)).toEqual({ listings: [], total: 0 })
+    expect((await outreachListings(site.id, { status: "sent", offset: 20 }, database)).total).toBe(1)
   })
 
   it("sorts by the name or the day it was invited, and one never invited is last either way", async () => {

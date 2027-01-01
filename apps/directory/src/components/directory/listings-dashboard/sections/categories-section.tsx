@@ -3,30 +3,40 @@ import { useNavigate } from "@tanstack/react-router"
 import { CornerDownRightIcon, PlusIcon, StoreIcon, TagIcon } from "lucide-react"
 
 import { EmptyRecord } from "@/components/crm/record-frame"
+import { AddressCell } from "@/components/directory/listings-dashboard/address-part"
 import { NewCategoryDropdown } from "@/components/directory/listings-dashboard/new-category-dropdown"
 import { type ActionCategory, CategoryRecord } from "@/components/directory/listings-dashboard/records/category-record"
 import type { SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { deleteBulk, oneByOne } from "@/components/directory/record-bulk"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { oneName } from "@/components/shared/rename-box"
 import { LinkCell } from "@/components/shared/table-cells"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { deleteAction, duplicateAction, pageAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
-import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
+import { RecordsList, shownRowIds, useRecordsList } from "@/components/shared/three-panel/records-list"
 import {
   type Category,
   getCategoryErrorMessage,
   loadCategories,
   loadCategoryDeleteImpact,
   removeCategory,
+  saveCategory,
   saveNewCategory,
 } from "@/lib/api/directory/categories"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { copyName } from "@/lib/directory/copy-name"
 import { CATEGORY_NAME_MAX } from "@/lib/directory/field-lengths"
 import { plural } from "@/lib/format/plural"
-import { useListSearchNavigate } from "@/lib/nav/list-search"
+import { useRememberedFolds } from "@/lib/hooks/use-remembered-folds"
+import { readOneOf, useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 const NOUN = { one: "category", many: "categories" }
+
+/** `order` is the site's own, which no heading has. */
+const CATEGORY_SORTS = ["order", "name", "listings"] as const
+type CategorySort = (typeof CATEGORY_SORTS)[number]
+const categorySortDirection = (sort: CategorySort): "asc" | "desc" => (sort === "listings" ? "desc" : "asc")
 
 /** Where the categories with no parent and no children sit. */
 const ON_THEIR_OWN = "on-their-own"
@@ -40,17 +50,29 @@ type Row = Category & { depth: number; family: string }
  * it, indented (Tyler's polish pick, 18 Nov 2026: "Parent categories become
  * folding headings"). Categories with no parent and no children sit last
  * under one heading of their own. A search answers with a flat list, so a
- * match deep in the tree is never hidden under a fold.
+ * match deep in the tree is never hidden under a fold. A heading sorts what is
+ * under it, level by level. The order on the public site never changes.
  */
-function familiesOf(categories: Category[], words: string) {
+function familiesOf(all: Category[], words: string, sort: CategorySort, direction: "asc" | "desc") {
   const query = words.trim().toLowerCase()
+  const sorted = (rows: Category[]) =>
+    sort === "order"
+      ? rows
+      : [...rows].sort(
+          (a, b) =>
+            (direction === "asc" ? 1 : -1) * (sort === "listings" ? a.listingCount - b.listingCount : a.name.localeCompare(b.name)) ||
+            a.name.localeCompare(b.name)
+        )
   if (query) {
     return {
-      rows: categories.filter((category) => category.name.toLowerCase().includes(query)).map((category): Row => ({ ...category, depth: 0, family: "" })),
+      rows: sorted(all.filter((category) => category.name.toLowerCase().includes(query))).map((category): Row => ({ ...category, depth: 0, family: "" })),
       headings: undefined,
     }
   }
-  const parents = new Set(categories.map((category) => category.parentId))
+  // The headings keep the site's order, and what is under each is sorted in it.
+  const parents = new Set(all.map((category) => category.parentId))
+  const isHeading = (category: Category) => !category.parentId && parents.has(category.id)
+  const categories = [...all.filter(isHeading), ...sorted(all.filter((category) => !isHeading(category)))]
   const headings: { key: string; label: string }[] = []
   const rows: Row[] = []
   const alone: Row[] = []
@@ -95,23 +117,36 @@ const remove = (ids: string[]) => oneByOne(ids, removeCategory)
  * The Categories row: the site's category tree in folding families, each
  * category with its listings counted. Clicking a count opens Listings
  * narrowed to that category (Tyler's polish pick: "Pressing a category's
- * listing count opens Listings narrowed to that category"). The order is the
- * tree's, so the columns do not sort. The open one is
- * `records/category-record.tsx`.
+ * listing count opens Listings narrowed to that category"), and a parent
+ * counts what is under it too. The open one is `records/category-record.tsx`.
  */
 export function CategoriesSection({ data, search, frame, onChanged }: SectionProps<Category[]>) {
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
-  const { rows, headings } = React.useMemo(() => familiesOf(data, q), [data, q])
+  const sort = readOneOf(search.sort, CATEGORY_SORTS) ?? "order"
+  const direction = search.direction ?? categorySortDirection(sort)
+  const toggleSort = useListSort<CategorySort>({ sort, direction }, categorySortDirection)
+  const { rows, headings } = React.useMemo(() => familiesOf(data, q, sort, direction), [data, q, sort, direction])
+  const groups = headings?.map((heading) => ({ ...heading, has: (row: Row) => row.family === heading.key }))
+  const folds = useRememberedFolds("directory-category-folds")
   const [newUnder, setNewUnder] = React.useState<{ open: boolean; parentId: string | null }>({ open: false, parentId: null })
   const openId = search.open
   const openCategory = data.find((category) => category.id === openId) ?? null
   const work = useRecordWork({ describeError: getCategoryErrorMessage, refresh: onChanged })
-  const list = useRecordsList({ noun: NOUN, rows, openId, filterKey: q, listKey: q, work, describeError: getCategoryErrorMessage })
+  const list = useRecordsList({
+    noun: NOUN,
+    rows,
+    shownIds: groups && shownRowIds(rows, groups, folds),
+    openId,
+    filterKey: q,
+    listKey: [q, sort, direction].join("|"),
+    work,
+    describeError: getCategoryErrorMessage,
+  })
   const { ticked } = list
 
-  const openListings = (id: string) => void navigate({ to: "/admin/listings", search: { category: id } })
+  const openListings = (id: string) => void navigate({ to: "/admin/listings", search: { status: ALL_TAB, category: id } })
 
   /** A copy beside it: the same words and parent, a free address. It opens on the right. */
   const duplicate = (id: string) =>
@@ -144,7 +179,7 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
   ]
 
   const middle = (
-    <RecordsList<Row, "name">
+    <RecordsList<Row, CategorySort | "slug">
       name="categories"
       list={list}
       rows={rows}
@@ -164,7 +199,6 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
       main={{
         key: "name",
         label: "Category",
-        sortable: false,
         cell: ({ name, depth }) => ({
           name,
           lead: depth ? (
@@ -176,30 +210,48 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
         {
           key: "listings",
           label: "Listings in it",
-          sortable: false,
+          width: 130,
           cellClassName: "tabular-nums",
-          cell: (category) => (
-            <LinkCell
-              to="/admin/listings"
-              search={{ category: category.id }}
-              aria-label={`Open the ${category.listingCount} listings in ${category.name}`}
-            >
-              {category.listingCount.toLocaleString("en-US")}
-            </LinkCell>
-          ),
+          cell: (category) =>
+            category.listingCount ? (
+              <LinkCell
+                to="/admin/listings"
+                search={{ status: ALL_TAB, category: category.id }}
+                aria-label={`Open the ${category.listingCount} ${plural(category.listingCount, "listing", "listings")} in ${category.name}`}
+              >
+                {category.listingCount.toLocaleString("en-US")}
+              </LinkCell>
+            ) : (
+              "0"
+            ),
         },
         {
           key: "slug",
-          label: "Address",
+          label: "Page address",
           sortable: false,
-          className: "hidden md:hidden @2xl:table-cell",
-          cell: (category) => <span className="block max-w-48 truncate">{category.slug}</span>,
+          width: 220,
+          cell: (category) => (
+            <AddressCell
+              of={category.name}
+              slug={category.slug}
+              title={category.name}
+              hint="The part after /directory/category/ in its address. Old links forward to the new one."
+              onSave={(slug) => work.saves(category.id, () => saveCategory({ id: category.id, slug }))}
+            />
+          ),
         },
       ]}
-      sort="name"
-      direction="asc"
-      onSort={() => undefined}
-      groups={headings?.map((heading) => ({ ...heading, has: (row: Row) => row.family === heading.key }))}
+      sort={sort}
+      direction={direction}
+      onSort={(column) => {
+        if (column !== "slug") toggleSort(column)
+      }}
+      usualSort={{ sort: "order", direction: "asc" }}
+      groups={groups}
+      folds={folds}
+      rename={(category) =>
+        oneName(category.name, CATEGORY_NAME_MAX, (name) => work.saves(category.id, () => saveCategory({ id: category.id, name })))
+      }
       actions={actionsOf}
       bulk={{ actions: [deleteBulk(list, whatGoes(ticked), () => remove(ticked))] }}
       empty={
@@ -214,7 +266,7 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
 
   return frame({
     ids: list.ids,
-    showMiddleFor: q,
+    showMiddleFor: list.listKey,
     showRightFor: list.showRightFor,
     middle,
     right: {

@@ -1,15 +1,14 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { Trash2Icon } from "lucide-react"
 
-import { textLinkClassName } from "@/components/content-app/text-link"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Hint } from "@/components/social/hint"
+import { NetworkIcon } from "@/components/social/network-icon"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Label } from "@/components/ui/label"
+import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -77,7 +76,7 @@ const NUMBERS: Array<{ key: XBehaviourNumber; label: string; hint: string }> = [
 ]
 
 /**
- * Settings → Behaviour, under X: the search accounts and X's own numbers
+ * The ⋮ of Projects, under Behaviour, under X: the search accounts and X's own numbers
  * (`workspace/tasks/X/01-x-features.md`, parts 3 to 5, 28 and 44).
  *
  * X shows no search and no replies to a visitor who is not signed in, so a
@@ -184,11 +183,12 @@ export function XBehaviourCard({
   const free = profiles.filter((profile) => !searchers.some((searcher) => searcher.profileId === profile.id))
 
   return (
-    <CollapsibleSettingsCard
+    <MenuBand
+      form
       storageId="promo-behaviour-x"
+      icon={<NetworkIcon network="x" />}
       title="X"
-      description="The search accounts that read X for every project, and X's own numbers."
-      contentClassName="grid gap-4"
+      tip="The search accounts that read X for every project, and X's own numbers."
     >
       {error ? (
         <ErrorRow message={`X's settings could not be read. ${error}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
@@ -225,7 +225,12 @@ export function XBehaviourCard({
             )}
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="promo-x-add-searcher">Add a search account</Label>
+            <FieldLabel
+              htmlFor="promo-x-add-searcher"
+              hint="X shows nothing to a visitor who is not signed in, so X is read by a browser profile signed in to a throwaway X account that only ever reads. It is never offered as an account that replies or posts. Profiles that hold an account, and the reader, are not offered. With two or more, each read goes to the one with the most views left. One X has stopped for the day is skipped until tomorrow."
+            >
+              Add a search account
+            </FieldLabel>
             <Select
               value=""
               disabled={busy}
@@ -233,7 +238,7 @@ export function XBehaviourCard({
                 void searcherChange({ change: "add", profileId })
               }}
             >
-              <SelectTrigger id="promo-x-add-searcher" className="w-full sm:w-fit sm:min-w-64">
+              <SelectTrigger id="promo-x-add-searcher" className="w-full">
                 <SelectValue placeholder={free.length ? "Pick a browser profile" : "No free browser profile"} />
               </SelectTrigger>
               <SelectContent>
@@ -249,15 +254,7 @@ export function XBehaviourCard({
               </SelectContent>
             </Select>
           </div>
-          <p className="text-sm text-muted-foreground">
-            X shows nothing to a visitor who is not signed in, so X is read by a browser profile signed in to a throwaway X account that only ever reads.
-            It is never offered as an account that replies or posts. Profiles that hold an account, and the reader, are not offered. Make a new one, with a
-            proxy of its own, on the{" "}
-            <Link to="/admin/anti-detect" search={{ section: "profiles" }} className={textLinkClassName}>
-              Anti Detect dashboard&apos;s Profiles
-            </Link>
-            , and sign it in to X there. With two or more, each read goes to the one with the most views left. A search account X has stopped for the day is skipped until tomorrow.
-          </p>
+          <p className="text-sm text-muted-foreground">Make a profile with a proxy of its own in Anti Detect, and sign it in to X there.</p>
           {NUMBERS.map((number) => (
             <NumberField
               key={number.key}
@@ -267,15 +264,11 @@ export function XBehaviourCard({
               value={view.settings[number.key]}
               min={X_BEHAVIOUR_RANGES[number.key].min}
               max={X_BEHAVIOUR_RANGES[number.key].max}
-              inputClassName="w-full sm:w-32"
+              inputClassName="w-full"
               onChange={(value) => change({ [number.key]: value })}
               onCommit={() => void save(view.settings)}
             />
           ))}
-          <p className="text-sm text-muted-foreground">
-            A young X account may send {view.settings.repliesPerHour} an hour and {view.settings.repliesPerDay} a day. Each search account sees up to{" "}
-            {view.settings.viewsPerDay} posts a day, and each X account follows up to {view.settings.followsPerDay} people a day.
-          </p>
         </>
       )}
       <QuestionDropdown
@@ -293,6 +286,6 @@ export function XBehaviourCard({
             : undefined
         }
       />
-    </CollapsibleSettingsCard>
+    </MenuBand>
   )
 }

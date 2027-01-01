@@ -396,6 +396,12 @@ type SettingsOptions = {
    * file rather than carrying the component; the reason is on the type.
    */
   tabs?: readonly AppSettingsTab[]
+  /**
+   * Where a Settings page this app used to have lives now, by its old id, so
+   * its old address still lands. A dashboard's own settings are in its left ⋮,
+   * and `?setting=` opens one row of it (`docs/shell/three-panel-pieces.md`).
+   */
+  moved?: Readonly<Record<string, { to: string; search?: Record<string, string> }>>
 }
 
 /** What an app calls a workspace, singular and plural, in lower case. */
@@ -1313,6 +1319,12 @@ export const REPLACEABLE_SETTINGS_TAB_IDS: readonly string[] = [
   "public-seo",
   "public-social",
 ]
+
+/** Where an app's old Settings page went, or null for one that never moved. */
+export function movedAppSettingsTab(tab: string) {
+  const moved = appOptions.settings?.moved
+  return moved && Object.hasOwn(moved, tab) ? moved[tab]! : null
+}
 
 /**
  * The app's own Settings tabs, or none.

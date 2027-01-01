@@ -13,9 +13,9 @@ export function DetailRows({ children }: { children: React.ReactNode }) {
   return <div className="grid gap-2">{children}</div>
 }
 
-/** A line of muted words in a card. */
+/** A line of muted words in a card. Among a record's lines it starts where their icons do. */
 export function DetailNote({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>
+  return <p className="text-sm text-muted-foreground in-data-[slot=property-rows]:px-2 in-data-[slot=property-rows]:py-1.5">{children}</p>
 }
 
 /**

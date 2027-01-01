@@ -70,7 +70,7 @@ export const getProjectErrorMessage = passReaderWritten(createErrorMessage(
     "account is not there any more": "That account is not there any more. Reload the page.",
     "already in another project": "That account is already in another project. An account belongs to one project only.",
     "found no posts yet": "This project has found no posts yet, so there are no subreddits to look in. Run a keyword first.",
-    "There is no reader browser": "Pick a reader browser in Settings → Behaviour first. The look runs in it.",
+    "There is no reader browser": "Pick a reader browser first, in the ⋮ of Projects, under Behaviour. The look runs in it.",
     "can't use that network": "Content can't use that network yet.",
     "description only": "You can change the description only.",
     "description is locked": "The description is locked. Unlock it from the project's ⋮ menu first.",

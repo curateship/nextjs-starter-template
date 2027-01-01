@@ -7,7 +7,7 @@ import { adminGet, adminPost } from "@/server/guards"
 import { getAiKeysSaved, getSavedWriter, saveWriter } from "@/server/viral/writer-choice"
 
 /**
- * Settings → AI writer (`workspace/docs/ai-analysis.md`, task part 9). Admin
+ * The ⋮ of Projects, under AI writer (`workspace/docs/ai-analysis.md`, task part 9). Admin
  * only, like every Viral door. The browser learns which providers have a key,
  * never anything about the keys themselves.
  */

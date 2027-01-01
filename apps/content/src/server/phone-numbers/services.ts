@@ -115,7 +115,7 @@ async function tvToken(creds: ServiceCredentials, fresh = false): Promise<string
     method: "POST",
     headers: { "X-API-KEY": creds.key, "X-API-USERNAME": creds.username },
   })
-  if (response.status === 401) throw new Error("TextVerified did not accept the API key and username. Check both in Settings, Numbers.")
+  if (response.status === 401) throw new Error("TextVerified did not accept the API key and username. Check both in the ⋮ of Anti Detect, under Numbers.")
   if (!response.ok) throw new Error(`TextVerified would not sign in (it answered ${response.status}). Try again in a moment.`)
   const body = (await response.json()) as { token?: string; expiresAt?: string }
   if (!body.token) throw new Error("TextVerified signed in but sent no token. Try again in a moment.")
@@ -333,7 +333,7 @@ async function spPost<T>(key: string, path: string, fields: Record<string, strin
   })
   const body = (await response.json().catch(() => null)) as (T & { success?: number; message?: string; type?: string }) | null
   if (response.status === 401 || response.status === 403 || body?.type === "INVALID_KEY") {
-    throw new Error("SMSPool did not accept the API key. Check it in Settings, Numbers.")
+    throw new Error("SMSPool did not accept the API key. Check it in the ⋮ of Anti Detect, under Numbers.")
   }
   if (response.status === 429) throw new Error("SMSPool is asking Content to slow down. Try again in a minute.")
   if (!body) throw new Error(`SMSPool sent an answer Content can't read (it answered ${response.status}).`)

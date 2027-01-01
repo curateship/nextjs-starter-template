@@ -83,7 +83,7 @@ describe("the left page", () => {
     await event("Over", "2020-05-01")
     await signUpForEvent(siteId, later.id, { name: "Sam", email: "sam@example.com" }, { ip: "10.0.0.1" }, database)
     expect(await eventsSectionCounts(siteId, database)).toEqual({ events: 3, festivals: 0, signups: 1, fields: 0 })
-    expect(await eventsTabCounts(siteId, database)).toEqual({ upcoming: 2, past: 1, draft: 0, featured: 0 })
+    expect(await eventsTabCounts(siteId, database)).toEqual({ upcoming: 2, past: 1, draft: 0, needs: 0, featured: 0 })
   })
 })
 

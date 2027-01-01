@@ -1,17 +1,17 @@
-import { and, asc, eq, gte, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, eq, gte, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm"
 
 import type { AttentionHeading } from "@/lib/project/attention-headings"
 import { PROJECT_ERRORS } from "@/lib/project/errors"
 import { addDays, daysBetween, localNow, momentOf } from "@/lib/project/days"
 import type { MyPlace } from "@/lib/project/my-task-order"
 import type { NoticeSwitchId } from "@/lib/project/notice-switches"
-import { storedNotesForCopy } from "@/lib/project/notes"
-import { CLOSED_TASK_STATUSES, boardStatusOrder, PERSONAL_PROJECT_NAME, priorityRank, type ProjectColor, type TaskStatus } from "@/lib/project/rules"
+import { onlyMovesBlocks, storedNotesForCopy } from "@/lib/project/notes"
+import { CLOSED_TASK_STATUSES, boardStatusOrder, isOpenStatus, PERSONAL_PROJECT_NAME, priorityRank, type ProjectColor, type TaskStatus } from "@/lib/project/rules"
 import { now } from "@/server/auth/security"
 import { db } from "@/server/db"
 import { readCoverImages, SKY_COVER } from "@/lib/notes/page-cover"
 import { checkCoverPictures } from "@/server/project/cover"
-import { inTeam, requireSiteAdmin, whoCanStillSee, type ProjectDb } from "@/server/project/access"
+import { inTeam, requireSiteAdmin, requireTeamRunner, whoCanStillSee, type ProjectDb } from "@/server/project/access"
 import { handedOutBy, openAsk } from "@/server/project/more-time"
 import { loadMyTaskOrder } from "@/server/project/my-task-order"
 import { loadNoticesOff } from "@/server/project/notice-switches"
@@ -57,9 +57,9 @@ export type AttentionAsk = {
 export type HandToPerson = { userId: string; name: string; avatarUrl: string }
 
 /**
- * The Need your attention tab: each task once, in heading order and, under a
- * heading, the order its reader gives (oldest ask, soonest due, longest
- * stuck first), with what its heading's buttons need.
+ * The Needs you tab: each task once, in heading order and, under a heading,
+ * the order its reader gives (oldest ask, soonest due, longest stuck first),
+ * with what its heading's buttons need.
  */
 export type AdminAttention = {
   tasks: TaskCard[]
@@ -67,6 +67,8 @@ export type AdminAttention = {
   asks: Record<string, AttentionAsk>
   /** The project's people, then the site admin, for each task with nobody on it. */
   handTo: Record<string, HandToPerson[]>
+  /** "Stuck for 3 days", for a task that is there because of how long it has been so. */
+  howLong: Record<string, string>
 }
 
 /** A face on a Projects card. */
@@ -202,7 +204,18 @@ export async function loadAdminDashboard(userId: string, database = db, at = new
       : [],
     projectTeams,
     projectInfo,
-    attention: await attentionTasks(userId, teams, sharedOpen, today, label, database, at),
+    attention: await attentionTasks({
+      userId,
+      teams,
+      sharedOpen,
+      label,
+      database,
+      at,
+      kinds: MY_HELP_KINDS,
+      // Their own overdue tasks, "Just me" ones too, which Catch up moves together.
+      overdue: mine.filter((card) => isMyOverdue(card, today, at)),
+      dueFrom: today,
+    }),
     projects,
     // Every open project, so a Projects block picked a moment ago draws in full at once.
     projectCards: await projectCardExtras(projects, today, zone, database),
@@ -284,81 +297,136 @@ async function waitingOn(userId: string, sharedOpen: SQL, database: ProjectDb) {
   return asks
 }
 
-/**
- * Every team's Stuck, Overdue and Untouched tasks, worked out exactly as the
- * team's own Attention tab works them out, longest first.
- */
-async function needsHelp(userId: string, teams: { id: string; name: string }[], database: typeof db, at: Date) {
-  const kinds = new Map<string, HelpKind>()
-  for (const team of teams) {
-    const rows = await inTeam(team.id, () => loadNeedsAttention(userId, database, at))
-    for (const row of rows) {
-      if (!isHelpKind(row.kind)) continue
-      // A task that is both keeps the heading higher up the tab: Stuck, then Overdue, then Untouched.
-      const kept = kinds.get(row.taskId)
-      if (!kept || HELP_KINDS.indexOf(row.kind) < HELP_KINDS.indexOf(kept)) kinds.set(row.taskId, row.kind)
-    }
-  }
-  return kinds
-}
-
-const HELP_KINDS = ["stuck", "overdue", "untouched"] as const
+/** What Needs attention finds, in the order its headings come in the tab. */
+const HELP_KINDS = ["stuck", "overdue", "not_accepted", "review_waiting", "picked_many", "untouched"] as const
 type HelpKind = (typeof HELP_KINDS)[number]
-const isHelpKind = (kind: string): kind is HelpKind => (HELP_KINDS as readonly string[]).includes(kind)
+/** My dashboard's: the rest are the team's own to sort out, on its dashboard. */
+const MY_HELP_KINDS: readonly HelpKind[] = ["stuck", "overdue", "untouched"]
 
-/**
- * The Need your attention tab's tasks, across every team: asks waiting on
- * the site admin, tasks with nobody on them, Stuck, Overdue and Untouched
- * tasks, and tasks due this week. Each task once, under its first heading.
- */
-async function attentionTasks(
+/** Each team's tasks that need help, as `loadNeedsAttention` works them out, longest first, each under its first heading. */
+async function needsHelp(
   userId: string,
-  teams: { id: string; name: string }[],
-  sharedOpen: SQL,
-  today: string,
-  label: <T extends Named>(items: T[]) => T[],
+  teams: { id: string }[],
+  wanted: readonly HelpKind[],
   database: typeof db,
   at: Date
-): Promise<AdminAttention> {
+) {
+  const found = new Map<string, { kind: HelpKind; howLong: string }>()
+  for (const team of teams) {
+    const rows = await inTeam(team.id, () => loadNeedsAttention(userId, database, at))
+    for (const { taskId, kind, howLong } of rows) {
+      if (!wanted.includes(kind)) continue
+      const kept = found.get(taskId)
+      if (!kept || HELP_KINDS.indexOf(kind) < HELP_KINDS.indexOf(kept.kind)) found.set(taskId, { kind, howLong })
+    }
+  }
+  return found
+}
+
+/** Open, accepted, not put aside, and past its day or its time. */
+function isMyOverdue(card: TaskCard, today: string, at: Date) {
+  return (
+    !card.waiting &&
+    isOpenStatus(card.status) &&
+    !(card.snoozedUntil && card.snoozedUntil > today) &&
+    Boolean((card.dueDate && card.dueDate < today) || (card.dueAt && new Date(card.dueAt) < at))
+  )
+}
+
+/**
+ * The Needs you tab's tasks: those handed to the site admin and not accepted,
+ * asks waiting on them, tasks with nobody on them, and the ones that need
+ * help. Each task once, under its first heading.
+ */
+async function attentionTasks({
+  userId,
+  teams,
+  sharedOpen,
+  label = (items) => items,
+  database,
+  at,
+  kinds,
+  overdue = [],
+  dueFrom,
+}: {
+  userId: string
+  teams: { id: string }[]
+  sharedOpen: SQL
+  label?: (items: TaskCard[]) => TaskCard[]
+  database: typeof db
+  at: Date
+  kinds: readonly HelpKind[]
+  /** The site admin's own overdue tasks, which stand under Overdue with the teams'. */
+  overdue?: TaskCard[]
+  /** Today, where the tab also lists what is due in the week from it. */
+  dueFrom?: string
+}): Promise<AdminAttention> {
+  const open = and(sharedOpen, notInArray(projectTasks.status, CLOSED_TASK_STATUSES))
+  const handed = (await listTaskCards(and(open, eq(projectTasks.assigneeUserId, userId)), database)).filter(
+    (card) => card.waiting
+  )
   const asks = await waitingOn(userId, sharedOpen, database)
   const nobody = await unassigned(userId, sharedOpen, database)
-  const help = await needsHelp(userId, teams, database, at)
-  const due = (
-    await listTaskCards(
-      and(
-        sharedOpen,
-        notInArray(projectTasks.status, CLOSED_TASK_STATUSES),
-        gte(projectTasks.dueDate, today),
-        lte(projectTasks.dueDate, addDays(today, WEEK_DAYS_AHEAD))
-      ),
-      database
-    )
-  ).sort(bySoonest)
+  const help = await needsHelp(userId, teams, kinds, database, at)
+  const due = dueFrom
+    ? (
+        await listTaskCards(
+          and(open, gte(projectTasks.dueDate, dueFrom), lte(projectTasks.dueDate, addDays(dueFrom, WEEK_DAYS_AHEAD))),
+          database
+        )
+      ).sort(bySoonest)
+    : []
 
   const heading = new Map<string, AttentionHeading>()
   const put = (ids: Iterable<string>, under: AttentionHeading) => {
     for (const id of ids) if (!heading.has(id)) heading.set(id, under)
   }
+  put(handed.map((card) => card.id), "handed")
   put(asks.keys(), "waiting")
   put(nobody.cards.map((card) => card.id), "unassigned")
   for (const kind of HELP_KINDS) {
-    put([...help].filter(([, of]) => of === kind).map(([id]) => id), kind)
+    put([...help].filter(([, of]) => of.kind === kind).map(([id]) => id), kind)
+    if (kind === "overdue") put(overdue.sort(bySoonest).map((card) => card.id), kind)
   }
   put(due.map((card) => card.id), "due")
 
-  // The cards already read are kept; the asks' and the team tabs' are read in one go.
-  const byId = new Map([...nobody.cards, ...due].map((card) => [card.id, card]))
+  // The cards already read are kept; the asks' and the ones needing help are read in one go.
+  const byId = new Map([...handed, ...nobody.cards, ...overdue, ...due].map((card) => [card.id, card]))
   const missing = [...heading.keys()].filter((id) => !byId.has(id))
   if (missing.length) {
     for (const card of await listTaskCards(and(sharedOpen, inArray(projectTasks.id, missing)), database)) byId.set(card.id, card)
   }
   const ids = [...heading.keys()].filter((id) => byId.has(id))
+  const under = (key: AttentionHeading) => ids.filter((id) => heading.get(id) === key)
   return {
     tasks: label(ids.map((id) => byId.get(id)!)),
     heading: Object.fromEntries(ids.map((id) => [id, heading.get(id)!])),
-    asks: Object.fromEntries(ids.flatMap((id) => (heading.get(id) === "waiting" ? [[id, asks.get(id)!]] : []))),
-    handTo: Object.fromEntries(ids.flatMap((id) => (heading.get(id) === "unassigned" ? [[id, nobody.people.get(id)!]] : []))),
+    asks: Object.fromEntries(under("waiting").map((id) => [id, asks.get(id)!])),
+    handTo: Object.fromEntries(under("unassigned").map((id) => [id, nobody.people.get(id)!])),
+    howLong: Object.fromEntries(
+      ids.flatMap((id) => {
+        const found = help.get(id)
+        return found && found.kind === heading.get(id) ? [[id, found.howLong]] : []
+      })
+    ),
   }
+}
+
+/** One team's Needs you tab on the Team dashboard, the site admin's alone. */
+export async function loadTeamNeedsYou(userId: string, database = db, at = new Date()): Promise<AdminAttention> {
+  const { teamId } = await requireTeamRunner(userId, database)
+  return attentionTasks({
+    userId,
+    teams: [{ id: teamId }],
+    sharedOpen: and(
+      eq(projectProjects.teamId, teamId),
+      isNull(projectProjects.personalUserId),
+      isNull(projectProjects.archivedAt)
+    )!,
+    database,
+    at,
+    kinds: HELP_KINDS,
+  })
 }
 
 /** Open tasks with nobody on them, soonest due first, each with the people Hand to offers. */
@@ -484,14 +552,16 @@ export async function setAdminTimeZone(userId: string, timeZone: string, databas
  */
 export async function setAdminPage(userId: string, notes: string, database = db) {
   await requireSiteAdmin(userId, database)
-  // A locked page takes no writing until it's unlocked, as a project's page.
+  // A locked page takes its blocks in another order and nothing else, as a project's page.
   const [prefs] = await database
-    .select({ locked: projectSiteAdminPrefs.notesLocked })
+    .select({ locked: projectSiteAdminPrefs.notesLocked, notes: projectSiteAdminPrefs.notes })
     .from(projectSiteAdminPrefs)
     .where(eq(projectSiteAdminPrefs.userId, userId))
-  if (prefs?.locked) throw new Error(PROJECT_ERRORS.adminPageLocked)
-  const at = now()
   const kept = storedNotesForCopy(notes, { noTask: true, dashboard: true })
+  if (prefs?.locked && !onlyMovesBlocks(prefs.notes, kept, { dashboard: true })) {
+    throw new Error(PROJECT_ERRORS.adminPageLocked)
+  }
+  const at = now()
   await database
     .insert(projectSiteAdminPrefs)
     .values({ userId, notes: kept, updatedAt: at })
@@ -526,6 +596,59 @@ export async function setAdminPageCover(
     .insert(projectSiteAdminPrefs)
     .values({ userId, ...cover, updatedAt: at })
     .onConflictDoUpdate({ target: projectSiteAdminPrefs.userId, set: { ...cover, updatedAt: at } })
+}
+
+/** The projects "Use on every dashboard" changes: every team's, archived ones too. A "Just me" list has no cover. */
+const withACover = isNull(projectProjects.personalUserId)
+/** The teams it changes. The one that only holds the site admin's own list has no page. */
+const withAPage = isNull(projectTeams.personalUserId)
+
+/** How many projects and teams "Use on every dashboard" changes, for its question. */
+export async function loadCoverReach(userId: string, database = db) {
+  await requireSiteAdmin(userId, database)
+  const [[projects], [teams]] = await Promise.all([
+    database.select({ total: count() }).from(projectProjects).where(withACover),
+    database.select({ total: count() }).from(projectTeams).where(withAPage),
+  ])
+  return { projects: projects.total, teams: teams.total }
+}
+
+/**
+ * One cover on every project, every team and the site admin's own My dashboard
+ * (Shell look, part 27), all of them or none. An employee's own page keeps the
+ * cover they picked. The picture must be their own upload, or one a page
+ * already has.
+ */
+export async function setCoverEverywhere(
+  userId: string,
+  { coverUrl, coverImages }: { coverUrl: string; coverImages: string[] },
+  database = db
+) {
+  await requireSiteAdmin(userId, database)
+  const [projects, teams, [own]] = await Promise.all([
+    database.select({ url: projectProjects.bannerUrl, images: projectProjects.coverImages }).from(projectProjects).where(withACover),
+    database.select({ url: projectTeams.photoUrl, images: projectTeams.coverImages }).from(projectTeams).where(withAPage),
+    database
+      .select({ url: projectSiteAdminPrefs.coverUrl, images: projectSiteAdminPrefs.coverImages })
+      .from(projectSiteAdminPrefs)
+      .where(eq(projectSiteAdminPrefs.userId, userId)),
+  ])
+  const had = [...projects, ...teams, ...(own ? [own] : [])].flatMap(({ url, images }) => [
+    ...(url ? [url] : []),
+    ...readCoverImages(images),
+  ])
+  await checkCoverPictures(userId, { url: coverUrl, images: coverImages }, { url: null, images: had }, database)
+  const at = now()
+  const picked = coverUrl || null
+  await database.transaction(async (tx) => {
+    await tx.update(projectProjects).set({ bannerUrl: picked, coverImages }).where(withACover)
+    await tx.update(projectTeams).set({ photoUrl: picked, coverImages, updatedAt: at }).where(withAPage)
+    const cover = { coverUrl: picked, coverImages, updatedAt: at }
+    await tx
+      .insert(projectSiteAdminPrefs)
+      .values({ userId, ...cover })
+      .onConflictDoUpdate({ target: projectSiteAdminPrefs.userId, set: cover })
+  })
 }
 
 /**

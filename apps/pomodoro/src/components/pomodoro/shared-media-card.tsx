@@ -250,7 +250,7 @@ function SaveHeart({
   }
 
   return (
-    <Hint label={saved ? "Saved" : "Save for later"}>
+    <Hint label={saved ? "Saved" : "Save"}>
     <Button
       type="button"
       variant="ghost"

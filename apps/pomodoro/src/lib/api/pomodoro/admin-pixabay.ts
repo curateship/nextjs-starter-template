@@ -10,7 +10,7 @@ import {
 } from "@/server/pomodoro/pixabay-key"
 
 /**
- * The Pixabay tab under Settings → App settings. See "Pixabay" in
+ * The Pixabay key in Flowfly's left ⋮. See "Pixabay" in
  * `workspace/docs/admin-settings.md`. Neither door ever answers with the key:
  * only whether one is saved and its last four characters.
  */

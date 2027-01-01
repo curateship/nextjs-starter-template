@@ -7,7 +7,7 @@ import { createProfile } from "@/server/browser/profiles"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 
-import { addAccount, readAccount } from "./accounts"
+import { addAccount } from "./accounts"
 import { listRedditAccounts, retireAccounts, setAccountsStatus } from "./account-list"
 import { readBehaviour, saveBehaviour } from "./behaviour"
 import { listSentComments } from "./comments"
@@ -142,14 +142,13 @@ describe("the Reddit accounts list", () => {
     expect(rows.every((row) => row.status.status === "warming_up" && !row.status.byHand)).toBe(true)
   })
 
-  it("takes a retired account out of the list and Settings, keeps its comments, and brings it back", async () => {
+  it("takes a retired account out of the list, keeps its comments, and brings it back", async () => {
     const oldest = await account(400)
     await sentFrom(oldest.id, 2)
     const next = await account(400)
 
     await retireAccounts(userId, [oldest.id], true, db, { reason: "given_up", note: "" })
     expect((await listRedditAccounts(userId, { retired: false }, db, NOW)).map((row) => row.id)).toEqual([next.id])
-    expect((await readAccount(userId, db))?.id).toBe(next.id)
     expect(await listSentComments(userId, db)).toHaveLength(1)
     expect((await listRedditAccounts(userId, { retired: true }, db, NOW)).map((row) => row.id)).toContain(oldest.id)
 

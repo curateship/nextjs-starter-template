@@ -2,7 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
 import { formatMonthDay } from "@/lib/format/format-time"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PanelCard } from "@/components/pomodoro/panel-card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { loadFollowingFeed } from "@/lib/api/pomodoro/following"
 import { useProductAuth } from "@/lib/pomodoro/auth-state"
@@ -47,11 +47,7 @@ export function FollowingFeedCard() {
 
   if (authenticated && failed)
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>People you follow</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <PanelCard label="People you follow">
           <ErrorRow
             message="What the people you follow earned could not be loaded."
             onRetry={() => {
@@ -60,17 +56,13 @@ export function FollowingFeedCard() {
               setAttempt((count) => count + 1)
             }}
           />
-        </CardContent>
-      </Card>
+      </PanelCard>
     )
   if (!authenticated || !rows?.length) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>People you follow</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">
+    <PanelCard label="People you follow">
+      <div className="flex flex-col gap-2">
         {rows.map((row, index) => (
           <div
             key={`${row.handle ?? row.name}-${row.label}-${index}`}
@@ -99,7 +91,7 @@ export function FollowingFeedCard() {
             </time>
           </div>
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </PanelCard>
   )
 }

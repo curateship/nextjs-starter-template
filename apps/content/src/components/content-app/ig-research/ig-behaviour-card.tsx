@@ -1,15 +1,14 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { Trash2Icon } from "lucide-react"
 
-import { textLinkClassName } from "@/components/content-app/text-link"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Hint } from "@/components/social/hint"
+import { NetworkIcon } from "@/components/social/network-icon"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Label } from "@/components/ui/label"
+import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -36,7 +35,7 @@ type IgBehaviour = { readers: IgReaderView[]; postsPerDay: number; trackerPostsP
 const memory: { held: IgBehaviour | null } = { held: null }
 
 /**
- * Settings → Behaviour, under Instagram: IG Research's reading accounts and
+ * The ⋮ of Projects, under Behaviour, under Instagram: IG Research's reading accounts and
  * the posts each may see a day (`workspace/docs/ig-research.md`; Tyler, 30
  * Nov 2026: "Spare account in a browser", "200 a day"), and IG Account
  * Tracker's share of them (`workspace/docs/ig-account-tracker.md`; Tyler, 1
@@ -149,11 +148,12 @@ export function IgBehaviourCard({
   const free = profiles.filter((profile) => !readers.some((reader) => reader.profileId === profile.id))
 
   return (
-    <CollapsibleSettingsCard
+    <MenuBand
+      form
       storageId="content-behaviour-instagram"
+      icon={<NetworkIcon network="instagram" />}
       title="Instagram"
-      description="How IG Account Tracker reads accounts with nobody signed in, and the reading accounts IG Keyword Tracker reads Instagram with."
-      contentClassName="grid gap-4"
+      tip="How IG Account Tracker reads accounts with nobody signed in, and the reading accounts IG Keyword Tracker reads Instagram with."
     >
       {error ? (
         <ErrorRow message={`Instagram's settings could not be read. ${error}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
@@ -201,9 +201,14 @@ export function IgBehaviourCard({
             )}
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="content-instagram-add-reader">Add a reading account</Label>
+            <FieldLabel
+              htmlFor="content-instagram-add-reader"
+              hint="Instagram shows its search and hashtags to nobody signed out, so IG Keyword Tracker reads it with a browser profile signed in to a throwaway Instagram account that only ever reads. It is never offered as an account that posts, and one that searches X or LinkedIn is refused. With two or more, each read goes to the one that has seen the fewest posts today. One Instagram has stopped is skipped until tomorrow."
+            >
+              Add a reading account
+            </FieldLabel>
             <Select value="" disabled={busy} onValueChange={(profileId) => void readerChange(() => addIgReaderFn(profileId))}>
-              <SelectTrigger id="content-instagram-add-reader" className="w-full sm:w-fit sm:min-w-64">
+              <SelectTrigger id="content-instagram-add-reader" className="w-full">
                 <SelectValue placeholder={free.length ? "Pick a browser profile" : "No free browser profile"} />
               </SelectTrigger>
               <SelectContent>
@@ -219,16 +224,7 @@ export function IgBehaviourCard({
               </SelectContent>
             </Select>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Instagram shows its search and hashtags to nobody signed out, so IG Keyword Tracker reads it with a browser profile signed in to a throwaway Instagram
-            account that only ever reads. It is never offered as an account that posts, and one that searches X or LinkedIn is refused. Make a new one, with
-            a proxy of its own, on the{" "}
-            <Link to="/admin/anti-detect" search={{ section: "profiles" }} className={textLinkClassName}>
-              Anti Detect dashboard&apos;s Profiles
-            </Link>
-            , and sign it in to Instagram there. With two or more, each read goes to the one that has seen the fewest posts today. One Instagram has stopped is
-            skipped until tomorrow.
-          </p>
+          <p className="text-sm text-muted-foreground">Make a profile with a proxy of its own in Anti Detect, and sign it in to Instagram there.</p>
           <NumberField
             id="content-instagram-posts-per-day"
             label="Posts each reading account may see a day"
@@ -236,7 +232,7 @@ export function IgBehaviourCard({
             value={view.postsPerDay}
             min={IG_POSTS_PER_DAY.min}
             max={IG_POSTS_PER_DAY.max}
-            inputClassName="w-full sm:w-32"
+            inputClassName="w-full"
             onChange={posts.change}
             onCommit={() => void posts.commit(view.postsPerDay)}
           />
@@ -247,7 +243,7 @@ export function IgBehaviourCard({
             value={Math.min(view.trackerPostsPerDay, view.postsPerDay)}
             min={0}
             max={view.postsPerDay}
-            inputClassName="w-full sm:w-32"
+            inputClassName="w-full"
             onChange={trackerPosts.change}
             onCommit={() => void trackerPosts.commit(Math.min(view.trackerPostsPerDay, view.postsPerDay))}
           />
@@ -268,6 +264,6 @@ export function IgBehaviourCard({
             : undefined
         }
       />
-    </CollapsibleSettingsCard>
+    </MenuBand>
   )
 }

@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import type { TaskCard } from "@/lib/api/project/tasks"
+import { forgetTask } from "@/lib/project/opened-tasks"
 
 /**
  * Changes to a task drawn before the server has saved them, so a new status or
@@ -70,6 +71,13 @@ export function useOpenTaskLoad(taskId: string, load: () => Promise<void>) {
   }, [taskId, load])
 }
 
+/** The open task loads again. Any other is only forgotten, and loads when it is next opened or pointed at. */
+export function reloadTask(taskId: string) {
+  const load = openTaskLoads.get(taskId)
+  if (!load) forgetTask(taskId)
+  return load?.()
+}
+
 type Reloads = { invalidate: (options: { sync: true }) => Promise<void> }
 
 /**
@@ -92,7 +100,7 @@ export async function saveShown({
 }): Promise<boolean> {
   // `sync`, because a plain reload answers before the fresh tasks are here,
   // and the old value would flash back in between.
-  const reload = () => Promise.all([router.invalidate({ sync: true }), openTaskLoads.get(taskId)?.()])
+  const reload = () => Promise.all([router.invalidate({ sync: true }), reloadTask(taskId)])
   if (asked) {
     if (!(await save())) return false
     const takeOff = showChange(taskId, patch)

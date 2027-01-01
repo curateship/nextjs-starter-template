@@ -33,7 +33,7 @@ clips already has ([review-list.md](review-list.md)). No AI and no bill.
 - **The same file as the music,** closest stretch first. Footage cut from the
   video can still be used, since its sound is fine.
 - **Never music or a loud noise,** plus a second either side of each. Both are
-  looked for even with those finders switched off in Settings.
+  looked for even with those finders switched off under Walk editing.
 - **About as loud as the street** for 10 seconds either side of the music,
   within 6 dB. The cover's level is then matched to it.
 - **Two or more are joined** when no one stretch is long enough, none shorter

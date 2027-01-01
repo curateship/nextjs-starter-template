@@ -64,8 +64,8 @@ export function CrmSystemEmailsTab({
     // goes out col can sit close to the title").
     // The main column's own width (all the room, at least 20rem) is undone.
     { key: "name", label: "Email", sortable: false, column: "main", className: "!w-auto !min-w-0 whitespace-nowrap" },
-    { key: "when", label: "Goes out", sortable: false, column: "preview", className: "hidden w-full md:hidden @3xl:table-cell" },
-    { key: "sent", label: `Sent, ${RECENT_SEND_DAYS} days`, sortable: false, column: "meta" },
+    { key: "when", label: "Goes out", sortable: false, column: "meta", width: 260, grows: true },
+    { key: "sent", label: `Sent, ${RECENT_SEND_DAYS} days`, sortable: false, column: "meta", width: 130 },
   ]
 
   const middle = (
@@ -125,7 +125,7 @@ export function CrmSystemEmailsTab({
                     </span>
                   </span>
                 </TableCell>
-                <TableCell column="preview" className="hidden w-full max-w-0 md:hidden @3xl:table-cell">
+                <TableCell column="mutedMeta">
                   <span className="block truncate text-muted-foreground">{meta.whenSent}</span>
                 </TableCell>
                 <TableCell column="mutedMeta">

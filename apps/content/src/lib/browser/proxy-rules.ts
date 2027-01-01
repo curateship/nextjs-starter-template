@@ -4,8 +4,8 @@ import { PROXY_KINDS, type ProxyKind } from "@/lib/social/options"
 import { GRADE_WORDS, type ProxyGrade } from "./proxy-quality"
 
 /**
- * Which proxies each network's accounts may go out through, set on Settings →
- * Proxies (`workspace/docs/browser/proxy-quality.md`, part 39).
+ * Which proxies each network's accounts may go out through, set in the ⋮ of Anti Detect,
+ * under Proxies (`workspace/docs/browser/proxy-quality.md`, part 39).
  *
  * Two parts to a rule. The kinds hold for a browser profile only: a phone uses
  * any connection, as Tyler said of YouTube on 29 Nov 2026 ("phone is a

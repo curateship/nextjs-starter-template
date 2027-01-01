@@ -9,8 +9,8 @@ someone picks another. It is off unless someone switches it on.
 - **Tools → Captions** has "Light up each word as it is
   said" and "Spoken word colour". Its button says what the run costs, for
   example "Write captions · about 2¢", or "no charge" when the recording is
-  already written down ([price-before-you-press.md](price-before-you-press.md)). The switch starts as the look saved on
-  Settings, Captions says, every time the window opens, and a change there is
+  already written down ([price-before-you-press.md](price-before-you-press.md)). The switch starts as the look saved in
+  the ⋮ of Projects, under Captions, says, every time the window opens, and a change there is
   for that one run. The Karaoke preset switches it on
   ([caption-look.md](caption-look.md)). The small sample colours its middle
   word to show the look.

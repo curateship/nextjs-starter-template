@@ -63,7 +63,7 @@ showed, for the record:
   days". The count is days, not people: two people picking it on the same day
   counts once.
 - **It shows on the project board and List tab, on My dashboard, in the
-  check-in window and at the top of the task.**
+  check-in and at the top of the task.**
 - **It goes when the task is Done.**
 - The 3 lives in `PICKED_MANY_DAYS` in `src/lib/project/rules.ts`.
 

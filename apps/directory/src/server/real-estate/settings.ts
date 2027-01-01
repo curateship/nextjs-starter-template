@@ -12,7 +12,7 @@ import { directoryListings, directoryListingTypes } from "@/server/directory/sch
 import { realEstatePosterTypes, realEstateSettings } from "@/server/real-estate/schema"
 
 /**
- * Settings → Directory → Real estate (task real-estate/01, Parts 10 and 12):
+ * Properties from owners, in the left ⋮ of Real estate (task real-estate/01, Parts 10 and 12):
  * which listing Types may add properties, how many each listing has free, and
  * what one more costs. One row per site, and a site with no row has the
  * starting answers.

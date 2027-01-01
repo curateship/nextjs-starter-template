@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { InlineError } from "@/components/ui/inline-error"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import {
@@ -72,9 +73,7 @@ export function ShareFields({
         </div>
       ) : null}
       {missing ? (
-        <p id={problemId} className="text-sm text-destructive">
-          {SHARE_MESSAGES.SHARE_NOT_CONFIRMED}
-        </p>
+        <InlineError id={problemId}>{SHARE_MESSAGES.SHARE_NOT_CONFIRMED}</InlineError>
       ) : null}
     </div>
   )

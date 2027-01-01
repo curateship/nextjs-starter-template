@@ -117,7 +117,7 @@ export type PublicPostPage = {
   /** Those places as pins, or null: the extra or the site's map is off, there is no map key, or fewer than two are on the map. */
   map: PostMap | null
   /**
-   * Whether this page draws the post's cover, from Settings → Directory →
+   * Whether this page draws the post's cover, from the left ⋮ of Posts,
    * Post pages. The cards that lead here draw it whatever this says.
    */
   showCoverImage: boolean

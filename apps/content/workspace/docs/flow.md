@@ -579,7 +579,7 @@ into it brought.
   of those files, in the order they should play, and whether to add captions.
   The app cuts each stretch at the edges of the words in it, lays them end to
   end on the run's video (which goes into the project at that moment), and puts the captions on a lane above them, in the
-  look from Settings → Captions. The words come from saved transcripts when
+  look from the ⋮ of Projects, under Captions. The words come from saved transcripts when
   there are some (`saved-transcripts.md`), otherwise they are written down
   first. A big upload whose smooth copy isn't made yet makes the step wait and
   look again every minute, saying why (`big-files.md`).

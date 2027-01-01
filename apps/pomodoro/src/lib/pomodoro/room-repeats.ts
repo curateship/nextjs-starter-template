@@ -36,9 +36,10 @@ export function parseClockTime(value: string) {
   return hours * 60 + minutes
 }
 
-export function formatClockTime(startMinute: number) {
-  const pad = (value: number) => String(value).padStart(2, "0")
-  return `${pad(Math.floor(startMinute / 60))}:${pad(startMinute % 60)}`
+/** "9:00 AM". */
+function clockTime(startMinute: number) {
+  const hour = Math.floor(startMinute / 60)
+  return `${hour % 12 || 12}:${String(startMinute % 60).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`
 }
 
 /** The first thing wrong with a weekly room, or null when nothing is. */
@@ -73,7 +74,7 @@ export function roomRepeatProblemMessage(
 }
 
 /**
- * "every Tuesday at 09:00", "Mon to Fri at 09:00", "Mon, Thu at 18:30".
+ * "every Tuesday at 9:00 AM", "Mon to Fri at 9:00 AM", "Mon, Thu at 6:30 PM".
  * Phrased to follow the word "Repeats" or stand on a card by itself.
  */
 export function describeRoomRepeat(weekdays: number, startMinute: number) {
@@ -82,7 +83,7 @@ export function describeRoomRepeat(weekdays: number, startMinute: number) {
     days.length === 1
       ? `every ${weekdayNames[days[0]]}`
       : describeWeekdaySet(weekdays)
-  return `${when} at ${formatClockTime(startMinute)}`
+  return `${when} at ${clockTime(startMinute)}`
 }
 
 export type RoomOccurrence = { date: string; startsAt: Date }

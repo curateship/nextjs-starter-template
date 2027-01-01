@@ -14,6 +14,8 @@ import {
   VideoIcon,
 } from "lucide-react"
 
+import { formatDate } from "@/lib/format/format-time"
+import { UPLOAD_STATE_WORDS } from "@/lib/pomodoro/upload-labels"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Card, CardContent } from "@/components/ui/card"
@@ -200,7 +202,7 @@ export function MediaUploadsSection({
   // Nothing is deleted; the line says why uploads stopped.
   const lapsedReason =
     library?.space.lapsedAt && full
-      ? `Your extra 10 GB ended on ${formatDay(library.space.lapsedAt)}. Nothing was deleted, but uploads are off until you are back under ${formatBytes(library.limitBytes)}.`
+      ? `Your extra 10 GB ended on ${formatDate(library.space.lapsedAt)}. Nothing was deleted, but uploads are off until you are back under ${formatBytes(library.limitBytes)}.`
       : null
 
   /**
@@ -253,7 +255,7 @@ export function MediaUploadsSection({
               ? `${formatBytes(library.usedBytes)} of ${formatBytes(library.limitBytes)}`
               : `${formatBytes(library.usedBytes)} kept`}
             {library.space.endsAt
-              ? `, 10 GB bought until ${formatDay(library.space.endsAt)}`
+              ? `, 10 GB bought until ${formatDate(library.space.endsAt)}`
               : null}
           </span>
         ) : null}
@@ -319,7 +321,7 @@ export function MediaUploadsSection({
             ) : (
               <Trash2Icon aria-hidden="true" />
             )}
-            Move to bin
+            Move to the bin
           </Button>
           {ticked.length < uploads.length ? (
             <Button
@@ -477,7 +479,7 @@ function UploadActions({
             onClick={() => {
               if (loadFailed)
                 showErrorToast(
-                  "Your files could not be loaded. Press Try again first."
+                  "Your files could not be loaded. Click Try again first."
                 )
               else if (locked) openPlans()
               else if (full) setFullNotice(true)
@@ -575,11 +577,13 @@ function UploadCard({
   const status = cutting
     ? ready
       ? "Making the new cut…"
-      : "Getting it ready…"
+      : upload.status === "queued"
+        ? UPLOAD_STATE_WORDS.queued
+        : UPLOAD_STATE_WORDS.working
     : failed
       ? ready
         ? "The new cut could not be made. The old one still plays."
-        : (upload.failureReason ?? "It could not be prepared.")
+        : (upload.failureReason ?? UPLOAD_STATE_WORDS.failed)
       : null
   const marks = [
     held ? "Comes back with Pro" : null,
@@ -611,8 +615,8 @@ function UploadCard({
           : ready
           ? `Preview ${upload.name}`
           : failed
-            ? `${upload.name} could not be prepared`
-            : `${upload.name} is still being prepared`
+            ? `${upload.name} could not be made`
+            : `${upload.name} is still being made`
       }
       disabled={!playable}
       onClick={() => {
@@ -801,13 +805,4 @@ function UploadCard({
       </div>
     </Card>
   )
-}
-
-/** "3 October 2027", for when bought space ends or ended. */
-function formatDay(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(iso))
 }

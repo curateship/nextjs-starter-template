@@ -12,7 +12,6 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { LIMITS } from "@/lib/project/rules"
 import { useEscapeCancels } from "@/lib/project/use-escape-cancels"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { useTeamId } from "@/lib/project/team-scope"
 
@@ -56,18 +55,21 @@ export function BlockerReplies({
     [onOpenChange]
   )
   const [text, setText] = React.useState("")
+  const [invalid, setInvalid] = React.useState(false)
   const frame = React.useRef<HTMLFormElement>(null)
   const boxId = `reply-${checkinId}-${taskId ?? "note"}`
   const close = React.useCallback(() => {
     setOpen(false)
     setText("")
+    setInvalid(false)
   }, [setOpen])
   useEscapeCancels(frame, close)
 
   async function send() {
     const body = text.trim()
-    if (!body || !checkinId) {
-      showErrorToast("Write the reply first.")
+    if (!checkinId) return
+    if (!body) {
+      setInvalid(true)
       return
     }
     const ok = await run(
@@ -119,7 +121,11 @@ export function BlockerReplies({
                 maxLength={LIMITS.blockerReply}
                 autoFocus
                 placeholder="I have it, sending now"
-                onChange={(event) => setText(event.target.value)}
+                aria-invalid={invalid || undefined}
+                onChange={(event) => {
+                  setText(event.target.value)
+                  setInvalid(false)
+                }}
               />
               <div className="flex shrink-0 gap-2">
                 <Button type="button" variant="outline" onClick={close}>
@@ -131,6 +137,11 @@ export function BlockerReplies({
                 </Button>
               </div>
             </div>
+            {invalid ? (
+              <p role="alert" className="text-sm text-destructive">
+                Write the reply first.
+              </p>
+            ) : null}
           </form>
         ) : held ? null : (
           <div>

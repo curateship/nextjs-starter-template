@@ -67,6 +67,7 @@ export function CrmTable<Column extends string>({
   sort,
   direction,
   onSort,
+  usualSort,
   onSortReset,
   listKey,
   select,
@@ -81,7 +82,9 @@ export function CrmTable<Column extends string>({
   sort: Column
   direction: TableSortDirection
   onSort: (column: Column) => void
-  /** Back to the list's usual order, when the column it is sorted by is hidden. */
+  /** The order the list has before anybody sorts it. In any other, the sorted heading has an × that calls `onSortReset`. */
+  usualSort?: { sort: Column; direction: TableSortDirection }
+  /** Back to the list's usual order: the ×, or the column it is sorted by was hidden. */
   onSortReset?: () => void
   /** The page, search, filters and sort the rows answer to. A new one starts at the first row. */
   listKey?: string
@@ -146,6 +149,7 @@ export function CrmTable<Column extends string>({
           sort={sort}
           direction={direction}
           onSort={onSort}
+          onClearSort={usualSort && (sort !== usualSort.sort || direction !== usualSort.direction) ? onSortReset : undefined}
           leading={
             select ? (
               <SelectAllTableHead

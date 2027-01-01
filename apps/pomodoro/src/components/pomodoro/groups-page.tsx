@@ -3,9 +3,14 @@ import {
   Loader2Icon,
   PartyPopperIcon,
   SettingsIcon,
+  UsersIcon,
 } from "lucide-react"
 
 
+import { SettingsLink } from "@/components/pomodoro/settings-link"
+import { EmptyLine } from "@/components/pomodoro/empty-line"
+import { BusyLabel } from "@/components/pomodoro/busy-label"
+import { InlineError } from "@/components/ui/inline-error"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -44,9 +49,8 @@ import {
 } from "@/components/pomodoro/group-score-panels"
 import { LeaderboardRows } from "@/components/pomodoro/leaderboard-rows"
 import { PanelCard } from "@/components/pomodoro/panel-card"
-import { SignInButton } from "@/components/pomodoro/sign-in-button"
+import { SignInButtons } from "@/components/pomodoro/sign-in-button"
 import { TeamPageNoticeCard } from "@/components/pomodoro/team-page-settings"
-import { TextLink } from "@/components/pomodoro/text-link"
 import {
   acceptFocusGroupInvite,
   cheerFocusGroupMember,
@@ -202,14 +206,14 @@ export function GroupsPage({
       ) : null}
 
       {!known ? (
-        <LoadingRow label="Loading your groups" />
+        <LoadingRow label="Loading your groups…" />
       ) : !authenticated ? (
         <PanelCard label="Your groups">
           <div className="flex flex-col items-start gap-2">
             <p className="text-sm text-muted-foreground">
               Log in to make a group or join one with an invite link.
             </p>
-            <SignInButton variant="default" />
+            <SignInButtons />
           </div>
         </PanelCard>
       ) : groupsFailed ? (
@@ -225,7 +229,7 @@ export function GroupsPage({
         </PanelCard>
       ) : groups === null ? (
         <PanelCard label="Your groups">
-          <LoadingRow label="Loading your groups" />
+          <LoadingRow label="Loading your groups…" />
         </PanelCard>
       ) : groups.length === 0 || !selected ? (
         <PanelCard label="Your groups">
@@ -254,8 +258,12 @@ export function GroupsPage({
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                    <span className="shrink-0 text-xs font-normal text-muted-foreground">
-                      {group.memberCount}
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">
+                      <UsersIcon className="size-3.5" aria-hidden="true" />
+                      <span aria-hidden="true">{group.memberCount}</span>
+                      <span className="sr-only">
+                        {group.memberCount} {plural(group.memberCount, "person", "people")}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -458,7 +466,7 @@ function GroupPanels({
           </Tabs>
         </div>
         {shown === null ? (
-          <LoadingRow label="Loading the board" />
+          <LoadingRow label="Loading the board…" />
         ) : shown.result === null ? (
           <ErrorRow
             message="That group's board could not be loaded."
@@ -469,14 +477,10 @@ function GroupPanels({
             }}
           />
         ) : shown.result.leaders.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">
-            Nobody in this group has picked a public display name yet. Choose
-            one in{" "}
-            <TextLink to="/settings" search={{ tab: "profile" }}>
-              Settings
-            </TextLink>{" "}
-            to appear here.
-          </p>
+          <EmptyLine>
+            Nobody in this group has picked a display name yet. Choose one in{" "}
+            <SettingsLink tab="profile" /> to appear here.
+          </EmptyLine>
         ) : (
           <div className="flex flex-col gap-2">
             <LeaderboardRows
@@ -763,8 +767,26 @@ function CreateGroupDialog({
   // The parent remounts this window every time it opens, so the box starts
   // empty without an effect clearing it after the fact.
   const [name, setName] = React.useState("")
+  // Shown once Create was tried on a short name, and gone with the next key.
+  const [nameProblem, setNameProblem] = React.useState(false)
+  const nameBox = React.useRef<HTMLInputElement>(null)
   const [run, busy] = useAsyncAction(groupErrorMessage)
-  const tooShort = name.trim().length < MIN_GROUP_NAME_LENGTH
+  const create = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    // The button stays live and says what is wrong, rather than going dead
+    // and leaving somebody clicking at nothing.
+    if (name.trim().length < MIN_GROUP_NAME_LENGTH) {
+      setNameProblem(true)
+      nameBox.current?.focus()
+      return
+    }
+    const created = await run(async () => {
+      const { groupId } = await createFocusGroup(name.trim())
+      await onCreated(groupId)
+    })
+    if (created) onOpenChange(false)
+  }
 
   return (
     <FormDialog
@@ -782,51 +804,45 @@ function CreateGroupDialog({
               want on the board. Only people who follow that link can see it.
             </DialogDescription>
           </DialogHeader>
+          <form className="flex min-h-0 flex-1 flex-col" onSubmit={create}>
           <DialogBody>
             <Card size="sm">
               <CardContent className="grid gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="new-group-name">Group name</Label>
                   <Input
+                    ref={nameBox}
                     id="new-group-name"
                     value={name}
                     maxLength={MAX_GROUP_NAME_LENGTH}
-                    aria-invalid={name.length > 0 && tooShort}
+                    aria-invalid={nameProblem || undefined}
+                    aria-describedby={nameProblem ? "new-group-problem" : undefined}
                     placeholder="Morning crew"
-                    onChange={(event) => setName(event.target.value)}
+                    onChange={(event) => {
+                      setName(event.target.value)
+                      setNameProblem(false)
+                    }}
                   />
+                  {nameProblem ? (
+                    <InlineError id="new-group-problem">
+                      A group&apos;s name needs at least {MIN_GROUP_NAME_LENGTH} characters.
+                    </InlineError>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={requestClose}>
+            <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
               Cancel
             </Button>
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                // The button stays live and says what is wrong, rather than
-                // going dead and leaving somebody clicking at nothing.
-                if (tooShort) {
-                  showErrorToast(
-                    `A group's name needs at least ${MIN_GROUP_NAME_LENGTH} characters.`
-                  )
-                  return
-                }
-                const created = await run(async () => {
-                  const { groupId } = await createFocusGroup(name.trim())
-                  await onCreated(groupId)
-                })
-                if (created) onOpenChange(false)
-              }}
-            >
-              {busy ? (
-                <Loader2Icon className="animate-spin" aria-hidden="true" />
-              ) : null}
-              {busy ? "Creating…" : "Create group"}
+            <Button type="submit" disabled={busy}>
+              <BusyLabel busy={busy} doing="Creating…">
+                Create group
+              </BusyLabel>
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       )}
     </FormDialog>
@@ -848,6 +864,8 @@ function JoinGroupDialog({
 }) {
   // Remounted on every open by the parent, so the box starts empty.
   const [link, setLink] = React.useState("")
+  const [linkProblem, setLinkProblem] = React.useState(false)
+  const linkBox = React.useRef<HTMLInputElement>(null)
   const [run, busy] = useAsyncAction(groupErrorMessage)
   // Set once a request went in: the window says so instead of closing on a
   // join that never happened.
@@ -855,6 +873,27 @@ function JoinGroupDialog({
     group: string
     owner: string
   } | null>(null)
+  const join = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (busy || requested) return
+    if (!link.trim()) {
+      setLinkProblem(true)
+      linkBox.current?.focus()
+      return
+    }
+    let waiting = false
+    const joined = await run(async () => {
+      const result = await joinFocusGroup(tokenFromLink(link))
+      if (result.status === "requested") {
+        waiting = true
+        setRequested({ group: result.name, owner: result.ownerName ?? "the owner" })
+        onRequested()
+        return
+      }
+      await onJoined(result.id)
+    })
+    if (joined && !waiting) onOpenChange(false)
+  }
 
   return (
     <FormDialog
@@ -874,6 +913,7 @@ function JoinGroupDialog({
               name to that group only.
             </DialogDescription>
           </DialogHeader>
+          <form className="flex min-h-0 flex-1 flex-col" onSubmit={join}>
           <DialogBody>
             {requested ? (
               <Card size="sm">
@@ -891,11 +931,20 @@ function JoinGroupDialog({
                 <div className="grid gap-2">
                   <Label htmlFor="join-group-link">Invite link</Label>
                   <Input
+                    ref={linkBox}
                     id="join-group-link"
                     value={link}
+                    aria-invalid={linkProblem || undefined}
+                    aria-describedby={linkProblem ? "join-group-problem" : undefined}
                     placeholder="https://…/groups/join/…"
-                    onChange={(event) => setLink(event.target.value)}
+                    onChange={(event) => {
+                      setLink(event.target.value)
+                      setLinkProblem(false)
+                    }}
                   />
+                  {linkProblem ? (
+                    <InlineError id="join-group-problem">Paste the invite link first.</InlineError>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
@@ -903,40 +952,21 @@ function JoinGroupDialog({
           </DialogBody>
           <DialogFooter>
             {requested ? (
-              <Button onClick={() => onOpenChange(false)}>Done</Button>
+              <Button type="button" onClick={() => onOpenChange(false)}>Done</Button>
             ) : (
               <>
-                <Button variant="outline" disabled={busy} onClick={requestClose}>
+                <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
                   Cancel
                 </Button>
-                <Button
-                  disabled={busy}
-                  onClick={async () => {
-                    let waiting = false
-                    const joined = await run(async () => {
-                      const result = await joinFocusGroup(tokenFromLink(link))
-                      if (result.status === "requested") {
-                        waiting = true
-                        setRequested({
-                          group: result.name,
-                          owner: result.ownerName ?? "the owner",
-                        })
-                        onRequested()
-                        return
-                      }
-                      await onJoined(result.id)
-                    })
-                    if (joined && !waiting) onOpenChange(false)
-                  }}
-                >
-                  {busy ? (
-                    <Loader2Icon className="animate-spin" aria-hidden="true" />
-                  ) : null}
-                  {busy ? "Joining…" : "Join group"}
+                <Button type="submit" disabled={busy}>
+                  <BusyLabel busy={busy} doing="Joining…">
+                    Join group
+                  </BusyLabel>
                 </Button>
               </>
             )}
           </DialogFooter>
+          </form>
         </DialogContent>
       )}
     </FormDialog>

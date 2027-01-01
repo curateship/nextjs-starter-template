@@ -93,7 +93,7 @@ export function CommentingPage({
 
   if (network === "reddit") {
     body = (
-      <ProjectFrame section={`reddit:${list}`} recordLabel="Show the post and your comment" left={left} dialogs={null} linked={search.open}>
+      <ProjectFrame section={`reddit:${list}`} recordLabel="Show the post" left={left} dialogs={null} linked={search.open}>
         {(frame) =>
           waitingForRetry ? null : (
             <RedditModule
@@ -146,7 +146,7 @@ export function CommentingPage({
           </ProjectFrame>
         </ProjectNamesProvider>
       ) : (
-        <ProjectFrame section={`${network}:${list}`} recordLabel="Show the open record" left={left} dialogs={null} linked={search.open}>
+        <ProjectFrame section={`${network}:${list}`} recordLabel="Show the post" left={left} dialogs={null} linked={search.open}>
           {(frame) =>
             network === "x" ? (
               <CommentingModule key={moduleKey} def={X_COMMENTING} {...shared} frame={frame} />

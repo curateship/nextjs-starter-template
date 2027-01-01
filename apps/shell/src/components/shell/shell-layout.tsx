@@ -1207,7 +1207,7 @@ function getTopLeftContent(
 
 // The header's top-left nav mirrors the sidebar: the active section item and
 // its children (or the single active item when it has none).
-function getStickyHeaderNavLinks(
+export function getStickyHeaderNavLinks(
   config: ShellConfig,
   currentPath: string,
   role: string
@@ -1221,12 +1221,21 @@ function getStickyHeaderNavLinks(
     .sort((a, b) => b.href.length - a.href.length)[0]
 
   if (activeSectionItem) {
+    // The most specific link the address is under, so a page with no link of
+    // its own, such as one project, keeps the link it belongs to marked.
+    const activeHref = [
+      activeSectionItem.href,
+      ...(activeSectionItem.children ?? []).map((child) => child.href),
+    ]
+      .filter((href) => isActiveShellHref(href, currentPath))
+      .sort((a, b) => b.length - a.length)[0]
+
     return [
       {
         label: activeSectionItem.label,
         href: activeSectionItem.href,
         icon: renderShellIcon(activeSectionItem.icon, "h-3.5 w-3.5"),
-        active: currentPath === activeSectionItem.href,
+        active: activeSectionItem.href === activeHref,
       },
       ...(activeSectionItem.children ?? []).map((child) => ({
         label: child.label,
@@ -1235,7 +1244,7 @@ function getStickyHeaderNavLinks(
         icon: child.icon
           ? renderShellIcon(child.icon, "h-3.5 w-3.5")
           : undefined,
-        active: currentPath === child.href,
+        active: child.href === activeHref,
       })),
     ]
   }

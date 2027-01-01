@@ -9,7 +9,7 @@ import {
 import { SAFE_BOX_ASPECT, safeBoxShares } from "@/lib/video/safe-box"
 
 /**
- * The caption look and safe boxes saved on Settings → Captions, read with the
+ * The caption look and safe boxes saved in the ⋮ of Projects, under Captions, read with the
  * project when the editor opens. A guest sent from Project has no AI tools,
  * so nothing lays captions for them and the standard look stands in.
  */

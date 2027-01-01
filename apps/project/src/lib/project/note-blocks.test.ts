@@ -203,7 +203,7 @@ describe("blocks that point at a task's files", () => {
 })
 
 describe("a team's page", () => {
-  const teamBlocks = ["noteTeamCheckins", "noteTeamWorkload", "noteTeamAttention", "noteTeamWeek", "noteTeamMembers"]
+  const teamBlocks = ["noteTeamCheckins", "noteTeamWorkload", "noteTeamWeek", "noteTeamMembers"]
 
   it("keeps the team blocks, holding nothing, only on a team's page", () => {
     const body = doc(paragraph("Standup 9:30"), ...teamBlocks.map((type) => ({ type, attrs: { teamId: "x" } })))

@@ -76,7 +76,7 @@ export class KeylessReadError extends Error {
 }
 
 export const KEYLESS_BLOCKED_MESSAGE =
-  "YouTube refused to show this channel to the server (it asked the server to sign in to prove it is not a bot). Paste a YouTube key in Settings → YouTube, then click Run again: with a key the tally reads through YouTube's own door."
+  "YouTube refused to show this channel to the server (it asked the server to sign in to prove it is not a bot). Paste a YouTube key in the ⋮ of Projects, under YouTube, then click Run again: with a key the tally reads through YouTube's own door."
 const NO_CHANNEL_MESSAGE = "YouTube has no channel at that link. Check the address and try again."
 const OTHER_MESSAGE = "YouTube's page for this channel could not be read. Click Run again in a few minutes."
 

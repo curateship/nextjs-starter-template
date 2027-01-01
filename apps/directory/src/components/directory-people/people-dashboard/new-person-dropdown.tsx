@@ -3,6 +3,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router"
 
 import { TypedPlaceFields } from "@/components/directory-people/person-places-editor"
 import { SamePersonNote } from "@/components/directory-people/same-person-note"
+import { typeChoices } from "@/components/directory/type-choices"
 import { NewListingPick } from "@/components/directory/new-listing-pick"
 import { NewChoice, NewQuestion, NewRecord, NewText } from "@/components/shared/three-panel/new-record"
 import { Button } from "@/components/ui/button"
@@ -23,7 +24,7 @@ const EMPTY = {
 }
 
 /** New person: first name, last name, role and place. Only a name is needed. They are a draft, and open on the right for the rest. */
-export function NewPersonDropdown({ left }: { left?: boolean }) {
+export function NewPersonDropdown({ left, filtered }: { left?: boolean; /** The role the list is filtered to. */ filtered?: string }) {
   const router = useRouter()
   const navigate = useNavigate()
   const [roles, setRoles] = React.useState<PeopleRole[]>([])
@@ -36,7 +37,10 @@ export function NewPersonDropdown({ left }: { left?: boolean }) {
         firstName: firstName.trim() || lastName.trim() ? undefined : "Give them a first or last name.",
       })}
       // A list that can't be read leaves the box on "No role yet", which is allowed.
-      onOpen={() => void loadPeopleRoles().then(setRoles, () => undefined)}
+      onOpen={({ set }) => {
+        if (filtered) set({ roleId: filtered })
+        void loadPeopleRoles().then(setRoles, () => undefined)
+      }}
       describeError={getPersonErrorMessage}
       create={({ firstName, lastName, roleId, listing, typed }) =>
         saveNewPerson({
@@ -74,7 +78,7 @@ export function NewPersonDropdown({ left }: { left?: boolean }) {
             name="roleId"
             label="Role"
             hint="Make roles under Roles on the left. Somebody can have up to five."
-            options={[{ value: NO_ROLE, label: "No role yet" }, ...roles.map((role) => ({ value: role.id, label: role.name }))]}
+            options={[{ value: NO_ROLE, label: "No role yet" }, ...typeChoices(roles)]}
           />
           <NewQuestion form={form} name="listing" label="Place">
             {form.values.typed && !form.values.listing ? (

@@ -88,7 +88,7 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
   const openItem = search.open ? (items.find((item) => item.id === search.open) ?? null) : null
 
   // Every heading sorts, newest saved first to begin with (Tyler, 1 Dec 2026: "Every table header should be sortable").
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<VaultColumn>("content-vault-list", VAULT_COLUMNS, { sort: "saved", direction: "desc" }, startsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<VaultColumn>("content-vault-list", VAULT_COLUMNS, { sort: "saved", direction: "desc" }, startsOn)
   const rows = sortRows(shown, { sort, direction }, {
     idea: (item) => item.title.toLowerCase(),
     status: (item) => vaultStatusLabels[item.status],
@@ -280,7 +280,8 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("saved", "desc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       bulk={{
         picks: [

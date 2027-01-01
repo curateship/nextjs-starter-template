@@ -59,6 +59,18 @@ describe("invitations", () => {
     expect(await order({ sort: "invited", direction: "asc" })).toEqual(["Bob", "Ann", "Cy"])
   })
 
+  it("narrows to where an invitation stands", async () => {
+    const ann = await addPerson(world, "Ann Zed", { privateEmail: "ann@x.test" })
+    await addPerson(world, "Bob Young", { privateEmail: "bob@x.test" })
+    await addPerson(world, "Cy Xu", { privateEmail: "cy@x.test" })
+    await invite([ann.id])
+    await recordOutreachOptOut("cy@x.test", world.database)
+    for (const [status, name] of [["ready", "Bob Young"], ["sent", "Ann Zed"], ["opted_out", "Cy Xu"]] as const) {
+      const { people, total } = await listInvitations(world.alpha, { status }, world.database)
+      expect([status, people.map((each) => each.name), total]).toEqual([status, [name], 1])
+    }
+  })
+
   it("links to claim and to take down, and writes to one address once", async () => {
     const { database, alpha } = world
     const ria = await addPerson(world, "Ria Ready", { privateEmail: "ria@x.test" })

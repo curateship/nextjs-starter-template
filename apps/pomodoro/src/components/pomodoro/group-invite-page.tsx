@@ -2,12 +2,14 @@ import * as React from "react"
 import { Link, useNavigate, useParams } from "@tanstack/react-router"
 import { FlagIcon } from "lucide-react"
 
+import { BusyLabel } from "@/components/pomodoro/busy-label"
+import { InlineError } from "@/components/ui/inline-error"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { GroupReportDialog } from "@/components/pomodoro/group-report-dialog"
-import { SignInButton } from "@/components/pomodoro/sign-in-button"
+import { SignInButtons } from "@/components/pomodoro/sign-in-button"
 import {
   joinFocusGroup,
   lookupFocusGroupInvite,
@@ -39,7 +41,12 @@ export function GroupInvitePage() {
   const { token } = useParams({ from: "/_pomodoro/groups_/join/$token" })
   const navigate = useNavigate()
   const [invite, setInvite] = React.useState<Invite | null>(null)
-  const [failure, setFailure] = React.useState("")
+  // Why the group could not be shown, and whether asking again could help. A
+  // link that points at nothing says so without offering it.
+  const [loadFailure, setLoadFailure] = React.useState<{ text: string; again: boolean } | null>(null)
+  const [attempt, setAttempt] = React.useState(0)
+  // Why a join was refused. The group stays on screen above it.
+  const [joinFailure, setJoinFailure] = React.useState("")
   const [joining, setJoining] = React.useState(false)
   // The display name typed here by somebody who has none (part 9).
   const [displayName, setDisplayName] = React.useState("")
@@ -50,8 +57,8 @@ export function GroupInvitePage() {
   // stored, so there is no state to get out of step with it.
   const badAddress = token.length !== GROUP_JOIN_TOKEN_LENGTH
   const problem = badAddress
-    ? groupErrorMessage(new Error("GROUP_NOT_FOUND"))
-    : failure
+    ? { text: groupErrorMessage(new Error("GROUP_NOT_FOUND")), again: false }
+    : loadFailure
 
   React.useEffect(() => {
     if (!known || !authenticated || badAddress) return
@@ -60,21 +67,25 @@ export function GroupInvitePage() {
       .then((found) => {
         if (!cancelled) {
           setInvite(found)
-          setFailure("")
+          setLoadFailure(null)
         }
       })
       .catch((cause) => {
-        if (!cancelled) setFailure(groupErrorMessage(cause))
+        if (!cancelled)
+          setLoadFailure({
+            text: groupErrorMessage(cause),
+            again: !(cause instanceof Error && cause.message.includes("GROUP_NOT_FOUND")),
+          })
       })
     return () => {
       cancelled = true
     }
-  }, [known, authenticated, token, badAddress])
+  }, [known, authenticated, token, badAddress, attempt])
 
   /**
    * Saves a display name typed on this page, with every other profile
    * setting left as it was, so "Show me on the leaderboard" is never
-   * switched on as a side effect.
+   * turned on as a side effect.
    */
   const saveDisplayName = async (name: string) => {
     const profile = await loadPomodoroProfile(browserTimezone())
@@ -88,7 +99,7 @@ export function GroupInvitePage() {
 
   const join = async () => {
     setJoining(true)
-    setFailure("")
+    setJoinFailure("")
     try {
       const typedName = displayName.trim()
       if (invite?.needsName && typedName) {
@@ -96,7 +107,7 @@ export function GroupInvitePage() {
           await saveDisplayName(typedName)
         } catch {
           // The join still goes ahead; the name can be picked in Settings.
-          showErrorToast("Your display name could not be saved. Pick one in Settings.")
+          showErrorToast("Your display name could not be saved. Pick one in Settings › Profile.")
         }
       }
       const result = await joinFocusGroup(token)
@@ -109,7 +120,7 @@ export function GroupInvitePage() {
       // just joined rather than the first one.
       void navigate({ to: "/groups", search: { group: result.id } })
     } catch (cause) {
-      setFailure(groupErrorMessage(cause))
+      setJoinFailure(groupErrorMessage(cause))
       setJoining(false)
     }
   }
@@ -132,20 +143,29 @@ export function GroupInvitePage() {
                 A focus group is a board of the people in it, so joining needs an
                 account. Log in and this link will still work.
               </p>
-              <SignInButton size="default" variant="default" />
+              <SignInButtons />
             </>
           ) : problem ? (
             <>
               <h2 className="text-xl font-bold">This invite did not work</h2>
               <p role="alert" className="text-sm text-muted-foreground">
-                {problem}
+                {problem.text}
               </p>
-              <Button
-                asChild
-                variant="outline"
-              >
-                <Link to="/groups">Back to Groups</Link>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {problem.again ? (
+                  <Button
+                    onClick={() => {
+                      setLoadFailure(null)
+                      setAttempt((count) => count + 1)
+                    }}
+                  >
+                    Try again
+                  </Button>
+                ) : null}
+                <Button asChild variant="outline">
+                  <Link to="/groups">Back to Groups</Link>
+                </Button>
+              </div>
             </>
           ) : !invite ? (
             <p role="status" className="text-sm text-muted-foreground">
@@ -198,7 +218,7 @@ export function GroupInvitePage() {
                     <div className="grid w-full gap-2">
                       <FieldLabel
                         htmlFor="group-invite-name"
-                        hint="You can change it any time in Settings."
+                        hint="You can change it any time in Settings › Profile."
                       >
                         Your display name
                       </FieldLabel>
@@ -223,14 +243,11 @@ export function GroupInvitePage() {
                     </p>
                   ) : null}
                   <Button disabled={joining} onClick={() => void join()}>
-                    {joining
-                      ? invite.approveJoins
-                        ? "Asking…"
-                        : "Joining…"
-                      : invite.approveJoins
-                        ? "Ask to join"
-                        : "Join this group"}
+                    <BusyLabel busy={joining} doing={invite.approveJoins ? "Asking…" : "Joining…"}>
+                      {invite.approveJoins ? "Ask to join" : "Join this group"}
+                    </BusyLabel>
                   </Button>
+                  {joinFailure ? <InlineError>{joinFailure}</InlineError> : null}
                 </>
               )}
               <Button

@@ -90,7 +90,7 @@ export function HooksSection({ data, search, frame, onChanged, tabs }: SectionPr
     [projectId, search.q, search.tag, search.type]
   )
   // Every heading sorts, kept in this browser (Tyler, 1 Dec 2026: "Every table header should be sortable").
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<HookColumn>("content-hooks-list", HOOK_COLUMNS, { sort: "hook", direction: "asc" }, hookStartsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<HookColumn>("content-hooks-list", HOOK_COLUMNS, { sort: "hook", direction: "asc" }, hookStartsOn)
   const shown = React.useMemo(
     () =>
       sortRows(filterLibraryHooks(hooks, currentView), { sort, direction }, {
@@ -295,7 +295,8 @@ export function HooksSection({ data, search, frame, onChanged, tabs }: SectionPr
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("hook", "asc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`, "Each one goes with its tags and every hook written from it.")] }}
       empty={

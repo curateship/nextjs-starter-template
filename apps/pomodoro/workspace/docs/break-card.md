@@ -37,7 +37,7 @@ minute long break".
 - **An admin can add a message and a background for every break.** Tyler, 9 Oct
   2026: "Add a feature for admin to choose a theme that changes to it for
   break timer and an area for text so I can put some encourgement text or
-  tips." Both are set on the Breaks tab under Settings → App settings (see
+  tips." Both are rows in Flowfly's left ⋮, Break background and Break message (see
   [Admin settings](admin-settings.md)) and stored as `break.look`.
   - The message sits in its own box under the card's line, with the admin's
     line breaks kept. An empty message shows nothing.

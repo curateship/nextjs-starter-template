@@ -29,7 +29,7 @@ export const TAG_MAX = 100
  */
 export const SHORT_MAX_SECONDS = 3 * 60
 
-/** What one channel may upload in a day, in Settings → Behaviour. Tyler, 26 Nov 2026: "Start at 3 a day". */
+/** What one channel may upload in a day, in the ⋮ of Projects, under Behaviour. Tyler, 26 Nov 2026: "Start at 3 a day". */
 export const UPLOADS_PER_DAY = { start: 3, min: 1, max: 50 } as const
 
 /** Three titles to pick from, one press (Tyler, 26 Nov 2026: "Three to pick from"). */

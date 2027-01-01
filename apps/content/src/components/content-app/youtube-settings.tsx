@@ -1,31 +1,17 @@
-import { CardGroup } from "@/components/ui/card"
-import { ClipPreviewSettings } from "@/components/video-editor/clip-preview-settings"
-import { GoogleMapsKeyCard } from "@/components/video-editor/google-maps-key-card"
-import { WalkEditSettingsCard } from "@/components/video-editor/walk-edit-settings-card"
-import VideoYoutubeSettings from "@/components/video-retention/youtube-settings"
-import ViralYoutubeSettings from "@/components/viral/settings/youtube-settings"
+import { YoutubeChannelBand } from "@/components/video-retention/youtube-channel-card"
+import { YoutubeKeyBand } from "@/components/viral/settings/youtube-settings"
+import type { YoutubeFailure } from "@/lib/content-app/app-settings"
 
 /**
- * Settings → YouTube in Content: YT Channel Tracker's YouTube key and today's
- * units (`workspace/docs/tools.md`), then the channel the retention curves are read from
- * (`workspace/docs/retention-curve.md`), and the recipe the editor's Clip
- * preview tool lays a video's preview with (`workspace/docs/clip-preview.md`;
- * Tyler, 8 Dec 2026: "the clips preview settings you should in youtube
- * settings page"), and Walk editing: Smooth every cut and the Review list's
- * finders (`workspace/docs/smooth-cuts.md`, `workspace/docs/review-list.md`),
- * and the Google Maps key the route map uses (`workspace/docs/route-map.md`).
- * Video and Viral each had
- * a YouTube tab of their own, and one app can hold only one tab of that name
- * (`workspace/docs/content-app.md`).
+ * YouTube in the ⋮ of Projects: YT Channel Tracker's key and today's units
+ * (`workspace/docs/tools.md`), then the channel the retention curves are read
+ * from (`workspace/docs/retention-curve.md`), where Google's sign-in comes back.
  */
-export default function YoutubeSettings() {
+export default function YoutubeSettings({ failure }: { failure?: YoutubeFailure }) {
   return (
-    <CardGroup>
-      <ViralYoutubeSettings />
-      <VideoYoutubeSettings />
-      <ClipPreviewSettings />
-      <WalkEditSettingsCard />
-      <GoogleMapsKeyCard />
-    </CardGroup>
+    <>
+      <YoutubeKeyBand />
+      <YoutubeChannelBand failure={failure} />
+    </>
   )
 }

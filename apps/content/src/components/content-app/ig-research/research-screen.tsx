@@ -1,7 +1,8 @@
 import * as React from "react"
-import { Link, useNavigate, useRouter } from "@tanstack/react-router"
+import { useNavigate, useRouter } from "@tanstack/react-router"
 import { ArrowLeftIcon, FilmIcon, GalleryHorizontalIcon, Loader2Icon, SlidersHorizontalIcon } from "lucide-react"
 
+import { SettingLink } from "@/components/content-app/app-settings/open-setting"
 import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { AddToResearch } from "@/components/content-app/ig-research/add-to-research"
 import { FindsEmpty, FindsTab, type SameIdeaState } from "@/components/content-app/ig-research/research-finds"
@@ -11,7 +12,6 @@ import { keywordRows, KeywordsTab, reelsOfSound, type ResearchTabProps, soundRow
 import { VaultProjectProvider } from "@/components/content-app/ig-research/vault-project"
 import { SectionTabs } from "@/components/content-app/project-tabs"
 import { ProjectsFrame } from "@/components/content-app/projects-frame"
-import { textLinkClassName } from "@/components/content-app/text-link"
 import { useCrmFrame } from "@/components/crm/crm-frame"
 import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { Hint } from "@/components/social/hint"
@@ -341,11 +341,11 @@ export function ResearchScreen({
     // Part 5: with no reading account nothing is read, so the list says so and where to add one.
     notice: noReader ? (
       <>
-        No Instagram reading account yet, so nothing is read. Add one under Instagram in{" "}
-        <Link to="/admin/settings/$tab" params={{ tab: "behaviour" }} className={textLinkClassName}>
-          Settings → Behaviour
-        </Link>
-        .
+        No Instagram reading account yet, so nothing is read. Add one in{" "}
+        <SettingLink setting="behaviour">
+          the ⋮ of Projects, under Behaviour
+        </SettingLink>
+        , then Instagram.
       </>
     ) : null,
     settings:

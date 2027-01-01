@@ -1,16 +1,20 @@
 import * as React from "react"
-import { EyeIcon, EyeOffIcon, StarIcon, StarOffIcon, TagIcon, Trash2Icon } from "lucide-react"
+import { EyeIcon, EyeOffIcon, type LucideIcon, ShapesIcon, StarIcon, StarOffIcon, TagIcon, Trash2Icon } from "lucide-react"
 
 import { CategoryCombobox } from "@/components/directory/category-combobox"
+import { typeChoices } from "@/components/directory/type-choices"
+import type { Choice } from "@/components/shared/choice-list"
+import type { PickQuestion } from "@/components/shared/picked-value"
 import { FormButtons } from "@/components/shared/clicked-dropdown"
 import { DropdownView } from "@/components/shared/dropdown-view"
 import type { ActionView, RecordAction } from "@/components/shared/record-footer"
-import type { QuestionWords } from "@/components/shared/three-panel/record-actions"
-import type { RecordsListState } from "@/components/shared/three-panel/records-list"
+import type { QuestionWords, RowNow } from "@/components/shared/three-panel/record-actions"
+import { type BulkPick, BulkPickRows, type RecordsListState } from "@/components/shared/three-panel/records-list"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Category } from "@/lib/api/directory/categories"
 import type { BulkChange } from "@/lib/bulk-change"
+import { type ListingType, NO_KIND } from "@/lib/directory/listing-types"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 
@@ -20,11 +24,21 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
  * ones it has and says what each sends.
  */
 
-type Send<Value> = (value: Value) => Promise<BulkChange>
+type Send<Value> = (ids: string[], value: Value) => Promise<BulkChange>
+
+/**
+ * What picking Published in a cell, or in a row's right-click menu, asks first
+ * (Tyler's polish pick, 1 Jan 2027: "Publishing from a cell asks first").
+ * Taking something down asks nothing.
+ */
+export const publishAsks =
+  (title: string, live: string) =>
+  (next: string): PickQuestion | null =>
+    next === "published" ? { title: `Publish ${title}?`, description: live, confirmLabel: "Publish" } : null
 
 /** Publish, then Unpublish. `live` says what publishing does, where it does more than show a page. */
 export function publishBulk(list: RecordsListState, send: Send<"published" | "draft">, live?: string): RecordAction[] {
-  const { these, ticked } = list
+  const { these } = list
   return [
     list.ask({
       tick: "publish",
@@ -33,7 +47,7 @@ export function publishBulk(list: RecordsListState, send: Send<"published" | "dr
       title: `Publish ${these}?`,
       description: live ?? "Visitors can see each of them at once. The ones already published stay as they are.",
       confirmLabel: `Publish ${these}`,
-      job: () => list.changeMany(ticked, () => send("published")),
+      job: () => list.changeMany(list.ticked, (ids) => send(ids, "published")),
     }),
     list.ask({
       tick: "unpublish",
@@ -42,14 +56,93 @@ export function publishBulk(list: RecordsListState, send: Send<"published" | "dr
       title: `Unpublish ${these}?`,
       description: "Each goes back to a draft, and its page stops opening. Nothing is deleted.",
       confirmLabel: `Unpublish ${these}`,
-      job: () => list.changeMany(ticked, () => send("draft")),
+      job: () => list.changeMany(list.ticked, (ids) => send(ids, "draft")),
     }),
   ]
 }
 
+/** "Set a type" as its button says it. How many are ticked is in the heading over it. */
+const theOne = (label: string) => label.replace(/^Set an? /, "Set the ")
+
+/**
+ * One value for all of them, from the same choices a cell of its column has
+ * (Tyler's polish pick, 1 Jan 2027: "Select changes what a cell changes"). It
+ * asks first, because a wrong pick changes many records.
+ */
+export function choiceBulk(
+  list: RecordsListState,
+  {
+    key,
+    label,
+    icon,
+    options,
+    none,
+    description,
+    now,
+    send,
+  }: {
+    /** Never renamed. */
+    key: string
+    /** "Set a type". */
+    label: string
+    icon: LucideIcon
+    options: readonly Choice[]
+    /** Said while there is nothing to choose yet. */
+    none?: string
+    description: string | ((value: string) => string)
+    /** What each is after it, for one that leaves the list it is in. */
+    now?: (value: string) => RowNow
+    send: Send<string>
+  }
+): BulkPick {
+  return {
+    key,
+    label,
+    icon,
+    content: (menu) => (
+      <BulkPickRows
+        menu={menu}
+        none={none}
+        rows={options.map((option) => ({ key: option.value, label: option.label, text: option.text, value: option }))}
+        onPick={(option) => {
+          const words = option.text ?? String(option.label)
+          list.rowActions.start(
+            list.ask({
+              tick: key,
+              label,
+              icon,
+              title: `Set ${list.these} to ${words}?`,
+              description: typeof description === "string" ? description : description(option.value),
+              confirmLabel: theOne(label),
+              job: () => list.changeMany(list.ticked, (ids) => send(ids, option.value), { now: now?.(option.value) }),
+            })
+          )
+        }}
+      />
+    ),
+  }
+}
+
+/** A type for all of them, or none. */
+export function typeBulk(
+  list: RecordsListState,
+  kinds: readonly Pick<ListingType, "id" | "name" | "color">[],
+  send: Send<string | null>
+): BulkPick {
+  return choiceBulk(list, {
+    key: "kind",
+    label: "Set a type",
+    icon: ShapesIcon,
+    options: kinds.length ? [...typeChoices(kinds), { value: "none", label: NO_KIND }] : [],
+    none: "There are no types yet. Make one from a row's Type.",
+    description: "It takes the place of the type each has now.",
+    send: (ids, value) => send(ids, value === "none" ? null : value),
+  })
+}
+
 /** The free switch an admin sets by hand. `where` is "the Events page". */
 export function featureBulk(list: RecordsListState, where: string, send: Send<boolean>): RecordAction[] {
-  const { these, ticked } = list
+  const { these } = list
   return [
     list.ask({
       tick: "feature",
@@ -58,7 +151,7 @@ export function featureBulk(list: RecordsListState, where: string, send: Send<bo
       title: `Feature ${these}?`,
       description: `They are shown first on ${where}. It is free, so nobody pays and no paid spot is made.`,
       confirmLabel: `Feature ${these}`,
-      job: () => list.changeMany(ticked, () => send(true)),
+      job: () => list.changeMany(list.ticked, (ids) => send(ids, true)),
     }),
     list.ask({
       tick: "unfeature",
@@ -67,7 +160,7 @@ export function featureBulk(list: RecordsListState, where: string, send: Send<bo
       title: `Stop featuring ${these}?`,
       description: `They stop being shown first on ${where}. A spot somebody paid for keeps running.`,
       confirmLabel: `Stop featuring ${these}`,
-      job: () => list.changeMany(ticked, () => send(false)),
+      job: () => list.changeMany(list.ticked, (ids) => send(ids, false)),
     }),
   ]
 }
@@ -128,7 +221,7 @@ export function categoryBulk(
         list={list}
         categories={categories}
         describeError={describeError}
-        work={(change) => list.changeMany(list.ticked, () => send(change))}
+        work={(change) => list.changeMany(list.ticked, (ids) => send(ids, change))}
       />
     ),
   }
@@ -165,7 +258,7 @@ function CategoryForm({
           onClose()
         })
       }}
-      footer={<FormButtons submitLabel={`Set ${list.these}`} busy={busy} disabled={!categoryId} onCancel={onClose} />}
+      footer={<FormButtons submitLabel={theOne("Set a category")} busy={busy} disabled={!categoryId} onCancel={onClose} />}
     >
       <div className="grid gap-2">
         <FieldLabel htmlFor="bulk-category-field">Category</FieldLabel>

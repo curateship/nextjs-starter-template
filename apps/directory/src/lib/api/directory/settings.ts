@@ -6,17 +6,14 @@ import {
   MAX_DIRECTORY_CATEGORY_CARDS,
 } from "@/lib/directory/category-cards"
 import { DIRECTORY_DEFAULT_SORTS } from "@/lib/directory/public-search"
-import { adminGet, adminPost } from "@/server/guards"
+import { adminPost } from "@/server/guards"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import {
-  directorySettingsFor,
   saveDirectoryBadgesEnabled,
   saveDirectoryBrowseCategories,
   saveDirectoryBrowseSettings,
   saveDirectoryNeighbourhoodCategory,
   saveDirectoryPostCoverImage,
-  directoryGeocodingKeyStatus,
-  directoryMapDisplayKeyStatus,
   saveDirectoryJobPayRequired,
   saveDirectoryMapEnabled,
   saveDirectoryOwnerMessagesEnabled,
@@ -49,22 +46,6 @@ export const getClearPublicPagesErrorMessage = createErrorMessage(
   {},
   "Cached public pages could not be cleared. Please try again."
 )
-
-const loadDirectorySettingsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .handler(async ({ context }) => {
-    const workspaceId = await workspaceIdForRequest(context.user.id)
-    const [settings, geocodingKeyStatus, mapKeyStatus] = await Promise.all([
-      directorySettingsFor(workspaceId),
-      directoryGeocodingKeyStatus(workspaceId),
-      directoryMapDisplayKeyStatus(workspaceId),
-    ])
-    return { ...settings, geocodingKeyStatus, mapKeyStatus }
-  })
-
-export function loadDirectorySettings() {
-  return loadDirectorySettingsFn()
-}
 
 const clearPublicPagesFn = createServerFn({ method: "POST" })
   .middleware([adminPost])

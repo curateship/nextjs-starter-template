@@ -27,6 +27,8 @@ import {
 import type { TrackerStep } from "@/lib/city-tracker/tracker-timeline"
 import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 
+const NO_STANDING: TrackerStanding = { status: null, stage: null, cancelled: false, date: null, lastDay: null }
+
 /**
  * What a change of status asks its date in, "When did it open?"
  * (task city-tracker/01, Part 3). The same form puts a date right, for the
@@ -34,14 +36,18 @@ import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
  */
 export function StandingForm({
   to,
-  place,
+  place = NO_STANDING,
+  many,
   today,
   busy,
   onClose,
   onSave,
 }: {
   to: TrackerStatus
-  place: TrackerStanding
+  /** Left out for many places at once, which get the one date between them. */
+  place?: TrackerStanding
+  /** "12 places". */
+  many?: string
   today: string
   busy: boolean
   onClose: () => void
@@ -60,16 +66,18 @@ export function StandingForm({
   return (
     <FormDropdown
       open
-      title={canCancel && cancelled ? "When was it cancelled?" : ask}
+      title={many ? `Set ${many} to ${TRACKER_STATUS_LABELS[to]}` : canCancel && cancelled ? "When was it cancelled?" : ask}
       tip={
-        moves
+        many
+          ? "All of them get this date, and each one's timeline gets a step. One that has this status already is left as it is."
+          : moves
           ? `The status becomes ${TRACKER_STATUS_LABELS[to]}, and the timeline gets a step.`
           : isUpcoming(place)
             ? "A move to a later date shows on its page."
             : "This puts the date right on the timeline too."
       }
       busy={busy}
-      submitLabel="Save"
+      submitLabel={many ? `Set ${many}` : "Save"}
       onClose={onClose}
       onSubmit={() => {
         if (needed.refused()) return
@@ -83,7 +91,7 @@ export function StandingForm({
     >
       <div className="grid gap-2">
         <FieldLabel htmlFor="standing-date" hint="As exact as you know: a day, a month, a season or a year.">
-          Date
+          {many ? ask : "Date"}
         </FieldLabel>
         <TrackerDateFields
           id="standing-date"

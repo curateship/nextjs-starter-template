@@ -310,7 +310,7 @@ export const realEstatePriceChanges = pgTable(
   ]
 )
 
-/** Settings → Directory → Real estate, one row per site (Parts 10 and 12). */
+/** Properties from owners, in the left ⋮ of Real estate, one row per site (Parts 10 and 12). */
 export const realEstateSettings = pgTable(
   "real_estate_settings",
   {

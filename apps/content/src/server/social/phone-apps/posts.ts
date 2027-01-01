@@ -181,7 +181,7 @@ export async function refuseAppAccount(
 
 /**
  * When a new Instagram or TikTok account's warm-up ends (Bans task, part 19):
- * the days in Settings → Behaviour, counted from when it was added to Promo.
+ * the days in the ⋮ of Projects, under Behaviour, counted from when it was added to Promo.
  * Null when it is over or switched off.
  */
 export function appWarmUpEndsAt(account: Pick<AccountRow, "createdAt">, days: number, now: Date = new Date()): Date | null {
@@ -193,7 +193,7 @@ export function appWarmUpEndsAt(account: Pick<AccountRow, "createdAt">, days: nu
 /**
  * Refuses Post while the account warms up, with the day it ends (part 19),
  * and past half its limits while it goes at half pace (parts 20, 23 and 24):
- * half of the hourly and daily numbers in Settings → Behaviour, counting the
+ * half of the hourly and daily numbers in the ⋮ of Projects, under Behaviour, counting the
  * posts that reached the app and the ones on their way.
  */
 export async function refuseAppPostNow(userId: string, account: AccountRow, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {

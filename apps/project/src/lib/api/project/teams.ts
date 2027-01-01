@@ -10,7 +10,6 @@ import {
   teamPageSchema,
   type AnnouncementKind,
   teamCoverSchema,
-  teamPhotoSchema,
   updateTeamSchema,
 } from "@/lib/project/rules"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
@@ -34,7 +33,6 @@ import {
   setTeamPage,
   setTeamPageLock,
   setTeamCover,
-  setTeamPhoto,
   updateTeam,
 } from "@/server/project/teams"
 import { loadTeamFigures } from "@/server/project/team-figures"
@@ -74,11 +72,6 @@ const loadTeamFiguresFn = createServerFn({ method: "GET" })
       (await findMembership(context.user.id)) ? loadTeamFigures(context.user.id) : null
     )
   )
-
-const setTeamPhotoFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
-  .inputValidator(teamPhotoSchema.extend(teamScope))
-  .handler(async ({ data, context }) => inTeam(data.teamId, () => setTeamPhoto(context.user.id, data.photoUrl)))
 
 const setTeamCoverFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -147,9 +140,6 @@ export function loadTeamTaskList(teamId?: string) {
 }
 export function loadFigures(teamId?: string) {
   return loadTeamFiguresFn({ data: { teamId } })
-}
-export function saveTeamPhoto(photoUrl: string, teamId?: string) {
-  return setTeamPhotoFn({ data: { photoUrl, teamId } })
 }
 /** The team page's cover and its pictures, from its Cover photo row. */
 export function saveTeamCover(cover: { photoUrl: string; coverImages: string[] }, teamId?: string) {

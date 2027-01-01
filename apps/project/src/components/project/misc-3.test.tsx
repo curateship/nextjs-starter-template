@@ -4,10 +4,8 @@ import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { QuickNewTask } from "@/components/project/quick-new-task"
-import { TaskRightClickMenu } from "@/components/project/task-right-click"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import type { NewTaskProject, TaskCard } from "@/lib/api/project/tasks"
-import { storedTaskNotes } from "@/lib/project/notes"
+import type { NewTaskProject } from "@/lib/api/project/tasks"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -22,6 +20,10 @@ vi.mock("@/lib/api/project/tasks", () => ({
   createProjectTask: async (data: Record<string, unknown>) => {
     made.calls.push(data)
     return { id: "new-task" }
+  },
+  createTasksFromLines: async ({ titles }: { titles: string[] }) => {
+    made.calls.push(...titles.map((title) => ({ title })))
+    return { ids: titles.map((_, index) => `new-${index}`) }
   },
 }))
 vi.mock("@/lib/project/new-task-status", () => ({ moveNewTasks: async () => undefined }))
@@ -61,104 +63,58 @@ afterEach(() => {
   made.calls = []
 })
 
-/** Done, so the menu has nothing to do today (misc-6.test.tsx covers "Do today"). */
-const doneTask = { id: "t1", title: "Logo", status: "done", dueDate: null, dueAt: null, assignee: null } as unknown as TaskCard
-
-const menuItems = () => [...document.querySelectorAll("[role=menuitem]")].map((item) => item.textContent)
-
-describe("right-clicking a task", () => {
-  it("offers Duplicate and Delete, and each does its own thing", () => {
-    const onDuplicate = vi.fn()
-    const onDelete = vi.fn()
+describe("New task", () => {
+  async function openNewTask(start?: React.ComponentProps<typeof QuickNewTask>["start"]) {
     mount(
-      <TaskRightClickMenu
-        at={{ x: 40, y: 60 }}
-        task={doneTask}
-        today="2026-10-22"
-        onClose={() => undefined}
-        canDelete
-        onDuplicate={onDuplicate}
-        onDelete={onDelete}
-      />
-    )
-    expect(menuItems()).toEqual(["Duplicate", "Delete"])
-    const [duplicate, remove] = document.querySelectorAll<HTMLElement>("[role=menuitem]")
-    act(() => duplicate.click())
-    act(() => remove.click())
-    expect(onDuplicate).toHaveBeenCalledOnce()
-    expect(onDelete).toHaveBeenCalledOnce()
-  })
-
-  it("leaves Delete off a task this person may not delete", () => {
-    mount(
-      <TaskRightClickMenu
-        at={{ x: 40, y: 60 }}
-        task={doneTask}
-        today="2026-10-22"
-        onClose={() => undefined}
-        canDelete={false}
-        onDuplicate={() => undefined}
-        onDelete={() => undefined}
-      />
-    )
-    expect(menuItems()).toEqual(["Duplicate"])
-  })
-
-  it("opens at the mouse, not where the task sits", () => {
-    mount(
-      <TaskRightClickMenu
-        at={{ x: 40, y: 60 }}
-        task={doneTask}
-        today="2026-10-22"
-        onClose={() => undefined}
-        canDelete
-        onDuplicate={() => undefined}
-        onDelete={() => undefined}
-      />
-    )
-    const anchor = document.querySelector<HTMLElement>("span[aria-hidden].fixed")
-    expect(anchor?.style.left).toBe("40px")
-    expect(anchor?.style.top).toBe("60px")
-  })
-})
-
-describe("New task's Description", () => {
-  function openNewTask() {
-    mount(
-      <QuickNewTask
-        projects={[project]}
-        initialProjectId="p1"
-        open
-        onOpenChange={() => undefined}
-        onMoreOptions={() => undefined}
-      >
+      <QuickNewTask projects={[project]} initialProjectId="p1" start={start} open onOpenChange={() => undefined} onCreated={() => undefined}>
         <button type="button">New task</button>
       </QuickNewTask>
     )
-  }
-
-  it("sits under the title as an empty writing box", async () => {
-    openNewTask()
     await act(async () => undefined)
-    const labels = [...document.querySelectorAll("form label, form [data-slot=label]")].map((l) => l.textContent)
-    expect(labels.slice(0, 2)).toEqual(["Title", "Description"])
-    const box = document.querySelector("[aria-labelledby=quick-task-description-label] [contenteditable=true]")
-    expect(box?.textContent).toBe("")
+  }
+  const title = () => document.querySelector<HTMLInputElement>("#quick-task-title")!
+  const type = (box: HTMLInputElement, words: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, words)
+      box.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  const send = () =>
+    act(async () => document.querySelector<HTMLFormElement>("form[aria-label='New task']")!.requestSubmit())
+
+  it("asks for the title alone, and makes the task from it", async () => {
+    await openNewTask()
+    const labels = [...document.querySelectorAll("form label")].map((label) => label.textContent)
+    expect(labels).toEqual(["Title"])
+    type(title(), "Login breaks")
+    await send()
+    expect(made.calls.map((call) => call.title)).toEqual(["Login breaks"])
   })
 
-  it("makes the task from its title, with nothing written in its notes", async () => {
-    openNewTask()
-    await act(async () => undefined)
-    const title = document.querySelector<HTMLInputElement>("#quick-task-title")!
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(title, "Login breaks")
-      title.dispatchEvent(new Event("input", { bubbles: true }))
-    })
+  it("turns the box red with the reason when there is no title", async () => {
+    await openNewTask()
+    await send()
+    expect(made.calls).toEqual([])
+    expect(title().getAttribute("aria-invalid")).toBe("true")
+    expect(document.querySelector("form [role=alert]")?.textContent).toBeTruthy()
+  })
+
+  it("makes a task a line from a pasted list", async () => {
+    await openNewTask()
     await act(async () => {
-      document.querySelector<HTMLFormElement>("form[aria-label='New task']")!.requestSubmit()
+      const paste = new Event("paste", { bubbles: true, cancelable: true })
+      Object.assign(paste, { clipboardData: { getData: () => "Pick photos\nWrite the brief\n\nBook the room" } })
+      title().dispatchEvent(paste)
     })
-    expect(made.calls).toHaveLength(1)
-    expect(made.calls[0].title).toBe("Login breaks")
-    expect(storedTaskNotes(made.calls[0].notes)).toBe("")
+    expect(document.body.textContent).toContain("3 tasks, one per line")
+    await send()
+    expect(made.calls.map((call) => call.title)).toEqual(["Pick photos", "Write the brief", "Book the room"])
+  })
+
+  it("asks why when it starts under Stuck", async () => {
+    await openNewTask({ status: "stuck" })
+    type(title(), "Redirects")
+    await send()
+    expect(made.calls).toEqual([])
+    expect(document.querySelector("#quick-task-reason")?.getAttribute("aria-invalid")).toBe("true")
   })
 })

@@ -151,7 +151,7 @@ Two changes since:
 
 One profile, signed in to nobody and with a proxy of its own, does every read
 for every account: searches, reply reads, rules, comment checks and the
-stranger's look at a profile. It is picked in Settings → Behaviour. An
+stranger's look at a profile. It is picked in the ⋮ of Projects, under Behaviour. An
 account's own browser only visits Reddit: the feed, the post it comments on,
 and the warm-up. Without a reader, those reads are refused rather than run in
 the account's browser. The rules and the reasons are in
@@ -288,8 +288,8 @@ a browser removed seconds after a sign-in could lose the sign-in. The cookies
 stay; only the container goes.
 
 **An idle one is closed.** A browser nobody has used for an hour is shut down,
-because an idle one still holds memory. The hour is a setting, on the Browsers
-tab of Settings, from 5 minutes to a day.
+because an idle one still holds memory. The hour is a setting, in the
+⋮ of Anti Detect, under Browsers, from 5 minutes to a day.
 
 **A dead one is noticed.** Every pass of the shell's ticker asks Docker whether
 each browser marked running still is. One that stopped on its own, or was
@@ -306,16 +306,17 @@ mark are ever touched.
 
 ## How many run at once
 
-**A limit, for the whole machine.** The Browsers tab of Settings says how many
-browsers may be open at once: 3 by default, from 1 to 20. The tab saves itself
+**A limit, for the whole machine.** The ⋮ of Anti Detect, under Browsers, says how
+many browsers may be open at once: 3 by default, from 1 to 20. It saves itself
 1.2 seconds after the last keystroke, or at once on Enter, and says "Saved" in
 the top bar; there is no Save button. It counts every
 person's, because the memory is the machine's. Opening one more is refused at
 once, in words, never queued: "2 browsers are open, which is the limit. Stop
-one in the Anti Detect dashboard's Profiles, or raise the limit in Settings." Before
+one in the Anti Detect dashboard's Profiles, or raise the limit in the ⋮ of
+Anti Detect, under Browsers." Before
 the limit, the only ceiling was the forty ports the code tries, about 60GB.
 
-Settings → Browsers says what each browser takes and what that many take
+The ⋮ of Anti Detect, under Browsers, says what each browser takes and what that many take
 together from one number, `BROWSER_MEMORY_GB` in `src/lib/browser/limits.ts`,
 the same one the server caps a browser with: 3 browsers take up to 7.5GB.
 

@@ -327,7 +327,7 @@ snapping and tilting are under [The board's tools](#the-boards-tools).
   carousel's ([carousel-pictures.md](carousel-pictures.md)): landscape photos
   for a wide thumbnail, portrait for a tall one. A pick is copied into the
   project's library and added. It needs the site's Pexels key
-  (Settings → Pexels); without one it says so. A guest has no Stock photo,
+  (the ⋮ of Projects, under Pexels); without one it says so. A guest has no Stock photo,
   because the copy would go into the owner's library.
 - **Spots:** a template leaves an empty spot where a picture was. Starting
   from the template fills every spot with the sent frame.

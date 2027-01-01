@@ -24,7 +24,7 @@ const VIEWS: { view: EventView; label: string; Icon: typeof ListIcon }[] = [
  * rest of their filters (the words, the dates, the place and the distance),
  * so switching between those two keeps them; the month drops them.
  *
- * Map is left out until the site has a Map display key, as on the Directory
+ * Map is left out until the site has a key for the map, as on the Directory
  * and Real estate pages. An old link to the map still opens, and says there
  * is none yet.
  */

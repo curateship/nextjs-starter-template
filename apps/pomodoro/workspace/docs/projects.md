@@ -23,10 +23,11 @@ project the person owns, three cards across on a wide screen.
   counted twice (`listProjects` in `src/server/pomodoro/projects.ts`). The
   design shows only Archive on a card; the public switch and settings stay
   because nothing else reaches them.
-- **Create** in the dashed New project card: type the name and press Enter.
+- **Create** in the dashed New project card: type the name, then press Enter or
+  click Add project.
   A name is up to 60 characters.
 - **Edit** with the settings button on a row. It opens a small window under
-  the button with the Name and the Target hours, then Cancel and "Save
+  the button with the Name and the hours to aim for, its goal, then Cancel and "Save
   changes". The row stays as it is. Tyler asked for the window on 7 Oct 2026,
   the same one a task's settings button opens (`settings-window.tsx`). Every
   task already in the project follows a new name.
@@ -132,7 +133,7 @@ history.
 The globe button on each project row decides whether that project's name and
 its hours may appear on its owner's [public profile](public-profile.md). The
 lock icon means private, which is what every project is. Its tooltip says
-which ("On your public profile" or "Private to you"), and it spins and waits
+which ("On your public page" or "Private to you"), and it spins and waits
 while the change saves.
 
 - **Every project is private, and only a press changes that.** That covers

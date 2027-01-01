@@ -3,20 +3,14 @@ import { useNavigate } from "@tanstack/react-router"
 import { SearchIcon } from "lucide-react"
 
 import { ProjectDot, StatusBadge } from "@/components/project/task-bits"
+import { ViewDropdown, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { DashboardToolbarSearch } from "@/components/shared/dashboard-toolbar"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import type { ActionView } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogToolbar,
-} from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import type { AppHeaderActionProps } from "@/lib/app-options"
 import { searchProjectTasks, type SearchHit } from "@/lib/api/project/finding"
 import { getProjectErrorMessage } from "@/lib/project/errors"
@@ -58,12 +52,19 @@ export default function TaskSearchHeader(_props: AppHeaderActionProps) {
         <SearchIcon className="size-4" />
         Search tasks…
       </Button>
-      <SearchDialog open={open} onClose={() => setOpen(false)} />
+      {open ? (
+        <ViewDropdown
+          label="Search every project"
+          width={WIDE_DROPDOWN}
+          onClose={() => setOpen(false)}
+          view={(view) => <SearchView {...view} />}
+        />
+      ) : null}
     </>
   )
 }
 
-function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function SearchView({ back, onLeave, onClose }: ActionView) {
   const navigate = useNavigate()
   const [q, setQ] = React.useState("")
   const [found, setFound] = React.useState<Found>({ state: "idle" })
@@ -97,15 +98,8 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
     }
   }, [words, tries])
 
-  function close() {
-    onClose()
-    setQ("")
-    setMarked(null)
-    setFound({ state: "idle" })
-  }
-
   function openHit(hit: SearchHit) {
-    close()
+    onClose()
     void navigate({
       to: "/projects/$projectId",
       params: { projectId: hit.project.id },
@@ -135,38 +129,37 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Search every project</DialogTitle>
-          <DialogDescription>
-            Titles and notes in every project you're on, and your own Just me list.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogToolbar className="px-6 pb-4">
-          <label htmlFor={searchId} className="sr-only">
-            Search tasks
-          </label>
-          <DashboardToolbarSearch
-            id={searchId}
-            className="sm:flex-1"
-            inputClassName="sm:w-full lg:w-full"
-            placeholder="Search tasks…"
-            autoFocus
-            value={q}
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={hits.length > 0}
-            aria-controls={hits.length ? listId : undefined}
-            aria-activedescendant={markedHit ? hitDomId(listId, markedHit) : undefined}
-            onChange={(event) => {
-              setQ(event.target.value)
-              setMarked(null)
-            }}
-            onKeyDown={onKeyDown}
-          />
-        </DialogToolbar>
-        <DialogBody className="gap-0 pt-0">
+    <DropdownView
+      back={back}
+      title="Search every project"
+      tip="Titles and notes in every project you're on, and your own Just me list."
+      scrolls={false}
+      onLeave={onLeave}
+    >
+      <div className="border-b p-3">
+        <label htmlFor={searchId} className="sr-only">
+          Search tasks
+        </label>
+        <DashboardToolbarSearch
+          id={searchId}
+          inputClassName="w-full sm:w-full lg:w-full"
+          placeholder="Search tasks…"
+          autoFocus
+          value={q}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={hits.length > 0}
+          aria-controls={hits.length ? listId : undefined}
+          aria-activedescendant={markedHit ? hitDomId(listId, markedHit) : undefined}
+          onChange={(event) => {
+            setQ(event.target.value)
+            setMarked(null)
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
+      <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-96">
+        <div className="p-3">
           {!words ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               Type a word from a task's title or notes.
@@ -229,13 +222,8 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
               ) : null}
             </>
           )}
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" onClick={close}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </ScrollArea>
+    </DropdownView>
   )
 }

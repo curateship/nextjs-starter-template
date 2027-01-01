@@ -38,7 +38,7 @@ export function HookIdeasCards({
   projects: { id: string; name: string }[]
   /** The project picked on the left, or the first one. */
   writeForId: string | null
-  /** What one press costs, and who writes it (Settings → AI writer). */
+  /** What one press costs, and who writes it (the ⋮ of Projects, under AI writer). */
   price: WriterPrice
 }) {
   const { project: pickedProject, pick } = useWrittenFor(projects, writeForId)

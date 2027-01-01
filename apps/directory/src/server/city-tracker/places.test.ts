@@ -10,9 +10,11 @@ import {
   duplicateTrackerPlace,
   findTrackerPlace,
   listTrackerPlaces,
+  matchingPlaceIds,
   placeOfListing,
   publishTrackerPlace,
   TRACKER_ERRORS,
+  trackerFilterCounts,
   trackerGapsOf,
   trackerStateCounts,
   updateTrackerPlace,
@@ -224,5 +226,29 @@ describe("copying and deleting", () => {
     const { id } = await addPlace(world, "Harbour Bistro", { listingId: world.bistro.id })
     await deleteListings(world.alpha, [world.bistro.id], world.database)
     expect(await find(id)).toMatchObject({ state: "published", listing: null, name: "Harbour Bistro" })
+  })
+})
+
+describe("Select and Filter over every page", () => {
+  it("ticks this tab's places, and counts statuses and neighbourhoods", async () => {
+    const areas = await neighbourhoods()
+    const nori = await addPlace(world, "Bar Nori")
+    await updateTrackerPlace(world.alpha, nori.id, { neighbourhoodId: areas.leslieville }, world.database)
+    await addPlace(world, "Old Diner", { standing: { status: "closed" } })
+    await addPlace(world, "Draft", { published: false })
+    await addPlace(world, "Away", { site: world.beta })
+    const query = { state: "published" as const }
+    const ids = (await listTrackerPlaces(world.alpha, query, world.database, AT)).places.map((place) => place.id)
+    expect((await matchingPlaceIds(world.alpha, query, world.database, AT)).sort()).toEqual(ids.sort())
+    expect(ids).toHaveLength(2)
+    const counts = await trackerFilterCounts(
+      world.alpha,
+      { ...query, neighbourhoodIds: [areas.leslieville, areas.riverdale] },
+      world.database,
+      AT
+    )
+    expect(counts.status).toMatchObject({ soon: 1, closed: 1 })
+    expect(counts.neighbourhood[areas.leslieville]).toBe(1)
+    expect(counts.neighbourhood[areas.riverdale] ?? 0).toBe(0)
   })
 })

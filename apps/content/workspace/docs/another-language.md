@@ -178,7 +178,7 @@ Spanish".
 ## Captions
 
 Each translated line goes on as one caption, at exactly the time of the line it
-came from, in the caption look saved on Settings, Captions. They all land on
+came from, in the caption look saved in the ⋮ of Projects, under Captions. They all land on
 one new lane at the top.
 
 A translated caption never lights up word by word, and keeps its own length

@@ -7,6 +7,6 @@
 export const PEXELS_HOURLY_LIMIT = 200
 
 export const PEXELS_KEY_REFUSED_MESSAGE =
-  "Pexels refused the key. Check it in Settings → Pexels."
+  "Pexels refused the key. Check it in the ⋮ of Projects, under Pexels."
 export const PEXELS_DOWN_MESSAGE =
   "Pexels could not be reached. Try again in a moment."

@@ -1,10 +1,12 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { EllipsisIcon, Loader2Icon, MegaphoneIcon, XIcon } from "lucide-react"
+import { EllipsisVerticalIcon, MegaphoneIcon, XIcon } from "lucide-react"
 
 import { PersonAvatar } from "@/components/project/task-bits"
+import { FormButtons } from "@/components/shared/clicked-dropdown"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import type { ActionView } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   DropdownMenu,
@@ -12,15 +14,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -39,7 +32,6 @@ import { formatTimeAgo } from "@/lib/format/format-time"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { ANNOUNCEMENT_KINDS, ANNOUNCEMENT_KIND_LABEL, LIMITS, type AnnouncementKind } from "@/lib/project/rules"
 import { cn } from "@/lib/utils"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { useTeamId } from "@/lib/project/team-scope"
 
 /**
@@ -111,7 +103,7 @@ export function AnnouncementCard({
   }
 
   // One thin bar under the header, as Tyler drew it on 14 Oct 2026: the words,
-  // who and when, Read by, then "..." with Post a new one and Take down, and
+  // who and when, Read by, then the ⋮ with Post a new one and Take down, and
   // the cross that hides it for me.
   return (
     <section
@@ -138,7 +130,7 @@ export function AnnouncementCard({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Announcement options" disabled={busy}>
-              <EllipsisIcon className="size-4" />
+              <EllipsisVerticalIcon className="size-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
@@ -233,117 +225,84 @@ function ReaderList({ title, people, empty }: { title: string; people: Readers["
 }
 
 /** Writing the announcement. Posting rings everyone's bell and replaces the one up now. */
-export function AnnouncementDialog({
-  open,
+export function AnnouncementView({
   replacing,
+  back,
+  onLeave,
   onClose,
-}: {
-  open: boolean
+}: ActionView & {
   /** One is up now, which the new one replaces. */
   replacing: boolean
-  onClose: () => void
 }) {
   const teamId = useTeamId()
   const router = useRouter()
   const [text, setText] = React.useState("")
   const [kind, setKind] = React.useState<AnnouncementKind>("info")
-  const [invalid, setInvalid] = React.useState(false)
+  const [missing, setMissing] = React.useState(false)
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
 
-  function close() {
-    setText("")
-    setKind("info")
-    setInvalid(false)
+  async function post() {
+    if (!text.trim()) return setMissing(true)
+    if (!(await run(() => postTeamAnnouncement(text.trim(), kind, teamId)))) return
+    await router.invalidate()
     onClose()
   }
 
-  async function post() {
-    if (!text.trim()) {
-      setInvalid(true)
-      showErrorToast("Write the announcement first.")
-      return
-    }
-    const ok = await run(() => postTeamAnnouncement(text.trim(), kind, teamId))
-    if (!ok) return
-    await router.invalidate()
-    close()
-  }
-
   return (
-    <FormDialog open={open} dirty={Boolean(text.trim())} busy={busy} onClose={close}>
-      {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Post an announcement</DialogTitle>
-            <DialogDescription>
-              One message pinned at the top of the Team dashboard, and a notice in everyone's bell.
-              {replacing ? " It replaces the one up now." : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void post()
+    <DropdownView
+      back={back}
+      title="Announcement"
+      tip={`One message pinned at the top of the Team dashboard, and a notice in everyone's bell.${replacing ? " It replaces the one up now." : ""}`}
+      dirty={Boolean(text.trim())}
+      busy={busy}
+      onLeave={onLeave}
+      onSubmit={() => void post()}
+      footer={<FormButtons submitLabel="Post announcement" busy={busy} onCancel={onLeave} />}
+    >
+      <div className="grid gap-4">
+        <div className="grid gap-2">
+          <Label htmlFor="announcement-text">What everyone should know</Label>
+          <Textarea
+            id="announcement-text"
+            rows={1}
+            value={text}
+            maxLength={LIMITS.announcement}
+            autoFocus
+            placeholder="Office closed Friday."
+            aria-invalid={missing || undefined}
+            aria-describedby={missing ? "announcement-wrong" : "announcement-count"}
+            onChange={(event) => {
+              setText(event.target.value)
+              setMissing(false)
             }}
-          >
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Announcement</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="announcement-text">What everyone should know</Label>
-                    <Textarea
-                      id="announcement-text"
-                      rows={1}
-                      value={text}
-                      maxLength={LIMITS.announcement}
-                      autoFocus
-                      placeholder="Office closed Friday."
-                      aria-invalid={invalid || undefined}
-                      aria-describedby="announcement-count"
-                      onChange={(event) => {
-                        setText(event.target.value)
-                        setInvalid(false)
-                      }}
-                    />
-                    <p id="announcement-count" className="text-xs text-muted-foreground">
-                      {text.length} of {LIMITS.announcement} characters
-                    </p>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="announcement-kind">Importance</Label>
-                    <Select value={kind} onValueChange={(value) => setKind(value as AnnouncementKind)}>
-                      <SelectTrigger id="announcement-kind" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ANNOUNCEMENT_KINDS.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            <span aria-hidden className={cn("size-2.5 rounded-full", KIND_LOOK[option].dot)} />
-                            {ANNOUNCEMENT_KIND_LABEL[option]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                Post announcement
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+          />
+          {missing ? (
+            <p id="announcement-wrong" role="alert" className="text-sm text-destructive">
+              Write the announcement first.
+            </p>
+          ) : (
+            <p id="announcement-count" className="text-xs text-muted-foreground">
+              {text.length} of {LIMITS.announcement} characters
+            </p>
+          )}
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="announcement-kind">Importance</Label>
+          <Select value={kind} onValueChange={(value) => setKind(value as AnnouncementKind)}>
+            <SelectTrigger id="announcement-kind" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ANNOUNCEMENT_KINDS.map((option) => (
+                <SelectItem key={option} value={option}>
+                  <span aria-hidden className={cn("size-2.5 rounded-full", KIND_LOOK[option].dot)} />
+                  {ANNOUNCEMENT_KIND_LABEL[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+    </DropdownView>
   )
 }

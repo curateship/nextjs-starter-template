@@ -77,7 +77,7 @@ export function CompletionChimeFields({
       })}
       {alertsOn ? null : (
         <span className="text-xs text-muted-foreground">
-          These play once Completion alerts is ticked.
+          These play once Completion alerts is on.
         </span>
       )}
     </div>

@@ -72,7 +72,7 @@ describe("the window's rules", () => {
   })
 
   it("describes the series in words", () => {
-    expect(describeRoomRepeat(TUESDAY, NINE)).toBe("every Tuesday at 09:00")
-    expect(describeRoomRepeat((1 << 1) | (1 << 4), 18 * 60 + 30)).toBe("Mon, Thu at 18:30")
+    expect(describeRoomRepeat(TUESDAY, NINE)).toBe("every Tuesday at 9:00 AM")
+    expect(describeRoomRepeat((1 << 1) | (1 << 4), 18 * 60 + 30)).toBe("Mon, Thu at 6:30 PM")
   })
 })

@@ -2543,8 +2543,8 @@ export const pomodoroAdminPages = pgTable("pomodoro_admin_pages", {
   locked: boolean("locked").notNull(),
   /** Overview's widget layout as the shell's grid stores it, or null for the starting one. */
   widgets: jsonb("widgets"),
-  /** The Dashboards block's sections left out and their dragged order. */
-  sections: jsonb("sections").$type<{ hidden?: unknown; order?: unknown }>().notNull(),
+  /** The Dashboards block's sections left out, their dragged order, and the tabs' dragged order. */
+  sections: jsonb("sections").$type<{ hidden?: unknown; order?: unknown; tabs?: unknown }>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 })
 

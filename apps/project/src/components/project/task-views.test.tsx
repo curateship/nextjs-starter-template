@@ -21,6 +21,7 @@ Element.prototype.setPointerCapture ??= () => undefined
 globalThis.PointerEvent ??= MouseEvent as unknown as typeof PointerEvent
 
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (Component: unknown) => Component,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useRouter: () => ({ invalidate: async () => undefined }),
   useNavigate: () => vi.fn(),
@@ -40,6 +41,7 @@ afterEach(() => {
 })
 
 function render(node: React.ReactNode) {
+  Element.prototype.scrollTo ??= () => undefined
   if (!root) {
     host = document.createElement("div")
     document.body.append(host)
@@ -93,10 +95,10 @@ describe("sorting the List", () => {
     card("early", { dueDate: "2099-01-01", assignee: person("Ana") }),
     card("late", { dueDate: "2099-02-01", assignee: person("Zoe") }),
   ]
-  const order = () => [...host.querySelectorAll<HTMLElement>("[data-task-id]")].map((row) => row.dataset.taskId)
+  const order = () => [...host.querySelectorAll<HTMLElement>("[data-prefetch]")].map((row) => row.dataset.prefetch)
 
   it.each(["Due", "Assigned to"])("keeps a task with nothing under %s last both ways", (column) => {
-    render(<TaskList tasks={tasks} readOnly onOpenTask={() => undefined} showAssignee />)
+    render(<TaskList name="project-tasks" tasks={tasks} readOnly onOpenTask={() => undefined} showAssignee />)
     const sort = () => act(() => [...host.querySelectorAll<HTMLElement>("th button")].find((b) => b.textContent?.includes(column))!.click())
     sort()
     expect(order()).toEqual(["early", "late", "blank"])
@@ -114,7 +116,7 @@ describe("a Timeline bar", () => {
   const click = () => act(() => void bar().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })))
 
   function draw(readOnly: boolean, onOpenTask: () => void, onDates = vi.fn()) {
-    render(<TaskTimeline tasks={[task]} groupsOf={() => []} readOnly={readOnly} onOpenTask={onOpenTask} onDates={onDates} />)
+    render(<TaskTimeline datesKey="test" tasks={[task]} groupsOf={() => []} readOnly={readOnly} onOpenTask={onOpenTask} onDates={onDates} />)
     return onDates
   }
 

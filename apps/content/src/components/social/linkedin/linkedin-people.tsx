@@ -152,7 +152,7 @@ export function LinkedinPeopleList({ frame, tabs, filter, view, windows, search,
       await onChanged()
     },
   })
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-linkedin-people", COLUMNS, { sort: "when", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-linkedin-people", COLUMNS, { sort: "when", direction: "desc" }, directionFor)
 
   const people = (read.data ?? []).flatMap(({ project, data }) => peopleOf(project, data))
   const accounts = (read.data ?? []).flatMap(({ data }) => data.accounts)
@@ -307,7 +307,8 @@ export function LinkedinPeopleList({ frame, tabs, filter, view, windows, search,
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("when", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{ actions: [{ tick: "accept", label: "Accept", icon: CheckIcon, act: () => accept(list.ticked) }] }}
         instead={read.error && !read.data ? <ErrorRow message={`The people could not be read. ${read.error}`} onRetry={retry} className="p-4" /> : undefined}

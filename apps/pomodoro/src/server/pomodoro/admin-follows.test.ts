@@ -95,7 +95,7 @@ describe("deleting", () => {
       .values({ fromUserId: ana, toUserId: ben, cheerId: "keep-going" })
       .returning({ id: pomodoroCheers.id })
 
-    const list = await listAdminCheers({ ...page, search: "ben", direction: "desc" })
+    const list = await listAdminCheers({ ...page, search: "ben", sort: "created", direction: "desc" })
     expect(list.rows).toEqual([expect.objectContaining({ fromName: "Ana", toName: "Ben", cheerId: "keep-going" })])
 
     expect(await deleteAdminCheers({ ids: [cheer.id], actorUserId: actor })).toEqual({

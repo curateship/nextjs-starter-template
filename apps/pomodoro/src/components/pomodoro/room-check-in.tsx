@@ -52,7 +52,7 @@ export function RoomCheckIn({ snapshot }: { snapshot: RoomSnapshotClient }) {
         roomRefusalSentence(cause) ??
           (cause instanceof Error && cause.message.includes("ROOM_NOT_ON_BREAK")
             ? "The break is over, so the check-in has closed."
-            : "Your answer could not be saved. Press it again.")
+            : "Your answer could not be saved. Click it again.")
       )
     } finally {
       setPending(false)

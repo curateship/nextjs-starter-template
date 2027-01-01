@@ -72,7 +72,7 @@ export function LibraryHookPanel({
   const openIn = (one: { id: string; name: string }): RecordAction => ({
     tick: one === home ? "open-in" : `open-in-${one.id}`,
     label: `Open in ${one.name}`,
-    short: "Open",
+    short: "Open video",
     icon: PlayIcon,
     primary: one === home,
     act: () =>
@@ -101,12 +101,12 @@ export function LibraryHookPanel({
   return (
     <RecordFrame
       avatar={found ? <SocialIcon social={found.platform} /> : <QuoteIcon />}
-      title={found ? found.title : hook.text}
+      title={hook.text}
       line={found ? null : "Your hook"}
       hideLabel="Hide the hook"
       body={
         <>
-          {found ? (
+          {found?.thumbnailUrl ? (
             <RecordMedia>
               <CoverImage
                 src={found.thumbnailUrl}
@@ -126,6 +126,7 @@ export function LibraryHookPanel({
                   <PropertyLong icon={<QuoteIcon />} label="Words">
                     {hook.text}
                   </PropertyLong>
+                  <PropertyFact icon={<FilmIcon />} label="Video" value={hook.title} />
                   <PropertyFact icon={<ClockIcon />} label="Said at" value={`${formatTimecode(hook.hook.startMs)} to ${formatTimecode(hook.hook.endMs)}`} />
                   <PropertyFact icon={<ShapesIcon />} label="Type" value={typeLabel ?? "None"} tone={typeLabel ? "plain" : "empty"} />
                   <PropertyFact icon={<GlobeIcon />} label="From" value={creatorPlatformLabels[hook.platform]} />

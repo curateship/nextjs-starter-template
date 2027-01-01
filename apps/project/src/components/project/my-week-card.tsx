@@ -1,10 +1,10 @@
 import * as React from "react"
-import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
-import { toast } from "sonner"
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
-import { PanelCard } from "@/components/project/panel-card"
+import { BlockHeadingActions } from "@/components/shared/notes/block-card"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
+import { InfoTip } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { loadWeek, type MyWeek, type MyWeekTask } from "@/lib/api/project/checkins"
 import { addDays, dayLabel } from "@/lib/project/days"
@@ -13,13 +13,13 @@ import { getProjectErrorMessage } from "@/lib/project/errors"
 type Loaded = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; week: MyWeek }
 
 /**
- * My week, a card on My dashboard's left panel: from Monday to today, what I
+ * What the My week block on My dashboard shows: from Monday to today, what I
  * finished, carried over and dropped, and how many work days I checked in.
- * Arrows step back a week at a time, up to 12 weeks. Read from my own saved
- * check-ins. Only the site admin sees it besides me, on my page in their
+ * Arrows step back a week at a time, up to 12 weeks, and each hides when there
+ * is nowhere further to go. Read from my own saved check-ins. Only the site admin sees it besides me, on my page in their
  * Members list; teammates never do.
  */
-export function MyWeekSection({ reload }: { reload: unknown }) {
+export function MyWeek({ reload }: { reload: unknown }) {
   const [monday, setMonday] = React.useState<string | undefined>(undefined)
   const [loaded, setLoaded] = React.useState<Loaded>({ state: "loading" })
   const [tries, setTries] = React.useState(0)
@@ -36,27 +36,20 @@ export function MyWeekSection({ reload }: { reload: unknown }) {
   }, [monday, tries, reload])
 
   const week = loaded.state === "ready" ? loaded.week : null
-  const step = (days: number) => {
-    if (!week) return
-    if (days < 0 && week.monday <= week.firstMonday) {
-      toast.message("My week goes back 12 weeks.")
-      return
-    }
-    if (days > 0 && week.monday >= week.thisMonday) {
-      toast.message("This is the current week.")
-      return
-    }
-    setMonday(addDays(week.monday, days))
-  }
+  const arrow = (days: number, label: string, Icon: typeof ChevronLeftIcon) => (
+    <Button type="button" variant="outline" size="icon-sm" aria-label={label} onClick={() => setMonday(addDays(week!.monday, days))}>
+      <Icon className="size-4" />
+    </Button>
+  )
 
   return (
-    <PanelCard
-      storageId="project-my-week"
-      icon={<CalendarRangeIcon className="size-4" />}
-      title="My week"
-      meta={week ? weekSpan(week.monday, week.lastDay) : undefined}
-    >
-      {loaded.state === "loading" && !week ? (
+    <>
+      {week ? (
+        <BlockHeadingActions>
+          <InfoTip about="My week" tip="Only you and the site admin see this." />
+        </BlockHeadingActions>
+      ) : null}
+      {loaded.state === "loading" ? (
         <LoadingRow label="Loading your week…" />
       ) : loaded.state === "error" ? (
         <ErrorRow
@@ -66,23 +59,20 @@ export function MyWeekSection({ reload }: { reload: unknown }) {
             setTries((n) => n + 1)
           }}
         />
-      ) : week ? (
-        <WeekLines
-          week={week}
-          arrows={
+      ) : (
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+          {/* Here and not in the heading, where a narrow panel cut the card's own name to fit it. */}
+          <div className="flex min-h-7 items-center justify-between gap-2 text-sm">
+            <span className="text-muted-foreground">{weekSpan(loaded.week.monday, loaded.week.lastDay)}</span>
             <div className="flex shrink-0 gap-1">
-              <Button type="button" variant="outline" size="icon-sm" aria-label="The week before" onClick={() => step(-7)}>
-                <ChevronLeftIcon className="size-4" />
-              </Button>
-              <Button type="button" variant="outline" size="icon-sm" aria-label="The week after" onClick={() => step(7)}>
-                <ChevronRightIcon className="size-4" />
-              </Button>
+              {loaded.week.monday > loaded.week.firstMonday ? arrow(-7, "The week before", ChevronLeftIcon) : null}
+              {loaded.week.monday < loaded.week.thisMonday ? arrow(7, "The week after", ChevronRightIcon) : null}
             </div>
-          }
-        />
-      ) : null}
-      <p className="text-xs text-muted-foreground">Only you and the site admin see this.</p>
-    </PanelCard>
+          </div>
+          <WeekLines week={loaded.week} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -97,18 +87,15 @@ function weekSpan(monday: string, lastDay: string) {
 }
 
 /** One week's lines, also drawn on a person's page for the site admin. */
-export function WeekLines({ week, arrows }: { week: MyWeek; arrows?: React.ReactNode }) {
+export function WeekLines({ week }: { week: MyWeek }) {
   const share = week.workDays ? Math.round((week.checkedIn / week.workDays) * 100) : 0
   return (
     <div className="grid min-w-0 gap-3 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0">
-          {week.workDays
-            ? `Checked in on ${week.checkedIn} of ${week.workDays} work ${week.workDays === 1 ? "day" : "days"}`
-            : "No work days saved yet this week"}
-        </p>
-        {arrows}
-      </div>
+      <p>
+        {week.workDays
+          ? `Checked in on ${week.checkedIn} of ${week.workDays} work ${week.workDays === 1 ? "day" : "days"}`
+          : "No work days saved yet this week"}
+      </p>
       {week.workDays ? (
         <div
           role="progressbar"

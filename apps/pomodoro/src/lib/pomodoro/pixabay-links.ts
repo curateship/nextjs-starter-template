@@ -32,7 +32,7 @@ const SECTIONS: Record<string, Section> = {
     noun: "an illustration",
   },
   vectors: { family: "image", page: null, descriptor: "static", noun: "a vector" },
-  videos: { family: "video", page: "theme", descriptor: "video", noun: "a film" },
+  videos: { family: "video", page: "theme", descriptor: "video", noun: "a video" },
   music: { family: "audio", page: "sound", descriptor: "music", noun: "a music link" },
   // Pixabay's rain and fire loops live here, so they come in as ambient.
   "sound-effects": {

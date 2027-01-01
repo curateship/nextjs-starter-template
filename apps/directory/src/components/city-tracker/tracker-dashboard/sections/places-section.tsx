@@ -1,34 +1,37 @@
 import * as React from "react"
-import { Building2Icon, MapIcon, ShapesIcon } from "lucide-react"
+import { Building2Icon, CircleDotIcon, MapIcon } from "lucide-react"
 
 import type { TrackerLoaded, TrackerSectionProps } from "@/components/city-tracker/tracker-dashboard/load-section"
 import { NewPlaceDropdown } from "@/components/city-tracker/tracker-dashboard/new-place-dropdown"
 import { placeCache, usePlaceActions } from "@/components/city-tracker/tracker-dashboard/place-actions"
+import { LastDayBox } from "@/components/city-tracker/tracker-dashboard/place-lines"
 import { PlaceRecord } from "@/components/city-tracker/tracker-dashboard/place-record"
 import { PlacesTabs } from "@/components/city-tracker/tracker-dashboard/places-tabs"
 import { StandingForm } from "@/components/city-tracker/tracker-dashboard/standing-form"
 import { TrackerPhoto } from "@/components/city-tracker/tracker-photo"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { ListingTypeChip } from "@/components/directory/listing-type-chip"
-import { ViewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
-import { deleteBulk, publishBulk } from "@/components/directory/record-bulk"
+import { filledFilter } from "@/components/directory/filled-filter"
+import { viewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
+import { choiceBulk, deleteBulk, publishBulk, typeBulk } from "@/components/directory/record-bulk"
+import { typeChange, typeChoices, TypeValue } from "@/components/directory/type-choices"
 import { useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
+import { oneName } from "@/components/shared/rename-box"
 import { StatusLabel, type StatusTone } from "@/components/shared/status-label"
-import { ChoiceCell, NoneCell } from "@/components/shared/table-cells"
+import { BoxCell, ChoiceCell, MissingCell, NoneCell, OpenCell } from "@/components/shared/table-cells"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { changeOne, useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { type BulkPick, BulkPickRows, RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import {
   changeManyPlaces,
   getTrackerErrorMessage,
+  loadMatchingPlaces,
+  loadPlaceFilterCounts,
   removeTrackerPlaces,
+  saveTrackerPlace,
   saveTrackerStanding,
-  type TrackerArea,
-  type TrackerBulkChange,
   type TrackerListRow,
 } from "@/lib/api/city-tracker/places"
+import { saveNewTrackerKind } from "@/lib/api/city-tracker/kinds"
 import { type TrackerGapFilter, type TrackerSearch } from "@/lib/city-tracker/tracker-dashboard-search"
 import {
   readTrackerStage,
@@ -38,8 +41,8 @@ import {
   TRACKER_STAGE_LABELS,
   TRACKER_STAGES,
   TRACKER_STATUS_LABELS,
+  TRACKER_NAME_MAX,
   TRACKER_STATUSES,
-  type TrackerKind,
   type TrackerStatus,
 } from "@/lib/city-tracker/tracker-fields"
 import {
@@ -47,8 +50,11 @@ import {
   type TrackerListTab,
   type TrackerSortColumn,
   trackerSortDirection,
+  TRACKER_TAB_LABELS,
 } from "@/lib/city-tracker/tracker-sort"
-import { standingInList, standingLine } from "@/lib/city-tracker/tracker-timeline"
+import { standingInList } from "@/lib/city-tracker/tracker-timeline"
+import { ALL_TAB, type OrAll } from "@/lib/directory/all-tab"
+import { NO_KIND } from "@/lib/directory/listing-types"
 import { formatDate } from "@/lib/format/format-time"
 import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
@@ -61,6 +67,7 @@ const NO_FILTERS = {
   kind: undefined,
   neighbourhood: undefined,
   gap: undefined,
+  filled: undefined,
   days: undefined,
   page: undefined,
 } satisfies TrackerSearch
@@ -71,16 +78,15 @@ const NOUN = { one: "place", many: "places" }
  * The Places row (task city-tracker/01, Part 1): the site's places behind
  * their tabs, searched, sorted and paged on the server.
  *
- * - **Published and Draft** list places. Select sets a type or a
- *   neighbourhood, publishes, unpublishes and deletes. A status is changed one
- *   place at a time, because each change needs its date.
+ * - **Published and Draft** list places. Select sets a status with its date, a
+ *   type or a neighbourhood, publishes, unpublishes and deletes.
  * - **Needs you and Tips** are `place-needs-section.tsx`.
  * - **Right:** the open place, saving itself (`place-record.tsx`).
  */
 export function PlacesSection({ data, search, frame, onChanged }: TrackerSectionProps<Data>) {
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
-  const tab = (search.tab ?? "published") as TrackerListTab
+  const tab = (search.tab ?? "published") as OrAll<TrackerListTab>
   const viewDays = search.days ?? "all"
   const sort = TRACKER_SORT_COLUMNS.find((each) => each === search.sort) ?? "changed"
   const direction = search.direction ?? trackerSortDirection(sort)
@@ -88,7 +94,7 @@ export function PlacesSection({ data, search, frame, onChanged }: TrackerSection
 
   const { places, tabCounts, neighbourhoods, today } = data.page
   const openId = search.open
-  const filterKey = [tab, q, search.status, search.stage, search.kind, search.neighbourhood, search.gap].join("|")
+  const filterKey = [tab, q, search.status, search.stage, search.kind, search.neighbourhood, search.gap, search.filled].join("|")
   const work = useRecordWork({
     describeError: getTrackerErrorMessage,
     refresh: () => {
@@ -107,98 +113,79 @@ export function PlacesSection({ data, search, frame, onChanged }: TrackerSection
   })
   const { ticked } = list
   const newsletters = useNewsletterPicks("tracker")
-  /** A status picked in the table, waiting for its date. */
-  const [standing, setStanding] = React.useState<{ place: TrackerListRow; to: TrackerStatus } | null>(null)
+  /** A status picked in the table or in Select, waiting for its date. */
+  const [standing, setStanding] = React.useState<{ places: TrackerListRow | string[]; to: TrackerStatus } | null>(null)
   React.useEffect(() => () => placeCache.forget(), [])
 
+  const pickFilter = (patch: TrackerSearch) => setListSearch({ ...patch, page: undefined })
   const openName = places.find((place) => place.id === openId)?.name
 
   const actionsOf = usePlaceActions({ work, list, newsletters })
 
-  const change = (next: TrackerBulkChange) => list.changeMany(ticked, () => changeManyPlaces(ticked, next))
-  /** A field set on every ticked place, once it is confirmed. */
-  const setField = (field: string, name: string, description: string, next: TrackerBulkChange) =>
-    list.rowActions.start(
-      list.ask({
-        tick: field,
-        label: `Set a ${field}`,
-        icon: ShapesIcon,
-        title: `Set ${list.these} to ${name}?`,
-        description,
-        confirmLabel: `Set ${list.these}`,
-        job: () => change(next),
-      })
-    )
+  const found = {
+    tab,
+    q: search.q,
+    status: search.status,
+    stage: search.stage,
+    kindId: search.kind,
+    neighbourhoodId: search.neighbourhood,
+    gap: search.gap,
+    filled: search.filled,
+  }
   const bulk = {
     picks: [
       {
-        key: "kind",
-        label: "Set a type",
-        icon: ShapesIcon,
+        key: "status",
+        label: "Set a status",
+        icon: CircleDotIcon,
+        // Its date is asked for next, and that box is the question too.
         content: (menu) => (
-          <BulkPickRows
-            menu={menu}
-            none="Make a type first, under Place types on the left."
-            rows={data.kinds.length ? [...data.kinds, null].map((kind) => ({ key: kind?.id ?? "none", label: kind?.name ?? NO_TYPE, value: kind })) : []}
-            onPick={(kind) =>
-              setField("type", kind?.name ?? NO_TYPE, "The answers to another type's fields are kept, and hidden.", {
-                kind: "kind",
-                kindId: kind?.id ?? null,
-              })
-            }
-          />
+          <BulkPickRows menu={menu} rows={STATUS_CHOICES.map((choice) => ({ key: choice.value, label: choice.label, value: choice.value }))} onPick={(to) => setStanding({ places: ticked, to })} />
         ),
-      },
+      } satisfies BulkPick,
+      typeBulk(list, data.kinds, (ids, kindId) => changeManyPlaces(ids, { kind: "kind", kindId })),
       ...(neighbourhoods.length
         ? [
-            {
+            choiceBulk(list, {
               key: "neighbourhood",
               label: "Set a neighbourhood",
               icon: MapIcon,
-              content: (menu) => (
-                <BulkPickRows
-                  menu={menu}
-                  rows={[...neighbourhoods, null].map((area) => ({ key: area?.id ?? "none", label: area?.name ?? "No neighbourhood", value: area }))}
-                  onPick={(area) =>
-                    setField("neighbourhood", area?.name ?? "no neighbourhood", "It takes the place of the neighbourhood each has now.", {
-                      kind: "neighbourhood",
-                      neighbourhoodId: area?.id ?? null,
-                    })
-                  }
-                />
-              ),
-            } satisfies BulkPick,
+              options: [...neighbourhoods.map((area) => ({ value: area.id, label: area.name })), { value: "none", label: "No neighbourhood" }],
+              description: "It takes the place of the neighbourhood each has now.",
+              send: (ids, area) => changeManyPlaces(ids, { kind: "neighbourhood", neighbourhoodId: area === "none" ? null : area }),
+            }),
           ]
         : []),
       newsletters.pick(ticked),
-    ] satisfies BulkPick[],
+    ],
     actions: [
       ...publishBulk(
         list,
-        (state) => changeManyPlaces(ticked, { kind: "state", state }),
+        (ids, state) => changeManyPlaces(ids, { kind: "state", state }),
         "Visitors can see each of them at once. One with no status or no address stays a draft, and is named."
       ),
       deleteBulk(list, "They go for good, with their timelines, and their pages stop existing. Their listings stay.", () =>
         removeTrackerPlaces(ticked)
       ),
     ],
+    matching: () => loadMatchingPlaces(found),
   }
 
-  const filterCount = [search.status, search.stage, search.kind, search.neighbourhood, search.gap, search.days].filter(Boolean).length
+  const filterCount = [search.status, search.stage, search.kind, search.neighbourhood, search.gap, search.filled, search.days].filter(Boolean).length
   const narrowed = Boolean(q.trim() || filterCount)
   const anyPlaces = tabCounts.published + tabCounts.draft > 0
   const empty = narrowed ? (
     <NoMatches words={q} noun="places" onClear={() => setListSearch({ q: undefined, ...NO_FILTERS })} />
   ) : anyPlaces ? (
-    EMPTY_TAB[tab]
+    tab === ALL_TAB ? "No places." : EMPTY_TAB[tab]
   ) : (
     "No places yet. Add the first one with New place."
   )
   const frameProps = {
     list,
-    tabs: <PlacesTabs value={tab} counts={tabCounts} q={search.q} />,
+    tabs: <PlacesTabs value={tab} counts={tabCounts} total={data.page.total} q={search.q} />,
     search: { value: q, label: "Search places by name or address" },
-    primary: <NewPlaceDropdown />,
+    primary: <NewPlaceDropdown kinds={data.kinds} filtered={search} />,
     empty,
     pager: data.page,
     prefetch: (id: string) => placeCache.prefetch(id),
@@ -212,104 +199,158 @@ export function PlacesSection({ data, search, frame, onChanged }: TrackerSection
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      filter={
-        <PlacesFilter
-          search={search}
-          kinds={data.kinds}
-          neighbourhoods={neighbourhoods}
-          count={filterCount}
-          onPick={(patch) => setListSearch({ ...patch, page: undefined })}
-        />
-      }
+      usualSort={{ sort: "changed", direction: trackerSortDirection("changed") }}
+      filters={{
+        filters: [
+          {
+            id: "status",
+            label: "Status",
+            all: "All statuses",
+            value: search.status,
+            options: STATUS_CHOICES,
+            // A stage belongs to Under construction, so another status takes it off.
+            onPick: (status) => pickFilter({ status: readTrackerStatus(status) ?? undefined, ...(status === "building" ? {} : { stage: undefined }) }),
+          },
+          {
+            id: "stage",
+            label: "Stage",
+            all: "All stages",
+            value: search.stage,
+            options: TRACKER_STAGES.map((stage) => ({ value: stage, label: TRACKER_STAGE_LABELS[stage] })),
+            onPick: (stage) => pickFilter({ stage: readTrackerStage(stage) ?? undefined, ...(stage ? { status: "building" } : {}) }),
+          },
+          {
+            id: "kind",
+            label: "Type",
+            all: "All types",
+            value: search.kind,
+            options: [...typeChoices(data.kinds), { value: "none", label: NO_KIND }],
+            onPick: (kind) => pickFilter({ kind }),
+          },
+          ...(neighbourhoods.length
+            ? [
+                {
+                  id: "neighbourhood",
+                  label: "Neighbourhood",
+                  all: "All neighbourhoods",
+                  value: search.neighbourhood,
+                  options: neighbourhoods.map((area) => ({ value: area.id, label: area.name })),
+                  onPick: (neighbourhood: string | undefined) => pickFilter({ neighbourhood }),
+                },
+              ]
+            : []),
+          {
+            id: "gap",
+            label: "Needs work",
+            all: "All places",
+            value: search.gap,
+            options: [{ value: "any", label: "Anything missing" }, ...TRACKER_GAPS.map((gap) => ({ value: gap, label: TRACKER_GAP_LABELS[gap] }))],
+            onPick: (gap) => pickFilter({ gap: gap as TrackerGapFilter | undefined }),
+          },
+          ...filledFilter(data.sections, search.filled, (filled) => pickFilter({ filled })),
+          viewsFilter("days", search.days, (days) => pickFilter({ days })),
+        ],
+        onClear: () => setListSearch(NO_FILTERS),
+        counts: () => loadPlaceFilterCounts(found),
+      }}
+      rename={(place) => oneName(place.name, TRACKER_NAME_MAX, (name) => work.saves(place.id, () => saveTrackerPlace(place.id, { name })))}
       main={{
         key: "name",
         label: "Place",
         cell: (place) => ({
           lead: <TrackerPhoto place={place} sizes="28px" iconClassName="size-4" className="size-7 rounded-md" />,
           name: place.name,
-          narrow: standingLine(place, today),
-          line: place.neighbourhood || undefined,
+          line: [tab === ALL_TAB ? TRACKER_TAB_LABELS[place.state] : "", place.neighbourhood].filter(Boolean).join(" · ") || undefined,
         }),
       }}
       columns={[
         {
           key: "status",
           label: "Status",
-          className: "hidden md:hidden @md:table-cell",
+          width: 180,
+          narrow: true,
           cell: (place) => {
             const { label, date } = standingInList(place, today)
             return (
-              <ChoiceCell
-                label={`Status of ${place.name}`}
-                value={place.status ?? ""}
-                options={TRACKER_STATUSES.map((status) => ({ value: status, label: TRACKER_STATUS_LABELS[status] }))}
-                onPick={(next) => {
-                  const to = readTrackerStatus(next)
-                  if (to) setStanding({ place, to })
-                }}
-              >
-                {() => (
-                  <span className="grid justify-items-start gap-0.5 leading-tight">
-                    <StatusLabel tone={place.status ? STATUS_TONES[place.status] : "quiet"}>{label}</StatusLabel>
-                    {date ? <span className="px-2 text-xs text-muted-foreground">{date}</span> : null}
-                  </span>
-                )}
-              </ChoiceCell>
+              <span className="grid justify-items-start in-data-row-line:flex in-data-row-line:items-center in-data-row-line:gap-1">
+                <ChoiceCell
+                  label={`Status of ${place.name}`}
+                  value={place.status ?? ""}
+                  options={STATUS_CHOICES}
+                  onPick={(next) => {
+                    const to = readTrackerStatus(next)
+                    if (to) setStanding({ places: place, to })
+                  }}
+                >
+                  {() => <StatusLabel tone={place.status ? STATUS_TONES[place.status] : "quiet"}>{label}</StatusLabel>}
+                </ChoiceCell>
+                {date && place.status ? (
+                  // The day has its own click (Tyler's polish pick, 1 Jan 2027), in the box Details changes it in.
+                  place.lastDay ? (
+                    <BoxCell
+                      label={`Last day of ${place.name}`}
+                      className={DAY}
+                      box={<LastDayBox lastDay={place.lastDay} busy={work.busy} onPick={(lastDay) => work.act(place.id, () => saveTrackerStanding(place.id, { lastDay }))} />}
+                    >
+                      {date}
+                    </BoxCell>
+                  ) : (
+                    <OpenCell label={`Date of ${place.name}: ${date}`} className={DAY} onOpen={() => setStanding({ places: place, to: place.status! })}>
+                      {date}
+                    </OpenCell>
+                  )
+                ) : null}
+              </span>
             )
           },
         },
         {
           key: "kind",
           label: "Type",
-          className: "hidden md:hidden @2xl:table-cell",
-          cell: (place) => (
-            <ChoiceCell
-              label={`Type of ${place.name}`}
-              value={place.kind?.id ?? ""}
-              options={data.kinds.length ? [{ value: "", label: "None" }, ...data.kinds.map((kind) => ({ value: kind.id, label: kind.name }))] : []}
-              empty="Make a type first, under Place types on the left."
-              onPick={(kindId) => work.saves(place.id, () => changeOne(changeManyPlaces([place.id], { kind: "kind", kindId: kindId || null })))}
-            >
-              {(kindId) => {
-                const kind = data.kinds.find((each) => each.id === kindId)
-                return kind ? <ListingTypeChip small type={kind} /> : <NoneCell />
-              }}
-            </ChoiceCell>
-          ),
+          width: 150,
+          cell: (place) => <TypeValue type={place.kind} />,
+          change: (place) =>
+            typeChange({
+              of: place.name,
+              kindId: place.kind?.id ?? null,
+              kinds: data.kinds,
+              onPick: (kindId) => work.saves(place.id, () => changeOne(changeManyPlaces([place.id], { kind: "kind", kindId }))),
+              onMake: (name) =>
+                work.saves(place.id, async () => {
+                  const kind = await saveNewTrackerKind({ name, icon: "building", color: "slate" })
+                  await changeOne(changeManyPlaces([place.id], { kind: "kind", kindId: kind.id }))
+                }),
+            }),
         },
         {
           key: "neighbourhood",
           label: "Neighbourhood",
-          className: "hidden md:hidden @5xl:table-cell",
-          cellClassName: "max-w-44",
-          cell: (place) => {
+          width: 170,
+          change: (place) => {
             // Its own area may be a district no longer offered; the name still shows.
             const current = neighbourhoods.find((area) => area.name === place.neighbourhood)
-            return (
-              <ChoiceCell
-                label={`Neighbourhood of ${place.name}`}
-                value={current?.id ?? ""}
-                options={[{ value: "", label: "None" }, ...neighbourhoods.map((area) => ({ value: area.id, label: area.name }))]}
-                onPick={(id) =>
-                  work.saves(place.id, () => changeOne(changeManyPlaces([place.id], { kind: "neighbourhood", neighbourhoodId: id || null })))
-                }
-              >
-                {(id) => {
-                  const shown = id === (current?.id ?? "") ? place.neighbourhood : neighbourhoods.find((area) => area.id === id)?.name
-                  return shown ? <span className="truncate">{shown}</span> : <NoneCell />
-                }}
-              </ChoiceCell>
-            )
+            return {
+              label: `Neighbourhood of ${place.name}`,
+              value: current?.id ?? "",
+              options: [{ value: "", label: "None" }, ...neighbourhoods.map((area) => ({ value: area.id, label: area.name }))],
+              onPick: (id) => work.saves(place.id, () => changeOne(changeManyPlaces([place.id], { kind: "neighbourhood", neighbourhoodId: id || null }))),
+              children: (id) => {
+                const shown = id === (current?.id ?? "") ? place.neighbourhood : neighbourhoods.find((area) => area.id === id)?.name
+                if (shown) return <span className="truncate">{shown}</span>
+                // The same rule as Details: a published place lacks one, if the site has any to give.
+                return place.state === "published" && neighbourhoods.length ? <MissingCell /> : <NoneCell />
+              },
+            }
           },
         },
         {
           key: "views",
           label: viewsHeading(viewDays),
-          className: "hidden md:hidden @min-[52rem]:table-cell",
+          width: 120,
           cellClassName: "tabular-nums",
           cell: (place) => place.views.toLocaleString(),
         },
-        { key: "changed", label: "Updated", className: "hidden md:hidden @6xl:table-cell", cell: (place) => formatDate(place.updatedAt) },
+        { key: "changed", label: "Updated", width: 120, cell: (place) => formatDate(place.updatedAt) },
       ]}
       actions={(place) => actionsOf({ ...place, published: place.state === "published" })}
       bulk={bulk}
@@ -357,90 +398,34 @@ export function PlacesSection({ data, search, frame, onChanged }: TrackerSection
     windows: standing ? (
       <StandingForm
         to={standing.to}
-        place={standing.place}
+        {...(Array.isArray(standing.places) ? { many: list.these } : { place: standing.places })}
         today={today}
-        busy={work.busy}
+        busy={work.busy || list.busy}
         onClose={() => setStanding(null)}
-        onSave={(next) =>
-          work.act(standing.place.id, async () => {
-            await saveTrackerStanding(standing.place.id, next)
+        onSave={(next) => {
+          const { places, to } = standing
+          if (Array.isArray(places)) {
             setStanding(null)
-          })
-        }
+            void list.changeMany(places, (ids) => changeManyPlaces(ids, { kind: "standing", standing: { ...next, status: to } }))
+          } else
+            work.act(places.id, async () => {
+              await saveTrackerStanding(places.id, next)
+              setStanding(null)
+            })
+        }}
       />
     ) : null,
   })
 }
 
-const NO_TYPE = "No type"
+const STATUS_CHOICES = TRACKER_STATUSES.map((status) => ({ value: status, label: TRACKER_STATUS_LABELS[status] }))
+
+/** The day under the status: smaller words, and its own click. */
+const DAY = "min-h-6 text-xs text-muted-foreground"
 
 const STATUS_TONES: Record<TrackerStatus, StatusTone> = { soon: "coming", building: "waiting", open: "live", closed: "quiet" }
 
 const EMPTY_TAB: Record<TrackerListTab, string> = {
   published: "No places are on the site yet.",
   draft: "No drafts.",
-}
-
-/** Status, stage, type, neighbourhood, Needs work, and the days Views are counted over. */
-function PlacesFilter({
-  search,
-  kinds,
-  neighbourhoods,
-  count,
-  onPick,
-}: {
-  search: TrackerSearch
-  kinds: TrackerKind[]
-  neighbourhoods: TrackerArea[]
-  count: number
-  onPick: (patch: Pick<TrackerSearch, "status" | "stage" | "kind" | "neighbourhood" | "gap" | "days">) => void
-}) {
-  return (
-    <FilterPopover contentClassName="w-64" count={count} onClear={() => onPick(NO_FILTERS)} save={null}>
-      <FilterChoice
-        id="places-status"
-        label="Status"
-        value={search.status}
-        all="All statuses"
-        options={TRACKER_STATUSES.map((status) => ({ value: status, label: TRACKER_STATUS_LABELS[status] }))}
-        // A stage belongs to Under construction, so another status takes it off.
-        onPick={(status) => onPick({ status: readTrackerStatus(status) ?? undefined, ...(status === "building" ? {} : { stage: undefined }) })}
-      />
-      <FilterChoice
-        id="places-stage"
-        label="Stage"
-        value={search.stage}
-        all="All stages"
-        options={TRACKER_STAGES.map((stage) => ({ value: stage, label: TRACKER_STAGE_LABELS[stage] }))}
-        onPick={(stage) => onPick({ stage: readTrackerStage(stage) ?? undefined, ...(stage ? { status: "building" } : {}) })}
-      />
-      <FilterChoice
-        id="places-kind"
-        label="Type"
-        value={search.kind}
-        all="All types"
-        options={[...kinds.map((kind) => ({ value: kind.id, label: kind.name })), { value: "none", label: NO_TYPE }]}
-        onPick={(kind) => onPick({ kind })}
-      />
-      {neighbourhoods.length ? (
-        <FilterChoice
-          id="places-neighbourhood"
-          label="Neighbourhood"
-          value={search.neighbourhood}
-          all="All neighbourhoods"
-          options={neighbourhoods.map((area) => ({ value: area.id, label: area.name }))}
-          onPick={(neighbourhood) => onPick({ neighbourhood })}
-        />
-      ) : null}
-      <FilterChoice
-        id="places-gap"
-        label="Needs work"
-        value={search.gap}
-        all="All places"
-        options={[{ value: "any", label: "Anything missing" }, ...TRACKER_GAPS.map((gap) => ({ value: gap, label: TRACKER_GAP_LABELS[gap] }))]}
-        onPick={(gap) => onPick({ gap: gap as TrackerGapFilter | undefined })}
-      />
-      <ViewsFilter id="places-views" days={search.days} onPick={(days) => onPick({ days })} />
-    </FilterPopover>
-  )
 }

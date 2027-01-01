@@ -7,11 +7,10 @@ import {
   InfoIcon,
   LinkIcon,
   Loader2Icon,
+  PencilIcon,
   PlayIcon,
-  SettingsIcon,
   Trash2Icon,
   TriangleAlertIcon,
-  XIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -26,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { readLink } from "@/lib/api/notes/link-preview"
 import {
   LINK_LABEL_MAX,
@@ -44,23 +44,49 @@ import { cn } from "@/lib/utils"
  * How each basic "/" block on a page looks, copied from Trade and Travel's
  * (7 Nov 2026). A block that isn't filled in yet shows how to fill it, only while the
  * note can be written in; it's never saved, so a read-only note never shows
- * one. Each block's bin shows while it's pointed at or focused.
+ * one. Each block's bin, "Delete block", shows while it's pointed at or focused.
  */
 
-/** The bin on a block, shown while it's pointed at or focused, and only while the note can be written in. */
-/** The bin in a block's top corner. `placed` when it already sits in a row of the block's buttons. */
-function RemoveBlock({ label, onRemove, placed = false }: { label: string; onRemove: () => void; placed?: boolean }) {
+/**
+ * "Delete block", the bin in a block's top corner, in the words every block
+ * card's ⋮ uses. Shown while the block is pointed at or focused, and only
+ * while the note can be written in. `placed` when it already sits in a row of
+ * the block's buttons.
+ */
+export function DeleteBlock({ onDelete, placed = false }: { onDelete: () => void; placed?: boolean }) {
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="icon-sm"
-      aria-label={label}
-      className={placed ? undefined : "absolute top-2 right-2 opacity-0 group-hover/block:opacity-100 group-data-[selected]/block:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}
-      onClick={onRemove}
-    >
-      <Trash2Icon className="size-4" />
-    </Button>
+    <ToolTipped words="Delete block">
+      <Button
+        type="button"
+        variant="secondary"
+        size="icon-sm"
+        aria-label="Delete block"
+        className={placed ? undefined : "absolute top-2 right-2 opacity-0 group-hover/block:opacity-100 group-data-[selected]/block:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}
+        onClick={onDelete}
+      >
+        <Trash2Icon className="size-4" />
+      </Button>
+    </ToolTipped>
+  )
+}
+
+/** The pencil beside the bin, on a block whose contents are changed in a form of its own. */
+export function ChangeBlock({ label, onChange }: { label: string; onChange: () => void }) {
+  return (
+    <ToolTipped words={label}>
+      <Button type="button" variant="secondary" size="icon-sm" aria-label={label} onClick={onChange}>
+        <PencilIcon className="size-4" />
+      </Button>
+    </ToolTipped>
+  )
+}
+
+function ToolTipped({ words, children }: { words: string; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{words}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -70,18 +96,26 @@ function RemoveBlock({ label, onRemove, placed = false }: { label: string; onRem
  * round the whole block and its links (Tyler, 5 Nov 2026: "this ui outline
  * here is really ugly"). Its bin shows while it's selected.
  */
-const SELECTED = "group-data-[selected]/block:ring-2 group-data-[selected]/block:ring-primary/30"
+export const BLOCK_SELECTED = "group-data-[selected]/block:ring-2 group-data-[selected]/block:ring-primary/30"
 
 /** The buttons in a block's top corner: shown while it's pointed at, focused or selected, and always on a phone. */
-const BLOCK_TOOLS =
-  "absolute top-2 right-2 flex gap-1 opacity-0 group-hover/block:opacity-100 group-data-[selected]/block:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+export function BlockTools({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "absolute top-2 right-2 flex gap-1 opacity-0 group-hover/block:opacity-100 group-data-[selected]/block:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100",
+        className
+      )}
+    >
+      {children}
+    </div>
+  )
+}
 
-/** `name` marks the block on the page, so a note can find the one it already holds. */
-function BlockFrame({ selected, name, children }: { selected: boolean; name?: string; children: React.ReactNode }) {
+export function BlockFrame({ selected, children }: { selected: boolean; children: React.ReactNode }) {
   return (
     <NodeViewWrapper
       data-selected={selected || undefined}
-      data-page-block={name}
       data-note-block=""
       // The note's own link style (primary, underlined) is for links in the writing, not a block's small print.
       className="group/block relative [&_a]:text-inherit! [&_a:hover]:text-foreground!"
@@ -109,14 +143,14 @@ export function ImageBlockView({ node, editor, selected, updateAttributes, delet
     if (!editable) return <NodeViewWrapper />
     return (
       <BlockFrame selected={selected}>
-        <div className={cn("grid gap-3 rounded-md border bg-muted/40 p-3 pr-12", SELECTED)}>
+        <div className={cn("grid gap-3 rounded-md border bg-muted/40 p-3 pr-12", BLOCK_SELECTED)}>
           <ImageUpload
-            label="Picture"
+            label="Photo"
             showLabel={false}
             value=""
             aspect="video"
             fit="cover"
-            emptyLabel="Upload a picture"
+            emptyLabel="Upload a photo"
             onChange={(url, altText) => {
               if (url) pick(url, altText ?? "")
             }}
@@ -134,7 +168,7 @@ export function ImageBlockView({ node, editor, selected, updateAttributes, delet
               }
               if (!ok) {
                 setInvalid(true)
-                showErrorToast("Paste a picture's address that starts with https://")
+                showErrorToast("Paste a photo's address that starts with https://")
                 return
               }
               setInvalid(false)
@@ -156,7 +190,7 @@ export function ImageBlockView({ node, editor, selected, updateAttributes, delet
             </div>
           </form>
         </div>
-        <RemoveBlock label="Remove image" onRemove={deleteNode} />
+        <DeleteBlock onDelete={deleteNode} />
       </BlockFrame>
     )
   }
@@ -165,18 +199,18 @@ export function ImageBlockView({ node, editor, selected, updateAttributes, delet
     <BlockFrame selected={selected}>
       <figure className="grid gap-1">
         {broken ? (
-          <p className={cn("rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground", SELECTED)}>This picture no longer loads.</p>
+          <p className={cn("rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground", BLOCK_SELECTED)}>This photo no longer loads.</p>
         ) : (
           <img
             src={attrs.src}
             alt={attrs.alt ?? ""}
             loading="lazy"
-            className={cn("max-h-96 w-full rounded-md border bg-muted object-contain", SELECTED)}
+            className={cn("max-h-96 w-full rounded-md border bg-muted object-contain", BLOCK_SELECTED)}
             onError={() => setBroken(true)}
           />
         )}
       </figure>
-      {editable ? <RemoveBlock label="Remove image" onRemove={deleteNode} /> : null}
+      {editable ? <DeleteBlock onDelete={deleteNode} /> : null}
     </BlockFrame>
   )
 }
@@ -194,7 +228,7 @@ export function VideoBlockView({ node, editor, selected, updateAttributes, delet
     return (
       <BlockFrame selected={selected}>
         <form
-          className={cn("grid gap-2 rounded-md border bg-muted/40 p-3 pr-12", SELECTED)}
+          className={cn("grid gap-2 rounded-md border bg-muted/40 p-3 pr-12", BLOCK_SELECTED)}
           onSubmit={(event) => {
             event.preventDefault()
             const found = readVideoLink(link)
@@ -213,14 +247,17 @@ export function VideoBlockView({ node, editor, selected, updateAttributes, delet
               value={link}
               placeholder="A YouTube, TikTok or Instagram link"
               aria-invalid={invalid || undefined}
-              onChange={(event) => setLink(event.target.value)}
+              onChange={(event) => {
+                setLink(event.target.value)
+                setInvalid(false)
+              }}
             />
             <Button type="submit" variant="outline">
               Add
             </Button>
           </div>
         </form>
-        <RemoveBlock label="Remove video" onRemove={deleteNode} />
+        <DeleteBlock onDelete={deleteNode} />
       </BlockFrame>
     )
   }
@@ -237,7 +274,7 @@ export function VideoBlockView({ node, editor, selected, updateAttributes, delet
           <iframe
             src={video.playerUrl}
             title={`${site} video`}
-            className={cn(shape, "rounded-md border bg-muted", SELECTED)}
+            className={cn(shape, "rounded-md border bg-muted", BLOCK_SELECTED)}
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
@@ -251,7 +288,7 @@ export function VideoBlockView({ node, editor, selected, updateAttributes, delet
             className={cn(
               shape,
               "relative flex items-center justify-center overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              SELECTED
+              BLOCK_SELECTED
             )}
             onClick={() => setPlaying(true)}
           >
@@ -263,14 +300,16 @@ export function VideoBlockView({ node, editor, selected, updateAttributes, delet
           </button>
         )}
         {/* Shown on hover, like the bin: a player that won't load still leaves the way to the video. */}
-        <div className={BLOCK_TOOLS}>
-          <Button asChild variant="secondary" size="icon-sm">
-            <a href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${site}`}>
-              <ExternalLinkIcon className="size-4" />
-            </a>
-          </Button>
-          {editable ? <RemoveBlock label="Remove video" onRemove={deleteNode} placed /> : null}
-        </div>
+        <BlockTools>
+          <ToolTipped words={`Open on ${site}`}>
+            <Button asChild variant="secondary" size="icon-sm">
+              <a href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${site}`}>
+                <ExternalLinkIcon className="size-4" />
+              </a>
+            </Button>
+          </ToolTipped>
+          {editable ? <DeleteBlock onDelete={deleteNode} placed /> : null}
+        </BlockTools>
       </div>
     </BlockFrame>
   )
@@ -290,7 +329,7 @@ export function LinkBlockView({ node, editor, selected, updateAttributes, delete
     return (
       <BlockFrame selected={selected}>
         <form
-          className={cn("grid gap-2 rounded-md border bg-muted/40 p-3 pr-12", SELECTED)}
+          className={cn("grid gap-2 rounded-md border bg-muted/40 p-3 pr-12", BLOCK_SELECTED)}
           onSubmit={async (event) => {
             event.preventDefault()
             if (busy) return
@@ -324,7 +363,7 @@ export function LinkBlockView({ node, editor, selected, updateAttributes, delete
             </Button>
           </div>
         </form>
-        <RemoveBlock label="Remove link" onRemove={deleteNode} />
+        <DeleteBlock onDelete={deleteNode} />
       </BlockFrame>
     )
   }
@@ -337,7 +376,7 @@ export function LinkBlockView({ node, editor, selected, updateAttributes, delete
         rel="noopener noreferrer"
         className={cn(
           "flex w-full min-w-0 items-center gap-3 rounded-md border bg-card p-2 pr-12 no-underline! hover:bg-accent focus-visible:bg-accent focus-visible:outline-none",
-          SELECTED
+          BLOCK_SELECTED
         )}
       >
         {attrs.image && !brokenImage ? (
@@ -355,7 +394,7 @@ export function LinkBlockView({ node, editor, selected, updateAttributes, delete
           </span>
         </span>
       </a>
-      {editable ? <RemoveBlock label="Remove link" onRemove={deleteNode} /> : null}
+      {editable ? <DeleteBlock onDelete={deleteNode} /> : null}
     </BlockFrame>
   )
 }
@@ -386,25 +425,31 @@ export function CalloutBlockView({ node, editor, selected, updateAttributes, del
   const editable = editor.isEditable
   return (
     <BlockFrame selected={selected}>
-      <div className={cn("flex gap-2.5 rounded-md px-3 py-2.5", editable && "pr-11", look.box, SELECTED)}>
+      <div className={cn("flex gap-2.5 rounded-md px-3 py-2.5", editable && "pr-11", look.box, BLOCK_SELECTED)}>
         {editable ? (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                contentEditable={false}
-                aria-label={`${look.label}. Change the kind of callout`}
-                className="-m-1 mt-0 h-fit shrink-0 rounded-sm p-1 outline-none hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Icon className={cn("size-4", look.mark)} aria-hidden />
-              </button>
-            </DropdownMenuTrigger>
+            <ToolTipped words="Note, Warning or Decision">
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  contentEditable={false}
+                  aria-label={`${look.label}. Change the kind of callout`}
+                  className="-m-1 mt-0 h-fit shrink-0 rounded-sm p-1 outline-none hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Icon className={cn("size-4", look.mark)} aria-hidden />
+                </button>
+              </DropdownMenuTrigger>
+            </ToolTipped>
             <DropdownMenuContent align="start">
-              {(Object.keys(CALLOUTS) as CalloutKind[]).map((each) => (
-                <DropdownMenuCheckboxItem key={each} checked={each === kind} onCheckedChange={() => updateAttributes({ kind: each })}>
-                  {CALLOUTS[each].label}
-                </DropdownMenuCheckboxItem>
-              ))}
+              {(Object.keys(CALLOUTS) as CalloutKind[]).map((each) => {
+                const { label, icon: KindIcon, mark } = CALLOUTS[each]
+                return (
+                  <DropdownMenuCheckboxItem key={each} checked={each === kind} onCheckedChange={() => updateAttributes({ kind: each })}>
+                    <KindIcon className={mark} aria-hidden />
+                    {label}
+                  </DropdownMenuCheckboxItem>
+                )
+              })}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
@@ -413,7 +458,7 @@ export function CalloutBlockView({ node, editor, selected, updateAttributes, del
         {/* The box's own words: its last paragraph's gap would make the box look bottom-heavy. */}
         <NodeViewContent className="min-w-0 flex-1 [&_ol]:mb-0! [&_p:last-child]:mb-0! [&_ul]:mb-0!" />
       </div>
-      {editable ? <RemoveBlock label="Remove callout" onRemove={deleteNode} /> : null}
+      {editable ? <DeleteBlock onDelete={deleteNode} /> : null}
     </BlockFrame>
   )
 }
@@ -425,7 +470,7 @@ export function FoldBlockView({ node, editor, selected, deleteNode }: NodeViewPr
   const editable = editor.isEditable
   return (
     <BlockFrame selected={selected}>
-      <div className={cn("flex items-start gap-1 rounded-md", editable && "pr-10", SELECTED)}>
+      <div className={cn("flex items-start gap-1 rounded-md", editable && "pr-10", BLOCK_SELECTED)}>
         <Button
           type="button"
           variant="ghost"
@@ -443,11 +488,9 @@ export function FoldBlockView({ node, editor, selected, deleteNode }: NodeViewPr
         <NodeViewContent className="min-w-0 flex-1 text-[1.1em] leading-snug font-semibold [&>*]:py-1" />
       </div>
       {editable ? (
-        <div className={cn(BLOCK_TOOLS, "top-0.5")}>
-          <Button type="button" variant="secondary" size="icon-sm" aria-label="Remove fold section" onClick={deleteNode}>
-            <Trash2Icon className="size-4" />
-          </Button>
-        </div>
+        <BlockTools className="top-0.5">
+          <DeleteBlock onDelete={deleteNode} placed />
+        </BlockTools>
       ) : null}
     </BlockFrame>
   )
@@ -455,7 +498,7 @@ export function FoldBlockView({ node, editor, selected, deleteNode }: NodeViewPr
 
 /**
  * Links: labelled web addresses, one a line, each opening in a new tab. In
- * the editor the cog opens the block's own add and remove controls; an empty
+ * the editor the pencil opens the block's own add and remove controls; an empty
  * block opens with them. A block with no links is never saved.
  */
 export function LinksBlockView({ node, editor, selected, updateAttributes, deleteNode }: NodeViewProps) {
@@ -497,7 +540,7 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
 
   return (
     <BlockFrame selected={selected}>
-      <div className={cn("grid gap-3 rounded-md", open && "border bg-muted/40 p-3", editable && "pr-12", SELECTED)}>
+      <div className={cn("grid gap-3 rounded-md", open && "border bg-muted/40 p-3", editable && "pr-12", BLOCK_SELECTED)}>
         {links.length ? (
           <ul className="m-0! grid list-none! gap-1.5 pl-0!" aria-label="Links">
             {links.map((link, index) => (
@@ -514,7 +557,7 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
                     aria-label={`Remove ${linkWords(link)}`}
                     onClick={() => updateAttributes({ links: links.filter((_, at) => at !== index) })}
                   >
-                    <XIcon className="size-3.5" />
+                    <Trash2Icon className="size-3.5" />
                   </Button>
                 ) : null}
               </li>
@@ -553,26 +596,11 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
         ) : null}
       </div>
       {editable ? (
-        <div className={BLOCK_TOOLS}>
-          {links.length && !changing ? (
-            <Button type="button" variant="secondary" size="icon-sm" aria-label="Change the links" onClick={() => setChanging(true)}>
-              <SettingsIcon className="size-4" />
-            </Button>
-          ) : null}
-          <Button type="button" variant="secondary" size="icon-sm" aria-label="Remove links" onClick={deleteNode}>
-            <Trash2Icon className="size-4" />
-          </Button>
-        </div>
+        <BlockTools>
+          {links.length && !changing ? <ChangeBlock label="Change the links" onChange={() => setChanging(true)} /> : null}
+          <DeleteBlock onDelete={deleteNode} placed />
+        </BlockTools>
       ) : null}
     </BlockFrame>
   )
 }
-
-/**
- * Budget: the trip's money, the Money card that sat in the left panel's
- * footer (Tyler, 7 Nov 2026: "turn this bottom card into a budget block"). It
- * is the card itself, folding from its heading, so the budget typed here and
- * the By day and By type tabs save as the card's always did. It sits in a solid light grey
- * box with no "selected" ring, since a click on its field or tabs selects the
- * block (as Project's Daily card). One per note.
- */

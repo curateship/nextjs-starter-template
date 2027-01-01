@@ -58,6 +58,7 @@ import {
 import { personViewTotals } from "@/server/directory-people/views"
 import { deleteCategoryRowsFor, setContentCategories } from "@/server/directory/content-categories"
 import { listCustomSections } from "@/server/directory/custom-sections"
+import { filledIn } from "@/server/directory/custom-sections"
 import { locateAddress } from "@/server/directory/geocode"
 import { forgetAddressesOf, releaseAddress, saveKeepingOldAddress } from "@/server/directory/old-addresses"
 import { endPersonSpots, prepareFeaturedPeopleForDeletion } from "@/server/directory/featured"
@@ -395,9 +396,7 @@ export type PersonListRow = {
   status: PersonStatus
   leftReason: LeftReason | null
   roles: PersonRole[]
-  /** The first place, and how many more there are. */
-  place: string
-  morePlaces: number
+  places: PersonPlace[]
   views: number
   updatedAt: Date
 }
@@ -410,10 +409,12 @@ type PeopleNarrowing = {
   gap?: PersonGap | "any"
   /** Whether somebody looks after their own page. */
   claimed?: boolean
+  /** Only the ones with something under this section of custom fields. */
+  filled?: string
 }
 
 export type PeopleQuery = PeopleNarrowing & {
-  tab: PeopleListTab
+  tab?: PeopleListTab
   views?: ListingViewRange
   sort?: PeopleSortColumn
   direction?: "asc" | "desc"
@@ -421,7 +422,7 @@ export type PeopleQuery = PeopleNarrowing & {
   offset?: number
 }
 
-function narrowed(workspaceId: string, { search, roleId, listingId, claimed, gap }: PeopleNarrowing, database: CustomShellDb) {
+function narrowed(workspaceId: string, { search, roleId, listingId, claimed, gap, filled }: PeopleNarrowing, database: CustomShellDb) {
   return and(
     eq(directoryPeople.workspaceId, workspaceId),
     search?.trim() ? matchesPersonName(search) : undefined,
@@ -429,8 +430,53 @@ function narrowed(workspaceId: string, { search, roleId, listingId, claimed, gap
     listingId ? worksAt(listingId, database) : undefined,
     claimed === undefined ? undefined : claimed ? isClaimed : not(isClaimed),
     // Only published people need work: a draft is still being written.
-    gap ? and(eq(directoryPeople.status, "published"), hasGap(gap)) : undefined
+    gap ? and(eq(directoryPeople.status, "published"), hasGap(gap)) : undefined,
+    filled ? filledIn(directoryPeople.customValues, filled) : undefined
   )
+}
+
+/** Every person the tab, the search and the filters find, over all the pages, for Select. */
+export async function matchingPersonIds(
+  workspaceId: string,
+  query: PeopleNarrowing & { tab?: PeopleListTab },
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const rows = await database
+    .select({ id: directoryPeople.id })
+    .from(directoryPeople)
+    .where(and(narrowed(workspaceId, query, database), query.tab && eq(directoryPeople.status, query.tab)))
+  return rows.map((row) => row.id)
+}
+
+/** How many people on this tab each of Filter's choices would leave, with the other filters kept on. */
+export async function peopleFilterCounts(
+  workspaceId: string,
+  query: PeopleNarrowing & { tab?: PeopleListTab },
+  database: CustomShellDb = db
+): Promise<Record<"role" | "gap" | "claimed", Record<string, number>>> {
+  const where = (others: PeopleNarrowing) => and(narrowed(workspaceId, others, database), query.tab && eq(directoryPeople.status, query.tab))
+  const how = (found: SQL) => sql<number>`count(*) filter (where ${found})`.mapWith(Number)
+  const [roles, [gaps], [claims]] = await Promise.all([
+    database
+      .select({ id: directoryPersonRoles.roleId, total: count() })
+      .from(directoryPersonRoles)
+      .innerJoin(directoryPeople, eq(directoryPeople.id, directoryPersonRoles.personId))
+      .where(where({ ...query, roleId: undefined }))
+      .groupBy(directoryPersonRoles.roleId),
+    database
+      .select({
+        any: how(hasGap("any")),
+        ...(Object.fromEntries(PERSON_GAPS.map((gap) => [gap, how(hasGap(gap))])) as Record<PersonGap, SQL<number>>),
+      })
+      .from(directoryPeople)
+      // A gap is work only for a published person, as the filter itself has it.
+      .where(and(where({ ...query, gap: undefined }), eq(directoryPeople.status, "published"))),
+    database
+      .select({ yes: how(isClaimed), no: how(not(isClaimed)) })
+      .from(directoryPeople)
+      .where(where({ ...query, claimed: undefined })),
+  ])
+  return { role: Object.fromEntries(roles.map((role) => [role.id, role.total])), gap: gaps ?? {}, claimed: claims ?? {} }
 }
 
 /** One tab of the People list, a page of it, with the total. The server sorts the whole list. */
@@ -439,7 +485,7 @@ export async function listPeople(
   query: PeopleQuery,
   database: CustomShellDb = db
 ): Promise<{ people: PersonListRow[]; total: number }> {
-  const where = and(narrowed(workspaceId, query, database), eq(directoryPeople.status, query.tab))
+  const where = and(narrowed(workspaceId, query, database), query.tab && eq(directoryPeople.status, query.tab))
   const totals = personViewTotals(workspaceId, query.views ?? "all", database)
   const views = sql<number>`coalesce(${totals.views}, 0)::int`.mapWith(Number)
   const sort = query.sort ?? (query.tab === "published" ? "name" : "changed")
@@ -471,25 +517,21 @@ export async function listPeople(
   const ids = rows.map((row) => row.person.id)
   const [roles, places] = await Promise.all([rolesOfPeople(ids, database), placesOfPeople(ids, database)])
   return {
-    people: rows.map(({ person, views: seen }) => {
-      const spots = places.get(person.id) ?? []
-      return {
-        id: person.id,
-        slug: person.slug,
-        name: personName(person),
-        firstName: person.firstName,
-        lastName: person.lastName,
-        photo: person.photo,
-        photoFocus: detailsOfRow(person).photoFocus,
-        status: readPersonStatus(person.status),
-        leftReason: readLeftReason(person.leftReason),
-        roles: roles.get(person.id) ?? [],
-        place: spots[0]?.name ?? "",
-        morePlaces: Math.max(0, spots.length - 1),
-        views: seen,
-        updatedAt: person.updatedAt,
-      }
-    }),
+    people: rows.map(({ person, views: seen }) => ({
+      id: person.id,
+      slug: person.slug,
+      name: personName(person),
+      firstName: person.firstName,
+      lastName: person.lastName,
+      photo: person.photo,
+      photoFocus: detailsOfRow(person).photoFocus,
+      status: readPersonStatus(person.status),
+      leftReason: readLeftReason(person.leftReason),
+      roles: roles.get(person.id) ?? [],
+      places: places.get(person.id) ?? [],
+      views: seen,
+      updatedAt: person.updatedAt,
+    })),
     total: found?.total ?? 0,
   }
 }
@@ -715,7 +757,7 @@ export async function locatePersonPlaces(workspaceId: string, personId: string, 
   if (rows.length) clearPublicDirectoryCache(workspaceId)
 }
 
-/** The neighbourhoods a person can serve: the children of the category picked in Settings → Directory. */
+/** The neighbourhoods a person can serve: the children of the category picked as Neighbourhoods, in the left ⋮ of Listings. */
 export async function siteNeighbourhoods(workspaceId: string, database: CustomShellDb = db): Promise<PersonArea[]> {
   const { neighbourhoodCategoryId } = await directorySettingsFor(workspaceId, database)
   if (!neighbourhoodCategoryId) return []

@@ -1,476 +1,426 @@
 import * as React from "react"
-import { createPortal } from "react-dom"
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CopyIcon,
-  Loader2Icon,
-  NotebookPenIcon,
-  PinIcon,
-  PinOffIcon,
-  PlusIcon,
-  ListChecksIcon,
-  Trash2Icon,
-} from "lucide-react"
+import { NotebookPenIcon, PinIcon, PinOffIcon, PlusIcon, Trash2Icon, UserIcon, ClockIcon, Loader2Icon } from "lucide-react"
 
-import { CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
-import { SideRecord, SideRecordAction, SideRecordMenu } from "@/components/project/side-record"
+import { useFolds } from "@/components/crm/crm-table"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { useBlankSpaceMenu } from "@/components/project/blank-space-menu"
 import { PageNoteEditor } from "@/components/project/project-page-notes"
-import { TaskSearchBox, TaskSelectButton } from "@/components/project/task-header-controls"
+import { RenameArea, RowNameField } from "@/components/project/rename-area"
 import { PersonAvatar } from "@/components/project/task-bits"
-import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
-import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { FilterRow } from "@/components/project/task-filter-popover"
+import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { FilterPopover } from "@/components/shared/filter-popover"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { NO_MATCH_LINE, NoMatches, PrefetchMark } from "@/components/shared/three-panel/list-parts"
+import { duplicateAction, moveActions, type RecordWork, useOpenForm, useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { type ListColumn, type ListGroup, RecordsList, shownRowIds, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { TableCell, type TableSortDirection } from "@/components/ui/table"
-import { pinNote, saveNote, type ProjectNote } from "@/lib/api/project/project-notes"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { deleteNote, duplicateNote, moveNote, pinNote, saveNote, type ProjectNote } from "@/lib/api/project/project-notes"
+import { changeOneAtATime } from "@/lib/bulk-change"
 import { formatDate } from "@/lib/format/format-time"
+import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
+import { getProjectErrorMessage } from "@/lib/project/errors"
 import type { NoteNode } from "@/lib/project/note-blocks"
-import { TASK_HEADER_BUTTONS } from "@/lib/project/task-header-look"
-import { useSelection } from "@/lib/hooks/use-selection"
+import { projectOpenNoteKey } from "@/lib/project/panel-keys"
+import { movedRow, NOTE_NAME_MAX, renamedNote } from "@/lib/project/project-notes"
+import type { SectionFrame, SectionSearch } from "@/lib/project/project-sections"
+import { useKeptRow } from "@/lib/project/use-kept-row"
+import { useListPage } from "@/lib/project/use-list-page"
 import type { ProjectNotesState } from "@/lib/project/use-project-notes"
-import { cn } from "@/lib/utils"
-
-/** A point on the page for a menu to open from, in the page's body so no scroller shifts it off the mouse. */
-export const PointAnchor = React.forwardRef<HTMLSpanElement, { x: number; y: number }>(function PointAnchor(
-  { x, y, ...props },
-  ref
-) {
-  return createPortal(
-    <span ref={ref} aria-hidden {...props} className="pointer-events-none fixed size-0" style={{ left: x, top: y }} />,
-    document.body
-  )
-})
-
-/**
- * A project's notes, the Notes dashboard on its page (Tyler, 16 Nov 2026:
- * "remove the notes and milestone block and instead create a dashboards for
- * it"): the list in the middle and the open note on the right, as a task
- * opens beside the task list. The notes were a block on the project's page
- * from 15 Nov 2026, and behind a note icon in the panel's header before that
- * (task "Project notes", Tyler, 6 Nov 2026: "Add a note feature here ... like
- * in travel app").
- *
- * They're listed pinned first, then in the order the project's people dragged
- * them into. Right-click a note, or use the ⋮ over the open one, to pin it,
- * duplicate it or delete it; Delete puts it in the project's bin and doesn't
- * ask. Everyone who can see the project sees and writes all its notes; there
- * are no private notes (Tyler, 6 Nov 2026: "remove the privacy feature").
- *
- * The page loads the list once (`useProjectNotes`) and both panels share it,
- * so the Dashboards block can count them too.
- */
-/** Pin, Duplicate, Move up and Move down, and Delete, in a row's right-click menu and the open note's ⋮. */
-function NoteMenuItems({
-  state,
-  note,
-  onOpen,
-  onDeleted,
-}: {
-  state: ProjectNotesState
-  note: ProjectNote
-  onOpen: (noteId: string) => void
-  onDeleted: () => void
-}) {
-  const up = state.moveOf(note, -1)
-  const down = state.moveOf(note, 1)
-  return (
-    <>
-      <DropdownMenuItem onSelect={() => void state.change(() => pinNote(note.id, !note.pinned))}>
-        {note.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
-        {note.pinned ? "Unpin" : "Pin to top"}
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => void state.duplicate(note).then((id) => (id ? onOpen(id) : undefined))}>
-        <CopyIcon className="size-4" />
-        Duplicate
-      </DropdownMenuItem>
-      {up ? (
-        <DropdownMenuItem onSelect={up}>
-          <ArrowUpIcon className="size-4" />
-          Move up
-        </DropdownMenuItem>
-      ) : null}
-      {down ? (
-        <DropdownMenuItem onSelect={down}>
-          <ArrowDownIcon className="size-4" />
-          Move down
-        </DropdownMenuItem>
-      ) : null}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        variant="destructive"
-        onSelect={() => void state.remove(note).then((gone) => (gone ? onDeleted() : undefined))}
-      >
-        <Trash2Icon className="size-4" />
-        Delete
-      </DropdownMenuItem>
-    </>
-  )
-}
 
 type NoteSort = "order" | "title" | "writer" | "updated"
 
-const NOTE_COLUMNS: TableHeaderColumn<NoteSort>[] = [
-  { key: "title", label: "Note", column: "main", className: "min-w-40" },
-  { key: "writer", label: "Written by", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-  { key: "updated", label: "Changed", column: "meta" },
-]
+/** The order everyone on the project shares, which no column is. */
+const USUAL = { sort: "order", direction: "asc" } as const
+const startsAt = (column: NoteSort) => (column === "updated" ? "desc" : "asc")
+const NO_NOTES: ProjectNote[] = []
+/** A note written by an account deleted since. */
+const GONE_WRITER = "gone"
+
+const writerName = (note: ProjectNote) => note.writer?.name ?? "A deleted account"
 
 function compareNotes(sort: NoteSort, a: ProjectNote, b: ProjectNote) {
   if (sort === "title") return a.title.localeCompare(b.title)
-  if (sort === "writer") return (a.writer?.name ?? "").localeCompare(b.writer?.name ?? "")
+  if (sort === "writer") return writerName(a).localeCompare(writerName(b))
   if (sort === "updated") return a.updatedAt.localeCompare(b.updatedAt)
   return 0
 }
 
 /**
- * The Notes dashboard's middle: the section's icon and name, a search box
- * that is always there, and New note, then the notes as a table, the shell's
- * `CrmTable` as the CRM's and Admin's lists are (Tyler, 16 Nov 2026: "add
- * proper table to both notes and milestones"). Each row is the writer's face,
- * the note's first line and a pin when pinned, who wrote it and when it last
- * changed, and a bin. Pinned notes sit under their own heading above the
- * rest. The order everyone shares shows until a column heading sorts them.
+ * A project's notes, the Notes dashboard on its page (Tyler, 16 Nov 2026:
+ * "remove the notes and milestone block and instead create a dashboards for
+ * it"): the list in the middle and the open note on the right, drawn with the
+ * shell's own list and record since 1 Jan 2027. See
+ * `workspace/docs/project-notes.md`.
+ *
+ * They're listed pinned first, then in the order the project's people dragged
+ * them into, until a heading sorts them. Everyone who can see the project sees
+ * and writes all its notes; there are no private notes (Tyler, 6 Nov 2026:
+ * "remove the privacy feature"). Delete puts one in the project's bin and
+ * doesn't ask.
+ *
+ * The page loads the list once (`useProjectNotes`), so the Dashboards block
+ * can count them too.
  */
-export function ProjectNotesMiddle({
+export function ProjectNotesSection({
+  projectId,
   state,
-  openId,
-  onOpen,
-  onDeleted,
+  search,
+  frame,
 }: {
+  projectId: string
   state: ProjectNotesState
-  /** The note on the right. */
-  openId: string | undefined
-  onOpen: (noteId: string) => void
-  /** A deleted note: the right panel moves to another. */
-  onDeleted: (noteId: string) => void
+  search: SectionSearch
+  frame: SectionFrame
 }) {
-  const [query, setQuery] = React.useState("")
-  const [sort, setSort] = React.useState<NoteSort>("order")
-  const [direction, setDirection] = React.useState<TableSortDirection>("asc")
-  const folds = useFolds()
-  const [menu, setMenu] = React.useState<{ note: ProjectNote; at: { x: number; y: number } } | null>(null)
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
+  const setListSearch = useListSearchNavigate()
   const ready = state.loaded.state === "ready" ? state.loaded.list : null
   const canWrite = ready?.canWrite ?? false
+  const notes = ready?.notes ?? NO_NOTES
 
-  async function create() {
-    const id = await state.create()
-    if (id) onOpen(id)
+  const sort: NoteSort = (["title", "writer", "updated"] as const).find((column) => column === search.sort) ?? "order"
+  const direction = search.direction ?? startsAt(sort)
+  const toggleSort = useListSort<NoteSort>({ sort, direction }, startsAt)
+  const q = search.q ?? ""
+  const { writer, pinned } = search
+
+  const found = React.useMemo(() => {
+    const words = q.trim().toLowerCase()
+    const sign = direction === "asc" ? 1 : -1
+    const kept = notes.filter(
+      (note) =>
+        (!words || note.title.toLowerCase().includes(words)) &&
+        (!writer || (note.writer?.id ?? GONE_WRITER) === writer) &&
+        (!pinned || note.pinned === (pinned === "yes"))
+    )
+    // Pinned ones come first whatever the sort.
+    return kept.sort((a, b) => Number(b.pinned) - Number(a.pinned) || sign * compareNotes(sort, a, b))
+  }, [notes, q, writer, pinned, sort, direction])
+  const { rows, pager } = useListPage(found, search)
+
+  const folds = useFolds()
+  // Headings only once something is pinned; otherwise the notes are one list.
+  const groups: ListGroup<ProjectNote>[] | undefined = rows.some((note) => note.pinned)
+    ? [
+        { key: "pinned", label: "Pinned", has: (note) => note.pinned },
+        { key: "rest", label: "Notes", has: (note) => !note.pinned },
+      ]
+    : undefined
+  const noteIds = React.useMemo(() => (ready ? ready.notes.map((note) => note.id) : null), [ready])
+  const { openId, settled } = useKeptRow(projectOpenNoteKey(projectId), search.open, noteIds)
+  const open = notes.find((note) => note.id === openId)
+
+  const work = useRecordWork({ describeError: getProjectErrorMessage, refresh: state.reload })
+  const filterKey = `${q}|${writer}|${pinned}`
+  const list = useRecordsList({
+    noun: { one: "note", many: "notes" },
+    rows: rows.map((note) => ({ id: note.id, name: note.title })),
+    shownIds: !settled ? [] : groups ? shownRowIds(rows, groups, folds) : undefined,
+    openId,
+    filterKey,
+    listKey: `${filterKey}|${sort}|${direction}|${pager?.page}`,
+    work,
+    describeError: getProjectErrorMessage,
+  })
+
+  /** Each to the Bin in turn, without asking. */
+  const remove = (ids: string[]) =>
+    void work.run(() =>
+      list.changeMany(ids, () => changeOneAtATime(ids, deleteNote, getProjectErrorMessage), {
+        leave: true,
+        could: "could not be deleted",
+      })
+    )
+
+  /** The pinned notes or the rest, whole and in their shared order, with one of them moved. */
+  const saveOrder = async (group: ProjectNote[], order: readonly string[]) => {
+    const moved = movedRow(
+      group.map((note) => note.id),
+      order
+    )
+    if (!moved) return false
+    return work.run(async () => {
+      await moveNote(moved.id, moved.beforeId)
+      await state.reload()
+    })
   }
+  const groupOf = (note: ProjectNote) => notes.filter((other) => other.pinned === note.pinned)
 
-  /** A heading sorts by it, then the other way, then goes back to the shared order. */
-  function toggleSort(column: NoteSort) {
-    if (sort !== column) {
-      setSort(column)
-      setDirection(column === "updated" ? "desc" : "asc")
-    } else if (direction === (column === "updated" ? "desc" : "asc")) {
-      setDirection(direction === "asc" ? "desc" : "asc")
-    } else {
-      setSort("order")
+  /** Rows dropped in another order. A note stays among the pinned ones, or among the rest. */
+  const dropRows = async (ids: string[]) => {
+    for (const isPinned of [true, false]) {
+      const group = notes.filter((note) => note.pinned === isPinned)
+      const onPage = new Set(rows.map((note) => note.id))
+      const dropped = ids.filter((id) => group.some((note) => note.id === id))
+      // The ones on other pages keep their places around these.
+      let next = 0
+      const order = group.map((note) => (onPage.has(note.id) ? dropped[next++] : note.id))
+      if (order.some((id, index) => id !== group[index].id)) return saveOrder(group, order)
     }
+    return false
   }
 
-  const words = query.trim().toLowerCase()
-  const shown = !ready ? [] : words ? ready.notes.filter((note) => note.title.toLowerCase().includes(words)) : ready.notes
-  const shownIds = shown.map((note) => note.id)
-  // Ticks on notes the search has hidden stay out of a delete.
-  const tickedNotes = shown.filter((note) => selection.selected.has(note.id))
+  /** Everything that can be done to a note: its row, its right-click and its footer all read this. */
+  const actionsOf = (note: ProjectNote): RecordAction[] =>
+    !canWrite
+      ? []
+      : [
+          {
+            tick: "pin",
+            label: note.pinned ? "Unpin" : "Pin to top",
+            short: note.pinned ? "Unpin" : "Pin",
+            icon: note.pinned ? PinOffIcon : PinIcon,
+            act: () => work.act(note.id, () => pinNote(note.id, !note.pinned)),
+          },
+          duplicateAction(
+            () =>
+              void work.run(async () => {
+                const { id } = await work.work(note.id, () => duplicateNote(note.id))
+                list.open(id)
+              })
+          ),
+          ...moveActions(
+            groupOf(note).map((other) => other.id),
+            note.id,
+            (order) => void saveOrder(groupOf(note), order)
+          ),
+          { tick: "delete", label: "Delete", icon: Trash2Icon, destructive: true, act: () => remove([note.id]) },
+        ]
 
-  const header = (
-    <DashboardCardHeader className="@container">
-      <MiddleHeading icon={NotebookPenIcon} label="Notes" />
-      <div className={cn("ml-auto", TASK_HEADER_BUTTONS)}>
-        {tickedNotes.length ? (
-          <SelectedMenu
-            count={tickedNotes.length}
-            busy={state.busy}
-            onClear={selection.clear}
-            pages={{}}
-            main={(controls) => (
-              <SelectedMenuRow
-                className="text-destructive"
-                onClick={() => {
-                  controls.close()
-                  // To the Bin without asking, as one note's Delete does.
-                  void state.removeMany(tickedNotes).then((gone) => {
-                    selection.clear()
-                    if (openId && gone.includes(openId)) onDeleted(openId)
-                  })
-                }}
-              >
-                <Trash2Icon className="size-4" />
-                Delete
-              </SelectedMenuRow>
-            )}
-          />
-        ) : null}
-        <TaskSearchBox value={query} onChange={setQuery} what="notes" />
-        {canWrite ? (
-          <TaskSelectButton
-            on={massSelect}
-            onToggle={() => {
-              if (massSelect) selection.clear()
-              setMassSelect(!massSelect)
-            }}
-          />
-        ) : null}
-        {canWrite ? (
-          <Button type="button" aria-label="New note" disabled={state.busy} onClick={() => void create()} className="@max-2xl:size-8 @max-2xl:px-0">
-            {state.busy ? <Loader2Icon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
-            <span className="@max-2xl:hidden">New note</span>
-          </Button>
-        ) : null}
-      </div>
-      <PanelReopenButton side="right" label="Show the note" />
-    </DashboardCardHeader>
+  const create = async () => {
+    const id = await state.create()
+    if (id) list.open(id)
+  }
+  const blank = useBlankSpaceMenu(
+    canWrite ? { label: "New note", icon: <PlusIcon className="size-4" />, onSelect: () => void create() } : null
   )
 
-  if (!ready) {
-    return (
-      <>
-        {header}
-        <div className="grid p-3">
-          {state.loaded.state === "error" ? (
-            <ErrorRow message={state.loaded.message} onRetry={state.reload} />
-          ) : (
-            <LoadingRow label="Loading the notes…" />
-          )}
-        </div>
-      </>
-    )
-  }
+  const writers = React.useMemo(
+    () => [...new Map(notes.map((note) => [note.writer?.id ?? GONE_WRITER, writerName(note)]))].sort((a, b) => a[1].localeCompare(b[1])),
+    [notes]
+  )
+  const clearFilters = () => setListSearch({ q: undefined, writer: undefined, pinned: undefined, page: undefined })
+  const filtered = Boolean(q.trim() || writer || pinned)
+  const allPinned = list.ticked.length > 0 && list.ticked.every((id) => notes.find((note) => note.id === id)?.pinned)
 
-  const sorted = (items: ProjectNote[]) => {
-    if (sort === "order") return items
-    const sign = direction === "asc" ? 1 : -1
-    return [...items].sort((a, b) => sign * compareNotes(sort, a, b))
-  }
-  const pinned = sorted(shown.filter((note) => note.pinned))
-  const rest = sorted(shown.filter((note) => !note.pinned))
-  const row = (note: ProjectNote) => {
-    const writer = note.writer?.name ?? "A deleted account"
-    return (
-      <CrmTableRow
-        key={note.id}
-        open={note.id === openId}
-        label={note.title}
-        onOpen={() => onOpen(note.id)}
-        tick={{ shown: massSelect, ticked: selection.selected.has(note.id), onToggle: () => selection.toggle(note.id) }}
-        onDelete={canWrite ? () => void state.remove(note).then((gone) => (gone ? onDeleted(note.id) : undefined)) : undefined}
-        onRightClick={canWrite ? (x, y) => setMenu({ note, at: { x, y } }) : undefined}
-      >
-        <MainCell name={note.title} lead={<PersonAvatar name={writer} avatarUrl={note.writer?.avatarUrl} />}>
-          {note.pinned ? (
-            <>
-              <PinIcon className="size-3.5 shrink-0 fill-amber-400 text-amber-500" aria-hidden />
-              <span className="sr-only">Pinned</span>
-            </>
-          ) : null}
-        </MainCell>
-        <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-          <span className="block max-w-48 truncate text-muted-foreground">{writer}</span>
-        </TableCell>
-        <TableCell column="mutedMeta">{formatDate(note.updatedAt)}</TableCell>
-      </CrmTableRow>
-    )
-  }
-  const group = (key: string, label: string, items: ProjectNote[]) =>
-    items.length ? (
-      <React.Fragment key={key}>
-        <CrmGroupRow label={label} count={items.length} folded={folds.folded(key)} onToggle={() => folds.toggle(key)} />
-        {folds.folded(key) ? null : items.map(row)}
-      </React.Fragment>
-    ) : null
+  const columns: ListColumn<ProjectNote, NoteSort>[] = [
+    {
+      key: "writer",
+      label: "Written by",
+      column: "preview",
+      className: "hidden md:hidden @xl:table-cell",
+      cell: (note) => <span className="block max-w-48 truncate">{writerName(note)}</span>,
+    },
+    { key: "updated", label: "Changed", cell: (note) => formatDate(note.updatedAt) },
+  ]
 
-  return (
-    // Its own container, so columns drop out as the middle narrows, as the CRM's tables do.
-    <div className="@container flex h-full min-h-0 flex-col">
-      {header}
-      <CrmTable<NoteSort>
-        columns={NOTE_COLUMNS}
+  const middle = (
+    <RenameArea
+      readOnly={!canWrite}
+      noun="note"
+      className="flex min-h-0 flex-1 flex-col"
+      onContextMenu={blank.onContextMenu}
+      onSave={(id, name) => work.saves(id, () => saveNote(id, renamedNote(state.bodyOf(id), name)))}
+    >
+      <RecordsList<ProjectNote, NoteSort>
+        name="project-notes"
+        list={list}
+        rows={rows}
+        // No dragging while a search, a filter or a sort hides the shared order.
+        onOrder={canWrite && !filtered && sort === "order" ? dropRows : undefined}
+        heading={{ icon: NotebookPenIcon, label: "Notes" }}
+        search={{ value: q, label: "Search notes by name" }}
+        filter={
+          <FilterPopover
+            contentClassName="w-72"
+            count={Number(Boolean(writer)) + Number(Boolean(pinned))}
+            onClear={() => setListSearch({ writer: undefined, pinned: undefined, page: undefined })}
+            save={null}
+          >
+            <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+              <FilterRow id="notes-filter-writer" label="Written by">
+                <Select
+                  value={writer ?? "all"}
+                  onValueChange={(value) => setListSearch({ writer: value === "all" ? undefined : value, page: undefined })}
+                >
+                  <SelectTrigger id="notes-filter-writer" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Anyone</SelectItem>
+                    {writers.map(([id, name]) => (
+                      <SelectItem key={id} value={id}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                    {/* From an old address: somebody with no note here any more, so it can still be cleared. */}
+                    {writer && !writers.some(([id]) => id === writer) ? <SelectItem value={writer}>Nobody here</SelectItem> : null}
+                  </SelectContent>
+                </Select>
+              </FilterRow>
+              <FilterRow id="notes-filter-pinned" label="Pinned">
+                <Select
+                  value={pinned ?? "all"}
+                  onValueChange={(value) => setListSearch({ pinned: value === "all" ? undefined : value, page: undefined })}
+                >
+                  <SelectTrigger id="notes-filter-pinned" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All notes</SelectItem>
+                    <SelectItem value="yes">Pinned</SelectItem>
+                    <SelectItem value="no">Not pinned</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FilterRow>
+            </div>
+          </FilterPopover>
+        }
+        primary={
+          canWrite ? (
+            <DashboardToolbarButton type="button" aria-label="New note" disabled={state.busy} onClick={() => void create()}>
+              {state.busy ? <Loader2Icon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
+              <span className="@max-3xl:sr-only">New note</span>
+            </DashboardToolbarButton>
+          ) : null
+        }
+        main={{
+          label: "Note",
+          key: "title",
+          cell: (note) => ({
+            name: note.title,
+            lead: <PersonAvatar name={writerName(note)} avatarUrl={note.writer?.avatarUrl} />,
+            children: (
+              <>
+                <RowNameField id={note.id} name={note.title} maxLength={NOTE_NAME_MAX} />
+                <PrefetchMark id={note.id} />
+                {note.pinned ? (
+                  <>
+                    <PinIcon className="size-3.5 shrink-0 fill-amber-400 text-amber-500" aria-hidden />
+                    <span className="sr-only">Pinned</span>
+                  </>
+                ) : null}
+              </>
+            ),
+          }),
+        }}
+        columns={columns}
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        select={
-          massSelect
+        usualSort={USUAL}
+        groups={groups}
+        folds={folds}
+        actions={actionsOf}
+        bulk={
+          canWrite
             ? {
-                noun: "notes",
-                checked: selection.selectAllState(shownIds),
-                disabled: shownIds.length === 0,
-                onToggle: () => selection.toggleVisible(shownIds),
+                actions: [
+                  {
+                    tick: "pin",
+                    label: allPinned ? "Unpin" : "Pin to top",
+                    icon: allPinned ? PinOffIcon : PinIcon,
+                    act: () => list.change(() => changeOneAtATime(list.ticked, (id) => pinNote(id, !allPinned), getProjectErrorMessage)),
+                  },
+                  duplicateAction(() => list.change(() => changeOneAtATime(list.ticked, duplicateNote, getProjectErrorMessage))),
+                  { tick: "delete", label: "Delete", icon: Trash2Icon, destructive: true, act: () => remove(list.ticked) },
+                ],
               }
             : null
         }
         empty={
-          shown.length > 0 ? null : words ? (
-            <span className="grid justify-items-center gap-2">
-              {`No note matches "${query.trim()}".`}
-              <Button type="button" variant="outline" size="sm" onClick={() => setQuery("")}>
-                Clear search
-              </Button>
-            </span>
+          state.loaded.state === "error" ? (
+            <ErrorRow message={state.loaded.message} onRetry={() => void state.reload()} />
+          ) : !ready ? (
+            <LoadingRow label="Loading the notes…" />
+          ) : filtered ? (
+            <NoMatches words={q} noun="notes" onClear={clearFilters} />
           ) : (
             "No notes on this project yet."
           )
         }
-      >
-        {/* Headings only once something is pinned; otherwise the notes are one list. */}
-        {pinned.length ? [group("pinned", "Pinned", pinned), group("rest", "Notes", rest)] : rest.map(row)}
-      </CrmTable>
-      {menu ? (
-        // Not modal, so a right-click on another note moves the menu there in one go.
-        <DropdownMenu open onOpenChange={(next) => (next ? undefined : setMenu(null))} modal={false}>
-          <DropdownMenuTrigger asChild>
-            <PointAnchor x={menu.at.x} y={menu.at.y} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-44" onCloseAutoFocus={(event) => event.preventDefault()}>
-            {/* Mass select at the top, as the task List's right-click has it; turning it on ticks this note. */}
-            <DropdownMenuItem
-              onSelect={() => {
-                if (massSelect) selection.clear()
-                else if (!selection.selected.has(menu.note.id)) selection.toggle(menu.note.id)
-                setMassSelect(!massSelect)
-              }}
-            >
-              <ListChecksIcon className="size-4" />
-              {massSelect ? "Hide select" : "Mass select"}
-            </DropdownMenuItem>
-            <NoteMenuItems state={state} note={menu.note} onOpen={onOpen} onDeleted={() => onDeleted(menu.note.id)} />
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-    </div>
-  )
-}
-
-/**
- * The Notes dashboard's right panel, drawn as the open task's is
- * (`SideRecord`; Tyler, 16 Nov 2026: "still not following ui standards"): the
- * note's first line in the header, then its ⋮, the task menu's own look, with
- * Pin to top, Duplicate, Move up and Move down, then Delete in red under a
- * line, which goes to the Bin and doesn't ask. The body is the note, written
- * in place and saving itself, and the footer says who wrote it and when it
- * last changed. It is never empty: with no note in the address it shows the
- * first, and a project with none says how to write one.
- */
-export function ProjectNoteSide({
-  state,
-  note,
-  onOpen,
-  onDeleted,
-}: {
-  state: ProjectNotesState
-  note: ProjectNote | undefined
-  onOpen: (noteId: string) => void
-  onDeleted: (noteId: string) => void
-}) {
-  const ready = state.loaded.state === "ready" ? state.loaded.list : null
-  const canWrite = ready?.canWrite ?? false
-  if (!note) {
-    return (
-      <SideRecord icon={<NotebookPenIcon className="size-4" />} title="Note" hideLabel="Hide the note">
-        {/* Nothing while the notes load, never a loading circle in a panel. */}
-        {ready ? (
-          <p className="text-sm text-muted-foreground">
-            {canWrite ? "No notes on this project yet. Click New note to write the first." : "No notes on this project."}
-          </p>
-        ) : null}
-      </SideRecord>
-    )
-  }
-  return (
-    <SideRecord
-      key={note.id}
-      icon={<NotebookPenIcon className="size-4" />}
-      title={note.title}
-      menu={canWrite ? <NoteMenu state={state} note={note} onOpen={onOpen} onDeleted={() => onDeleted(note.id)} /> : null}
-      hideLabel="Hide the note"
-      footer={
-        <span className="text-sm text-muted-foreground">
-          {note.writer?.name ?? "A deleted account"}, {formatDate(note.updatedAt)}
-        </span>
-      }
-    >
-      <PageNoteEditor
-        stored={note.body}
-        canWrite={canWrite}
-        startFocused={state.justMade === note.id}
-        placeholder="Write a note. Type / for a picture, a checklist and more."
-        onSave={(next: NoteNode) => saveNote(note.id, next)}
-        onSaved={(stored) => state.keep(note.id, stored)}
-        saveNow={state.saveOpen}
+        pager={pager}
       />
-    </SideRecord>
+      {blank.drawn}
+    </RenameArea>
   )
+
+  return frame({
+    middle,
+    showRightFor: list.showRightFor,
+    right: open ? (
+      <OpenNote
+        // Renamed in the list, it is drawn again with its new first line.
+        key={`${open.id}:${work.version}`}
+        note={open}
+        canWrite={canWrite}
+        startFocused={state.justMade === open.id}
+        openForm={work.openForm}
+        onSaved={state.keep}
+        actions={actionsOf(open)}
+      />
+    ) : (
+      <EmptyRecord
+        title="Note"
+        icon={<NotebookPenIcon />}
+        loading={!settled}
+        hideLabel="Hide the note"
+        line={
+          notes.length ? NO_MATCH_LINE : canWrite ? "No notes on this project yet. Click New note to write the first." : "No notes on this project."
+        }
+      />
+    ),
+  })
 }
 
-/** The open note's ⋮: its actions as the task menu's rows, Delete last in red. */
-function NoteMenu({
-  state,
+/** The open note: who wrote it and when it last changed, then the note itself, written in place and saving itself. */
+function OpenNote({
   note,
-  onOpen,
-  onDeleted,
+  canWrite,
+  startFocused,
+  openForm,
+  onSaved,
+  actions,
 }: {
-  state: ProjectNotesState
   note: ProjectNote
-  onOpen: (noteId: string) => void
-  onDeleted: () => void
+  canWrite: boolean
+  startFocused: boolean
+  openForm: RecordWork["openForm"]
+  onSaved: (noteId: string, stored: string) => void
+  actions: RecordAction[]
 }) {
-  const [open, setOpen] = React.useState(false)
-  const up = state.moveOf(note, -1)
-  const down = state.moveOf(note, 1)
-  const act = (work: () => void) => () => {
-    setOpen(false)
-    work()
-  }
+  const saveNow = React.useRef<(() => Promise<boolean>) | null>(null)
+  const flush = React.useCallback(async () => (await saveNow.current?.()) ?? true, [])
+  useOpenForm(openForm, note.id, flush)
   return (
-    <SideRecordMenu
-      label="Note menu"
-      open={open}
-      onOpenChange={setOpen}
-      actions={
+    <RecordFrame
+      avatar={<NotebookPenIcon />}
+      title={note.title}
+      hideLabel="Hide the note"
+      body={
         <>
-          <SideRecordAction
-            icon={note.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
-            onSelect={act(() => void state.change(() => pinNote(note.id, !note.pinned)))}
-          >
-            {note.pinned ? "Unpin" : "Pin to top"}
-          </SideRecordAction>
-          <SideRecordAction
-            icon={<CopyIcon className="size-4" />}
-            onSelect={act(() => void state.duplicate(note).then((id) => (id ? onOpen(id) : undefined)))}
-          >
-            Duplicate
-          </SideRecordAction>
-          {up ? (
-            <SideRecordAction icon={<ArrowUpIcon className="size-4" />} onSelect={act(up)}>
-              Move up
-            </SideRecordAction>
-          ) : null}
-          {down ? (
-            <SideRecordAction icon={<ArrowDownIcon className="size-4" />} onSelect={act(down)}>
-              Move down
-            </SideRecordAction>
-          ) : null}
+          <RecordDetails storageId="project-note-details">
+            <PropertyRows>
+              <PropertyFact icon={<UserIcon />} label="Written by" value={writerName(note)} />
+              <PropertyFact icon={<ClockIcon />} label="Changed" value={<PropertyDate value={note.updatedAt} time />} />
+            </PropertyRows>
+          </RecordDetails>
+          <PageNoteEditor
+            stored={note.body}
+            canWrite={canWrite}
+            startFocused={startFocused}
+            placeholder="Write a note. Type / for a picture, a checklist and more."
+            onSave={(next: NoteNode) => saveNote(note.id, next)}
+            onSaved={(stored) => onSaved(note.id, stored)}
+            saveNow={saveNow}
+          />
         </>
       }
-      remove={{
-        label: "Delete note",
-        icon: <Trash2Icon className="size-4" />,
-        onSelect: act(() => void state.remove(note).then((gone) => (gone ? onDeleted() : undefined))),
-      }}
+      footer={actions.length ? <RecordFooter kind="project-note" defaults={[]} label="More for this note" actions={actions} /> : undefined}
     />
   )
 }

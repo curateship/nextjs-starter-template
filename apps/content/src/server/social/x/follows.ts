@@ -18,7 +18,7 @@ import { readXSettings } from "./searchers"
  * "You set it, start at 5". Off on every account to begin with; switched on
  * per account on the Accounts dashboard. After a reply lands, its account
  * follows the person it answered, as a job of its own after the visit, at
- * most the follows a day in Settings → Behaviour under X. Too many follows a
+ * most the follows a day in the ⋮ of Projects, under Behaviour under X. Too many follows a
  * day is one of the surest ways to get an X account locked, so a follow over
  * the number is dropped, never held for tomorrow.
  *
@@ -81,8 +81,8 @@ export async function queueFollowBack(
   const followsPerDay = slow ? halfOf(settings.followsPerDay) : settings.followsPerDay
   if ((await followsToday(userId, accountId, db, now)) >= followsPerDay) {
     return slow
-      ? `It already followed ${followsPerDay} today, half the number in Settings → Behaviour. ${slow}.`
-      : `It already followed ${followsPerDay} today, the number in Settings → Behaviour.`
+      ? `It already followed ${followsPerDay} today, half the number in the ⋮ of Projects, under Behaviour. ${slow}.`
+      : `It already followed ${followsPerDay} today, the number in the ⋮ of Projects, under Behaviour.`
   }
   const id = uuid()
   const inserted = await db

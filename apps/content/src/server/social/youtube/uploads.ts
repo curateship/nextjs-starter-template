@@ -174,8 +174,8 @@ export async function refuseYoutubeChannel(userId: string, account: AccountRow, 
 }
 
 /**
- * Refuses an upload past the channel's number for the day (Settings →
- * Behaviour, 3 to begin with), counting what went up in the last 24 hours and
+ * Refuses an upload past the channel's number for the day (the ⋮ of Projects,
+ * under Behaviour, 3 to begin with), counting what went up in the last 24 hours and
  * what is on its way. At half pace after a ban nearby, half that number.
  */
 export async function refuseYoutubeUploadNow(userId: string, account: AccountRow, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {

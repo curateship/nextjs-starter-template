@@ -39,7 +39,7 @@ import {
  * job is never stolen.
  */
 const CLAIM_TIMEOUT_MS = 8 * 60 * 1000
-const GAVE_UP = "The YouTube clip could not be fetched"
+const GAVE_UP = "The YouTube video could not be fetched"
 
 export async function processYoutubeImports() {
   const job = await claimNextLinkImport({

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
  * The window for one connection request (part 39). Tyler, 22 Oct 2026: the
  * AI writes a short note and he can edit it before Send. The note is asked
  * for when the window opens, and a request goes out only on Send, under the
- * week's number in Settings → Behaviour.
+ * week's number in the ⋮ of Projects, under Behaviour.
  */
 export function LinkedinConnectForm({
   accountId,

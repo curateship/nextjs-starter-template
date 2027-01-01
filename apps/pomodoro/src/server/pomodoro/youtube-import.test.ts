@@ -219,7 +219,7 @@ describe("the worker", () => {
 
     expect(await onlyRow()).toMatchObject({
       fileStatus: "failed",
-      fileError: "The YouTube clip could not be fetched",
+      fileError: "The YouTube video could not be fetched",
     })
     expect(downloadYoutubeClip).toHaveBeenCalledTimes(3)
   })

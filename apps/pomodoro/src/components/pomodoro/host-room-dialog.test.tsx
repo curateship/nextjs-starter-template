@@ -313,7 +313,7 @@ describe("Host a room's errors and fresh start", () => {
     expect((document.getElementById("room-name") as HTMLInputElement).value).toBe("")
     expect(pickerWith("later").value).toBe("now")
     expect(document.getElementById("room-sound")!.getAttribute("aria-label")).toBe(
-      "Sound: none picked. Press to pick one"
+      "Sound: none picked. Click to pick one"
     )
     expect(alerts()).toHaveLength(0)
   })
@@ -359,7 +359,7 @@ describe("Host a room's sound and background cards", () => {
       document.querySelector('[data-choice="curated:rain"]')!.getAttribute("aria-pressed")
     ).toBe("true")
     await act(async () => buttonNamed("Done").click())
-    expect(label("room-sound")).toBe("Sound: Rain. Press to change it")
+    expect(label("room-sound")).toBe("Sound: Rain. Click to change it")
     expect(document.querySelector('[aria-label="Hear Rain"]')).not.toBeNull()
   })
 
@@ -367,7 +367,7 @@ describe("Host a room's sound and background cards", () => {
     await open()
     await pickMedia("room-theme", "scene:stars")
     const field = document.getElementById("room-theme")!
-    expect(field.getAttribute("aria-label")).toBe("Background: Starry night. Press to change it")
+    expect(field.getAttribute("aria-label")).toBe("Background: Starry night. Click to change it")
     // The picture sits beside the button, inside the same box.
     expect(field.parentElement!.querySelector("img")?.getAttribute("src")).toBe(
       "/backgrounds/thumbs-stars.png"
@@ -386,7 +386,7 @@ describe("Host a room's sound and background cards", () => {
     })
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(document.getElementById("host-room-form")).not.toBeNull()
-    expect(label("room-sound")).toBe("Sound: Shuffle every sound. Press to change it")
+    expect(label("room-sound")).toBe("Sound: Shuffle every sound. Click to change it")
   })
 
   it("puts the cards away on the X, leaving the window open", async () => {
@@ -399,12 +399,15 @@ describe("Host a room's sound and background cards", () => {
     )!
     await act(async () => close.click())
     expect(onOpenChange).not.toHaveBeenCalled()
-    expect(label("room-theme")).toBe("Background: Lofi girl. Press to change it")
+    expect(label("room-theme")).toBe("Background: Lofi girl. Click to change it")
 
-    // On the form, the same X closes the window.
+    // On the form, the same X asks first, because a background was picked.
     await act(async () =>
       [...document.querySelectorAll("button")].find((button) => button.textContent === "Close")!.click()
     )
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain("Discard changes?")
+    await act(async () => buttonNamed("Discard changes").click())
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 

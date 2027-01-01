@@ -47,7 +47,7 @@ function readStored<Body>(stored: string, clean: (value: unknown) => Body): { ki
   return { kind: "text", text: stored }
 }
 
-/** A task's notes, with `projectPage` a project's page, or with `dashboard` the site admin's own page and with `team` a team's page. */
+/** A task's notes, with `projectPage` a project's page, with `dashboard` the site admin's own page, with `team` a team's page, or with `me` an employee's own page. */
 export function readTaskNotes(stored: string, rules: NoteRules = {}): TaskNotes {
   const notes = readStored(stored, (value) => cleanNoteBody(value, rules))
   // A project's page is always a document, since it holds the Dashboards block even
@@ -90,11 +90,25 @@ export function storedTaskNotes(value: unknown, rules: NoteRules = {}): string {
  */
 export function storedNotesForCopy(
   stored: string,
-  { dashboard, team, projectPage, ...options }: NonNullable<Parameters<typeof noteForCopy>[1]> & NoteRules = {}
+  { dashboard, team, projectPage, me, ...options }: NonNullable<Parameters<typeof noteForCopy>[1]> & NoteRules = {}
 ): string {
-  const notes = readTaskNotes(stored, { dashboard, team, projectPage })
+  const notes = readTaskNotes(stored, { dashboard, team, projectPage, me })
   if (notes.kind === "text") return stored
-  return storedTaskNotes(noteForCopy(notes.body, options), { dashboard, team, projectPage })
+  return storedTaskNotes(noteForCopy(notes.body, options), { dashboard, team, projectPage, me })
+}
+
+/**
+ * Whether `next` is the saved page with its lines and blocks in another order
+ * and nothing else changed: the one save a locked page takes (Shell look,
+ * part 65). Both are read by the same rules, so a line counts as the same only
+ * when every word and value in it is.
+ */
+export function onlyMovesBlocks(saved: string, next: string, rules: NoteRules): boolean {
+  const lines = (stored: string) =>
+    (notesForEditor(readTaskNotes(stored, rules)).content ?? []).map((node) => JSON.stringify(node)).sort()
+  const before = lines(saved)
+  const after = lines(next)
+  return before.length === after.length && before.every((line, index) => line === after[index])
 }
 
 /** A meeting's notes as saved, cleaned to a written page's rules so no block gets in. */

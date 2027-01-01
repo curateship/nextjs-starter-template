@@ -9,8 +9,11 @@ disagrees.
 
 On the task panel the chat is the Comments "/" block in the task's notes,
 or the same box under the notes while no block is placed (Tyler, 6 Nov 2026:
-"Make comments a block"; see [Notes and blocks](notes-and-blocks.md)). The
-Team dashboard's task window still shows it as a Chat card.
+"Make comments a block"; see [Notes and blocks](notes-and-blocks.md)).
+
+**The message box** is the shell's, since 1 Jan 2027: the words, then Add files
+and, in a project's chat, New poll as icons at the right of the box, with Send
+in a grey strip under it. Editing a message has Cancel and Save changes there.
 
 Each project also has a chat of its own, the Chat tab on the project page.
 It works the same as a task's chat, except for who it tells (see
@@ -33,7 +36,7 @@ It works the same as a task's chat, except for who it tells (see
   are not kept (`src/lib/project/chat-drafts.ts`).
 - **A writer's name and photo open their page** (see
   [Teams and invites](teams-and-invites.md#a-teammates-page)) on the project
-  page and My dashboard. Inside a task's window they stay plain.
+  page, My dashboard and the Team dashboard.
 - **Who sees it:** everyone who can open the task, which is the project's
   members plus the site admin. An archived project's chat can be
   read but not written in.
@@ -138,7 +141,7 @@ can see where the talk moved without opening every task.
   the List, and in My tasks on My dashboard. A project's own chat shows "3
   new" on its Chat tab, which follows new messages live while I'm on
   another tab.
-- **Opening reads it.** Loading a task, in a panel or a window,
+- **Opening reads it.** Loading a task
   reads its chat up to that moment, and opening the Chat tab reads the
   project's. On the project page the card's "3 new" goes as soon as the task
   has loaded beside the Board or My tasks.
@@ -156,11 +159,11 @@ can see where the talk moved without opening every task.
 A project's chat can ask a question with choices, so "which day suits for
 the launch?" is settled without twelve messages.
 
-- **New poll** is the button beside the paperclip in a project's chat. It
-  opens a window with the question and 2 to 6 choices: two to start, Add a
-  choice for more, and an X to take one out. Each choice must be different.
-- **Project chats only.** A task's chat can sit inside a window, and a
-  window never opens on top of another, so its box has no poll button. The
+- **New poll** is the button beside Add files in a project's chat. It opens a
+  dropdown with the question and 2 to 6 choices: two to start, Add a
+  choice for more, and an X to take one out. Each choice must be different. What is missing
+  or said twice turns red.
+- **Project chats only.** A task's message box has no poll button, and the
   server refuses a poll there too.
 - **One vote each.** Pressing a choice votes for it; pressing another moves
   the vote; pressing mine again takes it back. Counts change live.
@@ -313,7 +316,7 @@ the launch?" is settled without twelve messages.
 ## Earlier versions of the notes
 
 - **An accidental delete of a task's brief isn't permanent.** "Earlier
-  versions" beside the notes opens a window listing the notes as they were,
+  versions" in the task's footer opens a dropdown listing the notes as they were,
   newest first, each with who saved it, when, and its first words.
 - **One version per editing session.** The notes save when the editor is
   left, and leaving it for the link box and coming back is the same session.
@@ -336,8 +339,7 @@ the launch?" is settled without twelve messages.
 - **Where a task's files show.** On the task panel there is no Files box
   since 6 Nov 2026 (Tyler picked dropping it): a file comes in through a
   File block in the notes or with a message, the File block's Delete file
-  deletes one, and the project's Files tab lists every one. The Team dashboard's task window keeps its Files card,
-  which the rest of this section describes.
+  deletes one, and the project's Files tab lists every one.
 - **Files sent in the chat** are on the Files card too (above).
 - **Drop files on the Files card or browse for them.** Pictures (PNG, JPEG,
   GIF, WebP) show small and open full size in a new tab. Anything else is a
@@ -392,7 +394,7 @@ the launch?" is settled without twelve messages.
   `src/routes/api/project/task-files.$fileId.ts`, and the live stream in
   `src/routes/api/project/live.$projectId.ts`.
 - **Screens:** `src/components/project/task-chat.tsx` (the chat both places
-  use), `chat-poll.tsx` (a poll and its window), `tag-textarea.tsx` (the @
+  use), `chat-poll.tsx` (a poll, and New poll), `tag-textarea.tsx` (the @
   and # lists), `task-notes.tsx` with
   `task-link-extension.ts`, and `task-files-card.tsx`. The browser's side of
   live updates is `src/lib/project/use-project-live.ts`.

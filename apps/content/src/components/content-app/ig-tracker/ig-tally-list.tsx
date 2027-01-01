@@ -189,7 +189,6 @@ function OpenProject({
       nameOf={(row) => row.name}
       searched={(row) => `${row.name} ${row.handle}`}
       sorting={sorting}
-      startsOn="ran"
       sortBy={{
         account: (row) => row.name.toLowerCase(),
         rating: engagement,

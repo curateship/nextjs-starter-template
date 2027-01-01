@@ -6,6 +6,7 @@ import { burstConfetti } from "@/components/project/confetti"
 import { DailySection } from "@/components/project/daily-section"
 import { RainbowEdge } from "@/components/project/rainbow-edge"
 import { SaveLine } from "@/components/project/save-line"
+import { useSavedText } from "@/components/project/settings-rows"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -16,7 +17,6 @@ import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { DAILY_LIMITS, DAY_RATING_TOP, type JournalField } from "@/lib/project/daily-card"
 import { clockIn } from "@/lib/project/days"
 import { getProjectErrorMessage } from "@/lib/project/errors"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { useSaveLine } from "@/lib/project/use-save-line"
 
 const DASHBOARD_ROUTE_ID = "/_authenticated/dashboard"
@@ -110,8 +110,8 @@ export function RateYourDayButton({ daily }: { daily: DailyCard }) {
   )
 }
 
-/** A journal box that saves itself when left: Saving…, then Saved or Not saved. */
-export function JournalBox({
+/** A journal box that saves itself: Saving…, then Saved or Not saved. Shutting the dropdown saves what was typed. */
+function JournalBox({
   day,
   field,
   label,
@@ -125,46 +125,21 @@ export function JournalBox({
   max: number
 }) {
   const id = React.useId()
-  const [draft, setDraft] = useSyncedDraft(value)
-  const [state, track] = useSaveLine()
   const router = useRouter()
-  // Reloaded after a save, so a box opened again in the Rate your day window shows it.
-  async function save() {
-    const text = draft.trim()
-    if (text === value) return
-    if (await track(() => saveJournalWords({ day, field, text }))) await reloadDashboard(router)
-  }
-  // The window can close before the box is left, so a draft still unsaved then goes too.
-  const unsaved = React.useRef({ draft, value })
-  React.useEffect(() => {
-    unsaved.current = { draft, value }
-  }, [draft, value])
-  React.useEffect(
-    () => () => {
-      const text = unsaved.current.draft.trim()
-      if (text === unsaved.current.value) return
-      saveJournalWords({ day, field, text }).then(
-        () => reloadDashboard(router),
-        (error: unknown) => showErrorToast(getProjectErrorMessage(error))
-      )
+  const { line, box } = useSavedText({
+    saved: value,
+    onSave: async (text) => {
+      await saveJournalWords({ day, field, text })
+      await reloadDashboard(router)
     },
-    [day, field, router]
-  )
+  })
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
-        <SaveLine state={state} />
+        <SaveLine state={line} />
       </div>
-      <Textarea
-        id={id}
-        rows={1}
-        className="bg-background dark:bg-background"
-        value={draft}
-        maxLength={max}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => void save()}
-      />
+      <Textarea id={id} rows={1} className="bg-background dark:bg-background" maxLength={max} {...box} />
     </div>
   )
 }

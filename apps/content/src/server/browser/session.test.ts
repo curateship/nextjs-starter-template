@@ -307,7 +307,7 @@ describe("looking after the browsers", () => {
     const third = await createProfile(userId, { name: "Third" }, db)
 
     await expect(ensureSession(userId, third, db)).rejects.toThrow(
-      "2 browsers are open, which is the limit. Stop one in the Anti Detect dashboard's Profiles, or raise the limit in Settings."
+      "2 browsers are open, which is the limit. Stop one in the Anti Detect dashboard's Profiles, or raise the limit in the ⋮ of Anti Detect, under Browsers."
     )
     const rows = await db.select().from(promoBrowserSessions)
     expect(rows.filter((each) => each.profileId === third)).toHaveLength(0)

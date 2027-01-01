@@ -25,8 +25,15 @@ const known = SHELL_WIDGET_IDS
 
 /** Overview's widget layout: up to two rows, each with its own columns. */
 describe("Overview's widget layout", () => {
-  it("offers the shell's nine widgets when the app adds none", () => {
-    expect(widgetChoices("admin").map((choice) => choice.id)).toEqual([
+  // An app's own come after the shell's, keyed `app:`, and are the app's to test.
+  const shellChoices = (board: "admin" | "crm") => {
+    const all = widgetChoices(board)
+    const firstOfApp = all.findIndex((choice) => choice.id.startsWith("app:"))
+    return firstOfApp === -1 ? all : all.slice(0, firstOfApp)
+  }
+
+  it("offers the shell's nine widgets first", () => {
+    expect(shellChoices("admin").map((choice) => choice.id)).toEqual([
       "views",
       "ai-spend",
       "by-person",
@@ -39,8 +46,8 @@ describe("Overview's widget layout", () => {
     ])
   })
 
-  it("offers the CRM the shell's four Inbox widgets when the app adds none", () => {
-    expect(widgetChoices("crm").map((widget) => widget.id)).toEqual([
+  it("offers the CRM the shell's four Inbox widgets first", () => {
+    expect(shellChoices("crm").map((widget) => widget.id)).toEqual([
       "unread",
       "waiting",
       "mail-per-day",

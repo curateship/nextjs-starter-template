@@ -278,7 +278,7 @@ describe("the poster's private link", () => {
     expect(p).toBe(id)
     expect(await realEstateByManageLink(alpha.id, p, t, database)).toMatchObject({ id, status: "unpaid", feeCents: 4000 })
     expect(await realEstateByManageLink(beta.id, p, t, database)).toBeNull()
-    expect(await realEstateByManageLink(alpha.id, p, `${t.slice(0, -1)}0`, database)).toBeNull()
+    expect(await realEstateByManageLink(alpha.id, p, `${t.slice(0, -1)}${t.endsWith("0") ? 1 : 0}`, database)).toBeNull()
     expect(await realEstateByManageLink(alpha.id, p, "", database)).toBeNull()
   })
 

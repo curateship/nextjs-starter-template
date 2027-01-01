@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select"
 import { useProductAuth } from "@/lib/pomodoro/auth-state"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { formatFocusDuration } from "@/lib/pomodoro/focus-history"
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 import {
   PROJECT_TONES,
   projectInitial,
@@ -57,11 +57,11 @@ type PomodoroApi = ReturnType<typeof usePomodoro>
  * picker and keeps every hour it earned in History, and bringing it back is
  * the same button the other way round.
  *
- * A project may carry an hours target for each week or each month, set in
+ * A project may carry a goal in hours for each week or each month, set in
  * its edit row. A bar under the row then reads "4h of 10h this week".
  *
  * The globe button is what lets a project's name and hours appear on a
- * public profile. Every project starts private and only a press here changes
+ * public page. Every project starts private and only a press here changes
  * that, because a project name is often a client's name and publishing one
  * by accident is the kind of mistake that loses somebody work.
  */
@@ -71,6 +71,7 @@ export function ProjectsCard({ pomodoro }: { pomodoro: PomodoroApi }) {
   // A refusal about the name, shown under the box it was typed in. The box
   // keeps the name until the server has accepted it.
   const [nameProblem, setNameProblem] = React.useState("")
+  const nameBox = React.useRef<HTMLInputElement>(null)
   const [creating, setCreating] = React.useState(false)
   const [renamingId, setRenamingId] = React.useState<string | null>(null)
   const live = pomodoro.projects.filter((project) => !project.archivedAt)
@@ -127,6 +128,7 @@ export function ProjectsCard({ pomodoro }: { pomodoro: PomodoroApi }) {
             setCreating(false)
             if (!result.created) {
               setNameProblem(result.nameProblem ?? "")
+              if (result.nameProblem) nameBox.current?.focus()
               return
             }
             setName((current) => (current === submitted ? "" : current))
@@ -140,8 +142,9 @@ export function ProjectsCard({ pomodoro }: { pomodoro: PomodoroApi }) {
             <PlusIcon className="size-4" aria-hidden="true" />
             New project
           </Label>
-          <div className="relative">
+          <div className="flex items-center gap-2">
             <Input
+              ref={nameBox}
               id="new-project-name"
               value={name}
               onChange={(event) => {
@@ -149,17 +152,17 @@ export function ProjectsCard({ pomodoro }: { pomodoro: PomodoroApi }) {
                 setNameProblem("")
               }}
               maxLength={60}
-              placeholder="Name it, press Enter"
+              placeholder="Name it"
               aria-invalid={nameProblem ? true : undefined}
               aria-describedby={nameProblem ? "new-project-problem" : undefined}
-              className="h-10"
+              className="min-w-0 flex-1"
             />
-            {creating ? (
-              <Loader2Icon
-                aria-label="Creating the project"
-                className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
-              />
-            ) : null}
+            <Button type="submit" variant="outline" disabled={creating}>
+              {creating ? (
+                <Loader2Icon className="animate-spin" aria-hidden="true" />
+              ) : null}
+              Add project
+            </Button>
           </div>
           {nameProblem ? (
             <InlineError id="new-project-problem">{nameProblem}</InlineError>
@@ -225,7 +228,7 @@ function ProjectInitial({ name, muted }: { name: string; muted?: boolean }) {
 /**
  * One live project as a card: its initial and name, the public switch, the
  * edit window and Archive along the top, and its tasks and hours along the
- * foot, with the target bar when it has one.
+ * foot, with the goal bar when it has one.
  */
 function ProjectTile({
   project,
@@ -269,7 +272,7 @@ function ProjectTile({
         </strong>
         <div className="flex shrink-0 items-center">
           <Hint
-            label={project.isPublic ? "On your public profile" : "Private to you"}
+            label={project.isPublic ? "On your public page" : "Private to you"}
           >
             <Button
               variant="ghost"
@@ -279,8 +282,8 @@ function ProjectTile({
               aria-pressed={project.isPublic}
               aria-label={
                 project.isPublic
-                  ? `Stop showing ${project.name} on your public profile`
-                  : `Show ${project.name} on your public profile`
+                  ? `Stop showing ${project.name} on your public page`
+                  : `Show ${project.name} on your public page`
               }
             >
               {publishing ? (
@@ -293,6 +296,7 @@ function ProjectTile({
             </Button>
           </Hint>
           <SettingsWindow
+            title="Edit project"
             label={`Edit ${project.name}`}
             open={renaming}
             onOpenChange={onRenamingChange}
@@ -330,7 +334,7 @@ function ProjectTile({
         ) : null}
         <small className="font-mono text-xs text-muted-foreground">
           {project.taskCount} {project.taskCount === 1 ? "task" : "tasks"} ·{" "}
-          {formatFocusDuration(project.focusSeconds)} focused
+          {formatFocusTime(project.focusSeconds)} focused
         </small>
       </div>
     </article>
@@ -338,7 +342,7 @@ function ProjectTile({
 }
 
 /**
- * "4h of 10h this week" over a bar. Past the target the bar stays full and
+ * "4h of 10h this week" over a bar. Past the goal the bar stays full and
  * the words carry the rest, so 12h of 10h reads as 12h rather than as a bar
  * that overflows its box.
  */
@@ -361,7 +365,7 @@ export function TargetBar({
       </small>
       <Meter
         size="sm"
-        label={`${projectName} against its target`}
+        label={`${projectName} against its goal`}
         value={progress.focusSeconds}
         max={progress.targetHours * 3_600}
         valueText={label}
@@ -372,9 +376,9 @@ export function TargetBar({
 
 /**
  * The project's editor, inside the window its settings button opens: the
- * name, and under it the hours target. A blank hours box is
- * no target, and the period only counts once there are hours to go with it,
- * so a project can never be saved with half a target.
+ * name, and under it the goal in hours. A blank hours box is
+ * no goal, and the period only counts once there are hours to go with it,
+ * so a project can never be saved with half a goal.
  */
 function ProjectRenameForm({
   project,
@@ -431,7 +435,7 @@ function ProjectRenameForm({
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-hours`}>Target hours</Label>
+        <Label htmlFor={`${id}-hours`}>Goal in hours</Label>
         <div className="flex items-center gap-2">
           <Input
             id={`${id}-hours`}
@@ -452,7 +456,7 @@ function ProjectRenameForm({
           >
             <SelectTrigger
               className="text-xs"
-              aria-label={`How often ${project.name}'s target resets`}
+              aria-label={`How often ${project.name}'s goal resets`}
             >
               <SelectValue />
             </SelectTrigger>
@@ -467,12 +471,10 @@ function ProjectRenameForm({
         </div>
         {hoursValid ? (
           <small className="text-xs text-muted-foreground">
-            Leave it blank for no target.
+            Leave it blank for no goal.
           </small>
         ) : (
-          <small role="alert" className="text-xs text-destructive">
-            A whole number of hours from 1 to {TARGET_HOURS_MAX}.
-          </small>
+          <InlineError>A whole number of hours from 1 to {TARGET_HOURS_MAX}.</InlineError>
         )}
       </div>
       <div className="flex items-center justify-end gap-2">

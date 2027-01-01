@@ -11,6 +11,8 @@ export type GeocodedDirectoryPlace = {
 
 type GoogleGeocodingResponse = {
   status?: string
+  /** Google's own words for a refusal. */
+  error_message?: string
   results?: Array<{
     formatted_address?: string
     geometry?: { location?: { lat?: number; lng?: number } }
@@ -109,6 +111,25 @@ async function askGoogle(
     throw new Error("Geocoding provider rejected the request")
   }
   return body
+}
+
+/** What "Test this key" says of a Google key. */
+export type GoogleKeyTest = { works: true } | { works: false; reason: string }
+
+/** Asks Google one question with the key. The answer is Google's own, in its own words when it refuses. */
+export async function testGeocodingKey(key: string): Promise<GoogleKeyTest> {
+  let body: GoogleGeocodingResponse
+  try {
+    const response = await fetch(
+      `https://maps.googleapis.com/maps/api/geocode/json?${new URLSearchParams({ address: "Toronto", key })}`,
+      { signal: AbortSignal.timeout(5_000) }
+    )
+    body = (await response.json()) as GoogleGeocodingResponse
+  } catch {
+    return { works: false, reason: "Google could not be reached. Try again in a minute." }
+  }
+  if (body.status === "OK" || body.status === "ZERO_RESULTS") return { works: true }
+  return { works: false, reason: body.error_message ? `Google refused it: ${body.error_message}` : "Google refused it." }
 }
 
 /**

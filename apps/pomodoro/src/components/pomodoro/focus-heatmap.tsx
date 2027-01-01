@@ -7,7 +7,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { formatLongDay, formatMonth } from "@/lib/format/calendar-day"
-import { formatFocusDuration, shiftLocalDate } from "@/lib/pomodoro/focus-history"
+import { shiftLocalDate } from "@/lib/pomodoro/focus-history"
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 import { cn } from "@/lib/utils"
 
 /**
@@ -65,7 +66,7 @@ const HEAT_CLASSES = [
 const WEEKDAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", "Sun"]
 
 function squareTitle(day: HeatmapDay) {
-  const head = `${formatLongDay(day.localDate)} · ${formatFocusDuration(day.focusSeconds)}`
+  const head = `${formatLongDay(day.localDate)} · ${formatFocusTime(day.focusSeconds)}`
   if (day.focusSessions === undefined) return head
   return `${head} · ${day.focusSessions} ${day.focusSessions === 1 ? "session" : "sessions"}`
 }
@@ -98,7 +99,7 @@ function monthStarts(days: readonly HeatmapDay[], leadingBlanks: number) {
 function heatmapSummary(days: readonly HeatmapDay[]) {
   const total = days.reduce((sum, day) => sum + day.focusSeconds, 0)
   const active = days.filter((day) => day.focusSeconds > 0).length
-  return `Focus by day from ${formatLongDay(days[0].localDate)} to ${formatLongDay(days[days.length - 1].localDate)}: ${formatFocusDuration(total)} over ${active} ${active === 1 ? "day" : "days"}. Use the arrow keys to read a day.`
+  return `Focus by day from ${formatLongDay(days[0].localDate)} to ${formatLongDay(days[days.length - 1].localDate)}: ${formatFocusTime(total)} over ${active} ${active === 1 ? "day" : "days"}. Use the arrow keys to read a day.`
 }
 
 /**

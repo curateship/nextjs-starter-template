@@ -104,7 +104,7 @@ Then it is the pair the host picked, until you leave.
   over its picture, and outlined in orange. Tyler asked for the label on
   7 Oct 2026. Sounds, Backgrounds and your own uploads all carry it
   (`CurrentlySelectedLabel` in `media-add-actions.tsx`).
-- **The header's Background pill no longer picks anything.** It says whose room the
+- **The header's Sound and background button no longer picks anything.** It says whose room the
   pair belongs to and links to Sounds and Backgrounds.
 
 ## A hosted room takes catalogue items and shared files
@@ -126,7 +126,7 @@ silence for everybody in the room. See "Rooms" in
   (`src/lib/api/pomodoro/personal-room.ts`).
 - **The browser takes that answer into one store** before its first render
   (`src/lib/pomodoro/room-media-store.ts`). Every reader works out what to draw
-  from that store: the backdrop, Zen mode, the Background pill, both pages and the
+  from that store: the backdrop, Zen mode, the header's button, both pages and the
   player under the clock. The sound engine follows the store through `followSound`
   and keeps only volume, mute, the alerts and the chimes of its own.
 - **A failed read draws the default background with no sound**, and the next page

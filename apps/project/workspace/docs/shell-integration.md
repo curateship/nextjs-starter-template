@@ -170,3 +170,19 @@ Every shell change since the merge earlier the same day (shell `fe43f3b5e`) is i
 **Changed in Project for it.** Nothing. Project's own frame (`src/components/project/three-panels.tsx`) draws its narrow view itself, so under 1280px its dashboards still show one panel at a time.
 
 **Checked.** The type check is clean, and the 1,941 tests in the merged areas and in Project's own screens pass. The built app was opened in Chromium on a throwaway database: Admin, the CRM, Automations, My dashboard, Projects, Team and Teams drew with no console errors, a CRM row opened, and the left ⋮ and the columns ⋮ opened. Nothing was saved.
+
+## Small shell merge, 1 January 2027 (the changes made with Date's and Travel's dashboards)
+
+Every shell change from `d627d029f` to `21c3f5ab1` is in Project, as straight copies. Project's dashboards were moved onto the shell's shared pieces on the same day, and that work needed them.
+
+**What arrived.**
+
+- **A sorted heading has an × after its arrow** that puts the list's usual order back. Project's own lists pass `usualSort` for it.
+- **A ⋮ row with one field or a few choices drops a small box under itself**, in place of opening a view.
+- **An open record can have tabs and a picture in its header**, and a list can keep its folded headings and draw something beside its table.
+- **A person can arrange a list's columns and a record's footer buttons in their own browser** where only the site admin may save the site's settings.
+- **A widget can explain how it counts behind an "i".**
+
+**Fixed in the shell the same day, and copied here** (Tyler: "yea fix it"): a value in a Details card no longer runs past the card in a narrow panel. Under 9.25rem the icon stands for the line's name, and the value has the rest (`src/components/shared/property-rows.tsx`). The other apps get it at their next shell merge.
+
+**No migration was new,** and no shell file in Project differs from the shell's own.

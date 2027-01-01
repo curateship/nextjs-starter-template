@@ -19,7 +19,6 @@ import {
 } from "@/lib/api/social/projects-dashboard"
 import { WRAP_ROW_NAMES } from "@/lib/content-app/wrap-row-names"
 import { PROJECTS_SECTIONS_NODE } from "@/lib/social/projects-dashboard-page"
-import { cn } from "@/lib/utils"
 
 const API: DashboardPageApi = {
   save: saveProjectsPage,
@@ -49,6 +48,7 @@ export function ProjectsPagePanel({
   commenting,
   tool,
   editor,
+  opener,
   ...rest
 }: {
   commenting: CommentingBlocksValue
@@ -56,28 +56,32 @@ export function ProjectsPagePanel({
   tool: ToolKey | null
   /** The editor of the Editors block showing in the middle, whose row is picked. */
   editor: EditorKey | null
+  /** What opens the ⋮ at a setting, drawn in the panel whatever else of it has been read. */
+  opener: React.ReactNode
 } & Omit<React.ComponentProps<typeof DashboardPagePanel>, "title" | "api" | "appBlocks" | "blocks">) {
   // The Commenting block shows only inside a project that comments (Tyler, 28 Nov 2026: "it should only
   // appear when inside a project that has commetning enablked"). It stays on the page, in its place, so
   // it comes back there; outside one it is not drawn.
   const hideCommenting = commenting.inUse.length === 0
   return (
-    <div className={cn("contents", hideCommenting && "[&_[data-page-block=content-commenting]]:hidden")}>
-      <DashboardPagePanel
-        {...rest}
-        title="Projects"
-        api={API}
-        appBlocks={APP_BLOCKS}
-        blocks={(children) => (
-          <EditorsBlockProvider value={{ showing: editor }}>
-            <ToolsBlockProvider value={{ showing: tool }}>
-              <CommentingBlocksProvider value={commenting}>
-                <div className={WRAP_ROW_NAMES}>{children}</div>
-              </CommentingBlocksProvider>
-            </ToolsBlockProvider>
-          </EditorsBlockProvider>
-        )}
-      />
-    </div>
+    <>
+    {opener}
+    <DashboardPagePanel
+      {...rest}
+      title="Projects"
+      api={API}
+      appBlocks={APP_BLOCKS}
+      hiddenBlocks={hideCommenting ? [COMMENTING_APP_BLOCK.node] : undefined}
+      blocks={(children) => (
+        <EditorsBlockProvider value={{ showing: editor }}>
+          <ToolsBlockProvider value={{ showing: tool }}>
+            <CommentingBlocksProvider value={commenting}>
+              <div className={WRAP_ROW_NAMES}>{children}</div>
+            </CommentingBlocksProvider>
+          </ToolsBlockProvider>
+        </EditorsBlockProvider>
+      )}
+    />
+    </>
   )
 }

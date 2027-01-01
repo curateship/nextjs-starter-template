@@ -1,10 +1,7 @@
 /**
  * Where an account runs, as the one string a Select holds: `profile:<id>` or
- * `phone:<id>`, because the two kinds share no ids. `NO_DEVICE` is "nothing",
- * which only Settings → Reddit account offers.
+ * `phone:<id>`, because the two kinds share no ids.
  */
-
-export const NO_DEVICE = "none"
 
 export type RunsOn = { profileId: string | null; phoneId: string | null }
 

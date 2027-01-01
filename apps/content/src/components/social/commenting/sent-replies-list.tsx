@@ -95,7 +95,7 @@ export function SentRepliesList<Box extends object>({
   const setListSearch = useListSearchNavigate()
   const key = `content-${def.network}-${failed ? "failed" : "sent"}`
   const figures = failed ? [] : def.sentFigures
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<string>(
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<string>(
     key,
     ["post", "project", "account", "sent", "state", ...def.sentFigures.map((figure) => figureKey(figure.label))],
     { sort: "sent", direction: "desc" },
@@ -247,7 +247,8 @@ export function SentRepliesList<Box extends object>({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("sent", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={failed ? ["again"] : []}
         bulk={{ actions: failed ? [dismiss(list.ticked)] : [bulkCheck] }}

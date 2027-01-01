@@ -16,20 +16,26 @@ export type AddAccountRequest = { network: Network; profileId: string | null; em
  */
 export function AddAccountFor({
   request,
+  open = true,
   onOpened,
+  onFailed,
   onClose,
   onAdded,
 }: {
   request: AddAccountRequest
+  /** Shut, it stays with what was typed, for the next click. */
+  open?: boolean
   /** The window is on the screen, so the button that asked for it stops spinning. */
   onOpened: () => void
+  /** What it offers could not be read, so there is nothing to open. */
+  onFailed: () => void
   onClose: () => void
   onAdded: () => Promise<void>
 }) {
   const [page, setPage] = React.useState<RedditAccountsPage | null>(null)
-  const calls = React.useRef({ onOpened, onClose })
+  const calls = React.useRef({ onOpened, onFailed })
   React.useEffect(() => {
-    calls.current = { onOpened, onClose }
+    calls.current = { onOpened, onFailed }
   })
   React.useEffect(() => {
     let live = true
@@ -42,7 +48,7 @@ export function AddAccountFor({
       (failure: unknown) => {
         if (!live) return
         showErrorToast(getRedditAccountsErrorMessage(failure))
-        calls.current.onClose()
+        calls.current.onFailed()
       }
     )
     return () => {
@@ -54,7 +60,7 @@ export function AddAccountFor({
   const offered = page.freeProfiles[network].some((profile) => profile.id === profileId)
   return (
     <AddAccountDialog
-      open
+      open={open}
       initialPlatform={network}
       initialRunsOn={offered ? runsOnValue({ profileId, phoneId: null }) : ""}
       initialEmail={email}

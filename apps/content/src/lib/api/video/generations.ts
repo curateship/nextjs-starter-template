@@ -44,7 +44,7 @@ const idSchema = z.object({ generationId: z.string().min(1).max(36) })
 export function getGenerationErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
   if (/^(Google|Wan|Seedance) /.test(message)) return message
-  if (/^Add a .* key in Settings → AI video first$/.test(message)) return message
+  if (/^Add a .* key first, in the ⋮ of Projects, under AI video$/.test(message)) return message
   if (/^(Google Omni Flash|Wan 2\.7|Seedance 1\.5 Pro) (?:cannot|can't) /.test(message)) return message
   if (isProjectSpendLimitMessage(message)) return message
   if (isShotAllowanceShortMessage(message)) return message

@@ -18,6 +18,7 @@ import { commentingAddress } from "@/lib/content-app/commenting-search"
 import { X_POST_VIEWS } from "@/lib/social/x/options"
 
 import { ArchiveItemsPanel } from "@/components/archive/archive-items-panel"
+import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { projectDescriptionText } from "@/lib/social/project-description"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 
@@ -30,7 +31,6 @@ import { ProjectMenuButton, ProjectTopProvider, type ProjectSubChoice } from "@/
 import { useProjectTop } from "@/components/content-app/project-top-state"
 import { useProjectsLeft } from "@/components/content-app/projects-left"
 import { rememberPickedProject, useSignedInUserId } from "@/lib/social/last-picked-project"
-import { Button } from "@/components/ui/button"
 import { ProjectPaneColumns } from "@/components/content-app/network-panes"
 
 export type { ProjectSearch }
@@ -385,17 +385,8 @@ function ProjectPage({
             <span className="flex-1" />
             <ProjectMenuButton />
           </DashboardCardHeader>
-          <div className="grid justify-items-start gap-3 p-4 text-sm text-muted-foreground">
-            {guest ? (
-              <p>This project uses no network yet.</p>
-            ) : (
-              <>
-                <p>This project uses no network yet. Add one, and its posts and comments open here.</p>
-                <Button type="button" variant="outline" onClick={openNetworks}>
-                  Add a network
-                </Button>
-              </>
-            )}
+          <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+            <EmptyLine line="This project uses no network yet." action={guest ? null : <EmptyLineButton label="Add a network" onClick={openNetworks} />} />
           </div>
         </>
       }

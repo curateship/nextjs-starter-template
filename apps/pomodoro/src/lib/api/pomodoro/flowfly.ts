@@ -6,19 +6,20 @@ import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overv
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import { FLOWFLY_PAGE_ERRORS } from "@/lib/pomodoro/flowfly-page"
-import { FLOWFLY_LIST_SECTIONS } from "@/lib/pomodoro/flowfly-search"
+import { ADMIN_PAGE_SIZE_MAX, NEED_SORT_COLUMNS } from "@/lib/pomodoro/admin-lists"
+import { ALL_FLOWFLY_TABS, FLOWFLY_LIST_SECTIONS } from "@/lib/pomodoro/flowfly-search"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   readAdminRoomRecord,
+  listFlowflyNeeds,
   readAdminTaskRecord,
   readFlowflyCounts,
   readFlowflyOverview,
-  readWaitingList,
   type AdminRoomRecord,
   type AdminTaskRecord,
   type FlowflyCounts,
+  type FlowflyNeed,
   type FlowflyOverview,
-  type WaitingList,
 } from "@/server/pomodoro/flowfly-overview"
 import {
   getFlowflyPageAndSections,
@@ -30,14 +31,13 @@ import {
   setFlowflyPageLock,
   type FlowflySections,
 } from "@/server/pomodoro/flowfly-page"
+import { readDashboardRowsPerPage } from "@/server/shell-settings"
 
-export type { AdminRoomRecord, AdminTaskRecord, FlowflyCounts, FlowflyOverview, FlowflySections, WaitingList }
-export type { WaitingItem } from "@/server/pomodoro/flowfly-overview"
+export type { AdminRoomRecord, AdminTaskRecord, FlowflyCounts, FlowflyNeed, FlowflyOverview }
 
 /**
  * The Flowfly admin dashboard's own doors (Tyler, 13 Nov 2026): each admin's
- * left page and Overview layout, the Dashboards block's counts, Waiting on
- * you, and the Overview figures. Every one is admin only, and the page ones
+ * left page and Overview layout, the counts, the Needs you tab, and the Overview figures. Every one is admin only, and the page ones
  * are the signed-in admin's own.
  */
 
@@ -51,13 +51,18 @@ export const getFlowflyErrorMessage = createErrorMessage(
 
 const loadPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async ({ context }) => getFlowflyPageAndSections(context.user.id))
+  .handler(async ({ context }) => {
+    const [page, counts] = await Promise.all([getFlowflyPageAndSections(context.user.id), readFlowflyCounts()])
+    return { ...page, counts }
+  })
 
 const sectionSchema = z.array(z.enum(FLOWFLY_LIST_SECTIONS as [string, ...string[]])).max(FLOWFLY_LIST_SECTIONS.length)
 
+const tabSchema = z.array(z.enum(ALL_FLOWFLY_TABS as [string, ...string[]])).max(ALL_FLOWFLY_TABS.length)
+
 const saveSectionsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ hidden: sectionSchema, order: sectionSchema }))
+  .inputValidator(z.object({ hidden: sectionSchema, order: sectionSchema, tabs: tabSchema.default([]) }))
   .handler(async ({ data, context }) => saveFlowflySections(context.user.id, data as FlowflySections))
 
 const savePageFn = createServerFn({ method: "POST" })
@@ -93,9 +98,23 @@ const countsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(async (): Promise<FlowflyCounts> => readFlowflyCounts())
 
-const waitingFn = createServerFn({ method: "GET" })
+const needsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async (): Promise<WaitingList> => readWaitingList())
+  .inputValidator(
+    z.object({
+      sort: z.enum(NEED_SORT_COLUMNS).optional(),
+      direction: z.enum(["asc", "desc"]).optional(),
+      page: z.number().int().min(1).max(10_000).default(1),
+      /** Left out, the site's own number of rows. */
+      pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+      /** Only this one, for an open record that isn't on the page showing. */
+      id: z.string().trim().min(1).max(64).optional(),
+    })
+  )
+  .handler(async ({ data }) => {
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
+    return { list: await listFlowflyNeeds({ ...data, pageSize }), pageSize }
+  })
 
 const overviewFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -121,11 +140,11 @@ export function loadFlowflyTask(taskId: string) {
   return taskRecordFn({ data: { taskId } })
 }
 
-/** The left page and the Dashboards block's hidden sections and order. */
+/** The left page, what was hidden and dragged on it, and the counts. */
 export function loadFlowflyPage() {
   return loadPageFn()
 }
-export function saveFlowflyPageSections(sections: FlowflySections) {
+export function saveFlowflyPageSections(sections: { hidden: string[]; order: string[]; tabs?: string[] }) {
   return saveSectionsFn({ data: sections })
 }
 export function saveFlowflyPage(body: string) {
@@ -143,13 +162,13 @@ export function loadFlowflyWidgets() {
 export function saveFlowflyWidgetLayout(layout: WidgetLayout) {
   return saveWidgetsFn({ data: layout })
 }
-/** Each section's pill on the Dashboards block. */
-export function loadFlowflyCounts() {
-  return countsFn()
+/** The counts alone, read again after every change. */
+export async function loadFlowflyCounts() {
+  return { counts: await countsFn() }
 }
-/** Reports, shared files and held lines waiting, oldest first. */
-export function loadFlowflyWaiting() {
-  return waitingFn()
+/** Reports, shared files and held lines waiting, the longest wait first. */
+export function loadFlowflyNeeds(data: Parameters<typeof needsFn>[0]["data"]) {
+  return needsFn({ data })
 }
 /** The five Overview widgets' figures. */
 export function loadFlowflyOverview() {

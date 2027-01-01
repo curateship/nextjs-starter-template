@@ -7,11 +7,11 @@ import {
   FolderIcon,
   FolderOpenIcon,
   GalleryHorizontalIcon,
+  HistoryIcon,
   ImageIcon,
   Loader2Icon,
-  type LucideIcon,
-  PencilLineIcon,
   PlusIcon,
+  type LucideIcon,
 } from "lucide-react"
 
 import { NewCarouselPopover } from "@/components/carousel-studio/new-carousel-dialog"
@@ -282,7 +282,7 @@ function EditorProjects({ search, frame }: { search: EditorSearch; frame: CrmFra
   const setListSearch = useListSearchNavigate()
   const read = useLoad(() => loadEditorProjects(editor), getEditorsErrorMessage, { remember: `content-editor-projects-${editor}` })
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<ProjectColumn>(
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<ProjectColumn>(
     `content-editor-projects-${editor}`,
     PROJECT_COLUMNS,
     { sort: "edited", direction: "desc" },
@@ -360,7 +360,8 @@ function EditorProjects({ search, frame }: { search: EditorSearch; frame: CrmFra
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("edited", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={["open"]}
         onEnter={openList}
@@ -424,7 +425,7 @@ function ProjectSummary({ editor, row, actions }: { editor: EditorKey; row: Edit
           <RecordDetails storageId="content-editor-project-details">
             <PropertyRows>
               <PropertyFact icon={<ProjectIcon />} label={items.title} value={row.count.toLocaleString("en-US")} />
-              <PropertyFact icon={<PencilLineIcon />} label="Last edited" value={<When at={row.editedAt} />} />
+              <PropertyFact icon={<HistoryIcon />} label="Last edited" value={<When at={row.editedAt} />} />
             </PropertyRows>
           </RecordDetails>
           <PanelCard icon={<ClockIcon />} storageId={`editor-project-${editor}-latest`} title={`Last ${items.many}`} meta={Math.min(5, row.count)}>
@@ -488,7 +489,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
   const openInEditor = useOpenInEditor(editor)
   const read = useLoad(() => loadEditorItems(editor, project), getEditorsErrorMessage, { remember: `content-editor-items-${editor}-${project}` })
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<ItemColumn>(
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<ItemColumn>(
     `content-editor-items-${editor}`,
     ITEM_COLUMNS,
     { sort: "edited", direction: "desc" },
@@ -687,7 +688,8 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
           // A heading's order takes over from Biggest first.
           if (biggest) setListSearch({ first: undefined, page: undefined })
         }}
-        onSortReset={() => pickSort("edited", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         groups={groups}
         actions={(row) => {
           const draft = draftOf?.get(row.id)

@@ -57,7 +57,7 @@ export function FailedList({
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<SortColumn>("content-comments-failed", COLUMNS, { sort: "when", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<SortColumn>("content-comments-failed", COLUMNS, { sort: "when", direction: "desc" }, directionFor)
   const found = sortRows(
     rows.filter((row) => !needle || `${nameOf(row)}\n${row.text}\n${row.reason}\n${row.subreddit}\n${row.account?.handle ?? ""}`.toLowerCase().includes(needle)),
     { sort, direction },
@@ -169,7 +169,8 @@ export function FailedList({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("when", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={["again"]}
         bulk={{ actions: [dismiss(list.ticked, true)] }}

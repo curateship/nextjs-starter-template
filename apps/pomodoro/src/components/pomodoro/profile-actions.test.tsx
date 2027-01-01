@@ -29,6 +29,7 @@ vi.mock("@/lib/api/pomodoro/following", () => ({
 vi.mock("@/lib/api/pomodoro/profile-reports", () => ({ reportProfile: vi.fn() }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  useRouterState: () => "/u/sam",
 }))
 vi.mock("@/components/pomodoro/text-link", () => ({
   TextLink: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,

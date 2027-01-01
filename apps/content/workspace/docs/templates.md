@@ -129,7 +129,7 @@ should open a dropdown to edit template").
   breakdown goes into the instructions. One still being broken down is left
   out and named under the Instructions card. A link alone is never sent as though
   the AI could watch it.
-- **Captions:** on or off, in the look from Settings → Captions or the
+- **Captions:** on or off, in the look from the ⋮ of Projects, under Captions, or the
   template's own.
 - **Music:** none, a track from your Music list, or AI music to a mood. It is
   got ready when Make it is pressed and goes under the whole video, on a lane

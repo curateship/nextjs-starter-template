@@ -5,17 +5,16 @@ on today. The check-in is the reason Project exists instead of being another
 task board. Tyler's rules for it are in [What this app is](what-this-app-is.md),
 which outranks this file.
 
-The check-in is a window opened from the Check in button on
-[My dashboard](my-dashboard.md). Tyler, 10 Oct 2026: "we dont need calender and
+The check-in is a dropdown beside the Check in button on
+[My dashboard](my-dashboard.md), a window until 1 Jan 2027. Tyler, 10 Oct 2026: "we dont need calender and
 check in with its own dashboard".
 
 ## When a person checks in
 
 - **The team sets one time.** The site admin sets the daily check-in
   time, time zone and work days on the Team dashboard.
-- **Each person can shift it.** "My check-in time" on the left of My
-  dashboard holds a time and a time zone. Each saves when it is left
-  or picked. There is no Save button. Picking the team's own time, or "Use the
+- **Each person can shift it.** Check-in time in My dashboard's ⋮ holds a time and a time zone. Each saves
+  by itself. There is no Save button. Picking the team's own time, or "Use the
   team's time", goes back to following the team.
 - **"Today" is the person's own day.** Today and yesterday are worked out in
   the person's time zone, or the team's when they haven't set one. A teammate
@@ -27,7 +26,7 @@ check in with its own dashboard".
 
 - **One bell notice per work day**, "Time to check in", once the person's
   check-in time has come. Clicking it opens My dashboard with the check-in
-  window open.
+  open.
 - **Never after checking in**, and never on a day the team doesn't work.
 - **Late is still reminded.** A person whose time passed while the server was
   down gets the notice when it comes back, not never.
@@ -67,7 +66,7 @@ check in with its own dashboard".
   recognises both wordings (`TEAM_MORNING_WORDS` in
   `src/lib/project/notices.ts`).
 
-## The window
+## What it asks
 
 1. **From your last check-in.** Every task the person picked on their last
    check-in that isn't Done yet, with Carry over and Drop beside it. Dropping
@@ -90,10 +89,10 @@ check in with its own dashboard".
 5. **Notes for the team.** Three short boxes, Yesterday, Today and Blocker
    unless the team has renamed them, each up to 280 characters. See below.
 6. **Check in.** Saves the answers, the ticks and the notes as today's
-   check-in, and closes the window. Closing it before then with answers,
-   ticks or notes in it asks first, because they would be lost. So does a
-   task title or a Stuck reason typed but not yet added, before and after
-   checking in. Escape, the X, Cancel and Done all ask the same way.
+   check-in, and shuts. Escape, or a click beside it, with answers, ticks or
+   notes in it asks first, because they would be lost. So does a task title or
+   a Stuck reason typed but not yet added. Cancel throws them away at once, as
+   in every form here.
 
 ### Suggested for today
 
@@ -111,7 +110,7 @@ check in with its own dashboard".
 - **Listed once.** A suggested task leaves its project's group. Tasks the
   last check-out planned and tasks from the last check-in keep their own
   places and are never suggested.
-- **Only before checking in.** Once checked in, the window lists every task
+- **Only before checking in.** Once checked in, it lists every task
   under its project again (`suggestPicks` in
   `src/lib/project/suggested-picks.ts`).
 
@@ -125,15 +124,14 @@ check in with its own dashboard".
   projects.
 - **A Blocker note marks the person Blocked** on the Team dashboard, alongside
   any picked task that is Stuck (Tyler chose both, 11 Oct 2026).
-- **Changeable during the day.** After checking in, the boxes stay in the
-  window and save themselves 700ms after the last key, and at once when a box
-  is left or the window shuts. The card's header says Saving…, Saved or Not
+- **Changeable during the day.** After checking in, the boxes stay and save themselves 700ms after the last key, and at once when a box
+  is left or the dropdown shuts. The card's header says Saving…, Saved or Not
   saved. An empty box saves as no note.
 - **Only today's.** Once the day is over, its notes stay as they were.
 - **Yesterday starts from last evening's check-out.** If the person checked
   out with a "What's left" note, the Yesterday box opens with it, for them to
-  change or clear. Leaving it as it is doesn't count as typing, so closing the
-  window doesn't ask first.
+  change or clear. Leaving it as it is doesn't count as typing, so shutting
+  it doesn't ask first.
 - **With no check-out, Yesterday lists what the person finished.** The box
   opens with the title of each task assigned to them that became Done since
   their last check-in, one per line, oldest first (Tyler's choice, 13 Oct
@@ -157,7 +155,7 @@ check in with its own dashboard".
   sends two. Tagging yourself sends nothing.
 - **Only once the box is left.** The notes save themselves 700ms after the
   last key, so a name half typed could otherwise reach the wrong person. Those
-  saves tell nobody; leaving a box, closing the window, or checking in does.
+  saves tell nobody; leaving a box, shutting it, or checking in does.
 - **Editing tells only the newly tagged**, the chat's rule. Who each note
   tagged is kept in `project_checkin_mentions`.
 - **Saved in the chat's format**, `@[Leo Park](<user id>)`, and drawn as the
@@ -191,7 +189,7 @@ left on the person's page. Tyler's rule in
 [What this app is](what-this-app-is.md): "The evening check-out is optional".
 
 - **Check out** sits beside "Change today's picks" on My dashboard once the
-  person has checked in. It opens a window (`?checkout=true`).
+  person has checked in. It opens a dropdown (`?checkout=true`).
 - **Today's picks are listed with their status.** Ticking one marks it Done
   when the person presses Check out, one task at a time as from the task
   itself, so each writes its history and sends its notices. A task already
@@ -222,11 +220,10 @@ left on the person's page. Tyler's rule in
 - **My dashboard says when.** "You checked in at 9:12 AM. That was late: your
   check-in time is 9:00 AM." Late means after the person's own time, on a
   work day.
-- **Picks can change all day.** "Change today's picks" opens the window
-  again, where ticking or unticking a task saves at once and the window ends
-  with Done.
+- **Picks can change all day.** "Change today's picks" opens it
+  again, where ticking or unticking a task saves at once.
   A task dropped this morning and ticked again later counts as carried over.
-- **The morning's answers stay on show** in the window, with each drop's
+- **The morning's answers stay on show** in it, with each drop's
   reason.
 - **The notes can change all day**, as above.
 - **Today's picks have my own order.** On My dashboard's Today tab rows drag
@@ -271,8 +268,8 @@ A person's own days off, such as a holiday, so they don't count as missed.
 
 - **Each person marks their own** on My dashboard's left panel, with a first
   and last day. **The site admin can mark anyone's**, from that
-  person's window, opened from their name on the Team dashboard or in Team
-  settings' Members tab. Tyler chose both on 10 Oct 2026. Up
+  person's page, opened from their name on the Team dashboard or in the ⋮'s
+  Members. Tyler chose both on 10 Oct 2026. Up
   to a year at a time.
 - **No reminder** on those days of the person's own calendar, and no due-date
   reminders either.
@@ -287,7 +284,7 @@ A person's own days off, such as a holiday, so they don't count as missed.
 - **The card says what it's doing.** A loading line while it reads, Try
   again when the read fails, and a spinner on Save time off while it saves.
 - **Taking time off away asks first**: "Remove time off for Oct 14, 2026 to
-  Oct 16, 2026?", on My dashboard and in a teammate's window alike.
+  Oct 16, 2026?", on My dashboard and on a teammate's page alike.
 - **Where it lives:** `project_time_off` in
   `drizzle/0103_project_time_off.sql`, rules in
   `src/server/project/time-off.ts`, the screen in
@@ -336,9 +333,9 @@ again from today's tasks.
 - **Due-date reminders and the team's morning:**
   `src/server/project/reminder-jobs.ts`, listed as `project-reminders`.
 - **Endpoints:** `src/lib/api/project/checkins.ts`.
-- **Screen:** `src/components/project/checkin-dialog.tsx`,
-  `src/components/project/checkout-dialog.tsx` and
-  `src/components/project/my-checkin-time.tsx`.
+- **Screen:** `src/components/project/checkin.tsx`,
+  `src/components/project/checkout.tsx` and the Check-in time row in
+  `src/components/project/my-settings.tsx`.
 - **Tests:** `src/server/project/checkins.test.ts`, including the reminder
   across two time zones and two overlapping passes sending one notice, the
   notes in `src/server/project/team-dashboard.test.ts`, and tags, the

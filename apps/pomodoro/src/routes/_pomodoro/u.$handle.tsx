@@ -48,14 +48,14 @@ export const Route = createFileRoute("/_pomodoro/u/$handle")({
     const card = `/badge/profile/${profile.handle}.png`
     return {
       meta: [
-        { title: `${profile.name} · Focus profile` },
+        { title: `${profile.name} - Flowfly` },
         { name: "description", content: description },
-        { property: "og:title", content: `${profile.name} · Focus profile` },
+        { property: "og:title", content: `${profile.name} - Flowfly` },
         { property: "og:description", content: description },
         { property: "og:type", content: "profile" },
         { property: "og:image", content: card },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: `${profile.name} · Focus profile` },
+        { name: "twitter:title", content: `${profile.name} - Flowfly` },
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: card },
         // A made-up member's page stays out of search engines (live activity

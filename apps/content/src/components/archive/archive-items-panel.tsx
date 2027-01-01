@@ -190,7 +190,7 @@ export function ArchiveItemsPanel({
     keys: [biggest, videoIds.join(",")],
   })
 
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<ContentSort>("content-project-items", SORTS, { sort: "changed", direction: "desc" }, startsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<ContentSort>("content-project-items", SORTS, { sort: "changed", direction: "desc" }, startsOn)
   const [layout, setLayout] = useListLayout(CONTENT_LAYOUT_KEY, "grid")
   const bySource = search.group === "source"
   // A grid stands under its statuses. Grouped by Video project, the uploads have their projects' headings instead.
@@ -391,7 +391,8 @@ export function ArchiveItemsPanel({
           // A heading's order takes over from Filter's.
           if (search.sort) setListSearch({ sort: undefined, page: undefined })
         }}
-        onSortReset={() => pickSort("changed", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         groups={groups.length ? groups : undefined}
         actions={canManage ? (row) => (row.draft ? draftActions.actionsFor(row.draft) : uploadActions.actionsFor(row.item)) : undefined}
         rowIcons={["pin"]}

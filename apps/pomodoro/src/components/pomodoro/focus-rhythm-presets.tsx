@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Loader2Icon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 
+import { InlineError } from "@/components/ui/inline-error"
 import { RhythmMinutesFields } from "@/components/pomodoro/rhythm-minutes-fields"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -45,6 +46,8 @@ import {
   type TimerPresetValues,
 } from "@/lib/pomodoro/timer-presets"
 
+const TIMER_RUNNING = "Presets can't change a running timer. Pause or finish it first."
+
 function failureMessage(cause: unknown, fallback: string) {
   const text = cause instanceof Error ? cause.message : ""
   if (text.includes("PRESET_LIMIT_REACHED"))
@@ -52,7 +55,7 @@ function failureMessage(cause: unknown, fallback: string) {
   if (text.includes("PRESET_NAME_TAKEN"))
     return "You already have a preset with that name."
   if (text.includes("TIMER_RUNNING"))
-    return "Presets can't change a running timer - pause or finish it first."
+    return TIMER_RUNNING
   return fallback
 }
 
@@ -126,9 +129,7 @@ export function FocusRhythmPresets({
     if (!authenticated) {
       const applied = onApplyLocally(preset)
       if (!applied)
-        showErrorToast(
-          "Presets can't change a running timer - pause or finish it first."
-        )
+        showErrorToast(TIMER_RUNNING)
       return
     }
     setBusy("apply")
@@ -143,7 +144,7 @@ export function FocusRhythmPresets({
       })
       onApplied(preset, preset.name)
     } catch (cause) {
-      showErrorToast(failureMessage(cause, "The preset could not be applied."))
+      showErrorToast(failureMessage(cause, "The preset could not be applied. Try again."))
     } finally {
       setBusy("")
     }
@@ -189,7 +190,7 @@ export function FocusRhythmPresets({
       setPresets((rows) => [...rows, created])
       setNewName("")
     } catch (cause) {
-      showErrorToast(failureMessage(cause, "The preset could not be saved."))
+      showErrorToast(failureMessage(cause, "The preset could not be saved. Try again."))
     } finally {
       setBusy("")
     }
@@ -219,7 +220,7 @@ export function FocusRhythmPresets({
       )
       setEditingId(null)
     } catch (cause) {
-      showErrorToast(failureMessage(cause, "The preset could not be updated."))
+      showErrorToast(failureMessage(cause, "The preset could not be updated. Try again."))
     } finally {
       setBusy("")
     }
@@ -238,7 +239,7 @@ export function FocusRhythmPresets({
       setPresets((rows) => rows.filter((row) => row.id !== preset.id))
       setDeleting(null)
     } catch {
-      showErrorToast("The preset could not be deleted.")
+      showErrorToast("The preset could not be deleted. Try again.")
     } finally {
       setBusy("")
     }
@@ -252,7 +253,7 @@ export function FocusRhythmPresets({
           hint={
             matched
               ? `Matches ${matched.name} (focus · short break · long break minutes · focuses before the long break).`
-              : "Your current values don't match a preset - save them below to reuse them."
+              : "Your current values don't match a preset. Save them below to reuse them."
           }
         >
           Preset
@@ -386,7 +387,7 @@ export function FocusRhythmPresets({
           if (!open) setDeleting(null)
         }}
         title={deleting ? `Delete ${deleting.name}?` : ""}
-        description="This removes the saved preset only - your current rhythm and any timer in progress stay exactly as they are."
+        description="This removes the saved preset only. Your current rhythm and any timer in progress stay exactly as they are."
         confirmLabel="Delete preset"
         loading={deleting ? busy === `delete:${deleting.id}` : false}
         onConfirm={() => {
@@ -409,6 +410,8 @@ function PresetEditor({
   onCancel: () => void
 }) {
   const [name, setName] = React.useState(preset.name)
+  const [nameMissing, setNameMissing] = React.useState(false)
+  const nameBox = React.useRef<HTMLInputElement>(null)
   const [focusMinutes, setFocusMinutes] = React.useState(preset.focusMinutes)
   const [shortBreakMinutes, setShortBreakMinutes] = React.useState(
     preset.shortBreakMinutes
@@ -428,7 +431,8 @@ function PresetEditor({
       onSubmit={(event) => {
         event.preventDefault()
         if (!cleanName) {
-          showErrorToast("Give the preset a name before saving it.")
+          setNameMissing(true)
+          nameBox.current?.focus()
           return
         }
         onSave({
@@ -444,12 +448,22 @@ function PresetEditor({
       <div className="grid gap-2">
         <Label htmlFor={`preset-name-${preset.id}`}>Name</Label>
         <Input
+          ref={nameBox}
           id={`preset-name-${preset.id}`}
+          aria-describedby={nameMissing ? `preset-name-${preset.id}-problem` : undefined}
           value={name}
           maxLength={TIMER_PRESET_NAME_MAX}
-          aria-invalid={cleanName ? undefined : true}
-          onChange={(event) => setName(event.target.value)}
+          aria-invalid={nameMissing || undefined}
+          onChange={(event) => {
+            setName(event.target.value)
+            setNameMissing(false)
+          }}
         />
+        {nameMissing ? (
+          <InlineError id={`preset-name-${preset.id}-problem`}>
+            Give the preset a name before saving it.
+          </InlineError>
+        ) : null}
       </div>
       <RhythmMinutesFields
         idPrefix={`preset-${preset.id}`}

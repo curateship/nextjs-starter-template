@@ -14,6 +14,7 @@ import { loadSavesAdmin, SAVED_COLLECTION_SORT_COLUMNS } from "@/lib/api/directo
 import { loadSubmissionsPage } from "@/lib/api/directory/submissions"
 import { loadPromotionsPage, type PromotionsPage } from "@/lib/api/promotions/promotions"
 import { loadPromotionRequestsPage, type PromotionRequestsPage } from "@/lib/api/promotions/requests"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import { AWARD_SORT_COLUMNS } from "@/lib/directory/awards"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { LISTING_SORT_COLUMNS } from "@/lib/directory/listing-sort"
@@ -26,7 +27,7 @@ import {
   type ListingsSearch,
 } from "@/lib/directory/listings-dashboard-search"
 import { type ListingRequestKind, requestStatus } from "@/lib/directory/listing-requests"
-import { invitationSortOf } from "@/lib/directory/invitation-sort"
+import { INVITATION_STATUSES, invitationSortOf } from "@/lib/directory/invitation-sort"
 import { requestSortOf } from "@/lib/directory/request-sort"
 import { LISTING_REPORT_STATUSES } from "@/lib/directory/report-reasons"
 import { EDIT_REQUEST_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-status"
@@ -73,7 +74,7 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
       const [page, categories, types, customSections] = await Promise.all([
         loadListingsPage({
           ...paging,
-          status: pick(search.status, DIRECTORY_LISTING_STATUSES),
+          status: pick(search.status, [...DIRECTORY_LISTING_STATUSES, ALL_TAB]),
           sort: pick(search.sort, LISTING_SORT_COLUMNS),
           direction: search.direction,
           days: search.days,
@@ -81,6 +82,7 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
           typeId: search.type,
           nobodyLinked: search.people === "none" || undefined,
           gap: search.gap,
+          filled: search.filled,
         }),
         loadCategories(),
         loadListingTypes(),
@@ -102,6 +104,7 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
           status: pick(search.status, ["draft", "published"] as const),
           sort: pick(search.sort, PROMOTION_SORT_COLUMNS),
           direction: search.direction,
+          days: search.days,
         }),
       }
     case "votes": {
@@ -146,6 +149,6 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
         }),
       }
     case "outreach":
-      return { section, outreach: await loadOutreach({ ...paging, ...invitationSortOf(search) }) }
+      return { section, outreach: await loadOutreach({ ...paging, status: pick(search.status, INVITATION_STATUSES), ...invitationSortOf(search) }) }
   }
 }

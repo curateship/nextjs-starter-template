@@ -18,7 +18,7 @@ import { promoAccounts, promoProjects } from "../schema"
  * the job queue, the inbox and the bell are shared as they are.
  */
 
-/** YouTube's own number in Settings → Behaviour. No row means where it begins. */
+/** YouTube's own number in the ⋮ of Projects, under Behaviour. No row means where it begins. */
 export const promoYoutubeSettings = pgTable("promo_youtube_settings", {
   userId: varchar("user_id", { length: 36 })
     .primaryKey()

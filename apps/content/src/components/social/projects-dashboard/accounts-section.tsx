@@ -35,7 +35,7 @@ import { NoneCell } from "@/components/shared/table-cells"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { ViewMenu } from "@/components/shared/view-menu"
-import { AccountRecord, accountName, pausedWords } from "@/components/social/accounts/account-record"
+import { AccountRecord, accountName, pausedWords, standingWords } from "@/components/social/accounts/account-record"
 import { AccountStatusBadge } from "@/components/social/accounts/account-status-badge"
 import { AddAccountDialog } from "@/components/social/accounts/add-account-dialog"
 import { HELP_POSTS_WIDTH, HelpPosts } from "@/components/social/accounts/help-posts"
@@ -69,7 +69,6 @@ import { useListSearchNavigate } from "@/lib/nav/list-search"
 import {
   ACCOUNT_STATUSES,
   ACCOUNT_STATUS_LABELS,
-  accountStatusText,
   MISSING_DETAILS,
   MISSING_DETAIL_WORDS,
   UNKNOWN_STATUS_LABEL,
@@ -148,7 +147,7 @@ export function AccountsSection({
   const [error, setError] = React.useState<string | null>(null)
   const page = retiredTab ? allPage : inUsePage
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-accounts", COLUMNS, { sort: "account", direction: "asc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-accounts", COLUMNS, { sort: "account", direction: "asc" }, directionFor)
   const [adding, setAdding] = useStartNew("accounts")
   const [runOnX] = useAsyncAction(getXErrorMessage)
 
@@ -517,7 +516,7 @@ export function AccountsSection({
           name: accountName(row),
           lead: isNetwork(row.platform) ? <NetworkIcon network={row.platform} /> : undefined,
           // A phone has no room for the columns (Polish/22 Part 51).
-          narrow: [pausedWords(row.paused) ?? accountStatusText(row.status), row.project?.name ?? "No project"].join(" · "),
+          narrow: [standingWords(row), row.project?.name ?? "No project"].join(" · "),
         }),
       }}
       columns={[
@@ -581,7 +580,8 @@ export function AccountsSection({
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("account", "asc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       onEnter={openComments}
       bulk={

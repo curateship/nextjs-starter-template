@@ -13,7 +13,6 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { keyFromDate } from "@/lib/project/dates"
 import { dayLabel, dayRangeLabel } from "@/lib/project/days"
 import { getProjectErrorMessage } from "@/lib/project/errors"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { useTeamId } from "@/lib/project/team-scope"
 
 /** "Oct 14", or "Oct 14 to Oct 16", with the year only when it isn't this one. */
@@ -53,6 +52,7 @@ export function TimeOffSection({
   const [removing, setRemoving] = React.useState<TimeOff | null>(null)
   const [adding, setAdding] = React.useState(false)
   const [first, setFirst] = React.useState<Date | undefined>()
+  const [noDay, setNoDay] = React.useState(false)
   const [last, setLast] = React.useState<Date | undefined>()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   // The page's own copy is fresh on the first open; an add or remove loads again.
@@ -81,7 +81,7 @@ export function TimeOffSection({
     const firstDay = keyFromDate(first)
     const lastDay = keyFromDate(last ?? first)
     if (!firstDay || !lastDay) {
-      showErrorToast("Pick the first day off.")
+      setNoDay(true)
       return
     }
     const ok = await run(() => addDaysOff({ userId, firstDay, lastDay }, teamId))
@@ -148,7 +148,21 @@ export function TimeOffSection({
         <div className="grid gap-3">
           <div className="grid gap-2">
             <Label htmlFor={`${idPrefix}-first`}>First day off</Label>
-            <DatePicker id={`${idPrefix}-first`} value={first} onChange={setFirst} placeholder="Pick a day" />
+            <DatePicker
+              id={`${idPrefix}-first`}
+              value={first}
+              aria-invalid={noDay || undefined}
+              onChange={(day) => {
+                setFirst(day)
+                setNoDay(false)
+              }}
+              placeholder="Pick a day"
+            />
+            {noDay ? (
+              <p role="alert" className="text-sm text-destructive">
+                Pick the first day off.
+              </p>
+            ) : null}
           </div>
           <div className="grid gap-2">
             <Label htmlFor={`${idPrefix}-last`}>Last day off</Label>

@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
+import { settingHref } from "@/lib/content-app/app-settings"
 import { uuid } from "@/server/auth/security"
 import { Refusal } from "@/server/browser/refusal"
 import { promoProfiles } from "@/server/browser/schema"
@@ -27,7 +28,7 @@ import { profileReadsInstagram } from "@/server/content-app/ig-research/readers"
  * offered as an account that comments, and a write job never runs in it.
  *
  * LinkedIn limits how much one account may look at in a day, so each search
- * account counts its views and stops at the number in Settings → Behaviour.
+ * account counts its views and stops at the number in the ⋮ of Projects, under Behaviour.
  * Tyler, 22 Oct 2026: "You set it, start at 300". Several can take turns:
  * each read goes to the one with the most views left, and one LinkedIn
  * restricted or showed a check is skipped until the next day (UTC, as X's).
@@ -47,7 +48,7 @@ export async function readLinkedinSettings(userId: string, db: CustomShellDb = d
   return { commentsPerDay: row.commentsPerDay, viewsPerDay: row.viewsPerDay, connectsPerWeek: row.connectsPerWeek }
 }
 
-/** Saves LinkedIn's numbers in Settings → Behaviour, each checked against its bounds. */
+/** Saves LinkedIn's numbers in the ⋮ of Projects, under Behaviour, each checked against its bounds. */
 export async function saveLinkedinSettings(
   userId: string,
   input: LinkedinSettings,
@@ -179,7 +180,7 @@ const VIEWS_PER_WAITING_READ = 15
 
 /** What any LinkedIn read says when there is no search account at all. */
 const NO_SEARCHER_MESSAGE =
-  "There is no LinkedIn search account, so LinkedIn can't be read. LinkedIn shows almost nothing to a visitor who is not signed in. Add a browser profile signed in to a spare LinkedIn account under LinkedIn in Settings → Behaviour."
+  "There is no LinkedIn search account, so LinkedIn can't be read. LinkedIn shows almost nothing to a visitor who is not signed in. Add a browser profile signed in to a spare LinkedIn account in the ⋮ of Projects, under Behaviour, then LinkedIn."
 
 export type PickedLinkedinSearcher = { id: string; profileId: string; profileName: string; viewsLeft: number }
 
@@ -221,7 +222,7 @@ export async function pickLinkedinSearcher(
     throw new Refusal(
       searchers.length === 1 && first
         ? `The LinkedIn search account in ${first.profileName} can't read any more today. ${first.stoppedReason}`
-        : `Every LinkedIn search account is resting until midnight UTC. Each has used its ${first?.viewsPerDay ?? 0} views or was stopped by LinkedIn. Add another under LinkedIn in Settings → Behaviour, or raise the number there.`
+        : `Every LinkedIn search account is resting until midnight UTC. Each has used its ${first?.viewsPerDay ?? 0} views or was stopped by LinkedIn. Add another in the ⋮ of Projects, under Behaviour, then LinkedIn, or raise the number there.`
     )
   }
   return { id: best.id, profileId: best.profileId, profileName: best.profileName, viewsLeft: best.viewsPerDay - best.viewsToday }
@@ -287,7 +288,7 @@ export async function spendLinkedinViews(
         targetId: `${searcherId}:${today}`,
         message: `${NOTICE_HEADINGS.linkedin_searcher} ${searcher.name}`,
         detail: "LinkedIn showed its limit, which caps how much an account may look at in a day. It reads nothing more today; the other search accounts carry on.",
-        href: "/admin/settings/behaviour",
+        href: settingHref("behaviour"),
       },
       db,
       now

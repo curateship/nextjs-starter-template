@@ -5,7 +5,7 @@ import {
   BanIcon,
   CalendarIcon,
   FileTextIcon,
-  FolderOpenIcon,
+  FolderIcon,
   GaugeIcon,
   GlobeIcon,
   HourglassIcon,
@@ -29,7 +29,7 @@ import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT, StatusLabel } from "@/components/shared/status-label"
 import { NoneCell } from "@/components/shared/table-cells"
@@ -134,7 +134,7 @@ export function BansSection({
   const router = useRouter()
   const navigate = useNavigate()
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>(
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>(
     "content-bans",
     COLUMNS,
     { sort: "at", direction: "desc" },
@@ -234,7 +234,7 @@ export function BansSection({
     return [
       {
         tick: "account",
-        label: "Open the account",
+        label: "Open account",
         short: "Account",
         icon: UserIcon,
         primary: true,
@@ -310,7 +310,8 @@ export function BansSection({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("at", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={["account"]}
         bulk={null}
@@ -361,6 +362,18 @@ function BanRecord({ row, actions, onChanged }: { row: BanRow; actions: RecordAc
     }
   }
 
+  // What the proxy's checks said then. One or two lines never make a tab.
+  const ownTab = Boolean(then && (then.kind || then.fraudScore !== null || then.network))
+  const proxyLines = then ? (
+    <>
+      <PropertyFact icon={<ShieldCheckIcon />} label="Proxy's grade" value={then.grade ? GRADE_WORDS[then.grade as ProxyGrade] ?? then.grade : NOT_CHECKED_YET} tone={then.grade ? "plain" : "empty"} />
+      {then.kind ? <PropertyFact icon={<ShapesIcon />} label="Proxy's kind" value={PROXY_KIND_LABELS[then.kind as ProxyKind] ?? then.kind} /> : null}
+      {then.fraudScore !== null ? <PropertyFact icon={<GaugeIcon />} label="Fraud score" value={`${then.fraudScore} out of 100`} /> : null}
+      {then.network ? <PropertyFact icon={<OperatorIcon />} label="Network" value={then.network} /> : null}
+      <Fact icon={<ListXIcon />} label="Failing checks" value={then.failedChecks.map(checkName).join(", ")} />
+    </>
+  ) : null
+
   return (
     <RecordFrame
       avatar={isNetwork(row.app) ? <NetworkIcon network={row.app} /> : <BanIcon aria-hidden />}
@@ -370,42 +383,44 @@ function BanRecord({ row, actions, onChanged }: { row: BanRow; actions: RecordAc
       hideLabel="Hide the ban"
       body={
         <>
-          <RecordDetails storageId="anti-detect-ban-details">
-            <PropertyRows>
-              <PropertyFact icon={<AppWindowIcon />} label="App" value={appName(row.app)} />
-              <PropertyFact icon={<BanIcon />} label="Kind" value={kindWords(row)} tip={row.counts ? undefined : KEPT_ON_RECORD} />
-              <PropertyFact icon={<CalendarIcon />} label="When" value={formatDateTime(row.at)} />
-              <PropertyFact icon={row.phone ? <SmartphoneIcon /> : <MonitorIcon />} label={row.phone ? "Phone" : "Profile"} value={whereWords(row)} />
-              <Fact icon={<GlobeIcon />} label="Proxy or SIM" value={row.proxy || row.simCarrier ? proxyWords(row) : null} />
-              <Fact
-                icon={<MailIcon />}
-                label="Email"
-                value={
-                  row.email?.id ? (
-                    <Link to="/admin/anti-detect" search={{ section: "emails", open: row.email.id }} className="hover:underline">
-                      <AddressText text={row.email.address} />
-                    </Link>
-                  ) : row.email?.address ? (
-                    <AddressText text={row.email.address} />
-                  ) : null
-                }
-              />
-              <PropertyFact icon={<HourglassIcon />} label="Age then" value={row.ageDays === null ? "Not known" : `${row.ageDays} ${plural(row.ageDays, "day")}`} tone={row.ageDays === null ? "empty" : "plain"} />
-              <PropertyFact icon={<FileTextIcon />} label="Posts that week" value={row.postsWeek.toLocaleString()} tip="In the seven days before the ban." />
-              <Fact icon={<StoreIcon />} label="Seller" value={row.seller} />
-              <Fact icon={<FolderOpenIcon />} label="Project" value={row.project?.name} />
-              <PropertyFact icon={<UndoIcon />} label="After the ban" value={afterWords(row)} />
-            </PropertyRows>
-          </RecordDetails>
-          {then ? (
-            <RecordGroup storageId="anti-detect-ban-proxy" icon={<GaugeIcon />} title="Proxy at the time">
-              <PropertyFact icon={<ShieldCheckIcon />} label="Grade" value={then.grade ? GRADE_WORDS[then.grade as ProxyGrade] ?? then.grade : NOT_CHECKED_YET} tone={then.grade ? "plain" : "empty"} />
-              {then.kind ? <PropertyFact icon={<ShapesIcon />} label="Kind" value={PROXY_KIND_LABELS[then.kind as ProxyKind] ?? then.kind} /> : null}
-              {then.fraudScore !== null ? <PropertyFact icon={<GaugeIcon />} label="Fraud score" value={`${then.fraudScore} out of 100`} /> : null}
-              {then.network ? <PropertyFact icon={<OperatorIcon />} label="Network" value={then.network} /> : null}
-              <Fact icon={<ListXIcon />} label="Failing checks" value={then.failedChecks.map(checkName).join(", ")} />
-            </RecordGroup>
-          ) : null}
+          <RecordDetails
+            storageId="anti-detect-ban-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyFact icon={<AppWindowIcon />} label="App" value={appName(row.app)} />
+                    <PropertyFact icon={<BanIcon />} label="Kind" value={kindWords(row)} tip={row.counts ? undefined : KEPT_ON_RECORD} />
+                    <PropertyFact icon={<CalendarIcon />} label="When" value={formatDateTime(row.at)} />
+                    <PropertyFact icon={row.phone ? <SmartphoneIcon /> : <MonitorIcon />} label={row.phone ? "Phone" : "Profile"} value={whereWords(row)} />
+                    <Fact icon={<GlobeIcon />} label="Proxy or SIM" value={row.proxy || row.simCarrier ? proxyWords(row) : null} />
+                    <Fact
+                      icon={<MailIcon />}
+                      label="Email"
+                      value={
+                        row.email?.id ? (
+                          <Link to="/admin/anti-detect" search={{ section: "emails", open: row.email.id }} className="hover:underline">
+                            <AddressText text={row.email.address} />
+                          </Link>
+                        ) : row.email?.address ? (
+                          <AddressText text={row.email.address} />
+                        ) : null
+                      }
+                    />
+                    <PropertyFact icon={<HourglassIcon />} label="Age then" value={row.ageDays === null ? "Not known" : `${row.ageDays} ${plural(row.ageDays, "day")}`} tone={row.ageDays === null ? "empty" : "plain"} />
+                    <PropertyFact icon={<FileTextIcon />} label="Posts that week" value={row.postsWeek.toLocaleString()} tip="In the seven days before the ban." />
+                    <Fact icon={<StoreIcon />} label="Seller" value={row.seller} />
+                    <Fact icon={<FolderIcon />} label="Project" value={row.project?.name} />
+                    <PropertyFact icon={<UndoIcon />} label="After the ban" value={afterWords(row)} />
+                    {ownTab ? null : proxyLines}
+                  </PropertyRows>
+                ),
+              },
+              ownTab && { key: "proxy", name: "Proxy", lines: <PropertyRows>{proxyLines}</PropertyRows> },
+            ]}
+          />
           <BanCard
             ban={{
               id: row.id,

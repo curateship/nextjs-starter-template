@@ -35,18 +35,18 @@ describe("blocks", () => {
       { blockerUserId: a, blockedUserId: other },
     ])
 
-    const every = await listAdminBlocks({ ...page, search: "" })
+    const every = await listAdminBlocks({ ...page, direction: "desc", search: "" })
     expect(every.total).toBe(4)
-    const aboutOther = await listAdminBlocks({ ...page, search: "", user: other })
+    const aboutOther = await listAdminBlocks({ ...page, direction: "desc", search: "", user: other })
     expect(aboutOther.rows).toEqual([expect.objectContaining({ blockerName: "A", blockedName: "Other" })])
 
-    const most = await listMostBlocked({ ...page, search: "" })
+    const most = await listMostBlocked({ ...page, direction: "desc", search: "" })
     expect(most.total).toBe(2)
     expect(most.rows.map((row) => [row.name, row.blocks])).toEqual([
       ["Troll", 3],
       ["Other", 1],
     ])
-    const searched = await listMostBlocked({ ...page, search: "other" })
+    const searched = await listMostBlocked({ ...page, direction: "desc", search: "other" })
     expect(searched.rows.map((row) => row.name)).toEqual(["Other"])
   })
 })

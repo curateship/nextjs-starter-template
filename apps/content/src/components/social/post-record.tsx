@@ -28,7 +28,6 @@ export function skipFindsAction({ ids, leave, list, work, skip }: { ids: readonl
     tick: "skip",
     label: "Skip",
     icon: SkipForwardIcon,
-    primary: true,
     act: () =>
       void work.run(() =>
         list.changeMany(

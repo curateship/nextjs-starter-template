@@ -52,16 +52,25 @@ describe("Why it works", () => {
   })
 })
 
-describe("the cards", () => {
-  it("sit flush, one under the next, with no gap between them, as every card in a side panel does", async () => {
-    const full: AnalysisPieces = {
-      ...pieces,
-      ideas: [{ idea: "Stretch at a red light", hook: "You sit more than you think." }],
-      title: { title: "Desk stretches", caption: "Three of them.", hashtags: ["desk"] },
-    }
+describe("the block", () => {
+  const full: AnalysisPieces = {
+    ...pieces,
+    ideas: [{ idea: "Stretch at a red light", hook: "You sit more than you think." }],
+    title: { title: "Desk stretches", caption: "Three of them.", hashtags: ["desk"] },
+  }
+  const tabs = () => [...container.querySelectorAll("[data-slot=record-tab]")].map((tab) => tab.textContent)
+
+  it("is one card with three tabs, and More ideas under it", async () => {
     await act(async () => root.render(<AnalysisCards pieces={full} topic="Desk stretches" />))
-    const cards = [...container.querySelectorAll("[data-slot=panel-card]")]
-    expect(cards.length).toBeGreaterThan(1)
-    expect(cards[0].parentElement?.className).not.toMatch(/\bgap-/)
+    expect(container.querySelectorAll("[data-slot=panel-card]")).toHaveLength(2)
+    expect(tabs()).toEqual(["Why it works", "Script", "Title"])
+    expect(container.querySelectorAll("[data-slot=panel-card]")[1].textContent).toMatch(/^More ideas/)
+  })
+
+  it("is called Script, with no tabs, when a script is all there is", async () => {
+    const script: AnalysisPieces = { ...pieces, whyItWorks: { hook: "", parts: [], whySpread: "" } }
+    await act(async () => root.render(<AnalysisCards pieces={script} topic="Desk stretches" />))
+    expect(tabs()).toEqual([])
+    expect(container.querySelector("[data-slot=panel-card]")?.textContent).toMatch(/^Script/)
   })
 })

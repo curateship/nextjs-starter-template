@@ -23,8 +23,8 @@ import { refuseTooSimilar } from "./similar"
  * Whether a Medium account may write now, and sending a response or an
  * answer (parts 3, 4, 17, 21, 22, 23 and 25).
  *
- * The same three things hold Medium back as Reddit, from Settings →
- * Behaviour, with Medium's own warm-up. A warming account is refused until
+ * The same three things hold Medium back as Reddit, from the ⋮ of Projects,
+ * under Behaviour, with Medium's own warm-up. A warming account is refused until
  * 7 days after Medium says it joined (Tyler, 21 Oct 2026: "7 days"). A
  * young account, under the young days, is held to Reddit's per-hour and
  * per-day numbers (Tyler: "Same as Reddit"). Outside the account's waking

@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { writeNotices } from "@/server/pomodoro/notices"
 import {
   forgetPublicProfile,
@@ -38,6 +39,8 @@ export async function listAdminProfiles(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
 }) {
   const filters: SQL[] = [isNotNull(pomodoroProfiles.handle)]
   const search = query.search.trim()
@@ -55,7 +58,7 @@ export async function listAdminProfiles(query: {
     filters.push(eq(pomodoroProfiles.profilePublic, true), isNull(pomodoroProfiles.hiddenAt))
   if (query.visibility === "private") filters.push(eq(pomodoroProfiles.profilePublic, false))
   if (query.visibility === "hidden") filters.push(isNotNull(pomodoroProfiles.hiddenAt))
-  const where = and(...filters)
+  const where = query.id ? onlyRow(pomodoroProfiles.userId, query.id) : and(...filters)
 
   const direction = query.direction === "asc" ? asc : desc
   const sortColumn = {
@@ -63,6 +66,8 @@ export async function listAdminProfiles(query: {
     handle: pomodoroProfiles.handle,
     followers,
     focus: focusSeconds,
+    page: sql`case when ${pomodoroProfiles.hiddenAt} is not null then 2 when ${pomodoroProfiles.profilePublic} then 0 else 1 end`,
+    board: sql`case when ${pomodoroProfiles.leaderboardHiddenAt} is not null then 2 when ${pomodoroProfiles.leaderboardOptIn} then 0 else 1 end`,
     updated: pomodoroProfiles.updatedAt,
   }[query.sort]
 
@@ -100,7 +105,7 @@ export async function listAdminProfiles(query: {
 export type AdminProfileRow = Awaited<ReturnType<typeof listAdminProfiles>>["rows"][number]
 
 /** One profile, for the window. */
-export async function loadAdminProfile(userId: string) {
+async function loadAdminProfile(userId: string) {
   const [row] = await db
     .select({
       userId: pomodoroProfiles.userId,

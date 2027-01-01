@@ -144,7 +144,7 @@ describe("an admin and shared files", () => {
     expect(result).toEqual({ done: [rain.mediaId], skipped: [] })
     expect(await noticesFor(owner)).toEqual([
       {
-        message: "An admin stopped sharing Rain.",
+        message: "The Flowfly team stopped sharing Rain.",
         detail: "It copies someone else's work: a pop song",
       },
     ])

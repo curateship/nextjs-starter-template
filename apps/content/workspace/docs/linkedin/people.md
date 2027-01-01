@@ -14,7 +14,7 @@ connection request from the same account.
   it before Send. The note names the post the account commented on, never
   the product, and never carries a link. At most 200 characters.
 - **The number.** Tyler, 22 Oct 2026: "You set it, start at 20" a week, in
-  Settings → Behaviour, counted over the last 7 days. LinkedIn restricts
+  the ⋮ of Projects, under Behaviour, counted over the last 7 days. LinkedIn restricts
   accounts that send too many.
 - **Refused** to the account itself, to someone it asked before, between an
   important and a throwaway account in either direction, and to someone an

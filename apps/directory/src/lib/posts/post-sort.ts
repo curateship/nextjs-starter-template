@@ -9,7 +9,7 @@ import type { PostStage } from "@/lib/posts/post-stages"
 
 export const POST_SORT_COLUMNS = [
   "title",
-  "status",
+  "missing",
   "kind",
   "published",
   "views",
@@ -18,7 +18,7 @@ export const POST_SORT_COLUMNS = [
 
 export type PostSortColumn = (typeof POST_SORT_COLUMNS)[number]
 
-/** Words read A to Z, and Status starts with what needs somebody; dates and counts start with the biggest first. */
+/** Words read A to Z, and Missing starts with what needs somebody; dates and counts start with the biggest first. */
 export function postSortDirection(column: PostSortColumn): "asc" | "desc" {
   return column === "published" || column === "updated" || column === "views"
     ? "desc"

@@ -2,7 +2,7 @@
 
 Tyler, 4 Nov 2026: "Phone share menu", for both phones. A reel or post
 shared from the Instagram app on a phone opens Content's share page with its
-link, and goes into the IG Research project you pick (`ig-research.md`). Settings → Save from phone names
+link, and goes into the IG Research project you pick (`ig-research.md`). The ⋮ of Projects, under Save from phone, names
 the app Content and the iPhone shortcut "Save to Content" (until 28 Nov 2026
 it said Viral, the app this came from).
 
@@ -31,7 +31,7 @@ manifest names the share page through the app option
 
 ## iPhone
 
-An iPhone never lists a website in its share menu. Settings → Save from phone
+An iPhone never lists a website in its share menu. The ⋮ of Projects, under Save from phone,
 explains an Apple Shortcut instead: Show in Share Sheet, URL Encode the
 shortcut's input, then Open URLs with this site's `/admin/share?url=`
 followed by it. The tab shows that address with a Copy button.

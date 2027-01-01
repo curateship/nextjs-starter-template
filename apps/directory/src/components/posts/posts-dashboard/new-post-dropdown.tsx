@@ -1,21 +1,25 @@
 import * as React from "react"
 import { getRouteApi, useNavigate, useRouter } from "@tanstack/react-router"
 
+import { NewCategory } from "@/components/directory/categories-cell"
+import { NewType } from "@/components/directory/type-choices"
+import type { PostChoices } from "@/components/posts/posts-dashboard/load-section"
 import { NewChoice, NewRecord, NewText } from "@/components/shared/three-panel/new-record"
 import { getPostErrorMessage, saveNewPost } from "@/lib/api/posts/posts"
 import { loadPostTemplates } from "@/lib/api/posts/setup"
 import { MAX_POST_TITLE } from "@/lib/posts/post-limits"
+import type { PostsSearch } from "@/lib/posts/posts-dashboard-search"
 import { templateHeadings, type PostTemplate } from "@/lib/posts/post-templates"
 
 const postsRoute = getRouteApi("/_authenticated/admin/posts")
 const BLANK = "blank"
-const EMPTY = { title: "", templateId: BLANK }
+const EMPTY = { title: "", templateId: BLANK, kindId: "", categoryId: "", seriesId: "" }
 
 /**
  * New post: a title, and what to start from, which is Blank or one of the
  * site's templates (task posts/01, Part 11). It opens on the right for the rest.
  */
-export function NewPostDropdown({ left }: { left?: boolean }) {
+export function NewPostDropdown({ left, choices, filtered }: { left?: boolean; choices?: PostChoices; filtered?: PostsSearch }) {
   const router = useRouter()
   const navigate = useNavigate()
   const search = postsRoute.useSearch()
@@ -30,10 +34,20 @@ export function NewPostDropdown({ left }: { left?: boolean }) {
       missing={({ title }) => ({ title: title.trim() ? undefined : "Give the post a title." })}
       // Read as it opens, so a template made a moment ago is offered. A read
       // that fails leaves Blank, which is all a post needs.
-      onOpen={() => void loadPostTemplates().then(setTemplates, () => undefined)}
+      onOpen={({ set }) => {
+        void loadPostTemplates().then(setTemplates, () => undefined)
+        set({ kindId: filtered?.kind ?? "", categoryId: filtered?.category ?? "", seriesId: filtered?.series ?? "" })
+      }}
       describeError={getPostErrorMessage}
-      create={({ title, templateId }) =>
-        saveNewPost({ title: title.trim(), stage, ...(templateId === BLANK ? {} : { templateId }) })
+      create={({ title, templateId, kindId, categoryId, seriesId }) =>
+        saveNewPost({
+          title: title.trim(),
+          stage,
+          ...(templateId === BLANK ? {} : { templateId }),
+          kindId: kindId || null,
+          categoryId: categoryId || null,
+          seriesId: seriesId || null,
+        })
       }
       onCreated={async (made) => {
         await router.invalidate({ sync: true })
@@ -70,6 +84,17 @@ export function NewPostDropdown({ left }: { left?: boolean }) {
                 </p>
               )}
             </NewChoice>
+            <NewType form={form} kinds={choices?.kinds ?? []} filtered={filtered?.kind} />
+            <NewCategory form={form} categories={choices?.categories ?? []} filtered={filtered?.category} />
+            {filtered?.series ? (
+              <NewChoice
+                form={form}
+                name="seriesId"
+                label="Series"
+                hint="The one the list is filtered to."
+                options={(choices?.series ?? []).map(({ id, title }) => ({ value: id, label: title }))}
+              />
+            ) : null}
           </>
         )
       }}

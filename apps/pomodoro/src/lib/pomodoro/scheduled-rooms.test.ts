@@ -87,13 +87,12 @@ describe("scheduleProblem", () => {
 describe("formatRoomStart", () => {
   it("writes the time in the timezone it is given", () => {
     const london = formatRoomStart(new Date("2026-09-25T18:00:00.000Z"), "Europe/London")
-    expect(london).toContain("Friday")
-    expect(london).toContain("19:00")
+    expect(london).toMatch(/^Friday, Sep 25.* 7:00 PM /)
   })
 
   it("falls back to UTC when the timezone name is nonsense", () => {
     expect(formatRoomStart(new Date("2026-09-25T18:00:00.000Z"), "Mars/Olympus")).toContain(
-      "18:00"
+      "6:00 PM UTC"
     )
   })
 })

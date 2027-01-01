@@ -54,16 +54,15 @@ the assets tab here" (pointing after Accounts in a project's header).
   the browser's broken-image box with the name as text (`CoverImage`, as
   Research's thumbnails use). Search covers the name, the description and an actor's tags.
   Select is in the header, and right-clicking a card offers Mass select and Delete.
+- **Filter** on Actors has Status: All, Active, Inactive.
 - **The right panel** holds the card picked (`?open=`). The first card opens
   on arrival, so the panel is never empty while the kind has any.
-- **An actor on the right** has a Character card (Name, Description or new
-  pose, Voice, Reference photo), its Character sheet card, and a Generation
-  card (Model, Status, Tags, and the project whose look a new picture is made
-  in). Re-pose · $0.04 at the foot makes a new main picture from the
-  description. The look is used only by that picture, so it is never saved.
+- **An actor on the right** has Details (Name, Status, Description, Voice, Tags,
+  Added), its Character sheet card with the main image first and marked Main, and a Next
+  image card (Model, Reference photo and the project whose look a new image is
+  made in). Re-pose · $0.04 at the foot makes a new main image from the
+  description. The look is used only by that image, so it is never saved.
   Voice's note, when no voice can be listed, links to Settings → AI.
-  Reference photo's label is one line with its ⓘ beside it; only the picture
-  is held to 128px.
 - **An extra on the right** has Name, Description and Picture. Draw with AI
   at the foot draws a new picture from the description; the old one stays in
   Media. Its price is in the line above the button, "Draw with AI makes a new

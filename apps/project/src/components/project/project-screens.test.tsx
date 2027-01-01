@@ -2,21 +2,32 @@ import type * as React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type { ProjectPageBlocks } from "@/components/project/notes/project-page-blocks"
 import { ProjectDetailsPanel } from "@/components/project/project-details-panel"
-import { ProjectMembersCard } from "@/components/project/project-members-card"
+import { ProjectMembersView } from "@/components/project/project-members"
 import { ProjectWorkspace } from "@/components/project/project-workspace"
 import { ProjectsDashboard } from "@/components/project/projects-dashboard"
 import { TaskBoard } from "@/components/project/task-board"
-import { TaskBulkMenu } from "@/components/project/task-bulk-bar"
+import { SelectedTasksMenu } from "@/components/project/selected-tasks-menu"
 import { TaskList } from "@/components/project/task-list"
 import { TeamStart } from "@/components/project/team-start"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { ProjectPage, ProjectsPage } from "@/lib/api/project/projects"
 import type { TaskCard } from "@/lib/api/project/tasks"
+import type { ProjectNotesState } from "@/lib/project/use-project-notes"
+
+const NO_NOTES: ProjectNotesState = {
+  loaded: { state: "ready", list: { canWrite: true, notes: [] } },
+  busy: false,
+  justMade: null,
+  reload: async () => {},
+  create: async () => null,
+  bodyOf: () => "",
+  keep: () => {},
+}
 
 /** What the project page hands its left page's Dashboards block: Tasks showing. */
 const SECTION_BLOCKS: ProjectPageBlocks = { section: "tasks", onPick: () => {}, counts: { tasks: 3, notes: 1, milestones: 2 } }
-import type { ProjectPageBlocks } from "@/components/project/notes/project-page-blocks"
 
 // The signed-in account the `/_authenticated` route hands every screen. Tyler
 // is the site admin unless a test makes him an employee.
@@ -26,6 +37,7 @@ afterEach(() => {
 })
 
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (Component: unknown) => Component,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useRouter: () => ({ invalidate: vi.fn() }),
   useNavigate: () => vi.fn(),
@@ -105,7 +117,7 @@ describe("the board", () => {
 
   it("shows Waiting, the Stuck reason, a former assignee and Overdue on the cards", () => {
     // The badge itself, not the word inside a Stuck reason.
-    expect(html).toMatch(/<\/svg>Waiting</)
+    expect(html).toMatch(/<\/svg><span[^>]*>Waiting</)
     expect(html).toContain("Stuck: Waiting on the page list")
     expect(html).toContain("Nobody (was Leo)")
     expect(html).toContain("Overdue · ")
@@ -116,20 +128,20 @@ describe("the board", () => {
     expect(html).toMatch(/data-new-status="doing" data-new-lane="all"/)
   })
 
-  it("gives each card a ... menu with Duplicate, and Delete only where allowed, but none on an archived project", () => {
-    const withMenus = (readOnly: boolean) =>
+  it("gives each card a ⋮ where there is a menu to open", () => {
+    const withMenus = (onMenu?: () => void) =>
       renderToStaticMarkup(
         <TaskBoard
           tasks={tasks}
-          readOnly={readOnly}
+          readOnly={false}
           onOpenTask={() => {}}
           onMove={() => {}}
           onReorder={() => {}}
-          cardActions={readOnly ? undefined : { onDuplicate: () => {}, onDelete: () => {}, canDelete: () => true }}
+          onMenu={onMenu}
         />
       )
-    expect(withMenus(false)).toContain(`aria-label="More for &quot;Pick the photos&quot;"`)
-    expect(withMenus(true)).not.toContain("More for")
+    expect(withMenus(() => {})).toContain(`aria-label="More for &quot;Pick the photos&quot;"`)
+    expect(withMenus()).not.toContain("More for")
   })
 
   it("outlines the card of the task open beside the Board", () => {
@@ -161,26 +173,21 @@ describe("the board", () => {
 describe("the list", () => {
   it("hides the tick boxes and drag handles until Mass select turns them on", () => {
     const html = renderToStaticMarkup(
-      <TaskList tasks={tasks} readOnly={false} onOpenTask={() => {}} onDrop={() => {}} />
+      <TaskList name="project-tasks" tasks={tasks} readOnly={false} onOpenTask={() => {}} onDrop={() => {}} />
     )
-    expect(html).toContain(">Mass select<")
-    expect(html).toContain(`aria-pressed="false"`)
     expect(html).not.toContain("Select the tasks on this page")
     expect(html).not.toContain(`aria-label="Select Pick the photos"`)
     expect(html).not.toContain("to change the order")
-
-    const readOnly = renderToStaticMarkup(<TaskList tasks={tasks} readOnly onOpenTask={() => {}} />)
-    expect(readOnly).not.toContain("Mass select")
   })
 
-  it("marks each row with its task, so a right-click on it opens Duplicate and Delete", () => {
-    const html = renderToStaticMarkup(<TaskList tasks={tasks} readOnly={false} onOpenTask={() => {}} />)
-    expect(html).toContain(`data-task-id="e"`)
+  it("marks each row with its task, for its menu and for loading it early", () => {
+    const html = renderToStaticMarkup(<TaskList name="project-tasks" tasks={tasks} readOnly={false} onOpenTask={() => {}} />)
+    expect(html).toContain(`data-prefetch="e"`)
   })
 
   it("gathers the ticked rows' changes behind one button", () => {
     const html = renderToStaticMarkup(
-      <TaskBulkMenu
+      <SelectedTasksMenu
         taskIds={["a", "b"]}
         targets={{ people: [], projects: [] }}
         onDone={() => {}}
@@ -192,7 +199,7 @@ describe("the list", () => {
   })
 
   it("lists tasks with their status and says so when there are none", () => {
-    const full = renderToStaticMarkup(<TaskList tasks={tasks} readOnly={false} onOpenTask={() => {}} />)
+    const full = renderToStaticMarkup(<TaskList name="project-tasks" tasks={tasks} readOnly={false} onOpenTask={() => {}} />)
     expect(full).toContain("Pick the photos")
     expect(full).toContain("Assigned to")
     expect(full).not.toContain(">Steps<")
@@ -201,13 +208,13 @@ describe("the list", () => {
     expect(full.match(/<thead/g)).toHaveLength(1)
 
     const empty = renderToStaticMarkup(
-      <TaskList tasks={[]} readOnly={false} onOpenTask={() => {}} emptyText="Nothing assigned to you right now." />
+      <TaskList name="project-tasks" tasks={[]} readOnly={false} onOpenTask={() => {}} emptyText="Nothing assigned to you right now." />
     )
     expect(empty).toContain("Nothing assigned to you right now.")
   })
 
   it("names the project instead of the person on My dashboard", () => {
-    const html = renderToStaticMarkup(<TaskList tasks={tasks} readOnly={false} showProject onOpenTask={() => {}} />)
+    const html = renderToStaticMarkup(<TaskList name="project-tasks" tasks={tasks} readOnly={false} showProject onOpenTask={() => {}} />)
     expect(html).toContain(">Project<")
     expect(html).not.toContain("Assigned to")
   })
@@ -233,6 +240,7 @@ describe("before there is a team", () => {
   it("puts the start card on the Projects dashboard when there is no team", () => {
     const html = renderToStaticMarkup(
       <ProjectsDashboard
+        list={{}}
         page={{ team: null, siteAdmin: false, teams: [], teamFilter: null, projects: [] }}
         filter={{}}
         onFilter={() => {}}
@@ -250,6 +258,7 @@ describe("the Projects dashboard", () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
       <ProjectsDashboard
+        list={{}}
         filter={{}}
         onFilter={() => {}}
         settings={null}
@@ -284,6 +293,7 @@ describe("the Projects dashboard", () => {
               category: "Marketing",
               team: { id: "team", name: "Acme" },
               dueDate: null,
+              people: [],
             },
             {
               id: "p2",
@@ -301,6 +311,7 @@ describe("the Projects dashboard", () => {
               category: null,
               team: { id: "team2", name: "Beta" },
               dueDate: null,
+              people: [],
             },
           ],
         }}
@@ -317,13 +328,13 @@ describe("the Projects dashboard", () => {
     expect(html).toMatch(/Archived.*1/)
     expect(html).toContain(">Team<")
     expect(html).toContain(">Acme<")
-    // No Stuck or Members column and no due date under Progress (Tyler, 19 Oct 2026).
+    // No Stuck or Members column (Tyler, 19 Oct 2026). Due date starts hidden on the page itself (`ArrangedProject`).
     expect(html).not.toContain(">Stuck<")
     expect(html).not.toContain(">Members<")
-    expect(html).not.toContain("Due ")
     expect(html).toContain(`aria-label="Pin Website"`)
-    // Each row's actions end with a cog that opens the project's settings.
-    expect(html).toContain(`aria-label="Website settings"`)
+    // Each row ends with the shell's open and copy buttons. Settings is in its right-click.
+    expect(html).toContain(`aria-label="Open Website"`)
+    expect(html).toContain(`aria-label="Duplicate Website"`)
     // Team, Client and Category sit in one Filter button, not three dropdowns (Tyler, 16 Nov 2026).
     expect(html).toContain(`aria-label="Filter"`)
     expect(html).not.toContain(`aria-label="Category: All categories"`)
@@ -347,11 +358,13 @@ describe("the Projects dashboard's remembered filter", () => {
     category: "Marketing",
     team: { id: "team", name: "Acme" },
     dueDate: null,
+    people: [],
   }
   function render(filter: React.ComponentProps<typeof ProjectsDashboard>["filter"]) {
     return renderToStaticMarkup(
       <TooltipProvider>
         <ProjectsDashboard
+        list={{}}
           filter={filter}
           onFilter={() => {}}
           settings={null}
@@ -377,7 +390,7 @@ describe("the Projects dashboard's remembered filter", () => {
   it("says a filter hides everything, rather than that there are no projects", () => {
     const html = render({ client: "Gone Client" })
     expect(html).not.toContain(">Website<")
-    expect(html).toContain("No projects match that search or filter.")
+    expect(html).toContain("No projects match")
     expect(html).not.toContain("No projects yet")
   })
 })
@@ -439,16 +452,16 @@ describe("the project page", () => {
     expect(html).not.toContain(`aria-label="Back to projects"`)
     expect(html).not.toContain(`aria-label="Notes"`)
     expect(html).toContain(">Filter</span>")
-    expect(html).toContain("Click a task to see its notes and chat here.")
+    expect(html).toContain("No tasks to show here.")
     // One late task ("Late thing"), and the rule starts Slowing down at 1.
     // The status is a dot after the name, its words its name (Tyler, 5 Nov 2026).
     expect(html).toContain(`aria-label="Status: Slowing down · 1 late"`)
     expect(html).not.toContain("Set by")
     expect(html).toContain("Board")
     expect(html).toContain("New task")
-    // Whose tasks show is the header's; the search box sits in the header, with no ⋮
+    // Whose tasks show is a row in Filter; the search box sits in the header, with no ⋮
     // (Tyler, 16 Nov 2026: "move the mass select and search outside").
-    expect(html).toContain(`aria-label="Showing: All members"`)
+    expect(html).not.toContain("All members")
     expect(html.indexOf(`aria-label="Search tasks by title and notes"`)).toBeLessThan(html.indexOf(`aria-label="New task"`))
     expect(html).not.toContain(`aria-label="More for the tasks"`)
     expect(html).not.toContain("Tyler (you)")
@@ -465,7 +478,7 @@ describe("the project page", () => {
   it("draws the project's banner faintly behind the left panel's top, and no avatar there", () => {
     const plain = renderToStaticMarkup(
       <TooltipProvider>
-        <ProjectDetailsPanel blocks={SECTION_BLOCKS} page={page} />
+        <ProjectDetailsPanel notes={NO_NOTES} onOpen={() => {}} blocks={SECTION_BLOCKS} page={page} />
       </TooltipProvider>
     )
     expect(plain).not.toContain("<img")
@@ -474,6 +487,8 @@ describe("the project page", () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <ProjectDetailsPanel
+          notes={NO_NOTES}
+          onOpen={() => {}}
           blocks={SECTION_BLOCKS}
           page={{
             ...page,
@@ -498,7 +513,7 @@ describe("the project page", () => {
     const notes = JSON.stringify({ type: "doc", content: [{ type: "noteMilestones" }, { type: "noteProjectNotes" }] })
     const html = renderToStaticMarkup(
       <TooltipProvider>
-        <ProjectDetailsPanel blocks={SECTION_BLOCKS} page={{ ...page, myRole: "member", project: { ...page.project, notes } }} />
+        <ProjectDetailsPanel notes={NO_NOTES} onOpen={() => {}} blocks={SECTION_BLOCKS} page={{ ...page, myRole: "member", project: { ...page.project, notes } }} />
       </TooltipProvider>
     )
     expect(html).toMatch(/<h2[^>]*><button[^>]*>(?:<span[^>]*>)+Dashboards</)
@@ -518,7 +533,7 @@ describe("the project page", () => {
     })
     const html = renderToStaticMarkup(
       <TooltipProvider>
-        <ProjectDetailsPanel blocks={SECTION_BLOCKS} page={{ ...page, myRole: "member", project: { ...page.project, notes } }} />
+        <ProjectDetailsPanel notes={NO_NOTES} onOpen={() => {}} blocks={SECTION_BLOCKS} page={{ ...page, myRole: "member", project: { ...page.project, notes } }} />
       </TooltipProvider>
     )
     expect(html).not.toContain(">Notes<")
@@ -530,7 +545,7 @@ describe("the project page", () => {
   it("gives an empty project page its Dashboards block, so a reader can still reach Notes and Milestones", () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
-        <ProjectDetailsPanel blocks={SECTION_BLOCKS} page={{ ...page, myRole: "member", project: { ...page.project, notes: "" } }} />
+        <ProjectDetailsPanel notes={NO_NOTES} onOpen={() => {}} blocks={SECTION_BLOCKS} page={{ ...page, myRole: "member", project: { ...page.project, notes: "" } }} />
       </TooltipProvider>
     )
     expect(html).toContain(">Dashboards<")
@@ -547,7 +562,7 @@ describe("the project page", () => {
     })
     const html = renderToStaticMarkup(
       <TooltipProvider>
-        <ProjectDetailsPanel blocks={SECTION_BLOCKS} page={{ ...page, myRole: "member", project: { ...page.project, notes } }} />
+        <ProjectDetailsPanel notes={NO_NOTES} onOpen={() => {}} blocks={SECTION_BLOCKS} page={{ ...page, myRole: "member", project: { ...page.project, notes } }} />
       </TooltipProvider>
     )
     expect(html).toContain("Launch on the 14th")
@@ -572,7 +587,7 @@ describe("the project page", () => {
   it("lists the members in Project settings, where the site admin adds and removes them", () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
-        <ProjectMembersCard page={page} />
+        <ProjectMembersView page={page} onLeave={() => {}} />
       </TooltipProvider>
     )
     expect(html).toContain("Members")
@@ -595,7 +610,7 @@ describe("the project page", () => {
     expect(html).toContain("Bring it back from Project settings to work on it.")
     expect(html).not.toContain("New task")
     expect(html).not.toContain("Add a task to")
-    const members = renderToStaticMarkup(<ProjectMembersCard page={archived} />)
+    const members = renderToStaticMarkup(<TooltipProvider><ProjectMembersView page={archived} onLeave={() => {}} /></TooltipProvider>)
     // Nobody can be added to an archived project, so the empty card doesn't ask.
     expect(members).toContain("Nobody is on this project.")
     expect(members).not.toContain("Add a teammate so tasks can be handed to them.")

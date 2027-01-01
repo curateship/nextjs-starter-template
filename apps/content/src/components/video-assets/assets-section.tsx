@@ -3,6 +3,7 @@ import { PlusIcon, ShirtIcon, UserRoundIcon } from "lucide-react"
 
 import { CARD_NAME } from "@/components/content-app/content-layout"
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
+import { useListFilters } from "@/components/content-app/list-filters"
 import { WaitingMiddle } from "@/components/content-app/list-header"
 import { useLocalList } from "@/components/content-app/local-list"
 import { PageList } from "@/components/content-app/page-list"
@@ -31,7 +32,7 @@ import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
-import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import { useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { ACTOR_STATUS_LABELS } from "@/lib/video/asset-factories"
@@ -53,7 +54,11 @@ type AssetCard = {
 
 const COLUMNS = ["name", "about", "status", "images", "added"] as const
 type Column = (typeof COLUMNS)[number]
+/** One of a kind, as the right panel is called: "Actor", "Hair look". */
+const named = (one: string) => one[0].toUpperCase() + one.slice(1)
 const directionFor = (column: Column) => (column === "images" || column === "added" ? "desc" : "asc")
+
+type AssetsSearch = { q?: string; open?: string; page?: number; size?: number; actor?: ActorItem["status"] }
 
 /** Where this browser keeps Assets' Grid or List. */
 const ASSETS_LAYOUT_KEY = "content-assets-layout"
@@ -85,7 +90,7 @@ export function AssetsSection({
   tabs,
 }: {
   kind: AssetKind
-  search: { q?: string; open?: string; page?: number; size?: number }
+  search: AssetsSearch
   frame: CrmFrame
   tabs: React.ReactNode
 }) {
@@ -98,9 +103,9 @@ export function AssetsSection({
       ids: [],
       middle: <WaitingMiddle tabs={tabs} reopen={`Show the ${one}`} label="Reading your assets" error={read.error} onRetry={read.retry} />,
       right: {
-        label: assetKindLabel(kind),
+        label: named(one),
         showLabel: `Show the ${one}`,
-        content: <EmptyRecord title={assetKindLabel(kind)} icon={null} line="" loading hideLabel={`Hide the ${one}`} />,
+        content: <EmptyRecord title={named(one)} icon={null} line="" loading hideLabel={`Hide the ${one}`} />,
       },
     })
   }
@@ -125,7 +130,7 @@ function AssetsList({
   kind: AssetKind
   data: AssetsData
   setData: React.Dispatch<React.SetStateAction<AssetsData | null>>
-  search: { q?: string; open?: string; page?: number; size?: number }
+  search: AssetsSearch
   frame: CrmFrame
   tabs: React.ReactNode
 }) {
@@ -134,15 +139,16 @@ function AssetsList({
     setData((current) => (current ? { ...current, actors: change(current.actors) } : current))
   const setExtras = (change: (current: ExtraItem[]) => ExtraItem[]) =>
     setData((current) => (current ? { ...current, extras: change(current.extras) } : current))
-  const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
   const extraKind = extraKindOf(kind)
+  // Filter's Status, which only actors have.
+  const actorStatus = extraKind ? undefined : search.actor
   const label = assetKindLabel(kind)
   const many = label.toLowerCase()
   const one = assetKindOne(kind)
   const describeError = extraKind ? getExtraErrorMessage : getActorErrorMessage
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-assets", COLUMNS, { sort: "added", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-assets", COLUMNS, { sort: "added", direction: "desc" }, directionFor)
   const [layout, setLayout] = useListLayout(ASSETS_LAYOUT_KEY, "grid")
 
   const [creating, setCreating] = React.useState(false)
@@ -166,7 +172,9 @@ function AssetsList({
             search: `${extra.name} ${extra.prompt}`,
             addedAt: extra.created_at,
           }))
-      : actors.map((actor) => ({
+      : actors
+          .filter((actor) => !actorStatus || actor.status === actorStatus)
+          .map((actor) => ({
           id: actor.id,
           name: actor.name,
           imageUrl: actor.image_url,
@@ -187,7 +195,7 @@ function AssetsList({
         if (sort === "added") return a.addedAt.localeCompare(b.addedAt) * sign
         return a.name.localeCompare(b.name) * sign
       })
-  }, [actors, direction, extraKind, extras, q, sort])
+  }, [actors, actorStatus, direction, extraKind, extras, q, sort])
   const openActor = extraKind ? null : (actors.find((actor) => actor.id === search.open) ?? null)
   const openExtra = extraKind ? (extras.find((extra) => extra.id === search.open && extra.kind === extraKind) ?? null) : null
 
@@ -200,10 +208,18 @@ function AssetsList({
     search,
     known: openActor !== null || openExtra !== null,
     // Ticks belong to one kind's cards, so another kind starts without them.
-    filterKey: `${kind}|${q}`,
+    filterKey: `${kind}|${actorStatus ?? ""}|${q}`,
     sortKey: `${sort}|${direction}`,
     work,
     describeError,
+  })
+
+  const filters = useListFilters({
+    list: "actors",
+    search: { actor: actorStatus },
+    fresh: actors,
+    describeError,
+    filters: [{ key: "actor", label: "Status", any: "All", options: Object.entries(ACTOR_STATUS_LABELS) }],
   })
 
   async function create() {
@@ -292,6 +308,7 @@ function AssetsList({
       rows={shown}
       tabs={tabs}
       search={{ value: q, label: `Search ${many}` }}
+      filter={extraKind ? undefined : filters.filter}
       primary={
         <NewRecordDropdown
           label={`New ${one}`}
@@ -379,7 +396,8 @@ function AssetsList({
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("added", "desc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`)] }}
       grid={{
@@ -396,8 +414,8 @@ function AssetsList({
         ),
       }}
       empty={
-        q.trim() ? (
-          <NoMatches words={q} noun={many} onClear={() => setListSearch({ q: undefined, page: undefined })} />
+        q.trim() || actorStatus ? (
+          <NoMatches words={q} noun={many} onClear={filters.clearAll} />
         ) : (
           <InView>
             <EmptyLine line={`No ${many} yet.`} action={<EmptyLineButton label={`New ${one}`} onClick={() => setCreating(true)} />} />
@@ -414,7 +432,7 @@ function AssetsList({
     showRightFor: list.showRightFor,
     middle,
     right: {
-      label,
+      label: named(one),
       showLabel: `Show the ${one}`,
       content: openActor ? (
         <ActorRecord
@@ -433,7 +451,7 @@ function AssetsList({
         />
       ) : (
         <EmptyRecord
-          title={label}
+          title={named(one)}
           icon={<Icon aria-hidden />}
           line={q.trim() ? NO_MATCH_LINE : `Make one with New ${one} to see it here.`}
           loading={rows.length > 0}

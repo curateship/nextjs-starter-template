@@ -231,7 +231,8 @@ export function CrmLeadsTab({
       <CrmTable<LeadSort>
         name="leads"
         listKey={listKey}
-        onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+        usualSort={{ sort: "created", direction: "desc" }}
+        onSortReset={() => setListSearch({ sort: undefined, direction: undefined, page: undefined })}
         columns={columns}
         sort={sort}
         direction={direction}

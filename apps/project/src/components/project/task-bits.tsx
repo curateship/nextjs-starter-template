@@ -30,6 +30,7 @@ import {
   type TaskStatus,
   isOpenStatus,
 } from "@/lib/project/rules"
+import { STATUS_DOT } from "@/lib/project/task-words"
 import { dueDayOf, isOverdue, localTimeOf } from "@/lib/project/dates"
 import { cn } from "@/lib/utils"
 
@@ -81,18 +82,6 @@ export function StatusBadge({ status }: { status: TaskStatus }) {
   )
 }
 
-/**
- * A status's own dot, beside its name on the Board's column headings and in
- * the task panel's status pill. Always beside the word, never alone.
- */
-const STATUS_DOT: Record<TaskStatus, string> = {
-  todo: "bg-amber-500",
-  doing: "bg-blue-500",
-  done: "bg-green-600",
-  stuck: "bg-red-500",
-  archived: "bg-muted-foreground/50",
-}
-
 export function StatusDot({ status, className }: { status: TaskStatus; className?: string }) {
   return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", STATUS_DOT[status], className)} />
 }
@@ -112,9 +101,9 @@ export function HeldTaskGhost({ task }: { task: { title: string; status: TaskSta
 
 export function WaitingBadge() {
   return (
-    <Badge variant="outline">
+    <Badge variant="outline" aria-label="Waiting">
       <ClockIcon aria-hidden />
-      Waiting
+      <span className="@max-4xl:hidden">Waiting</span>
     </Badge>
   )
 }
@@ -246,9 +235,12 @@ export function PickedDaysBadge({
 }) {
   if (pickedDays < PICKED_MANY_DAYS || !isOpenStatus(status)) return null
   return (
-    <Badge variant="outline">
+    <Badge variant="outline" aria-label={`Picked on ${pickedDays} days`}>
       <RepeatIcon aria-hidden />
-      Picked on {pickedDays} days
+      {/* A narrow List keeps the number only, or the task's name is cut to one letter. */}
+      <span className="@max-4xl:hidden">Picked on </span>
+      {pickedDays}
+      <span className="@max-4xl:hidden"> days</span>
     </Badge>
   )
 }

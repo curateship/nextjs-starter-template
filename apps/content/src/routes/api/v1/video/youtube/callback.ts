@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { youtubeReturnHref, type YoutubeFailure } from "@/lib/content-app/app-settings"
 import { browserRedirect } from "@/server/auth/google"
 import { requireAdmin } from "@/server/auth/security"
 import {
   finishYoutubeConnect,
   takeYoutubeHandshake,
   YoutubeConnectError,
-  YOUTUBE_SETTINGS_PATH,
 } from "@/server/video/youtube-oauth"
 
 /**
@@ -15,8 +15,8 @@ import {
  *
  * The handshake cookie is read and cleared first, and the `state` Google
  * echoes back has to match it, so a link somebody else built cannot connect
- * their channel to this app. Every exit goes back to Settings → YouTube with
- * how it went in the address; the page says it in words.
+ * their channel to this app. Every exit goes back to YouTube in the ⋮ of
+ * Projects, and one that failed carries why in the address, which is said there.
  */
 export const Route = createFileRoute("/api/v1/video/youtube/callback")({
   server: {
@@ -24,11 +24,10 @@ export const Route = createFileRoute("/api/v1/video/youtube/callback")({
       GET: async ({ request }) => {
         const parameters = new URL(request.url).searchParams
         const handshake = takeYoutubeHandshake()
-        const back = (outcome: string) =>
-          browserRedirect(`${YOUTUBE_SETTINGS_PATH}?${outcome}`)
+        const back = (failure?: YoutubeFailure) => browserRedirect(youtubeReturnHref(failure))
 
         if (parameters.get("error") === "access_denied") {
-          return back("youtube_error=denied")
+          return back("denied")
         }
         const code = parameters.get("code")
         const state = parameters.get("state")
@@ -39,22 +38,20 @@ export const Route = createFileRoute("/api/v1/video/youtube/callback")({
           !handshake ||
           state !== handshake.state
         ) {
-          return back("youtube_error=failed")
+          return back("failed")
         }
 
         try {
           await requireAdmin()
         } catch {
-          return back("youtube_error=forbidden")
+          return back("forbidden")
         }
 
         try {
           await finishYoutubeConnect(code, handshake.verifier)
-          return back("youtube=connected")
+          return back()
         } catch (error) {
-          return back(
-            `youtube_error=${error instanceof YoutubeConnectError ? error.code : "failed"}`
-          )
+          return back(error instanceof YoutubeConnectError ? error.code : "failed")
         }
       },
     },

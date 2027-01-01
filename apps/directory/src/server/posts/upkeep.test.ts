@@ -128,11 +128,11 @@ describe("Needs you", () => {
 
     const needing = postsNeedingYou(upkeep)
     const byStatus = async (direction?: "asc" | "desc") =>
-      (await listPosts(site, { stage: "published", needing, sort: "status", direction }, database)).posts.map((row) => row.title)
+      (await listPosts(site, { stage: "published", needing, sort: "missing", direction }, database)).posts.map((row) => row.title)
     expect(await byStatus("asc")).toEqual(["Changed", "Bare", "Due", "Fine"])
     expect(await byStatus("desc")).toEqual(["Fine", "Due", "Bare", "Changed"])
     expect(await byStatus()).toEqual(["Changed", "Bare", "Due", "Fine"])
-    expect((await listPosts(site, { stage: "published", needing: [], sort: "status" }, database)).total).toBe(4)
+    expect((await listPosts(site, { stage: "published", needing: [], sort: "missing" }, database)).total).toBe(4)
   })
 })
 

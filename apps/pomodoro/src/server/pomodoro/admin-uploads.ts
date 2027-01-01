@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { deleteMediaAsAdmin } from "@/server/media/library"
 import { getPublicMediaUrl } from "@/server/media/storage"
 import {
@@ -98,6 +99,8 @@ export async function listAdminUploads(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
 }): Promise<{ rows: AdminUploadRow[]; total: number }> {
   const filters: SQL[] = []
   if (query.purpose !== "all") filters.push(eq(pomodoroMediaUploads.purpose, query.purpose))
@@ -114,9 +117,29 @@ export async function listAdminUploads(query: {
     )
     if (match) filters.push(match)
   }
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(pomodoroMediaUploads.mediaId, query.id) : and(...filters)
   const order = query.direction === "asc" ? asc : desc
+  // Where the file is chosen right now.
+  const roomBackground = sql<boolean>`exists (
+    select 1 from ${pomodoroPersonalRooms}
+    where ${pomodoroPersonalRooms.userId} = ${pomodoroMediaUploads.userId}
+      and ${pomodoroPersonalRooms.background} = ${mediaReference})`
+  const roomSound = sql<boolean>`exists (
+    select 1 from ${pomodoroPersonalRooms}
+    where ${pomodoroPersonalRooms.userId} = ${pomodoroMediaUploads.userId}
+      and ${pomodoroPersonalRooms.sound} = ${mediaReference})`
+  const profileBanner = sql<boolean>`exists (
+    select 1 from ${pomodoroProfiles}
+    where ${pomodoroProfiles.userId} = ${pomodoroMediaUploads.userId}
+      and ${pomodoroProfiles.bannerRef} = ${mediaReference})`
   const sortColumn = {
+    file: sql`lower(coalesce(${pomodoroMediaUploads.name}, ${customShellMedia.originalName}))`,
+    used: sql`(${roomBackground}::int + ${roomSound}::int + ${profileBanner}::int)`,
+    // The ones waiting for an admin, then shared, taken off, and the rest.
+    sharing: sql`case
+      when ${SHARING_FILTER.waiting} then 0
+      when ${SHARING_FILTER.shared} then 1
+      when ${SHARING_FILTER.taken_down} then 2 else 3 end`,
     owner: users.name,
     size: customShellMedia.fileSize,
     created: pomodoroMediaUploads.createdAt,
@@ -148,18 +171,9 @@ export async function listAdminUploads(query: {
         generated: sql<boolean>`exists (
           select 1 from ${pomodoroGenerations}
           where ${pomodoroGenerations.mediaId} = ${pomodoroMediaUploads.mediaId})`,
-        roomBackground: sql<boolean>`exists (
-          select 1 from ${pomodoroPersonalRooms}
-          where ${pomodoroPersonalRooms.userId} = ${pomodoroMediaUploads.userId}
-            and ${pomodoroPersonalRooms.background} = ${mediaReference})`,
-        roomSound: sql<boolean>`exists (
-          select 1 from ${pomodoroPersonalRooms}
-          where ${pomodoroPersonalRooms.userId} = ${pomodoroMediaUploads.userId}
-            and ${pomodoroPersonalRooms.sound} = ${mediaReference})`,
-        profileBanner: sql<boolean>`exists (
-          select 1 from ${pomodoroProfiles}
-          where ${pomodoroProfiles.userId} = ${pomodoroMediaUploads.userId}
-            and ${pomodoroProfiles.bannerRef} = ${mediaReference})`,
+        roomBackground,
+        roomSound,
+        profileBanner,
       })
       .from(pomodoroMediaUploads)
       .innerJoin(customShellMedia, eq(customShellMedia.id, pomodoroMediaUploads.mediaId))

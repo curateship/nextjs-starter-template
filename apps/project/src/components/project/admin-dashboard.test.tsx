@@ -14,6 +14,7 @@ import type { DailyCard } from "@/lib/api/project/daily-card"
 import type { TaskCard } from "@/lib/api/project/tasks"
 
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (Component: unknown) => Component,
   Link: ({ children, className, "aria-label": label }: { children: React.ReactNode; className?: string; "aria-label"?: string }) => (
     <a className={className} aria-label={label}>
       {children}
@@ -68,7 +69,7 @@ function card(id: string, title: string, overrides: Partial<TaskCard> = {}): Tas
   }
 }
 
-const NO_ATTENTION: AdminDashboard["attention"] = { tasks: [], heading: {}, asks: {}, handTo: {} }
+const NO_ATTENTION: AdminDashboard["attention"] = { tasks: [], heading: {}, asks: {}, handTo: {}, howLong: {} }
 
 type ProjectRow = AdminDashboard["projects"][number]
 
@@ -261,7 +262,7 @@ describe("the site admin's My dashboard", () => {
     expect(html).toContain(`aria-label="Project: Just me. Move it"`)
     expect(html).toContain(`aria-label="Delete Send the contract"`)
     // Each row says which task it is, for a right-click's Duplicate and Delete.
-    expect(html).toContain(`data-task-id="t1"`)
+    expect(html).toContain(`data-prefetch="t1"`)
   })
 
   it("puts a + on the List's headings a new task can start in, as on a project's List", () => {
@@ -325,22 +326,24 @@ describe("the site admin's My dashboard", () => {
     expect(left).not.toContain(">All projects<")
   })
 
-  it("puts Need your attention after Timeline in My tasks' tabs, with its count", () => {
+  it("puts Needs you second in My tasks' tabs, with its count", () => {
     const attention: AdminDashboard["attention"] = {
       tasks: [card("w1", "Homepage copy", { projectId: "p1" }), card("u1", "Fix the footer", { projectId: "p1", assignee: null })],
       heading: { w1: "waiting", u1: "unassigned" },
       asks: { w1: { askedByName: "Ben", day: "2099-03-06", reason: "Waiting on photos" } },
       handTo: { u1: [{ userId: "ben", name: "Ben", avatarUrl: "" }] },
+      howLong: {},
     }
     const middle = (data: AdminDashboard) => {
       const html = render(data)
       return html.slice(html.indexOf('id="middle"'), html.indexOf('id="right"'))
     }
     const html = middle(dashboard({ attention }))
-    expect(html.indexOf(">Need your attention<")).toBeGreaterThan(html.indexOf(">Timeline<"))
-    expect(html).toContain('aria-label="Need your attention, 2"')
+    expect(html.indexOf(">Needs you<")).toBeGreaterThan(html.indexOf(">List<"))
+    expect(html.indexOf(">Needs you<")).toBeLessThan(html.indexOf(">Board<"))
+    expect(html).toContain('aria-label="Needs you, 2"')
     // With nothing needing them, the tab stays, reading 0.
-    expect(middle(dashboard())).toContain('aria-label="Need your attention, 0"')
+    expect(middle(dashboard())).toContain('aria-label="Needs you, 0"')
   })
 
   it("draws the Daily card block with Start day until the day starts, then the habits, and Rate your day under them at night", () => {
@@ -391,11 +394,10 @@ describe("the site admin's My dashboard", () => {
     expect(left).toContain("Ship the redesign")
     expect(left).toContain('aria-label="Daily card"')
     expect(left).toContain(">Website<")
-    // No Delete block while it's locked.
+    // Nothing deletes a block in one click while it's locked.
     expect(left).not.toContain('aria-label="Remove daily card"')
-    // Read only, the block has no ⋮: nothing to delete. (Its New task and Open go into the
-    // heading row once it has drawn in a browser.)
-    expect(left).not.toContain('aria-label="More for Website"')
+    // Its ⋮ stays, since a block still moves on a locked page, and Delete asks first.
+    expect(left).toContain('aria-label="More for Website"')
   })
 
   it("gives the site admin a page they can write in, empty or not", () => {

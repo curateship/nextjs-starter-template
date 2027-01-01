@@ -43,19 +43,20 @@ On 6 Nov 2026:
 - **The notes are a table** (Tyler, 16 Nov 2026: "add proper table to both
   notes and milestones"), the shell's `CrmTable` as on the CRM and Admin:
   each row is the writer's face, the note's first line with a yellow pin
-  when pinned, Written by, Changed, and a cog and a bin. Once a note is
+  when pinned, Written by and Changed. Since 1 Jan 2027 a double-click renames
+  one, its right-click has the same actions as the open note's footer, and
+  Select pins or deletes several. Once a note is
   pinned, Pinned and Notes headings with their counts fold the rows under
   them. The open row has the sliding bar before its name. The order everyone
-  shares shows until a column heading sorts the notes; a third press on the
-  same heading goes back to it. Written by drops out as the middle narrows.
+  shares shows until a column heading sorts the notes; the × on that
+  heading goes back to it. Written by drops out as the middle narrows.
 - **The right panel** is the open note, drawn as the other apps' right panels
   are, Travel's open activity first among them (Tyler, 16 Nov 2026: "look at
   the other apps right panel and do it again"): the notebook in its square,
-  the note's first line, its ⋮ and the button that hides the panel; the body
-  is the note, written in place; the footer says who wrote it and when it
-  last changed. The ⋮ is the task's own menu look, a General tab of action
-  rows: Pin to top, Duplicate, Move up, Move down, then Delete note in red
-  under a line. It is never empty: with no note in the address it shows the
+  the note's first line and the button that hides the panel; the body is
+  Details, with who wrote it and when it last changed, then the note, written in
+  place. The footer has Pin to top, Duplicate, Move up, Move down and Delete.
+  Deleting never asks, since the note waits in the Bin. It is never empty: with no note in the address it shows the
   first, and a project with no notes says to press New note.
 - **The address keeps the open note** (`?note=`), so a reload or a pasted
   link opens it again.

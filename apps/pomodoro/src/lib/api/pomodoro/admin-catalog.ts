@@ -61,23 +61,23 @@ export const getCatalogAdminErrorMessage = createErrorMessage(
     CATALOG_ITEM_NOT_FOUND:
       "That item is no longer there. The list has been refreshed.",
     CATALOG_NEEDS_PICTURE:
-      "This background has no still yet. Add its film; the still is taken from the middle.",
+      "This background has no still yet. Add its video. The still is taken from the middle.",
     CATALOG_NEEDS_FILE: "Add the sound's file before making it Live.",
     CATALOG_BAD_DESCRIPTOR: "Pick what kind it is from the list.",
     CATALOG_BAD_FILE: "That upload could not be found. Choose the file again.",
     CATALOG_WRONG_FILE_KIND:
-      "That file is the wrong kind: a sound needs an audio file, and a background a film.",
+      "That file is the wrong kind: a sound needs an audio file, and a background a video.",
     INVALID_FILE_CONTENT:
       "That file is not what its name says. Use an MP3, WAV, OGG, MP4, WebM, PNG, JPEG or WebP.",
     FILE_TOO_LARGE:
-      "That file is too large: 30 MB for a sound, 100 MB for a film, 10 MB for a picture.",
+      "That file is too large: 30 MB for a sound, 100 MB for a video, 10 MB for a picture.",
     CONTENT_LENGTH_REQUIRED: "That upload could not be read. Try again.",
     STORAGE_NOT_CONFIGURED:
       "File storage is not set up yet. Add the Cloudflare R2 details in Settings first.",
-    PIXABAY_KEY_MISSING: "Add the Pixabay API key in Settings → Pixabay first.",
+    PIXABAY_KEY_MISSING: "Add the Pixabay API key first, under Pixabay key in Flowfly's left ⋮.",
     RATE_LIMITED: "That is a lot of imports in a short time. Wait a few minutes and try again.",
     SECRET_UNREADABLE:
-      "The saved Pixabay key can no longer be read. Paste it again in Settings → Pixabay.",
+      "The saved Pixabay key can no longer be read. Paste it again in Flowfly's left ⋮, on Pixabay key.",
     ENCRYPTION_NOT_CONFIGURED:
       "Secret storage is not set up, so the Pixabay key cannot be read.",
   },
@@ -95,7 +95,10 @@ const listSchema = z.object({
   sort: z.enum(CATALOG_SORT_COLUMNS).default("position"),
   direction: z.enum(["asc", "desc"]).default("asc"),
   page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
 })
 export type CatalogListQuery = z.input<typeof listSchema>
 
@@ -135,28 +138,18 @@ export type CatalogItemPayload = z.input<typeof itemSchema>
 
 const idsSchema = z.array(z.string().uuid()).min(1).max(ADMIN_PAGE_SIZE_MAX)
 
-const listFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(listSchema)
-  .handler(({ data }) => listAdminCatalog(data))
-
 /** The first page, with the configured rows-per-page, for the route loader. */
 const loadPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(listSchema.omit({ pageSize: true }))
+  .inputValidator(listSchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     const [list, tags] = await Promise.all([
       listAdminCatalog({ ...data, pageSize }),
       listCatalogTags(data.kind),
     ])
     return { list, pageSize, tags }
   })
-
-const listTagsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(z.object({ kind: kindSchema }))
-  .handler(({ data }) => listCatalogTags(data.kind))
 
 const loadItemFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -321,11 +314,9 @@ const deleteFn = createServerFn({ method: "POST" })
     deleteAdminCatalogItems({ ids: data.ids, actorUserId: context.user.id })
   )
 
-export const listCatalogItems = (data: CatalogListQuery) => listFn({ data })
-export const loadCatalogPage = (data: Omit<CatalogListQuery, "pageSize">) =>
+export const loadCatalogPage = (data: CatalogListQuery) =>
   loadPageFn({ data })
 export const loadCatalogItem = (id: string) => loadItemFn({ data: { id } })
-export const loadCatalogTags = (kind: CatalogKind) => listTagsFn({ data: { kind } })
 export const saveCatalogItem = (data: CatalogItemPayload) => saveItemFn({ data })
 export const uploadCatalogSource = (file: File) => {
   const form = new FormData()

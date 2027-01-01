@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ClaudeKeyStatus } from "@/lib/content-app/claude-key"
 
-/** Settings → Claude (`workspace/docs/claude-key.md`): the key shown once, and the two buttons that ask first. */
+/** The ⋮ of Projects, under Claude (`workspace/docs/claude-key.md`): the key shown once, and the two buttons that ask first. */
 
 const site = vi.hoisted(() => ({ status: null as ClaudeKeyStatus | null, made: 0, off: 0 }))
 

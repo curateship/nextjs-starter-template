@@ -2,6 +2,8 @@ import type * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { COVER_EVERYWHERE, usePageOffNotice } from "@/components/directory/dashboard-extras"
+import { PostsSettings, PostsToggles } from "@/components/directory/dashboard-settings/posts-settings"
+import { allTab } from "@/components/directory/filled-filter"
 import { FieldsSection } from "@/components/directory/listings-dashboard/sections/fields-section"
 import type { PostsLoaded } from "@/components/posts/posts-dashboard/load-section"
 import { NewPostDropdown } from "@/components/posts/posts-dashboard/new-post-dropdown"
@@ -14,6 +16,8 @@ import { ThreePanelDashboard, useDashboard, type DashboardApi } from "@/componen
 import { dashboardsBlock } from "@/components/shared/three-panel/dashboards-block"
 import { dashboardDoors } from "@/lib/api/directory/dashboard-pages"
 import { loadPostsDashboardPage, loadPostsCounts } from "@/lib/api/posts/posts-dashboard"
+import { useListSearchNavigate } from "@/lib/nav/list-search"
+import { POST_TAB_LABELS, POST_TABS } from "@/lib/posts/post-stages"
 import { POSTS_SECTIONS_NODE, POSTS_WIDGET_OFFER } from "@/lib/posts/posts-dashboard-page"
 import {
   POSTS_FILTERS,
@@ -44,6 +48,7 @@ export function PostsDashboard({ loaded, search }: { loaded: PostsLoaded; search
   const dash = useDashboard(API, { section, loaded, search, filters: POSTS_FILTERS, filterName: "directory-posts-filter" })
   const { read } = dash
   const goTo = (next: PostsSearch) => void navigate({ search: next })
+  const setListSearch = useListSearchNavigate()
   const props = { search, frame: dash.frame, onChanged: dash.onChanged }
 
   let middle: React.ReactNode = null
@@ -76,12 +81,20 @@ export function PostsDashboard({ loaded, search }: { loaded: PostsLoaded; search
       onPick={(row, filters) => goTo({ ...postsSectionSearch(row as PostsSection), ...filters })}
       add={<NewPostDropdown left />}
       addLabel="New post"
+      settings={<PostsSettings />}
+      settingsToggles={<PostsToggles />}
+      listTabs={{
+        name: "Posts",
+        shown: POST_TABS.length,
+        tabs: [...POST_TABS.map((tab) => ({ key: tab, label: POST_TAB_LABELS[tab] })), ...allTab(search.tab)],
+        onPick: (tab) => setListSearch({ tab: tab === "published" ? undefined : tab, page: undefined }),
+      }}
       offer={POSTS_WIDGET_OFFER}
       coverEverywhere={COVER_EVERYWHERE}
       appBlocks={BLOCKS}
       overview={(layout, onChange) => <PostsOverview layout={layout} onChange={onChange} />}
       recordLabel="Post"
-      notice={usePageOffNotice("/posts", "Posts", loaded)}
+      notice={usePageOffNotice("/posts", "Posts")}
     >
       {middle}
     </ThreePanelDashboard>

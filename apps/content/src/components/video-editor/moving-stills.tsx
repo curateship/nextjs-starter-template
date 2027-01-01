@@ -357,7 +357,7 @@ type StillDraft = {
 
 /**
  * What the window starts on: a clip made again keeps the company, size and
- * sound it was made with; a picture starts on Settings → AI video's.
+ * sound it was made with; a picture starts in the ⋮ of Projects, under AI video's.
  */
 function startPick(choices: VideoChoices, again: MovingOrigin | null): ShotMakingPick {
   if (!again) return startingPick(choices)

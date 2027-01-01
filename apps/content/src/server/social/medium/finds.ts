@@ -312,8 +312,7 @@ const TIDY_BATCH = 500
 
 /**
  * Deletes Medium stories nobody answered that no search has seen for the
- * person's tidy-up days, the same number Reddit's tidy-up uses (Settings →
- * Reddit, 30 to begin with, 0 for never). A story with a response against
+ * person's tidy-up days, the same number Reddit's tidy-up uses (Tidying up old posts, 30 to begin with, 0 for never). A story with a response against
  * it, a draft, or the Replied tab's status is never touched (part 12).
  */
 export async function tidyOldMediumFinds(

@@ -140,7 +140,7 @@ export async function queueOwnPost(
   }
   const media = await ownPostMedia(userId, input, db)
   if ((await blockedNames(userId, db)).has(subreddit.toLowerCase())) {
-    throw new Refusal(`r/${subreddit} is on your list of subreddits you never see. Unblock it in Settings first.`)
+    throw new Refusal(`r/${subreddit} is on your list of subreddits you never see. Unblock it first, in the ⋮ of Projects, under Subreddits you never see.`)
   }
 
   const [account] = await db

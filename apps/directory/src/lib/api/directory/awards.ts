@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import type { PageWords } from "@/lib/directory/page-words"
+import { pageWordsFor } from "@/server/directory/settings"
 
 import type { BulkChange } from "@/lib/bulk-change"
 import {
@@ -16,24 +18,26 @@ import { requestIp, requireAppOrigin } from "@/server/auth/origin"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { findCurrentUser } from "@/server/auth/security"
 import {
+  awardFilterCounts,
+  type AwardForEdit,
   awardsAccessFor,
+  type AwardSummary,
+  type BallotListing,
+  type BallotStretch,
   castBallot,
   createAward,
   deleteAwards,
+  type DirectoryAward,
   findAwardForEdit,
   listAwards,
+  matchingAwardIds,
+  type PublicAward,
+  type PublicAwardPage,
   readPublicAward,
   readPublicAwards,
   searchBallot,
   setAwardsStatus,
   updateAward,
-  type AwardForEdit,
-  type AwardSummary,
-  type BallotListing,
-  type BallotStretch,
-  type DirectoryAward,
-  type PublicAward,
-  type PublicAwardPage,
 } from "@/server/directory/awards"
 import { awardOpeningEmails } from "@/server/directory/award-mail"
 import { sendDirectoryEmail } from "@/server/directory/mail"
@@ -120,6 +124,32 @@ export function loadAwardsPage(input: {
   limit?: number
 }) {
   return loadAwardsPageFn({ data: input })
+}
+
+const matchingInput = z.object({
+  search: z.string().max(120).optional(),
+  status: statusInput.optional(),
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => matchingAwardIds(await workspaceIdForRequest(context.user.id), data))
+
+/** Every award these find, over all the pages. */
+export function loadMatchingAwards(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => awardFilterCounts(await workspaceIdForRequest(context.user.id), data))
+
+/** How many awards each of Filter's choices would leave. */
+export function loadAwardFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 const loadAwardForEditFn = createServerFn({ method: "GET" })
@@ -243,10 +273,11 @@ async function siteWithOpenAwards() {
 }
 
 const readAwardsFn = createServerFn({ method: "GET" }).handler(
-  async (): Promise<{ site: PublicSite; awards: PublicAward[] } | null> => {
+  async (): Promise<{ site: PublicSite; awards: PublicAward[]; words: PageWords } | null> => {
     const site = await siteWithOpenAwards()
     if (!site) return null
-    return readPublicAwards(site)
+    const [list, words] = await Promise.all([readPublicAwards(site), pageWordsFor(site, "awards")])
+    return { ...list, words }
   }
 )
 

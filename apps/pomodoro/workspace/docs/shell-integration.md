@@ -340,3 +340,26 @@ Every shell change since the merge earlier the same day (shell `fe43f3b5e`) is i
 **Changed in Pomodoro for it.** Nothing.
 
 **Checked.** The type check is clean, and the 1,785 tests in the merged areas and in Pomodoro's own screens pass. Not opened in a browser: nothing runs on Pomodoro's port 3017. Travel, Content, Trade and Project were opened as built apps in its place.
+
+## Shell merge, 1 January 2027 (three-panel pieces, second half)
+
+Every shell change up to the shell at `d627d029f` is in Pomodoro, and two changes made in this worktree's `apps/shell` for Flowfly: 44 files replaced and 13 added. Each replaced file was an unedited copy of an older shell version.
+
+**What arrived.**
+
+- **A list can show cards**, open a record's own page on a double click, and carry a line under its header. Backgrounds' grid is those cards.
+- **A table's heading has a ×** that goes back to the list's usual order. Each Flowfly list hands the shell its `usualSort`.
+- **Flowfly is drawn with the shared pieces**, where the last merge said it was not yet. See [The Flowfly admin dashboard](admin-dashboard.md).
+
+**Four shell changes made for it.**
+
+- **Tabs under more than one row each keep their own order** (`three-panel/dashboard.tsx`). Dragging one section's tabs used to forget another's.
+- **Signing up goes back to the page it started from**, such as a room invite, the way logging in does. The address goes through the confirm-your-email link and Google, and anything outside the site is dropped.
+- **A "go back to" address can no longer hide another site behind a tab or a line break** (`lib/nav/redirect-path.ts`). Logging in with Google followed such an address off the site.
+- **The ⋮ with tabs is never taller than the room on screen** (`shared/notes/tabbed-menu.tsx`). Its list scrolls, and the tabs and the row at its foot, such as Lock blocks, stay put. On a phone a long list used to run past the bottom.
+
+**No migration was new.**
+
+**Checked.** The type check is clean in Pomodoro and the shell, and the changed files' tests pass in both. Opened as a built app on sample data at 1440px and 390px, light and dark.
+
+**Still to come.** `settings.moved`, which sends an old settings address to its new place, is built in workspace 29 and not in `develop`. See [Admin settings](admin-settings.md).

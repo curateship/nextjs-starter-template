@@ -5,7 +5,7 @@ cover this one.
 
 - [The Flowfly admin dashboard](admin-dashboard.md). Every Pomodoro admin
   page as one three-panel dashboard at `/admin/flowfly`: seven sections with
-  their lists as tabs, each row's record on the right, Waiting on you, the
+  their lists as tabs, each row's record on the right, Needs you, the
   Overview widgets, and where the old `/admin/pomodoro-*` addresses go.
 - [The product shell](product-shell.md) — the `_pomodoro` layout: the app's
   own sidebar, header and settings page; the admin chrome is never the
@@ -93,7 +93,7 @@ cover this one.
   to soft grey in Settings → Appearance, which greys move and which stay.
 - [Backgrounds](backgrounds.md) — the Live catalogue backgrounds and the backdrop every
   member screen draws behind its content.
-- [Focus history](history.md) — the five-range report as Tyler drew it, opening on Today: the
+- [Stats](history.md) — the five-range report as Tyler drew it, opening on Today: the
   strip, By day, This week, the hour-of-day chart, top tasks and projects,
   project targets, the sessions table with its tag filter, CSV export, and the
   badges.
@@ -124,7 +124,7 @@ cover this one.
   the tick before a room starts, "Did you finish?" after a focus, saved
   rooms, and who you focus with.
 - [Scheduled rooms](scheduled-rooms.md) — booking a room for later or every
-  week, the invitation emails, and the worker that opens the room on time.
+  week, the invite emails, and the worker that opens the room on time.
 - [Room chat and moderation](room-chat-and-moderation.md) — talking in a
   room, the five reactions, reporting a message, and the host's delete,
   remove and ban.
@@ -132,14 +132,14 @@ cover this one.
   and the Shuffle switch beside each page's title, shuffle on by default, how
   the next sound and background are picked when a sound ends, and a host shuffling
   a room.
-- [Admin safety tools](admin-safety-tools.md) — the Chat and Bans pages,
-  warnings, suspensions, blocked words, the pause switches and STAFF.
+- [Admin safety tools](admin-safety-tools.md) — a room's chat, bans,
+  warnings, suspensions, blocked words, the two pauses and STAFF.
 - [Rooms in the admin](rooms-admin.md) — closing, editing and featuring
-  rooms, invitations, house presets and room limits.
-- [Admin settings](admin-settings.md) — Pomoder's tabs under Settings → App settings, saving by themselves: shuffle for
-  guests, the default background and sound, seasons and the new-account timer.
+  rooms, invites, house presets and room limits.
+- [Admin settings](admin-settings.md) — Flowfly's settings in the left ⋮, saving by themselves: shuffle for
+  guests, the default background and sound, seasons, limits and the new-account timer.
 - [Backgrounds and sounds in the admin](catalog-admin.md) — the catalogue in the
-  database, the Backgrounds and Sounds dashboards, the window, the 2-to-5-minute
+  database, the Backgrounds and Sounds lists, the 2-to-5-minute
   rule, uploads and the worker, and what members fall back to.
 - [Admin sections](admin-sections.md). What each Flowfly list does, from
   focus data and the report queue to member profiles, uploads, badges, groups
@@ -148,9 +148,9 @@ cover this one.
   on any admin list, fixing a broken streak day without touching hours or the
   leaderboard, and the private admin notes.
 - [Made-up members](made-up-members.md) — the accounts that focus every day
-  so the site never looks empty: the Settings tab, their working day, the
+  so the site never looks empty: their settings, their working day, the
   worker, their history, the mark only the admin sees, how they touch real
-  members, and Tyler's controls and watch page.
+  members, and Tyler's controls and their three lists.
 - [My uploads](my-uploads.md) — the page that manages every own file: marks,
   tick boxes, the 30-day bin, stills for clips, the space warning, Download,
   and AI files named after their prompt.
@@ -161,7 +161,7 @@ cover this one.
 - [Your own backgrounds and sounds](own-media-uploads.md) — what a Pro member
   may upload, the upload window (name, tags, Share, trim, several files), the
   FFmpeg re-encode, and where the files live.
-- [AI backgrounds and soundscapes](ai-generation.md) — the prompt box, style
+- [AI backgrounds and sounds](ai-generation.md) — the prompt box, style
   pills, starting from your own picture, a whole look from one prompt, the
   monthly and bought credits, the rule that a failed generation is refunded,
   and what each one costs on the admin's AI usage page.

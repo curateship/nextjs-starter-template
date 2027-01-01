@@ -178,7 +178,7 @@ export async function accountStatuses(
 
 /**
  * An Instagram or TikTok account's status: Banned once a ban screen stopped
- * it, Warming up for the days in Settings → Behaviour after it was added to
+ * it, Warming up for the days in the ⋮ of Projects, under Behaviour after it was added to
  * Promo (Bans task, part 19, the same `appWarmUpEndsAt` Post uses), Working
  * when it posted in the last week, and Ready otherwise. A shadowban the app
  * reports is the warning beside it.
@@ -750,7 +750,7 @@ export async function retireAccounts(
 
 /**
  * Queues a health reading for each account, the same one Check now asks for
- * on Settings → Reddit account. An account already being read, or retired,
+ * in an account's right panel. An account already being read, or retired,
  * is skipped.
  */
 export async function checkAccountsNow(

@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { ProjectBlockCard, QuietHeadingButtons } from "@/components/project/notes/project-block-card"
-import { PanelCard } from "@/components/project/panel-card"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 /**
@@ -32,41 +31,6 @@ afterEach(() => {
 
 const heading = () => container.querySelector("h2")!.parentElement!
 const tile = () => container.querySelector<HTMLElement>("[data-block-tile]")!
-
-describe("an employee's card in the block look", () => {
-  it("puts its note, badge and button in the heading, its body on the tile, and folds by its name", async () => {
-    await act(async () => {
-      root.render(
-        <TooltipProvider>
-          <PanelCard
-            storageId="test-checkin"
-            icon={<span />}
-            title="Today's check-in"
-            meta="Oct 12 to 13"
-            badge={<span>Late</span>}
-            action={<button type="button">Mark all read</button>}
-          >
-            <input aria-label="A field" />
-          </PanelCard>
-        </TooltipProvider>
-      )
-    })
-    expect(heading().textContent).toContain("Oct 12 to 13")
-    expect(heading().textContent).toContain("Late")
-    expect(heading().querySelector("button:not([aria-hidden])")?.textContent).toBe("Today's check-in")
-    expect([...heading().querySelectorAll("button")].map((b) => b.textContent)).toContain("Mark all read")
-    // The field is on the white tile and takes typing.
-    const field = tile().querySelector("input")!
-    expect(field).not.toBeNull()
-    field.focus()
-    expect(document.activeElement).toBe(field)
-    // Not a "/" block: nothing to delete.
-    expect(container.querySelector("[aria-label^='More for']")).toBeNull()
-    // Pressing the name folds it; the body hides and the heading's own buttons go with it.
-    await act(async () => heading().querySelector<HTMLButtonElement>("h2 button")!.click())
-    expect(tile().closest("[data-state]")?.getAttribute("data-state")).toBe("closed")
-  })
-})
 
 describe("a block with buttons of its own", () => {
   it("puts them in the heading row before the ⋮, which ends with Delete block", async () => {

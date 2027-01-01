@@ -42,6 +42,7 @@ import {
 } from "lucide-react"
 
 import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
+import { LastDayRow } from "@/components/directory/last-day-cell"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingPicker } from "@/components/directory/listing-picker"
@@ -249,6 +250,16 @@ function useAnswer(
     describeError: getRealEstateErrorMessage,
   })
 }
+
+type Days = Pick<SiteRealEstate, "pays" | "paidAt">
+
+/** Whoever posted it paid for the days it has, so they can be made more and never fewer. */
+export const daysArePaid = ({ pays, paidAt }: Days) => pays && paidAt !== null
+
+export const lastDayNote = (property: Days) =>
+  daysArePaid(property)
+    ? "These days were paid for, so you can add days but not take any away."
+    : "Only this property's day changes. It stays up until the end of it."
 
 function sentAgo(since: Date | string | null) {
   if (!since) return "Sent today"
@@ -722,13 +733,14 @@ function RealEstateForm({ record, work, actionsOf, note, onSaved, onAnswered, ki
                   icon={<HouseIcon />}
                   label="Name"
                   value={form.title}
+                  wraps
                   shown={form.title.trim() ? undefined : "Missing"}
                   tone={form.title.trim() ? "plain" : "wrong"}
                   maxLength={REAL_ESTATE_TITLE_MAX}
                   onType={(title) => update({ title })}
                 />
               ) : (
-                <PropertyFact icon={<HouseIcon />} label="Name" value={form.title} />
+                <PropertyFact icon={<HouseIcon />} label="Name" value={form.title} wraps />
               )}
               <PropertyFact
                 icon={<CircleDotIcon />}
@@ -831,7 +843,15 @@ function RealEstateForm({ record, work, actionsOf, note, onSaved, onAnswered, ki
                 />
               ) : null}
               {property.status === "active" && property.endsAt ? (
-                <PropertyFact icon={<CalendarClockIcon />} label="Ends" value={formatDate(property.endsAt)} />
+                <LastDayRow
+                  icon={<CalendarClockIcon />}
+                  label="Ends"
+                  at={property.endsAt}
+                  atLeast={daysArePaid(property)}
+                  note={lastDayNote(property)}
+                  // Not one of the fields the record saves by itself.
+                  onPick={(endsOn) => work.act(property.id, () => saveRealEstate(property.id, { endsOn }))}
+                />
               ) : null}
               {property.status === "ended" && property.endedAt ? (
                 <PropertyFact

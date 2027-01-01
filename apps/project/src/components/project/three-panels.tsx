@@ -8,7 +8,7 @@ import {
   ResizablePanelGroup,
   WorkspacePanel,
 } from "@/components/ui/resizable"
-import { middleGutterClassName, SideTogglesProvider } from "@/components/shared/three-panels"
+import { middleGutterClassName, ShowLeftPanelProvider, SideTogglesProvider } from "@/components/shared/three-panels"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   useBlankSpaceDoubleClick,
@@ -16,6 +16,7 @@ import {
   usePanelFold,
   usePanelToggle,
 } from "@/lib/layout/panel-collapse"
+import { pageGutter } from "@/lib/layout/shell-gutter"
 import { sidePanelWidthsKey, useRememberedPanelLayout } from "@/lib/layout/panel-layout"
 import { useRightPanelOpens } from "@/lib/layout/right-panel-opens"
 import {
@@ -25,6 +26,7 @@ import {
 } from "@/lib/layout/styling-values"
 import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
 import { useWideScreen } from "@/lib/layout/wide-screen"
+import { PANEL_LAYOUT_KEY } from "@/lib/project/panel-keys"
 import { cn } from "@/lib/utils"
 
 type Side = { label: string; content: React.ReactNode; showLabel: string }
@@ -34,8 +36,9 @@ type Side = { label: string; content: React.ReactNode; showLabel: string }
  * 10% left and 12% right unless changed, and neither drags narrower than
  * that default, as on the shell's dashboards (`shared/three-panels.tsx`). The
  * middle takes the rest. A width dragged in this browser still wins, kept
- * under the layout key with the two widths added (`sidePanelWidthsKey`), so a
- * changed setting reaches every browser and Reset panels forgets them.
+ * under one key for every dashboard with the two widths added
+ * (`sidePanelWidthsKey`), so a panel dragged or shut on one is the same on all
+ * of them, a changed setting reaches every browser and Reset panels forgets them.
  */
 
 /**
@@ -43,16 +46,16 @@ type Side = { label: string; content: React.ReactNode; showLabel: string }
  * panel, as Tyler asked for the project page, and used by My dashboard and
  * the Team dashboard too. The layout is the CRM screen's
  * (`crm-workspace.tsx`). The side panels collapse by being dragged shut or by
- * a double-click on blank space, and widths are remembered under `layoutKey`.
- * The page fills the screen and each panel scrolls on its own. Below 1280px
- * one panel shows at a time, with a tab for each. All three stay mounted and
- * the hidden two are `inert`, so switching tabs keeps each panel's own tab,
- * scroll and loaded lists instead of starting it over. A screen may add one
+ * a double-click on blank space.
+ * The page fills the screen and each panel scrolls on its own. From 1000 to
+ * 1280px the list and the open record stand side by side, with the left panel
+ * behind its own tab, and below that one panel shows at a time. All three stay
+ * mounted, so switching tabs keeps each panel's own tab, scroll and loaded
+ * lists instead of starting it over. A screen may add one
  * more tab there, after the left panel's, for a card that gets a tab of its
  * own on a phone, such as the site admin's Projects.
  */
 export function ThreePanels({
-  layoutKey,
   left,
   middle,
   right,
@@ -64,7 +67,6 @@ export function ThreePanels({
   reopenInHeader = false,
   children,
 }: {
-  layoutKey: string
   left: Side
   middle: { label: string; content: React.ReactNode }
   right: Side
@@ -82,7 +84,8 @@ export function ThreePanels({
   showRightFor?: string
   /**
    * The task the address keeps while the page shows its notes or milestones.
-   * Coming back to it leaves a shut right panel shut, since nobody clicked it.
+   * Coming back to it leaves a shut right panel shut, and a narrow screen on
+   * the list, since nobody clicked it.
    */
   keptRight?: string
   /** A fourth tab below 1280px, after the left panel's; the screen draws its content in no panel when wide. */
@@ -106,13 +109,13 @@ export function ThreePanels({
     setShownFor(showMiddleFor)
     if (showMiddleFor) setNarrowView("middle")
   }
+  const [kept, setKept] = React.useState(keptRight)
   const [rightFor, setRightFor] = React.useState(showRightFor)
   if (showRightFor !== rightFor) {
     setRightFor(showRightFor)
-    if (showRightFor) setNarrowView("right")
+    if (showRightFor && showRightFor !== kept) setNarrowView("right")
     else if (narrowView === "right") setNarrowView("middle")
   }
-  const [kept, setKept] = React.useState(keptRight)
   if (keptRight !== kept) setKept(keptRight)
   const leftRef = React.useRef<PanelImperativeHandle | null>(null)
   const rightRef = React.useRef<PanelImperativeHandle | null>(null)
@@ -124,7 +127,7 @@ export function ThreePanels({
     () => ({ left: leftWidth, middle: middleWidth, right: rightWidth }),
     [leftWidth, middleWidth, rightWidth]
   )
-  const layout = useRememberedPanelLayout(sidePanelWidthsKey(layoutKey, leftWidth, rightWidth), defaultLayout)
+  const layout = useRememberedPanelLayout(sidePanelWidthsKey(PANEL_LAYOUT_KEY, leftWidth, rightWidth), defaultLayout)
   const leftState = usePanelCollapsed(leftRef)
   const rightState = usePanelCollapsed(rightRef)
   // Every fold and open slides over 240ms rather than snapping, as on the
@@ -156,41 +159,69 @@ export function ThreePanels({
     [toggleLeft, toggleRight, leftState.collapsed, rightState.collapsed]
   )
 
+  const showLeft = React.useCallback(() => {
+    if (!wide) {
+      setNarrowView("left")
+      return
+    }
+    const panel = leftRef.current
+    if (panel?.isCollapsed()) fold(() => panel.expand())
+  }, [wide, fold])
+
   if (!wide) {
+    // From 1000px the list and its record are one view, with the others behind their own pills.
+    const beside = narrowView === "middle" || narrowView === "right"
+    const pills = (withRight: boolean, value: string, className: string) => (
+      <Tabs value={value} onValueChange={(next) => setNarrowView(next as typeof narrowView)} className={className}>
+        <TabsList>
+          <TabsTrigger value="middle">{middle.label}</TabsTrigger>
+          <TabsTrigger value="left">{left.label}</TabsTrigger>
+          {narrowTab ? <TabsTrigger value="extra">{narrowTab.label}</TabsTrigger> : null}
+          {withRight ? <TabsTrigger value="right">{right.label}</TabsTrigger> : null}
+        </TabsList>
+      </Tabs>
+    )
     return (
-      <div className="flex min-h-0 flex-1 flex-col gap-2">
-        <Tabs value={narrowView} onValueChange={(value) => setNarrowView(value as typeof narrowView)}>
-          <TabsList>
-            <TabsTrigger value="middle">{middle.label}</TabsTrigger>
-            <TabsTrigger value="left">{left.label}</TabsTrigger>
-            {narrowTab ? <TabsTrigger value="extra">{narrowTab.label}</TabsTrigger> : null}
-            <TabsTrigger value="right">{right.label}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        {[
-          { side: "middle", content: middle.content },
-          { side: "left", content: left.content },
-          ...(narrowTab ? [{ side: "extra", content: narrowTab.content }] : []),
-          { side: "right", content: right.content },
-        ].map(({ side, content }) => (
-          <WorkspacePanel
-            key={side}
-            className={cn(
-              narrowView === side ? "flex min-w-0 flex-1 flex-col" : "hidden",
-              side === "middle" && middleGutterClassName
-            )}
-            inert={narrowView !== side}
-            onClickCapture={side === "middle" ? onMiddleClick : undefined}
-          >
-            {content}
-          </WorkspacePanel>
-        ))}
-        {children}
-      </div>
+      <ShowLeftPanelProvider value={showLeft}>
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          {pills(true, narrowView, "min-[1000px]:hidden")}
+          {pills(false, beside ? "middle" : narrowView, "hidden min-[1000px]:flex")}
+          <div className="flex min-h-0 flex-1" style={{ gap: pageGutter }}>
+            {[
+              { side: "middle", content: middle.content },
+              { side: "left", content: left.content },
+              ...(narrowTab ? [{ side: "extra", content: narrowTab.content }] : []),
+              { side: "right", content: right.content },
+            ].map(({ side, content }) => (
+              <React.Fragment key={side}>
+                {/* Flat mode takes the panels' own borders, so a line parts them. */}
+                {side === "right" && beside ? (
+                  <div aria-hidden className="hidden w-px bg-border min-[1000px]:in-data-[flat=true]:block" />
+                ) : null}
+                <WorkspacePanel
+                  className={cn(
+                    "min-w-0 flex-1 flex-col",
+                    // A hidden panel is out of reach of the keyboard too.
+                    narrowView === side ? "flex" : "hidden",
+                    beside && (side === "middle" || side === "right") && "min-[1000px]:flex",
+                    side === "right" && "min-[1000px]:w-80 min-[1000px]:flex-none",
+                    side === "middle" && middleGutterClassName
+                  )}
+                  onClickCapture={side === "middle" ? onMiddleClick : undefined}
+                >
+                  {content}
+                </WorkspacePanel>
+              </React.Fragment>
+            ))}
+          </div>
+          {children}
+        </div>
+      </ShowLeftPanelProvider>
     )
   }
 
   return (
+    <ShowLeftPanelProvider value={showLeft}>
     <SideTogglesProvider value={toggles}>
     <div className="flex min-h-0 flex-1 flex-col">
       <ResizablePanelGroup
@@ -254,5 +285,6 @@ export function ThreePanels({
       {children}
     </div>
     </SideTogglesProvider>
+    </ShowLeftPanelProvider>
   )
 }

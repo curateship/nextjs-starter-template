@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, or, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { getPublicMediaUrl } from "@/server/media/storage"
 import { deleteAdminUploads } from "@/server/pomodoro/admin-uploads"
 import { pomodoroGenerations } from "@/server/pomodoro/schema"
@@ -50,6 +51,8 @@ export async function listAdminGenerations(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
 }): Promise<{ rows: AdminGenerationRow[]; total: number }> {
   const filters: SQL[] = []
   if (query.kind !== "all") filters.push(eq(pomodoroGenerations.kind, query.kind))
@@ -65,9 +68,10 @@ export async function listAdminGenerations(query: {
     )
     if (match) filters.push(match)
   }
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(pomodoroGenerations.id, query.id) : and(...filters)
   const order = query.direction === "asc" ? asc : desc
   const sortColumn = {
+    prompt: sql`lower(${pomodoroGenerations.prompt})`,
     person: users.name,
     status: pomodoroGenerations.status,
     created: pomodoroGenerations.createdAt,

@@ -1,24 +1,26 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
+import { ArrangedProject } from "@/components/project/arranged-project"
 import { TeamStart } from "@/components/project/team-start"
 import { TeamsDashboard } from "@/components/project/teams-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { loadTeamDashboardPage, loadTeams } from "@/lib/api/project/teams"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { pageTitleHead } from "@/lib/project/page-title"
-import { readId } from "@/lib/project/team-route"
+import { readId } from "@/lib/project/read-id"
+import { readTeamsList, type TeamsList } from "@/lib/project/teams-list"
 
-type TeamsSearch = { settings?: string }
+type TeamsSearch = TeamsList & { settings?: string }
 
 /**
  * The site admin's Teams dashboard. `?settings=<id>` has that team's settings
- * window open, loaded here so a change made in it reloads what it shows. An
+ * open, loaded here so a change made in it reloads what it shows. An
  * employee has one team, so they go to it.
  */
 export const Route = createFileRoute("/_authenticated/teams/")({
   validateSearch: (search: Record<string, unknown>): TeamsSearch => {
-    const settings = readId(search.settings)
-    return settings ? { settings } : {}
+    const read = { ...readTeamsList(search), settings: readId(search.settings) }
+    return Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined))
   },
   loaderDeps: ({ search }) => ({ settings: readId(search.settings) }),
   loader: async ({ deps, parentMatchPromise }) => {
@@ -37,5 +39,11 @@ export const Route = createFileRoute("/_authenticated/teams/")({
 
 function TeamsRoute() {
   const { teams, settings } = Route.useLoaderData()
-  return teams.length ? <TeamsDashboard teams={teams} settings={settings} /> : <TeamStart />
+  const search = Route.useSearch()
+  if (!teams.length) return <TeamStart />
+  return (
+    <ArrangedProject>
+      <TeamsDashboard teams={teams} settings={settings} list={readTeamsList(search)} />
+    </ArrangedProject>
+  )
 }

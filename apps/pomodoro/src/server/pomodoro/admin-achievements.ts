@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { forgetPublicProfile } from "@/server/pomodoro/public-profile"
 import { pomodoroAchievements, pomodoroAuditLogs, pomodoroProfiles } from "@/server/pomodoro/schema"
 import { customShellUsers as users } from "@/server/schema"
@@ -24,6 +25,8 @@ export async function listAdminAchievements(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
 }) {
   const filters: SQL[] = [isNull(pomodoroAchievements.revokedAt)]
   if (query.badgeId) filters.push(eq(pomodoroAchievements.badgeId, query.badgeId))
@@ -33,7 +36,9 @@ export async function listAdminAchievements(query: {
     const match = or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`))
     if (match) filters.push(match)
   }
-  const where = and(...filters)
+  const where = query.id
+    ? and(isNull(pomodoroAchievements.revokedAt), onlyRow(pomodoroAchievements.id, query.id))
+    : and(...filters)
   const direction = query.direction === "asc" ? asc : desc
   const sortColumn = {
     person: users.name,

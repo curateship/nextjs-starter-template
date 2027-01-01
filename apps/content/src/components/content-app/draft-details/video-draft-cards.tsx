@@ -7,15 +7,15 @@ import {
   ImageIcon,
   LightbulbIcon,
   MusicIcon,
-  SettingsIcon,
   SendIcon,
+  SettingsIcon,
   SubtitlesIcon,
 } from "lucide-react"
 
-import { CARD_BUTTON, CardButtons, CardNote, CardTile, DraftCard, FactGrid, MutedRows } from "@/components/content-app/draft-details/draft-card"
+import { CARD_BUTTON, CardNote, CardTile, DraftCard, FactGrid, MutedRows } from "@/components/content-app/draft-details/draft-card"
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
-import { CopyPlayer, EditVideoButton, ExportPlayer, StandingLine, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
+import { CopyPlayer, ExportPlayer, StandingLine, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { AiMadeLines, ExportsCard, RetentionCard } from "@/components/content-app/draft-details/draft-export-cards"
 import { Button } from "@/components/ui/button"
@@ -112,7 +112,6 @@ export function VideoDraftCards({
   live,
   spend,
   onChanged,
-  postedCopyId,
   copy,
   status,
   after,
@@ -122,19 +121,14 @@ export function VideoDraftCards({
   /** The editor's own reading, which it refreshes after each AI call; the read's otherwise. */
   spend: VideoSpend | null
   onChanged: () => void
-  /**
-   * The posting copy whose status is in the Video card on a finished video's panel. Where it went out leaves that
-   * copy out rather than say it twice, and shows the video's other copies (Polish/15 Part 13).
-   */
-  postedCopyId?: string
   /** The posting copy on show on a finished video's panel, for the Video card's player. */
   copy?: ArchiveItemView
   /** Where that copy stands, went out and waits as a draft, for the Video card. */
   status?: CopyStatus
-  /** After the Video card: a dashboard's Details. */
+  /** After the Video card: a dashboard's Details, which has Came from and Went out as tabs. */
   after?: React.ReactNode
 }) {
-  const { guest } = useDraftPlace()
+  const { guest, where } = useDraftPlace()
   return (
     <>
       <ThisVideoCard
@@ -149,14 +143,19 @@ export function VideoDraftCards({
       <DescriptionCard videoId={details.id} saved={details.description} />
       <ThumbnailCard details={details} />
       <SubtitlesCard videoId={details.id} lines={live?.subtitles ?? details.subtitles} saveFirst={live?.saveFirst} />
-      <OriginCard details={details} />
+      {where === "editor" && hasOrigin(details) ? (
+        // "Where it came from" wrapped at 1440 and was cut at 1280 in the editor's right panel (Polish/07 Part 16).
+        <DraftCard id="came-from" title="Came from" icon={<LightbulbIcon />}>
+          <OriginLines details={details} />
+        </DraftCard>
+      ) : null}
       <ExportsCard
         exports={details.exports}
         picture={mainThumbnail(details.thumbnails)?.picture_url ?? null}
         youtube={guest ? null : { projectId: details.projectId, wentOut: details.wentOut, channels: details.youtubeChannels }}
         onChanged={onChanged}
       />
-      {guest ? null : <OtherCopiesWentOut wentOut={details.wentOut} postedCopyId={postedCopyId} />}
+      {guest || where !== "editor" ? null : <WentOutCard wentOut={details.wentOut} />}
       {details.youtubeExportId ? <RetentionCard exportId={details.youtubeExportId} /> : null}
     </>
   )
@@ -285,7 +284,7 @@ export function SubtitlesCard({
  * when it changed, Edit and Download, then a grey box for each part: where it
  * went out, its facts, its music and voices, and AI. On a dashboard its facts
  * and when it changed are in Details, under this card (Polish/22). A video with no finished
- * export has no player and no Download, and keeps Edit. The editor plays the
+ * export has no player and no buttons: the footer opens its editor. The editor plays the
  * video itself and says where it stands in its header, so there the card starts
  * on when it changed and has no buttons.
  */
@@ -376,16 +375,8 @@ export function ThisVideoCard({
             poster={details.thumbnails.find((one) => one.is_main)?.picture_url ?? undefined}
             line={line}
           />
-        ) : where === "editor" ? (
-          line
         ) : (
-          // A draft has no file to play or download yet, and still opens in its editor (Polish/18 Part 1).
-          <div className="grid gap-3">
-            {line}
-            <CardButtons>
-              <EditVideoButton details={details} />
-            </CardButtons>
-          </div>
+          line
         )}
         {status?.more ? <CardTile label="Status">{status.more}</CardTile> : null}
         {where === "editor" ? (
@@ -417,13 +408,16 @@ export function FoldedText({ text }: { text: string }) {
   )
 }
 
-/** What the video was asked for in Promo, or the script and notes sent from Research (Part 4). Nothing when neither. */
-export function OriginCard({ details }: { details: VideoDraftDetails }) {
+/** Whether anything says where the video came from. */
+export function hasOrigin({ origin }: VideoDraftDetails) {
+  return Boolean(origin.promoBrief?.trim() || origin.viralScript?.trim() || origin.viralNotes?.trim())
+}
+
+/** What the video was asked for in Promo, or the script and notes sent from Research (Part 4). On a dashboard it is a tab of Details, in the editor a card. */
+export function OriginLines({ details }: { details: VideoDraftDetails }) {
   const { promoBrief, viralScript, viralNotes, viralVaultUrl } = details.origin
-  if (!promoBrief?.trim() && !viralScript?.trim() && !viralNotes?.trim()) return null
   return (
-    // "Where it came from" wrapped at 1440 and was cut at 1280 in the editor's right panel (Polish/07 Part 16).
-    <DraftCard id="came-from" title="Came from" icon={<LightbulbIcon />}>
+    <>
       {promoBrief?.trim() ? (
         <div className="grid gap-1">
           <p className="text-sm font-medium">Asked for in the project</p>
@@ -448,75 +442,78 @@ export function OriginCard({ details }: { details: VideoDraftDetails }) {
           <ExternalLinkIcon className="size-3.5" />
         </a>
       ) : null}
-    </DraftCard>
+    </>
   )
 }
 
 /**
- * Where it went out, less the copy whose status is already above it on a finished panel: no card when that
- * copy was the only one (Polish/15 Part 13). With no `postedCopyId`, as on a draft or in the editor, every copy.
+ * The copies Where it went out lists: every one, less the copy whose status is
+ * already in the Video or Status card of a finished panel (Polish/15 Part 13).
  */
-export function OtherCopiesWentOut({ wentOut, postedCopyId }: { wentOut: DraftArchiveCopy[]; postedCopyId?: string }) {
-  if (!postedCopyId) return <WentOutCard wentOut={wentOut} />
-  const others = wentOut.filter((copy) => copy.id !== postedCopyId)
-  return others.length ? <WentOutCard wentOut={others} /> : null
-}
+export const otherCopies = (wentOut: DraftArchiveCopy[], postedCopyId?: string) => wentOut.filter((copy) => copy.id !== postedCopyId)
 
-/** Each Archive copy of the video's exports and where it was posted (Part 10). */
-function WentOutCard({ wentOut }: { wentOut: DraftArchiveCopy[] }) {
+/** Where it went out, as the editor's card. Nothing there yet is said, since the editor is where a video is exported. */
+export function WentOutCard({ wentOut }: { wentOut: DraftArchiveCopy[] }) {
   return (
     <DraftCard id="went-out" title="Where it went out" icon={<SendIcon />}>
-      {!wentOut.length ? (
+      {wentOut.length ? (
+        <WentOutLines wentOut={wentOut} />
+      ) : (
         <CardNote>
           {/* Since Features/08 Part 2 a video's finished export goes there by itself too (Polish/13 Part 6). */}
           Nothing from it is ready to post yet. A finished export gets ready by itself.
         </CardNote>
-      ) : (
-        <ul className="grid gap-3">
-          {wentOut.map((copy) => {
-            const posted = copy.posts.filter((post) => post.postedAt)
-            return (
-              <li key={copy.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-2">
-                <span className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-muted">
-                  <CoverImage src={copy.coverUrl || null} className="size-full object-cover" fallback={<ImageIcon className="size-4 text-muted-foreground" />} />
-                </span>
-                <span className="grid min-w-0 gap-0.5">
-                  <Link
-                    to="/admin/projects/$projectId"
-                    params={{ projectId: copy.projectId }}
-                    search={{ archive: "1", open: copy.id }}
-                    className="truncate text-sm font-medium underline-offset-2 hover:underline"
-                  >
-                    {copy.title || "Untitled"}
-                  </Link>
-                  {posted.length ? (
-                    posted.map((post, index) => (
-                      <span key={index} className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">{NETWORK_NAMES[post.network as Network] ?? post.network}</span>
-                        {post.handle ? <span>as {post.handle}</span> : null}
-                        <span>· {formatDate(post.postedAt)}</span>
-                        {post.views !== null ? <span>· {post.views.toLocaleString()} views</span> : null}
-                        {post.url ? (
-                          <a href={post.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-foreground underline-offset-2 hover:underline">
-                            Open
-                            <ExternalLinkIcon className="size-3" />
-                          </a>
-                        ) : null}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Exported, not posted.</span>
-                  )}
-                  {copy.drafts.length ? (
-                    <span className="text-xs text-muted-foreground">Draft waiting in {networkNames(copy.drafts)}.</span>
-                  ) : null}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
       )}
     </DraftCard>
+  )
+}
+
+/** Each Archive copy of the video's exports and where it was posted (Part 10). On a dashboard, the Went out tab of Details. */
+export function WentOutLines({ wentOut }: { wentOut: DraftArchiveCopy[] }) {
+  return (
+    <ul className="grid gap-3">
+      {wentOut.map((copy) => {
+        const posted = copy.posts.filter((post) => post.postedAt)
+        return (
+          <li key={copy.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-2">
+            <span className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-muted">
+              <CoverImage src={copy.coverUrl || null} className="size-full object-cover" fallback={<ImageIcon className="size-4 text-muted-foreground" />} />
+            </span>
+            <span className="grid min-w-0 gap-0.5">
+              <Link
+                to="/admin/projects/$projectId"
+                params={{ projectId: copy.projectId }}
+                search={{ archive: "1", open: copy.id }}
+                className="truncate text-sm font-medium underline-offset-2 hover:underline"
+              >
+                {copy.title || "Untitled"}
+              </Link>
+              {posted.length ? (
+                posted.map((post, index) => (
+                  <span key={index} className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground">{NETWORK_NAMES[post.network as Network] ?? post.network}</span>
+                    {post.handle ? <span>as {post.handle}</span> : null}
+                    <span>· {formatDate(post.postedAt)}</span>
+                    {post.views !== null ? <span>· {post.views.toLocaleString()} views</span> : null}
+                    {post.url ? (
+                      <a href={post.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-foreground underline-offset-2 hover:underline">
+                        Open
+                        <ExternalLinkIcon className="size-3" />
+                      </a>
+                    ) : null}
+                  </span>
+                ))
+              ) : (
+                <span className="text-xs text-muted-foreground">Exported, not posted.</span>
+              )}
+              {copy.drafts.length ? (
+                <span className="text-xs text-muted-foreground">Draft waiting in {networkNames(copy.drafts)}.</span>
+              ) : null}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

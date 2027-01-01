@@ -66,21 +66,21 @@ const PROVIDER_PROBLEMS = [
  * reply. Both send 429 for "too many asks" and for "no credit", so the reply's
  * reason picks between them. Measured 6 Nov 2026: an OpenAI account with no
  * money left answers 429 with `credit_balance_exhausted`, which the screen
- * used to show as "The script failed (HTTP 429)". `settingsTab` is the tab
- * the writer that asked is picked on: "AI" for the editor's and Flow's,
- * "AI writer" for Research's.
+ * used to show as "The script failed (HTTP 429)". `picked` is where
+ * the writer that asked is picked: Settings → AI for the editor's and Flow's,
+ * the ⋮ of Projects for Research's.
  */
 export function writerRefusalMessage(
   provider: "openai" | "anthropic",
   status: number,
   body: string,
   label: string,
-  settingsTab: string
+  picked: string
 ) {
   const name = provider === "openai" ? "OpenAI" : "Anthropic"
   if (/insufficient_quota|credit_balance|credit balance/i.test(body)) {
     const billing = provider === "openai" ? "platform.openai.com → Billing" : "console.anthropic.com → Billing"
-    return `Your ${name} account has no credit left. Add some at ${billing}, or pick another writer in Settings → ${settingsTab}.`
+    return `Your ${name} account has no credit left. Add some at ${billing}, or pick another writer in ${picked}.`
   }
   if (status === 429 || status === 503 || status === 529) {
     return `${name} is turning requests away right now. Wait a minute and try again.`

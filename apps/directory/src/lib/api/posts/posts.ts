@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { bulkIdsInput, categoryChangeInput, featuredChangeInput, statusChangeInput } from "@/lib/api/bulk-change-input"
 import { type BulkChange } from "@/lib/bulk-change"
+import { ALL_TAB, filledInput, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import { withoutType, type BulkRecordChange } from "@/lib/directory/bulk-record-change"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
@@ -28,6 +29,7 @@ import { listCustomSections } from "@/server/directory/custom-sections"
 import { siteTimeZone } from "@/server/directory/settings"
 import { pickedPeople, type PickedPerson } from "@/server/directory-people/listing-people"
 import { peopleCardsInPost } from "@/server/directory-people/post-people"
+import { db } from "@/server/db"
 import { adminGet, adminPost } from "@/server/guards"
 import { readFromPlaces, type FromPlaces } from "@/server/posts/from-places"
 import { listPostKinds } from "@/server/posts/kinds"
@@ -41,29 +43,35 @@ import {
   deletePosts,
   duplicatePost,
   findPostContent,
+  type ListingChoice,
   listingChoicesForBody,
   listPosts,
-  searchListingChoices,
-  type ListingChoice,
+  matchingPostIds,
+  postFilterCounts,
   type PostSummary,
   type PostWithContent,
+  searchListingChoices,
 } from "@/server/posts/posts"
 import { readPostPreview, type PostPreview } from "@/server/posts/preview"
 import {
   filePostsUnderCategory,
   markPostChecked,
+  type PostPlacement,
+  type PostsStatusChange,
   savePostContent,
   savePostPlacement,
+  setPostsCategories,
   setPostsFeatured,
   setPostsKind,
   setPostsStatus,
   setPostStage,
   throwAwayPending,
   updatePublishedPost,
-  type PostPlacement,
-  type PostsStatusChange,
 } from "@/server/posts/publishing"
-import { seriesChoices } from "@/server/posts/series"
+import {
+  addPostsToSeries,
+  seriesChoices,
+} from "@/server/posts/series"
 import { postsNeedingYou, postsToShow, readPostUpkeep, unreachableIn } from "@/server/posts/upkeep"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
@@ -83,7 +91,12 @@ const idInput = z.string().min(1).max(36)
 const thisPost = z.object({ id: idInput })
 
 /** A row of the list, with what a Ready or Published one needs. */
-export type PostListRow = PostSummary & { gaps: PostGap[]; timeToCheck: boolean }
+export type PostListRow = PostSummary & {
+  gaps: PostGap[]
+  timeToCheck: boolean
+  /** The site's own day a published post went out, which its cell changes. Null for one that isn't up. */
+  publishedDay: string | null
+}
 
 export type PostsPage = {
   posts: PostListRow[]
@@ -98,7 +111,8 @@ export type PostsPage = {
 
 export type PostsPageInput = {
   search?: string
-  tab?: PostTab
+  tab?: OrAll<PostTab>
+  filled?: string
   kindId?: string
   categoryId?: string
   seriesId?: string
@@ -108,6 +122,13 @@ export type PostsPageInput = {
   days?: ListingViewRange
   page?: number
   limit?: number
+}
+
+/** What the Show filter keeps, and which of those need somebody. Undefined is every post. */
+async function postsInView(site: string, show: PostShow | undefined) {
+  const upkeep = await readPostUpkeep(site)
+  const only = show ? await postsToShow(site, show, undefined, undefined, upkeep) : undefined
+  return { upkeep, only, needing: postsNeedingYou(upkeep).filter((id) => !only || only.includes(id)) }
 }
 
 const loadPostsPageFn = createServerFn({ method: "GET" })
@@ -120,7 +141,8 @@ const loadPostsPageFn = createServerFn({ method: "GET" })
       seriesId: idInput.optional(),
       show: z.enum(POST_SHOWS).optional(),
       days: viewRangeInput,
-      tab: z.enum(POST_TABS).optional(),
+      tab: z.enum([...POST_TABS, ALL_TAB]).optional(),
+      filled: filledInput,
       sort: z.enum(POST_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
@@ -132,12 +154,10 @@ const loadPostsPageFn = createServerFn({ method: "GET" })
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
     const { show, days, tab = "published", ...filters } = data
-    const upkeep = await readPostUpkeep(site)
-    const only = show ? await postsToShow(site, show, undefined, undefined, upkeep) : undefined
-    const needing = postsNeedingYou(upkeep).filter((id) => !only || only.includes(id))
+    const { upkeep, only, needing } = await postsInView(site, show)
     const paged = { ...filters, needing, viewDays: days, limit: pageSize, offset: (page - 1) * pageSize }
     const [{ posts, total }, counts, needsYou, timeZone] = await Promise.all([
-      listPosts(site, tab === "needs-you" ? { ...paged, only: needing } : { ...paged, only, stage: tab }),
+      listPosts(site, tab === "needs-you" ? { ...paged, only: needing } : { ...paged, only, stage: oneTab(tab) }),
       countPostsByStage(site, { ...filters, only }),
       countPostsByStage(site, { ...filters, only: needing }),
       siteTimeZone(site),
@@ -148,6 +168,7 @@ const loadPostsPageFn = createServerFn({ method: "GET" })
         ...post,
         gaps: needs.get(post.id)?.gaps ?? [],
         timeToCheck: needs.get(post.id)?.timeToCheck ?? false,
+        publishedDay: post.stage === "published" && post.publishedAt ? siteDay(timeZone, post.publishedAt) : null,
       })),
       total,
       page,
@@ -180,6 +201,53 @@ export type PostForEdit = PostWithContent & {
   timeToCheck: boolean
   /** Where readers find the site, for the link to the post's page. */
   siteUrl: string
+}
+
+const matchingInput = z.object({
+  search: z.string().max(120).optional(),
+  tab: z.enum([...POST_TABS, ALL_TAB]),
+  filled: filledInput,
+  kindId: idInput.optional(),
+  categoryId: idInput.optional(),
+  seriesId: idInput.optional(),
+  show: z.enum(POST_SHOWS).optional(),
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+/** The same posts the list shows, over all its pages. */
+async function matching(site: string, { show, tab, ...filters }: MatchingInput) {
+  const { only, needing } = await postsInView(site, show)
+  return tab === "needs-you" ? { ...filters, only: needing } : { ...filters, only, stage: oneTab(tab) }
+}
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => {
+    const site = await workspaceIdForRequest(context.user.id)
+    return matchingPostIds(site, await matching(site, data))
+  })
+
+/** Every post these find, over all the pages. */
+export function loadMatchingPosts(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => {
+    const site = await workspaceIdForRequest(context.user.id)
+    const [counts, ...shows] = await Promise.all([
+      matching(site, data).then((options) => postFilterCounts(site, options)),
+      ...POST_SHOWS.map(async (show) => (await matchingPostIds(site, await matching(site, { ...data, show }))).length),
+    ])
+    return { ...counts, show: Object.fromEntries(POST_SHOWS.map((show, index) => [show, shows[index]])) }
+  })
+
+/** How many posts on this tab each of Filter's choices would leave. */
+export function loadPostFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 const loadPostForEditFn = createServerFn({ method: "GET" })
@@ -250,17 +318,34 @@ const createPostFn = createServerFn({ method: "POST" })
       title: z.string().min(1).max(MAX_POST_TITLE),
       stage: z.enum(DRAFT_STAGES).optional(),
       templateId: idInput.optional(),
+      kindId: idInput.nullable().optional(),
+      categoryId: idInput.nullable().optional(),
+      seriesId: idInput.nullable().optional(),
     })
   )
-  .handler(async ({ data: { templateId, ...input }, context }): Promise<{ id: string }> => {
+  .handler(async ({ data: { templateId, kindId, categoryId, seriesId, ...input }, context }): Promise<{ id: string }> => {
     const site = await workspaceIdForRequest(context.user.id)
     const template = templateId ? await findPostTemplate(site, templateId) : null
     if (templateId && !template) throw new Error("That template no longer exists. Pick another one.")
-    const { id } = await createPost(site, { ...input, body: template?.body })
-    return { id }
+    // All of it or none, or a type that has just been deleted would leave a post nobody asked for.
+    return db.transaction(async (tx) => {
+      const { id } = await createPost(site, { ...input, body: template?.body }, tx)
+      if (kindId) await setPostsKind(site, [id], kindId, tx)
+      if (categoryId) await setPostsCategories(site, [id], [categoryId], tx)
+      if (seriesId) await addPostsToSeries(site, seriesId, [id], {}, tx)
+      return { id }
+    })
   })
 
-export function saveNewPost(input: { title: string; stage?: DraftStage; templateId?: string }) {
+/** A new draft. The type, category and series are the ones its list is filtered to. */
+export function saveNewPost(input: {
+  title: string
+  stage?: DraftStage
+  templateId?: string
+  kindId?: string | null
+  categoryId?: string | null
+  seriesId?: string | null
+}) {
   return createPostFn({ data: input })
 }
 
@@ -464,8 +549,11 @@ export function findListingChoices(search: string) {
 
 const kindChangeInput = z.object({ kind: z.literal("postKind"), kindId: idInput.nullable() })
 
+/** Exactly these categories, as the Categories cell ticks them. */
+const categoriesChangeInput = z.object({ kind: z.literal("categories"), categoryIds: z.array(idInput).max(50) })
+
 /** What Select can change on posts: the shared changes, and a kind. */
-export type PostBulkChange = Exclude<BulkRecordChange, { kind: "type" }> | z.infer<typeof kindChangeInput>
+export type PostBulkChange = Exclude<BulkRecordChange, { kind: "type" }> | z.infer<typeof kindChangeInput> | z.infer<typeof categoriesChangeInput>
 
 /** One request for the whole selection, one field changed on every post in it, and an honest count back. */
 const changePostsFn = createServerFn({ method: "POST" })
@@ -478,6 +566,7 @@ const changePostsFn = createServerFn({ method: "POST" })
         categoryChangeInput,
         featuredChangeInput,
         kindChangeInput,
+        categoriesChangeInput,
       ]),
     })
   )
@@ -490,11 +579,13 @@ const changePostsFn = createServerFn({ method: "POST" })
         return setPostsFeatured(site, ids, change.featured)
       case "postKind":
         return setPostsKind(site, ids, change.kindId)
+      case "categories":
+        return setPostsCategories(site, ids, change.categoryIds)
       case "category":
         return filePostsUnderCategory(site, ids, change.categoryId, change.mode)
     }
   })
 
 export function changePosts(ids: string[], change: PostBulkChange | BulkRecordChange): Promise<BulkChange> {
-  return changePostsFn({ data: { ids, change: change.kind === "postKind" ? change : withoutType(change) } })
+  return changePostsFn({ data: { ids, change: change.kind === "postKind" || change.kind === "categories" ? change : withoutType(change) } })
 }

@@ -14,7 +14,7 @@ import {
 } from "@/lib/pomodoro/member-imports"
 
 /**
- * "Give them files to share" on Settings → App settings → Made-up members
+ * "Give them files to share" on Made-up members in Flowfly's left ⋮
  * (uploads-and-sharing task 05, part 9), so "Shared by members" never looks
  * empty. Each Pixabay link becomes a member import for one made-up account,
  * the ones sharing least first, and the import worker shares the finished

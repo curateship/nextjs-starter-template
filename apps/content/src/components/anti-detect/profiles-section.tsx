@@ -152,7 +152,7 @@ export function ProfilesSection({
   const [error, setError] = React.useState<string | null>(null)
   const profiles = page.profiles
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>(
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>(
     "content-profiles",
     COLUMNS,
     { sort: "name", direction: "asc" },
@@ -450,18 +450,18 @@ export function ProfilesSection({
               <span className="text-muted-foreground">This computer</span>
             ),
         },
-        // The proxy's grade and its last test, as Proxies draws them. Empty on "This computer".
+        // The proxy's grade and its last test, as Proxies draws them. None on "This computer".
         {
           key: "grade",
           label: "Grade",
           className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell"),
-          cell: (profile) => (profile.proxy ? <ProxyGradeBadge grade={profile.proxy.grade} reasons={profile.proxy.gradeReasons} /> : null),
+          cell: (profile) => (profile.proxy ? <ProxyGradeBadge grade={profile.proxy.grade} reasons={profile.proxy.gradeReasons} /> : <NoneCell />),
         },
         {
           key: "test",
           label: "Test",
           className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell"),
-          cell: (profile) => (profile.proxy ? <ProxyTestBadge result={profile.proxy.lastTestResult} compact /> : null),
+          cell: (profile) => (profile.proxy ? <ProxyTestBadge result={profile.proxy.lastTestResult} compact /> : <NoneCell />),
         },
         {
           key: "browser",
@@ -496,7 +496,8 @@ export function ProfilesSection({
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("name", "asc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       rowIcons={["browser"]}
       bulk={{

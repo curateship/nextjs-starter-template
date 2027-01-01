@@ -9,6 +9,7 @@ import {
   type EventSubmissionField,
   type EventSubmissionValues,
 } from "@/lib/events/event-submission-fields"
+import { requestSortInput, type RequestSort } from "@/lib/directory/request-sort"
 import {
   eventRowText,
   timeZoneLabel,
@@ -37,7 +38,6 @@ import {
   decideEventSubmission,
   EVENT_SUBMISSION_STATUSES,
   listEventSubmissions,
-  pendingEventSubmissionCount,
   type EventSubmission,
   type EventSubmissionStatus,
 } from "@/server/events/submissions"
@@ -397,16 +397,15 @@ export type EventSubmissionsPage = {
   total: number
   page: number
   pageSize: number
-  /** How many are waiting, for the Pending tab. */
-  waiting: number
 }
 
 const loadEventSubmissionsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(
     z.object({
-      status: z.enum(EVENT_SUBMISSION_STATUSES).optional(),
+      status: z.enum([...EVENT_SUBMISSION_STATUSES, "all"]).optional(),
       search: z.string().max(120).optional(),
+      ...requestSortInput,
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
     })
@@ -415,24 +414,25 @@ const loadEventSubmissionsPageFn = createServerFn({ method: "GET" })
     const site = await workspaceIdForRequest(context.user.id)
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
-    const [{ submissions, total }, waiting] = await Promise.all([
-      listEventSubmissions(site, {
-        status: data.status ?? "pending",
-        search: data.search,
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      }),
-      pendingEventSubmissionCount(site),
-    ])
-    return { submissions, total, page, pageSize, waiting }
+    const found = await listEventSubmissions(site, {
+      status: data.status ?? "pending",
+      search: data.search,
+      sort: data.sort,
+      direction: data.direction,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    })
+    return { ...found, page, pageSize }
   })
 
-export function loadEventSubmissionsPage(input: {
-  status?: EventSubmissionStatus
-  search?: string
-  page?: number
-  limit?: number
-}) {
+export function loadEventSubmissionsPage(
+  input: RequestSort & {
+    status?: EventSubmissionStatus | "all"
+    search?: string
+    page?: number
+    limit?: number
+  }
+) {
   return loadEventSubmissionsPageFn({ data: input })
 }
 

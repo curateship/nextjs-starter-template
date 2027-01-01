@@ -74,7 +74,7 @@ One call to whichever AI writes words (`writing-with-ai.md`), metered as
 - **170 words a minute**, so the seconds add up to the asked length. That is
   the middle of the 160 to 180 a minute Shorts narration is read at.
 - **Plain spoken words:** no markdown, no "Narrator:", numbers written as
-  words, and none of the banned words on Settings → Scripts.
+  words, and none of the banned words in the ⋮ of Projects, under Scripts.
 - **Picture directions say what is seen**, never what is said, and never any
   text in the picture. Each scene's picture is a different shot from the one
   before.
