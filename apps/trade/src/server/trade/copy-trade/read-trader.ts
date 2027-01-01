@@ -1,7 +1,8 @@
 import { eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
 
 import { addHistories } from "@/lib/copy-trade/account-history"
-import { addTradesToDays, dayResults } from "@/lib/copy-trade/day-totals"
+import { addTradesToDays, dayResults, OLDER, oldestDayApart, sizeDays } from "@/lib/copy-trade/day-totals"
+import type { ReadProgress } from "@/lib/copy-trade/download-status"
 import { accountAgeDays, whyNotRanked } from "@/lib/copy-trade/ranking"
 import {
   buildRoundTrips,
@@ -10,6 +11,7 @@ import {
   type TradesCarry,
 } from "@/lib/copy-trade/round-trips"
 import { periodDays, TRADER_PERIODS, type TraderRules } from "@/lib/copy-trade/rules"
+import { dayKeyOf, dayStart } from "@/lib/trade/pnl/periods"
 import { db, type CustomShellDb } from "@/server/db"
 import {
   FILLS_PER_PAGE,
@@ -34,6 +36,7 @@ import {
   type ReadFor,
 } from "@/server/trade/copy-trade/read-allowance"
 import { loadTraderRules } from "@/server/trade/copy-trade/settings"
+import { stockMarkets } from "@/server/trade/copy-trade/stock-markets"
 import {
   tradeTraderDays,
   tradeTraderListings,
@@ -70,7 +73,7 @@ const PERIOD_DAYS = TRADER_PERIODS.map(periodDays).filter((days) => days !== nul
 /** Tyler, 30 Dec 2026: at most 10 linked wallets are read. */
 const MOST_LINKED = 10
 /** A read nobody finished, after a restart say, can be started again after this. */
-const CLAIM_MS = 20 * 60_000
+export const CLAIM_MS = 20 * 60_000
 
 type Database =
   | CustomShellDb
@@ -93,6 +96,8 @@ type Reading = {
   keepTrades: boolean
   now: number
   database: CustomShellDb
+  /** Told after every page, for the Status column of the Traders table. */
+  onPage: (page: { rows: number; oldest: number | null }) => Promise<unknown>
 }
 
 /** How long one question may stand in line for the allowance. */
@@ -114,14 +119,15 @@ const ask = <Answer>(
 
 /**
  * Whether a wallet nobody touched has been read far enough. Yes once the
- * longest period is covered with the trades ranking needs. Yes too once it is
+ * longest period is covered with the trades ranking needs, and only trades
+ * that count are trades here. Yes too once it is
  * plain it never will be: a wallet whose latest 2,000 orders cover two days
  * would need far more than the 10,000 Hyperliquid keeps, and reading them all
  * costs what twenty quieter wallets do.
  */
 export function enoughToRank(
   { fills, rows, oldest }: { fills: readonly TraderFill[]; rows: number; oldest: number },
-  rules: Pick<TraderRules, "tradesNeeded">,
+  rules: Pick<TraderRules, "tradesNeeded" | "smallestTradeUsd">,
   now: number
 ): boolean {
   // How much further the rest could go. Half as much again on top, because a
@@ -130,7 +136,7 @@ export function enoughToRank(
   const covered = (now - oldest) / DAY_MS
   const goal = PERIOD_DAYS.find((days) => covered < days)
   if (goal !== undefined) return covered * further < goal
-  const finished = buildRoundTrips(fills, {}).trades.length
+  const finished = buildRoundTrips(fills, {}).trades.filter((trade) => trade.usd >= rules.smallestTradeUsd).length
   return finished >= rules.tradesNeeded || finished * further < rules.tradesNeeded
 }
 
@@ -181,6 +187,8 @@ async function readTwapsSince(
         (read) => fillsPageCost(read.rows)
       )
       for (const fill of answer.fills) fills.set(fill.fillId, fill)
+      // This list starts at its oldest, so it does not say how far back the read has come.
+      await reading.onPage({ rows: answer.rows, oldest: null })
       if (answer.rows < FILLS_PER_PAGE || answer.newest === null) {
         return { fills: [...fills.values()], cutAt: start === from ? null : start }
       }
@@ -216,6 +224,7 @@ async function readOrdersSince(
     )
     rows += answer.rows
     for (const fill of answer.fills) fills.set(fill.fillId, fill)
+    await reading.onPage({ rows: answer.rows, oldest: answer.oldest })
     // The next page is asked for up to and including the oldest moment here,
     // because one moment's pieces can be split between two pages.
     const reached = answer.oldest
@@ -265,6 +274,7 @@ const emptyRecord = {
   recordStart: null,
   lastTradeAt: null,
   keepsTrades: false,
+  sizesCounted: false,
 } satisfies Partial<RecordRow>
 
 type WalletFacts = Pick<
@@ -281,17 +291,64 @@ type WalletRow = WalletFacts &
     | "lastTradeAt"
     | "recordStart"
     | "keepsTrades"
+    | "sizesCounted"
   >
 
 type WalletRead =
   | { young: true; facts: WalletFacts }
   | { young: false; facts: WalletFacts; row: WalletRow; trades: FinishedTrade[] }
 
+type KnownTrade = Pick<FinishedTrade, "openedAt" | "closedAt" | "usd" | "pnl">
+
+/** The trades kept of a wallet somebody touched. */
+const keptTrades = (address: string, database: CustomShellDb): Promise<KnownTrade[]> =>
+  database
+    .select({
+      openedAt: tradeTraderTrades.openedAt,
+      closedAt: tradeTraderTrades.closedAt,
+      usd: tradeTraderTrades.usd,
+      pnl: tradeTraderTrades.pnl,
+    })
+    .from(tradeTraderTrades)
+    .where(eq(tradeTraderTrades.address, address))
+
+/**
+ * The days of a wallet last read before its trades' sizes were kept, with the
+ * sizes filled in from the trades read again, or from the ones kept. The days
+ * there are keep their totals. When the new read went further back than the
+ * record, the days before the record's first one are added too.
+ */
+function sizedDays(
+  before: Pick<RecordRow, "days" | "recordStart" | "readUpTo">,
+  known: { read: readonly FinishedTrade[]; from: number | null } | { kept: readonly KnownTrade[] },
+  fresh: readonly FinishedTrade[],
+  now: number
+) {
+  const again = "read" in known ? known.read.filter((trade) => trade.closedAt <= before.readUpTo) : []
+  const start = before.recordStart ?? 0
+  const firstDay = dayKeyOf(start)
+  const further =
+    before.recordStart !== null &&
+    "read" in known &&
+    (known.from === null || known.from < start) &&
+    // A record that starts again after a hole still has its days from before it.
+    before.days.every((day) => (day.day === OLDER ? firstDay < oldestDayApart(now) : day.day >= firstDay))
+  const earlier = further ? again.filter((trade) => trade.closedAt < dayStart(firstDay)) : []
+  const counted: KnownTrade[] = [
+    ...earlier,
+    ...("read" in known ? again : known.kept.filter((trade) => trade.closedAt <= before.readUpTo)).filter(
+      (trade) => trade.openedAt >= start
+    ),
+    ...fresh,
+  ]
+  return { further, days: sizeDays(addTradesToDays(before.days, [...earlier, ...fresh], now), counted, now) }
+}
+
 /** One wallet's own history and trades, ready to save to its own row. */
 async function readWallet(
   address: string,
   reading: Reading,
-  options: Pick<TraderRules, "daysOldNeeded" | "tradesNeeded"> & { linked?: boolean }
+  options: Pick<TraderRules, "daysOldNeeded" | "tradesNeeded" | "smallestTradeUsd"> & { linked?: boolean }
 ): Promise<WalletRead> {
   const { database, now, keepTrades } = reading
   const [saved] = await database
@@ -316,7 +373,8 @@ async function readWallet(
   }
 
   const whole = keepTrades && !before.keepsTrades
-  const fromStart = whole || before.readUpTo === 0
+  const unsized = before.readUpTo > 0 && !before.sizesCounted
+  const fromStart = whole || before.readUpTo === 0 || (unsized && !before.keepsTrades)
   const { fills, cutAt } = await readFillsSince(
     address,
     fromStart ? 0 : before.readUpTo + 1,
@@ -325,7 +383,7 @@ async function readWallet(
   )
   const fresh = fills.filter((fill) => fill.at > before.readUpTo)
   const carried = buildRoundTrips(fresh, before.openTrades, { keepOrders: keepTrades })
-  const full = whole ? buildRoundTrips(fills, {}, { keepOrders: true }) : null
+  const full = whole || (fromStart && unsized) ? buildRoundTrips(fills, {}, { keepOrders: keepTrades }) : null
   if (carried.holes > 0) {
     console.info(`[copy-trade] ${address}: ${carried.holes} gaps in Hyperliquid's answer`)
   }
@@ -333,17 +391,28 @@ async function readWallet(
   // A full read usually goes further back than the first one did, and then its
   // trades are counted afresh. A record kept for months can be the longer one.
   const longer =
+    whole &&
     full !== null &&
     (before.readUpTo === 0 ||
       (before.recordStart !== null && (cutAt === null || cutAt < before.recordStart)))
+  const sized =
+    unsized && !longer
+      ? sizedDays(
+          before,
+          full ? { read: full.trades, from: cutAt } : { kept: await keptTrades(address, database) },
+          carried.trades,
+          now
+        )
+      : null
   const row = {
     ...facts,
     days: longer
       ? addTradesToDays([], full.trades, now)
-      : addTradesToDays(before.days, carried.trades, now),
+      : (sized?.days ?? addTradesToDays(before.days, carried.trades, now)),
+    sizesCounted: true,
     openTrades: longer
       ? full.carry
-      : full
+      : whole && full
         ? openTradesFrom(carried.carry, full.carry)
         : carried.carry,
     readUpTo: fresh.reduce((newest, fill) => Math.max(newest, fill.at), before.readUpTo),
@@ -351,10 +420,11 @@ async function readWallet(
       (newest, fill) => Math.max(newest ?? 0, fill.at),
       before.lastTradeAt
     ),
-    recordStart: longer || before.readUpTo === 0 ? cutAt : startOf(before, cutAt, whole),
+    recordStart:
+      longer || sized?.further || before.readUpTo === 0 ? cutAt : startOf(before, cutAt, fromStart),
     keepsTrades: before.keepsTrades || keepTrades,
   }
-  const trades = keepTrades ? (full ?? carried).trades : []
+  const trades = keepTrades ? (whole && full ? full : carried).trades : []
   return { young: false, facts, row, trades }
 }
 
@@ -392,7 +462,7 @@ export function notBeingRead(now: number) {
 /** Marks a wallet as being read, or says somebody else already is. */
 async function claim(address: string, now: number, database: CustomShellDb) {
   // The last try's error goes, or this read would look like one that ended.
-  const started = { triedAt: new Date(now), readError: null }
+  const started = { triedAt: new Date(now), readError: null, progress: null }
   const rows = await database
     .insert(tradeTraderRecords)
     .values({ address, ...started })
@@ -427,7 +497,22 @@ export async function readTrader(
 ): Promise<ReadOutcome> {
   const address = typed.toLowerCase()
   const now = options.now ?? Date.now()
-  const reading: Reading = { who: options.who, keepTrades: options.keepTrades, now, database }
+  // The linked wallets are read in the same go, so all of it counts as this one's.
+  let progress: ReadProgress = { fills: 0, backTo: null }
+  const reading: Reading = {
+    who: options.who,
+    keepTrades: options.keepTrades,
+    now,
+    database,
+    onPage: async ({ rows, oldest }) => {
+      if (rows === 0) return
+      progress = {
+        fills: progress.fills + rows,
+        backTo: oldest === null ? progress.backTo : Math.min(oldest, progress.backTo ?? oldest),
+      }
+      await database.update(tradeTraderRecords).set({ progress }).where(eq(tradeTraderRecords.address, address))
+    },
+  }
   if (!(await claim(address, now, database))) return "busy"
 
   try {
@@ -443,6 +528,7 @@ export async function readTrader(
     const done = {
       readAt: new Date(now),
       readError: null,
+      progress: null,
       failures: 0,
       listedVolume: listing?.allVolume ?? null,
     }
@@ -464,7 +550,8 @@ export async function readTrader(
     }
 
     const wallets = [own.row, ...linked.map((one) => one.row)]
-    const figures = workOutFigures(wallets, now)
+    const counting = { smallestUsd: rules.smallestTradeUsd, stocks: await stockMarkets() }
+    const figures = workOutFigures(wallets, now, counting)
     const newest = (pick: (row: WalletRow) => number | null) =>
       wallets.reduce<number | null>((most, row) => {
         const value = pick(row)
@@ -507,6 +594,7 @@ export async function readTrader(
           ...(asked ? { kind: asked.kind } : {}),
           ...(asked?.kind === "linked" ? { masterAddress: asked.master } : {}),
           figures,
+          figuresSmallestUsd: counting.smallestUsd,
           linked: linked.map((one) => one.address),
           linkedTotal: all.length,
         })
@@ -543,8 +631,9 @@ export async function readTrader(
         // Being told to wait says nothing about this wallet, so it is not a
         // failure of it: the claim is let go and it is tried again.
         noRoom || refused
-          ? { triedAt: null }
+          ? { triedAt: null, progress: null }
           : {
+              progress: null,
               readError: message.slice(0, 500),
               failures: sql`${tradeTraderRecords.failures} + 1`,
             }

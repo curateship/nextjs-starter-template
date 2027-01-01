@@ -23,11 +23,15 @@ import {
   UserIcon,
   WalletIcon,
   FolderIcon,
+  GaugeIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
 } from "lucide-react"
 
 import { BesideDollars, ShortChange, ShortDollars, ShortFigure } from "@/components/copy-trade/short-figure"
 import type { useTraderFiling } from "@/components/copy-trade/folder-cell"
 import { PnlMonthGrid } from "@/components/pnl/pnl-month-grid"
+import { SavingDocument } from "@/components/shared/notes/saving-document"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
@@ -35,16 +39,16 @@ import { ShowPublicFigures } from "@/components/trade/pnl-amount"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Textarea } from "@/components/ui/textarea"
 import { getCopyTradeErrorMessage, saveTraderNotes } from "@/lib/api/trade/copy-trade"
 import { accountAgeDays, wonPer100 } from "@/lib/copy-trade/ranking"
 import { TRADER_PERIOD_LABELS, type TraderPeriod } from "@/lib/copy-trade/rules"
-import { ageText } from "@/lib/copy-trade/sort-traders"
-import { TRADER_NOTES_MAX, type TraderDetail } from "@/lib/copy-trade/trader"
+import { ratingOf, ratingParts } from "@/lib/copy-trade/rating"
+import { ageText, averageMoney } from "@/lib/copy-trade/sort-traders"
+import type { TraderDetail } from "@/lib/copy-trade/trader"
 import { marketSymbolOf, shortAddress } from "@/lib/copy-trade/trader-names"
+import { traderNotesPage } from "@/lib/copy-trade/trader-notes"
 import { warningSigns, type TraderPosition } from "@/lib/copy-trade/warning-signs"
 import { formatDate, formatDuration, formatTimeAgo } from "@/lib/format/format-time"
-import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { formatChange, formatWholeUsd } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
@@ -190,9 +194,14 @@ export function TraderResults({
   /** More lines under these, such as how fast copies of this trader fill. */
   children?: React.ReactNode
 }) {
+  const [now] = React.useState(() => Date.now())
   const figures = trader.figures[period]
   const whyNot = trader.whyNot[period]
-  const long = figures ? wonPer100(figures.long, figures.trades) : null
+  const { rules } = trader
+  const long = figures ? wonPer100(figures.long, figures.everyTrade) : null
+  const small = figures ? figures.everyTrade - figures.trades : 0
+  const facts = figures ? { ...figures, ageDays: accountAgeDays(trader.firstDay, now) } : null
+  const rating = facts ? ratingOf(facts, rules) : null
   return (
     <PanelCard
       storageId="copy-trade-trader-results"
@@ -202,12 +211,45 @@ export function TraderResults({
       tip="A trade runs from holding nothing to holding nothing again, and won when it made money after fees. Average trade is the dollars a trade held at its biggest. Worst stretch is the biggest fall of the account from a high to the low after it. For Typical hold, half its trades were open longer and half shorter. Spot trades are left out."
     >
       {whyNot ? <p className="pb-2 text-sm text-muted-foreground">{whyNot}</p> : null}
-      {figures && figures.trades > 0 ? (
+      {figures && figures.everyTrade > 0 ? (
         <>
           <PropertyRows>
+            {rating === null ? null : (
+              <PropertyFact
+                icon={<GaugeIcon />}
+                label="Rating"
+                tip="Out of 100, from the four parts below. What each part counts for is in the left ⋮, Rating."
+                value={String(rating)}
+              />
+            )}
             <PropertyFact icon={<TrophyIcon />} label="Win rate" value={<Of100 per={wonPer100(figures.won, figures.trades)} />} />
-            <PropertyFact icon={<HistoryIcon />} label="Trades" value={figures.trades.toLocaleString("en-US")} />
-            <PropertyFact icon={<ScaleIcon />} label="Average trade" value={<ShortDollars value={figures.averageUsd} />} />
+            <PropertyFact
+              icon={<HistoryIcon />}
+              label="Trades"
+              tip={
+                small > 0
+                  ? `${small.toLocaleString("en-US")} more held under ${formatWholeUsd(rules.smallestTradeUsd)} and ${small === 1 ? "does" : "do"} not count here. What they made is in Made / lost.`
+                  : undefined
+              }
+              value={figures.trades.toLocaleString("en-US")}
+            />
+            {figures.trades === 0 ? null : (
+              <>
+                <PropertyFact icon={<ScaleIcon />} label="Average trade" value={<ShortDollars value={figures.averageUsd} />} />
+                <PropertyFact
+                  icon={<ThumbsUpIcon />}
+                  label="Average win"
+                  value={figures.won > 0 ? averageMoney(figures.averageWin) : "No wins"}
+                  tone={figures.won > 0 ? "plain" : "empty"}
+                />
+                <PropertyFact
+                  icon={<ThumbsDownIcon />}
+                  label="Average loss"
+                  value={figures.averageLoss === null ? "No losses" : averageMoney(figures.averageLoss)}
+                  tone={figures.averageLoss === null ? "empty" : "plain"}
+                />
+              </>
+            )}
             <PropertyFact
               icon={<PercentIcon />}
               label="Made / lost"
@@ -251,6 +293,19 @@ export function TraderResults({
             )}
             {children}
           </PropertyRows>
+          {facts && rating !== null ? (
+            <>
+              <h3 className="pt-3 pb-1 text-sm font-medium text-muted-foreground">{`Rating ${rating}, made of`}</h3>
+              <ul className="grid gap-1 text-sm">
+                {ratingParts(facts, rules).map((part) => (
+                  <li key={part.label} className="flex min-w-0 items-center justify-between gap-3">
+                    <span className="truncate">{part.label}</span>
+                    <span className="shrink-0 text-muted-foreground">{`${part.points.toFixed(1)} of ${part.most}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
           <h3 className="pt-3 pb-1 text-sm font-medium text-muted-foreground">Coins traded most</h3>
           <ul className="grid gap-1 text-sm">
             {figures.topCoins.map((coin) => (
@@ -343,7 +398,7 @@ export function TraderPositions({
       icon={<LayersIcon />}
       title="Open positions now"
       meta={positions?.length || undefined}
-      tip="Read from Hyperliquid when this panel opened. Its main market only. The last figure is how far the price is from Hyperliquid closing the position by force."
+      tip="Read from Hyperliquid when this panel opened. Stocks are in it when the trader was in one the last time their trades were read. The last figure is how far the price is from Hyperliquid closing the position by force."
     >
       {positions === null ? (
         error ? (
@@ -429,10 +484,23 @@ export function TraderLinkedWallets({
   )
 }
 
-/** Each day's result, kept for good after Hyperliquid drops the trades behind it. */
-export function TraderMonths({ trader }: { trader: TraderDetail }) {
+/**
+ * Each day's result, kept for good after Hyperliquid drops the trades behind
+ * it. A click on a day lists that day's trades in the middle, and a second
+ * click lists them all again (Tyler, 1 Jan 2027: "Clicking on the day should
+ * filter the trades to that date in the middle panel").
+ */
+export function TraderMonths({
+  trader,
+  day: picked,
+  onPickDay,
+}: {
+  trader: TraderDetail
+  day: string | undefined
+  onPickDay: (day: string | undefined) => void
+}) {
   const [now] = React.useState(() => Date.now())
-  const [month, setMonth] = React.useState(() => currentMonth(now))
+  const [month, setMonth] = React.useState(() => currentMonth(picked ? dayStart(picked) : now))
   const days = React.useMemo(
     () =>
       new Map(
@@ -449,7 +517,7 @@ export function TraderMonths({ trader }: { trader: TraderDetail }) {
       storageId="copy-trade-trader-months"
       icon={<CalendarDaysIcon />}
       title="Months"
-      tip="What the trader's finished trades made each day after fees, on Toronto time. Trade keeps these days after Hyperliquid drops the trades."
+      tip="What the trader's finished trades made each day after fees, on Toronto time. Click a day to list its trades. Trade keeps these days after Hyperliquid drops the trades. The days before the last 100 are here once you have opened the trader."
     >
       <ShowPublicFigures>
         <div className="-mx-1">
@@ -460,6 +528,8 @@ export function TraderMonths({ trader }: { trader: TraderDetail }) {
             onMonthChange={setMonth}
             now={now}
             recordsSince={dayStart(trader.days[0].day)}
+            picked={picked}
+            onPick={(day) => onPickDay(day === picked ? undefined : day)}
           />
         </div>
       </ShowPublicFigures>
@@ -467,42 +537,66 @@ export function TraderMonths({ trader }: { trader: TraderDetail }) {
   )
 }
 
-/** Tyler's own words about a trader. They save themselves while he types, and the line under them says so. */
-export function TraderNotes({ trader, onSaved }: { trader: TraderDetail; onSaved: () => void }) {
-  const [text, setText] = React.useState(trader.notes)
-  const [error, setError] = React.useState<string | null>(null)
-  const { state } = useFormAutoSave({
-    value: text,
-    ready: true,
-    save: async (notes) => {
-      await saveTraderNotes(trader.address, notes.trim())
-      setError(null)
-      onSaved()
-    },
-    describeError: (failure) => {
-      const why = getCopyTradeErrorMessage(failure)
-      setError(why)
-      return why
-    },
-  })
+/** Notes as last typed on this page: a trader opened in the middle draws its panel afresh, before the save is read back. */
+const typedHere = new Map<string, string>()
+
+/**
+ * No box, and the same space under the words as over them, as Content's notes
+ * have. The hint gets a height, or its second line in a narrow panel would lie
+ * over the card below.
+ */
+const PLAIN_EDITOR = cn(
+  "[&_.page-rte_.tiptap]:!min-h-0 [&_.page-rte_.tiptap]:!py-0 [&_.page-rte_.tiptap>*:last-child]:!mb-0",
+  "[&_.tiptap_p.is-editor-empty:first-child]:flow-root",
+  "[&_.tiptap_p.is-editor-empty:first-child]:before:!-mr-[100%] [&_.tiptap_p.is-editor-empty:first-child]:before:!h-auto [&_.tiptap_p.is-editor-empty:first-child]:before:!w-full"
+)
+
+/**
+ * Tyler's own words about a trader, in the shell's editor (1 Jan 2027: "replace
+ * with standard tip tap editor"). They save themselves while he types, and the
+ * line under them says so.
+ */
+export function TraderNotes({ trader }: { trader: TraderDetail }) {
+  const [status, setStatus] = React.useState<{ words: string; failed?: boolean } | null>(null)
+  const open = React.useRef(true)
+  React.useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
+  const save = async (notes: string) => {
+    const before = typedHere.get(trader.address)
+    typedHere.set(trader.address, notes)
+    setStatus({ words: "Saving…" })
+    try {
+      await saveTraderNotes(trader.address, notes)
+      setStatus({ words: "Saved" })
+    } catch (error) {
+      // The editor still holds the words; only a panel drawn later goes back to the saved ones.
+      if (typedHere.get(trader.address) === notes) {
+        if (before === undefined) typedHere.delete(trader.address)
+        else typedHere.set(trader.address, before)
+      }
+      const why = getCopyTradeErrorMessage(error)
+      setStatus({ words: `Not saved. ${why}`, failed: true })
+      // Closing the panel saves too, and then there is no line left to say it.
+      if (!open.current) showErrorToast(`Your notes are not saved. ${why}`)
+    }
+  }
   return (
     <PanelCard storageId="copy-trade-trader-notes" icon={<StickyNoteIcon />} title="Notes" tip="Only you see these.">
-      <div className="grid gap-1.5">
-        <Textarea
-          aria-label="Notes about this trader"
-          rows={4}
-          maxLength={TRADER_NOTES_MAX}
-          placeholder="What you think of this trader"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-        {/* Nothing to say until there are notes. */}
-        {text || state !== "saved" ? (
-          <p role="status" className={cn("text-xs", state === "failed" ? "text-destructive" : "text-muted-foreground")}>
-            {state === "failed" ? `Not saved. ${error ?? ""}` : state === "saved" ? "Saved" : "Saving…"}
-          </p>
-        ) : null}
-      </div>
+      <SavingDocument
+        value={typedHere.get(trader.address) ?? traderNotesPage(trader.notes)}
+        onSave={save}
+        placeholder="What you think of this trader. Type / for blocks."
+        className={PLAIN_EDITOR}
+      />
+      {status ? (
+        <p role="status" className={cn("pt-1.5 text-xs", status.failed ? "text-destructive" : "text-muted-foreground")}>
+          {status.words}
+        </p>
+      ) : null}
     </PanelCard>
   )
 }

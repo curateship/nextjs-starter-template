@@ -18,13 +18,10 @@ import { formatChange } from "@/lib/trade/format"
 export type HeardFill = TraderFill & {
   /** The order's id, or the TWAP's when it was one slice of a TWAP. */
   orderKey: string
-  /** On a market another group hosts, which is never copied. */
-  hosted: boolean
 }
 
 export type MoveOnMarket = TraderMove & {
   marketId: string
-  hosted: boolean
   heldBefore: number
   heldAfter: number
   /** When its first piece filled, and its last. */
@@ -95,7 +92,6 @@ function moveOf(run: readonly HeardFill[]): MoveOnMarket {
   const after = heldAfter(last)
   return {
     marketId: first.marketId,
-    hosted: first.hosted,
     delta,
     px: cost / sz,
     heldBefore: before,

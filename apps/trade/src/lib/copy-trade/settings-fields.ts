@@ -1,11 +1,6 @@
-import { COPY_BUDGET_MAX, type CopyDefaults } from "@/lib/copy-trade/copy-defaults"
-import type { TraderRules } from "@/lib/copy-trade/rules"
-import {
-  COPY_DOLLARS_MAX,
-  COPY_DOLLARS_MIN,
-  COPY_PRICE_ALLOWANCE_MAX,
-  copySettingsProblem,
-} from "@/lib/trade/copy/copy-rules"
+import { COPY_BUDGET_MAX } from "@/lib/copy-trade/rule-sets"
+import { TRADE_SIZE_STEPS, type TraderRules } from "@/lib/copy-trade/rules"
+import { COPY_DOLLARS_MIN } from "@/lib/trade/copy/copy-rules"
 
 /** One number in Copy trade's left ⋮: what it is called, and what it may be. */
 export type NumberSetting<Key extends string> = {
@@ -18,12 +13,22 @@ export type NumberSetting<Key extends string> = {
   /** May be left empty, which is no limit. */
   optional?: boolean
   placeholder?: string
+  /** The only numbers it may be. It is then picked from a list in place of typed. */
+  options?: readonly number[]
   /** What the box shows for each 1 saved: 100 for a share written in every $100. */
   shownPer?: number
 }
 
 /** The limits are the ones `traderRulesSchema` holds the saved row to. */
 export const LIST_SETTINGS: NumberSetting<keyof TraderRules>[] = [
+  {
+    key: "smallestTradeUsd",
+    label: "Smallest trade that counts",
+    hint: "By the most dollars a trade held. A smaller one still counts in Made, fees and Months. It leaves the win rate, the number of trades, the averages and the Rating.",
+    min: TRADE_SIZE_STEPS[0],
+    max: TRADE_SIZE_STEPS[TRADE_SIZE_STEPS.length - 1],
+    options: TRADE_SIZE_STEPS,
+  },
   {
     key: "smallestAccountUsd",
     label: "Smallest account, in dollars",
@@ -34,7 +39,7 @@ export const LIST_SETTINGS: NumberSetting<keyof TraderRules>[] = [
   {
     key: "tradesNeeded",
     label: "Finished trades",
-    hint: "How many a wallet needs over its whole record before it is ranked.",
+    hint: "How many a wallet needs over its whole record before it is ranked. Only trades that count.",
     min: 1,
     max: 10_000,
     whole: true,
@@ -50,7 +55,7 @@ export const LIST_SETTINGS: NumberSetting<keyof TraderRules>[] = [
   {
     key: "periodTradesNeeded",
     label: "Trades in the period picked",
-    hint: "So nobody is ranked for 30 days on two lucky trades.",
+    hint: "So nobody is ranked for 30 days on two lucky trades. Only trades that count.",
     min: 1,
     max: 10_000,
     whole: true,
@@ -58,7 +63,7 @@ export const LIST_SETTINGS: NumberSetting<keyof TraderRules>[] = [
   {
     key: "tableShows",
     label: "Traders in the table",
-    hint: "The highest win rates, up to this many. The ones in it are read again every night.",
+    hint: "The best Ratings, up to this many. The ones in it are read again every night.",
     min: 10,
     max: 1_000,
     whole: true,
@@ -96,57 +101,69 @@ export const STYLE_SETTINGS: NumberSetting<keyof TraderRules>[] = [
     max: 100,
     whole: true,
   },
+  {
+    key: "stocksPer100",
+    label: "Trades stocks, trades of 100",
+    hint: "How many of 100 trades have to be on a stock or a stock index.",
+    min: 1,
+    max: 100,
+    whole: true,
+  },
 ]
 
-export const NEW_COPY_SETTINGS: NumberSetting<keyof CopyDefaults>[] = [
+const weight = (key: keyof TraderRules, label: string, hint: string): NumberSetting<keyof TraderRules> => ({
+  key,
+  label,
+  hint,
+  min: 0,
+  max: 100,
+  whole: true,
+})
+
+/** The four weights, then where three of them give all their points. */
+export const RATING_SETTINGS: NumberSetting<keyof TraderRules>[] = [
+  weight("ratingWinRate", "Win rate, points", "Times the share of trades won. 70 of 100 gives 28 of 40 points."),
+  weight("ratingTrades", "Trades, points", "More trades give more points, up to the number of trades below."),
+  weight(
+    "ratingWinLoss",
+    "Win against loss, points",
+    "The average win divided by the average loss. A trader with no losing trade gets half."
+  ),
+  weight("ratingAge", "Account age, points", "An older account gives more points, up to the days below."),
   {
-    key: "dollarsPerTrade",
-    label: "Dollars per trade",
-    hint: "Each time the trader opens or adds, this much goes into yours.",
-    min: COPY_DOLLARS_MIN,
-    max: COPY_DOLLARS_MAX,
-  },
-  {
-    key: "maxOpenUsd",
-    label: "Most in copied positions at once",
-    hint: "For one copy. A trade that would go past it is skipped.",
-    min: COPY_DOLLARS_MIN,
-    max: COPY_DOLLARS_MAX * 10,
-  },
-  {
-    key: "maxLeverage",
-    label: "Top leverage",
-    hint: "A trade the trader makes with more leverage is skipped.",
+    key: "fullMarksTrades",
+    label: "All points for trades, at",
+    hint: "Trades finished in the period picked. At 1,000, a trader with 500 gets half.",
     min: 1,
+    max: 100_000,
+    whole: true,
+  },
+  {
+    key: "fullMarksWinLoss",
+    label: "All points for win against loss, at",
+    hint: "How many times the average loss the average win has to be.",
+    min: 0.1,
     max: 100,
   },
   {
-    key: "priceAllowance",
-    label: "How far the price may move, in every $100",
-    hint: "Past this, worse than the trader's price, a copy is skipped.",
-    min: 0.0001,
-    max: COPY_PRICE_ALLOWANCE_MAX,
-    shownPer: 100,
-  },
-  {
-    key: "lossLimitUsd",
-    label: "Pause after losing, in dollars",
-    hint: "Copying pauses once a copy has lost this much. A pause closes nothing.",
+    key: "fullMarksDays",
+    label: "All points for account age, at",
+    hint: "Days since the wallet's first day on Hyperliquid.",
     min: 1,
-    max: COPY_BUDGET_MAX,
-    optional: true,
-    placeholder: "No limit",
-  },
-  {
-    key: "budgetUsd",
-    label: "Most money in all copies at once",
-    hint: "For every copy together. Practice copies and real ones are counted apart.",
-    min: COPY_DOLLARS_MIN,
-    max: COPY_BUDGET_MAX,
-    optional: true,
-    placeholder: "No limit",
+    max: 3_650,
+    whole: true,
   },
 ]
+
+export const BUDGET_SETTING: NumberSetting<"budgetUsd"> = {
+  key: "budgetUsd",
+  label: "Most money in all copies",
+  hint: "At once, for every copy together. A trade that would go past it is skipped. Practice copies and real ones are counted apart.",
+  min: COPY_DOLLARS_MIN,
+  max: COPY_BUDGET_MAX,
+  optional: true,
+  placeholder: "No limit",
+}
 
 const plain = (value: number) => String(Number(value.toFixed(4)))
 
@@ -174,9 +191,4 @@ export function readNumber(
   return {
     problem: `${setting.whole ? "A whole number" : "A number"} from ${range}${setting.optional ? ", or nothing" : ""}.`,
   }
-}
-
-/** A new copy has to be able to make at least one trade. */
-export function newCopyProblem(defaults: CopyDefaults): string | null {
-  return copySettingsProblem({ walletId: "any", coins: null, ...defaults })?.message ?? null
 }

@@ -12,8 +12,13 @@ import { TAKER_FEE_RATE } from "@/lib/trade/paper"
 
 export type CopyMoney = "practice" | "real"
 
-/** How a copy is doing. Both percents are of the most it may hold at once. */
+/**
+ * How a copy is doing, what it still holds included at the price now. Both
+ * percents are of the most it may hold at once.
+ */
 export type CopyScore = {
+  /** Markets it holds whose price can't be read now. They are in neither result. */
+  unpriced: string[]
   madeUsd: number
   made: number
   /** The same trades at the prices the trader got. */
@@ -34,6 +39,8 @@ export type CopyListRow = CopyScore & {
   why: string | null
   /** Paused by Trade, such as at its loss limit, and not by Tyler. */
   pausedItself: boolean
+  /** Paused, and it still sells when the trader sells. */
+  stillSells: boolean
   /** Why the trader is out of Winners now, or null while they pass its rules. */
   traderLeft: string | null
   walletLabel: string
@@ -41,7 +48,7 @@ export type CopyListRow = CopyScore & {
   settings: CopySettings
   skipped: number
   startedAt: number
-  /** Made or lost since midnight in Toronto, in percent of the same amount. */
+  /** Made or lost since midnight in Toronto, open trades included, in percent of the same amount. */
   today: number
 }
 
@@ -50,9 +57,11 @@ export type CopiedTrade = {
   marketId: string
   direction: "long" | "short"
   openedAt: number
-  /** Null while the copy still holds it. */
+  /** Null while the copy still holds it, and when it left the copy. */
   closedAt: number | null
-  /** Percent made on what was put in, after fees. Null until something sold. */
+  /** You closed it, or stopped the copy and kept it. What came after is not the copy's. */
+  leftCopy: boolean
+  /** Percent made on what was put in, after fees. Null when its price can't be read. */
   yours: number | null
   trader: number | null
   laterMs: number | null
@@ -101,6 +110,11 @@ class Money {
   cost = 0
   putIn = 0
   made = 0
+
+  /** What each coin held cost, or null with none held. */
+  get paid(): number | null {
+    return this.held === 0 ? null : this.cost / Math.abs(this.held)
+  }
 
   add(signed: number, px: number): void {
     const opens = this.held === 0 || Math.sign(signed) === Math.sign(this.held)
@@ -160,6 +174,17 @@ export function coinsOfCopy(
   return { coins: Math.max(0, Math.min(ours, Math.abs(szi) - theirs)), settled }
 }
 
+/** What each coin a position still holds cost, or null when it holds none. */
+export function averageCost(
+  fills: readonly Pick<CopyFill, "side" | "px" | "sz" | "at">[]
+): number | null {
+  const money = new Money()
+  for (const fill of [...fills].sort((a, b) => a.at - b.at)) {
+    money.add(fill.side === "buy" ? fill.sz : -fill.sz, fill.px)
+  }
+  return money.paid
+}
+
 const averagePrice = (orders: readonly { px: number; sz: number }[]) =>
   orders.reduce((sum, { px, sz }) => sum + px * sz, 0) / orders.reduce((sum, { sz }) => sum + sz, 0)
 
@@ -172,6 +197,19 @@ type Trip = {
   later: number
   away: number
   sold: boolean
+  /** Up or down on what it still holds, on both sides. Null when that is not known. */
+  open: { mine: number; theirs: number } | null
+}
+
+/** A position the copy is still in, as the engine last saw it. */
+export type HeldTrade = {
+  marketId: string
+  /** When the copy bought into it. An older trade on the same market ended by hand. */
+  openedAt: number
+  /** The copy's own coins, a short with a minus, or null before they were counted. */
+  coins: number | null
+  /** The price now and the result at it, or null when it can't be read. */
+  now: { px: number; openUsd: number } | null
 }
 
 /** The middle one of a list, or null of an empty one. */
@@ -182,6 +220,10 @@ export const middle = (values: readonly number[]): number | null => {
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2
 }
 
+/** When a trade ended, for an order with what is still held first. */
+export const endOf = (trade: Pick<CopiedTrade, "closedAt" | "leftCopy" | "orders">): number =>
+  trade.closedAt ?? (trade.leftCopy ? trade.orders[trade.orders.length - 1].at : Infinity)
+
 /**
  * Turns a copy's fills into trades, from nothing held to nothing held, and
  * counts each one twice: at the prices the copy got and at the trader's.
@@ -189,15 +231,26 @@ export const middle = (values: readonly number[]): number | null => {
  * Both sides carry the same fees, so the distance between them is the price
  * and nothing else. A fill that answered no trade of the trader's has only
  * its own price, and counts the same on both.
+ *
+ * What the copy still holds counts at the price now, by `held`. The fills
+ * alone can't say what that is: a position you closed yourself leaves no fill
+ * here. So a trade that looks open and is not in `held` has left the copy.
  */
 export function scoreCopy(
   fills: readonly CopyFill[],
-  maxOpenUsd: number
+  maxOpenUsd: number,
+  held: readonly HeldTrade[] = []
 ): CopyScore & { trades: CopiedTrade[] } {
   const open = new Map<string, Trip>()
   const trips: Trip[] = []
+  const holding = new Map(held.map((one) => [one.marketId, one]))
   for (const fill of [...fills].sort((a, b) => a.at - b.at)) {
     let trip = open.get(fill.marketId)
+    const since = holding.get(fill.marketId)?.openedAt ?? 0
+    if (trip && trip.trade.openedAt < since && fill.at >= since) {
+      trip.trade.leftCopy = true
+      trip = undefined
+    }
     if (!trip) {
       trip = {
         trade: {
@@ -206,6 +259,7 @@ export function scoreCopy(
           direction: fill.side === "buy" ? "long" : "short",
           openedAt: fill.at,
           closedAt: null,
+          leftCopy: false,
           yours: null,
           trader: null,
           laterMs: null,
@@ -221,6 +275,7 @@ export function scoreCopy(
         later: 0,
         away: 0,
         sold: false,
+        open: null,
       }
       open.set(fill.marketId, trip)
       trips.push(trip)
@@ -243,14 +298,30 @@ export function scoreCopy(
     }
   }
 
+  const unpriced: string[] = []
+  for (const [marketId, trip] of open) {
+    const position = holding.get(marketId)
+    const paid = trip.theirs.paid
+    if (!position || position.coins === 0) trip.trade.leftCopy = true
+    else if (position.coins === null || !position.now || paid === null) unpriced.push(marketId)
+    else {
+      trip.open = {
+        mine: position.now.openUsd,
+        theirs: position.coins * (position.now.px - paid),
+      }
+    }
+  }
+
   let madeUsd = 0
   let traderUsd = 0
-  for (const { trade, mine, theirs, fees, weight, later, away, sold } of trips) {
-    madeUsd += mine.made - fees
-    traderUsd += theirs.made - fees
-    if (sold) {
-      trade.yours = mine.putIn > 0 ? ((mine.made - fees) / mine.putIn) * 100 : null
-      trade.trader = theirs.putIn > 0 ? ((theirs.made - fees) / theirs.putIn) * 100 : null
+  for (const { trade, mine, theirs, fees, weight, later, away, sold, open: still } of trips) {
+    const yours = mine.made + (still?.mine ?? 0) - fees
+    const traders = theirs.made + (still?.theirs ?? 0) - fees
+    madeUsd += yours
+    traderUsd += traders
+    if (still || (sold && (trade.closedAt !== null || trade.leftCopy))) {
+      trade.yours = mine.putIn > 0 ? (yours / mine.putIn) * 100 : null
+      trade.trader = theirs.putIn > 0 ? (traders / theirs.putIn) * 100 : null
     }
     const opens = trade.direction === "long" ? "buy" : "sell"
     trade.entryPx = averagePrice(trade.orders.filter((order) => order.side === opens))
@@ -262,6 +333,7 @@ export function scoreCopy(
   }
   const trades = trips.map((trip) => trip.trade)
   return {
+    unpriced,
     madeUsd,
     made: (madeUsd / maxOpenUsd) * 100,
     trader: (traderUsd / maxOpenUsd) * 100,
@@ -269,9 +341,7 @@ export function scoreCopy(
     laterMs: middle(trades.flatMap((trade) => trade.laterMs ?? [])),
     priceAway: middle(trades.flatMap((trade) => trade.priceAway ?? [])),
     // What is still held comes first, then the newest.
-    trades: trades.sort(
-      (a, b) => (b.closedAt ?? Infinity) - (a.closedAt ?? Infinity) || b.openedAt - a.openedAt
-    ),
+    trades: trades.sort((a, b) => endOf(b) - endOf(a) || b.openedAt - a.openedAt),
   }
 }
 
@@ -340,6 +410,15 @@ export function hadYouCopied(
     })
     const px =
       order.px * (1 + (order.side === "buy" ? 1 : -1) * (priceAway ?? 0))
+    // The copy's own rules for a part sale and an add: nothing is traded, and
+    // what the trader holds is still followed.
+    if (
+      (decision.kind === "reduce" && decision.leg && choices.partSales === "keep") ||
+      (decision.kind === "open" && decision.adding && choices.adds === "same")
+    ) {
+      position.leg = decision.leg
+      continue
+    }
     if (decision.kind === "reduce") {
       const sz = Math.abs(money.held) * decision.share
       const madeBefore = money.made
@@ -361,7 +440,6 @@ export function hadYouCopied(
     const buys =
       !stopped &&
       (!choice || (choice.kind === "small-trade" && decision.adding)) &&
-      !trade.marketId.includes(":") &&
       choices.dollarsPerTrade >= SMALLEST_ORDER_USD &&
       holding + choices.dollarsPerTrade <= choices.maxOpenUsd + 1e-9
     if (buys) {

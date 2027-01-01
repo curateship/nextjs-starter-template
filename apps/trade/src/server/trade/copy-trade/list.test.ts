@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TRADER_VIEWS_SCREEN } from "@/lib/copy-trade/scans"
 import { TRADER_ERRORS, type TraderFigures } from "@/lib/copy-trade/trader"
+import { traderNotesPage } from "@/lib/copy-trade/trader-notes"
 import { saveSavedView } from "@/server/saved-views"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
+import { loadDownloads } from "@/server/trade/copy-trade/downloads"
 import { countRanked, loadBestToday, loadTraderList } from "@/server/trade/copy-trade/list"
 import {
   createTraderFolder,
@@ -22,10 +24,12 @@ import { saveTraderRules } from "@/server/trade/copy-trade/settings"
 import { loadTradeOfMove, loadTrader, loadTraderTrade, loadTraderTrades, openTrader } from "@/server/trade/copy-trade/trader-page"
 import { traderViewsScreen } from "@/server/trade/copy-trade/view-screen"
 import {
+  tradeCopies,
   tradeTraderDays,
   tradeTraderListings,
   tradeTraderRecords,
   tradeTraderTrades,
+  tradeWallets,
 } from "@/server/trade/schema"
 
 const reader = vi.hoisted(() => ({ reads: [] as string[], answer: "read" as string }))
@@ -59,10 +63,12 @@ afterEach(async () => {
 const figures = (won: number, trades: number, change: Partial<TraderFigures> = {}): TraderFigures => ({
   trades,
   won,
+  everyTrade: trades,
   pnl: 500,
   fees: 10,
   averageUsd: 1_000,
   averageWin: 20,
+  averageLoss: 20,
   long: trades,
   addedWhileLosing: 0,
   bestTrade: 50,
@@ -71,6 +77,7 @@ const figures = (won: number, trades: number, change: Partial<TraderFigures> = {
   coinCount: 1,
   topCoins: [],
   bestCoin: null,
+  stockTrades: 0,
   made: 12,
   worstStretch: 4,
   ...change,
@@ -115,7 +122,18 @@ async function trader(
 const names = (list: { rows: { address: string }[] }) => list.rows.map((row) => row.address)
 
 describe("the Traders table", () => {
-  it("puts the highest win rate first, and more trades first on a tie", async () => {
+  it("puts the best Rating first, and new weights reorder it", async () => {
+    await trader(A, 700, 1_000, { record: { firstDay: now - 365 * DAY } })
+    await trader(B, 100, 100, { record: { firstDay: now - 365 * DAY }, figures: { averageLoss: null } })
+    const order = async () => (await loadTraderList(me, {}, db, now)).rows.map((row) => [row.address, row.rating])
+    expect(await order()).toEqual([[A, 73], [B, 58]])
+    await saveTraderRules({ ratingWinRate: 100, ratingTrades: 0, ratingWinLoss: 0, ratingAge: 0 }, db)
+    expect(await order()).toEqual([[B, 100], [A, 70]])
+    await markRanked(now, db)
+    await expect(saveTraderRules({ ratingWinRate: 90 }, db)).rejects.toThrow("add up to 90")
+  })
+
+  it("lists by Rating when the win rates differ, and says why one is out", async () => {
     await trader(A, 60, 120)
     await trader(B, 90, 120)
     await trader(C, 100, 200)
@@ -202,6 +220,33 @@ describe("the Traders table", () => {
     expect(names(await loadTraderList(me, {}, db, now))).toEqual([])
   })
 
+  it("says whether each trader's trades are here, on their way or not kept", async () => {
+    const at = now - 60_000
+    await trader(A, 60, 120, { record: { keepsTrades: true } })
+    await trader(B, 60, 120)
+    await trader(C, 60, 120, { record: { readAt: new Date(now - DAY), triedAt: new Date(at), progress: { fills: 4_000, backTo: 5 } } })
+    await trader(D, 60, 120, { record: { triedAt: new Date(at), readError: "HTTP 500" } })
+    const E = address("e")
+    await markTraders(me, [E], { addedAt: new Date() }, db)
+    const shown = async () =>
+      Object.fromEntries((await loadTraderList(me, { list: "all" }, db, now)).rows.map((row) => [row.address, row.download]))
+    expect(await shown()).toEqual({
+      [A]: { state: "downloaded", at: now },
+      [B]: { state: "totals", at: now },
+      [C]: { state: "downloading", fills: 4_000, backTo: 5 },
+      [D]: { state: "failed", why: "HTTP 500" },
+      [E]: { state: "waiting" },
+    })
+    // Somebody opened it, so its trades are read next.
+    await markTraders(me, [B], { openedAt: new Date() }, db)
+    expect((await shown())[B]).toEqual({ state: "waiting" })
+    // The table asks about the ones on their way, and hears of every read going on.
+    expect(await loadDownloads([B, E], db, now)).toEqual({
+      [B]: { state: "waiting" },
+      [C]: { state: "downloading", fills: 4_000, backTo: 5 },
+    })
+  })
+
   it("finds a wallet Trade never read by the name in Hyperliquid's file", async () => {
     await trader(A, 60, 120)
     await db.insert(tradeTraderListings).values({
@@ -210,6 +255,32 @@ describe("the Traders table", () => {
     })
     expect(names(await loadTraderList(me, { q: "0%_O" }, db, now))).toEqual([B])
     expect(names(await loadTraderList(me, { q: "0x_" }, db, now))).toEqual([])
+  })
+
+  it("marks the traders you copy, and Filter, Copying lists those alone", async () => {
+    await trader(A, 60, 120)
+    await trader(B, 70, 120)
+    const copy = (id: string, traderAddress: string, status: "active" | "paused" | "stopped", copierUserId = me) => ({
+      id, copierUserId, copierWalletId: "w", traderAddress, protocol: "hyperliquid" as const,
+      dollarsPerTrade: 200, maxOpenUsd: 1_000, maxLeverage: 5, priceAllowance: 0.01, status,
+    })
+    const other = (await insertUser(db, { role: "admin" })).id
+    await db.insert(tradeWallets).values(
+      [me, other].map((userId) => ({
+        userId, id: "w", label: "W", kind: "paper" as const, protocol: "hyperliquid" as const, network: "mainnet" as const, startingBalance: 1,
+      }))
+    )
+    // C was never read, and a stopped copy and somebody else's are none of yours.
+    await db
+      .insert(tradeCopies)
+      .values([copy("1", A, "active"), copy("2", C, "paused"), copy("3", B, "stopped"), copy("4", B, "active", other)])
+    const copying = await loadTraderList(me, { show: "copying" }, db, now)
+    expect(copying.rows.map((row) => [row.address, row.running.length, row.whyNot])).toEqual([
+      [A, 1, null],
+      [C, 1, "Trade has not read this wallet yet."],
+    ])
+    await db.update(tradeCopies).set({ status: "stopped" })
+    expect(names(await loadTraderList(me, { show: "copying" }, db, now))).toEqual([])
   })
 
   it("leaves a linked wallet out unless somebody marked it", async () => {
@@ -273,6 +344,20 @@ describe("one trader", () => {
     expect(detail.styles).toEqual(["hours", "long", "one-coin"])
   })
 
+  it("gives the notes back as they were typed", async () => {
+    await trader(A, 60, 120)
+    const typed = JSON.stringify({
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Plan" }] },
+        { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Good on SOL" }] }] }] },
+      ],
+    })
+    await markTraders(me, [A], { notes: traderNotesPage(typed) }, db)
+    const back = JSON.parse(traderNotesPage((await loadTrader(me, A, db, now)).notes))
+    expect(back).toMatchObject(JSON.parse(typed))
+  })
+
   it("answers for a wallet nobody has read", async () => {
     expect(await loadTrader(me, B, db, now)).toMatchObject({ readAt: null, figures: {}, days: [] })
   })
@@ -286,11 +371,39 @@ describe("one trader", () => {
     })
     await db.insert(tradeTraderTrades).values([trade(A, "1", 100, 5), trade(B, "2", 200, -5), trade(A, "3", 200, 9)])
     const ids = async (sort: "closed" | "made", dir: "asc" | "desc") =>
-      (await loadTraderTrades(A, { sort, dir, from: 0 }, db)).trades.map((one) => one.id)
+      (await loadTraderTrades(A, { sort, dir, page: 1, pageSize: 50 }, db)).trades.map((one) => one.id)
     expect(await ids("closed", "desc")).toEqual(["2", "3", "1"])
     expect(await ids("made", "asc")).toEqual(["2", "1", "3"])
+    const page = (asked: number) => loadTraderTrades(A, { sort: "closed", dir: "desc", page: asked, pageSize: 2 }, db)
+    expect(await page(1)).toMatchObject({ trades: [{ id: "2" }, { id: "3" }], total: 3, page: 1 })
+    expect(await page(2)).toMatchObject({ trades: [{ id: "1" }], page: 2 })
+    // A page past the last one answers the last.
+    expect(await page(9)).toMatchObject({ trades: [{ id: "1" }], page: 2 })
     expect(await loadTraderTrade(A, "2", db)).toMatchObject({ id: "2", orders: [{ px: 1 }] })
     expect(await loadTraderTrade(B, "3", db)).toBeNull()
+  })
+
+  it("goes back past 100 days from the trades kept, and lists the same ones a day counts", async () => {
+    await trader(A, 60, 120, { record: { linked: [B], keepsTrades: true } })
+    // 1 November 2026 has 25 hours in Toronto, and 2024 is long before the 100 days kept apart.
+    const at = { longAgo: "2024-02-23T17:00:00Z", first: "2024-11-03T04:00:00Z", last: "2024-11-04T04:59:59Z", next: "2024-11-04T05:00:00Z" }
+    const trade = (who: string, id: string, closed: string, pnl: number) => ({
+      address: who, id, marketId: "BTC", direction: "long" as const, openedAt: 1, closedAt: Date.parse(closed),
+      entryPx: 1, exitPx: 1, usd: 100, pnl, fees: 0, buys: 1, sells: 1,
+    })
+    await db.insert(tradeTraderTrades).values([
+      trade(A, "1", at.longAgo, 5), trade(A, "2", at.first, 7), trade(B, "3", at.last, -3), trade(A, "4", at.next, 1),
+    ])
+    // A day saved for good wins over the trades kept of it.
+    await db.insert(tradeTraderDays).values({ address: A, day: "2024-11-04", pnl: 9, percent: 1, trades: 6, won: 6 })
+    const { days } = await loadTrader(me, A, db, now)
+    expect(days.map(({ day, pnl, trades, won }) => [day, pnl, trades, won])).toEqual([
+      ["2024-02-23", 5, 1, 1],
+      ["2024-11-03", 4, 2, 1],
+      ["2024-11-04", 9, 6, 6],
+    ])
+    const listed = await loadTraderTrades(A, { sort: "closed", dir: "asc", page: 1, pageSize: 50, day: "2024-11-03" }, db)
+    expect(listed).toMatchObject({ trades: [{ id: "2" }, { id: "3" }], total: 2 })
   })
 
   it("finds the trade a line of Latest trades was part of, finished or still held", async () => {

@@ -13,16 +13,20 @@ import {
   ne,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm"
 
-import { compareByWinRate, whyNotRanked } from "@/lib/copy-trade/ranking"
+import { accountAgeDays, whyNotRanked } from "@/lib/copy-trade/ranking"
+import { compareByRating, ratingOf } from "@/lib/copy-trade/rating"
 import { DEFAULT_TRADER_PERIOD, type TraderRules } from "@/lib/copy-trade/rules"
 import { dayKeyOf, dayStart } from "@/lib/trade/pnl/periods"
 import { db, type CustomShellDb } from "@/server/db"
+import { isTouched } from "@/server/trade/copy-trade/downloads"
 import { rankFactsOf, workOutFigures, type CountedFigures } from "@/server/trade/copy-trade/figures"
 import { readListingsWhenDue } from "@/server/trade/copy-trade/listings"
 import { notBeingRead, readTrader } from "@/server/trade/copy-trade/read-trader"
 import { loadTraderRules, saveTraderRules } from "@/server/trade/copy-trade/settings"
+import { stockMarkets } from "@/server/trade/copy-trade/stock-markets"
 import {
   tradeTraderListings,
   tradeTraderMarks,
@@ -39,7 +43,8 @@ import {
  * 1. The wallets somebody touched, once a night.
  * 2. The wallets in the table, once a night.
  * 3. Wallets that pass the first cut and were never read.
- * 4. Wallets the file shows have traded since, at most once a day.
+ * 4. Wallets the file shows have traded since, at most once a day, and the ones
+ *    last read before the sizes of trades were kept (1 Jan 2027), once.
  *
  * Only 1 and 2 are a read on a clock, and Tyler agreed to both on 30 Dec 2026
  * ("Top 500 + ones you touch"). The rest is driven by what the file shows.
@@ -101,12 +106,22 @@ export async function onePass(database: CustomShellDb = db): Promise<void> {
   if (read > 0) await markRanked(Date.now(), database)
 }
 
-/** New rules put other wallets in the table, so the marks move with them. */
+/**
+ * New rules put other wallets in the table, so the marks move with them. A new
+ * smallest trade changes every wallet's figures as well. That takes longer
+ * than a person waits for a setting, so it goes on after the answer, and the
+ * background pass finishes it if the server stops meanwhile.
+ */
 export async function changeTraderRules(
   change: Partial<TraderRules>
 ): Promise<TraderRules> {
   const rules = await saveTraderRules(change)
   await markRanked()
+  if (change.smallestTradeUsd !== undefined) {
+    void moveFiguresToToday().catch((error) => {
+      console.error("[copy-trade] working the figures out again failed", error)
+    })
+  }
   return rules
 }
 
@@ -138,6 +153,18 @@ const canBeRead = (now: number) =>
     )
   )
 
+/**
+ * Last read before the sizes of trades were kept. A young account nobody
+ * touched is left after the one cheap question and would be asked for ever, so
+ * it is not one.
+ */
+const toSize = (rules: TraderRules, now: number) =>
+  and(
+    eq(records.sizesCounted, false),
+    gt(records.readUpTo, 0),
+    or(eq(records.keepsTrades, true), lt(records.firstDay, now - rules.daysOldNeeded * DAY_MS))
+  )
+
 /** Read before this Toronto day began. */
 const notReadToday = (now: number) => lt(records.readAt, new Date(dayStart(dayKeyOf(now))))
 
@@ -153,12 +180,8 @@ export async function nextToRead(
     .leftJoin(records, eq(records.address, marks.address))
     .where(
       and(
-        or(
-          isNotNull(marks.followingSince),
-          isNotNull(marks.addedAt),
-          isNotNull(marks.openedAt)
-        ),
-        or(isNull(records.readAt), eq(records.keepsTrades, false), notReadToday(now)),
+        isTouched,
+        or(isNull(records.readAt), eq(records.keepsTrades, false), notReadToday(now), toSize(rules, now)),
         canBeRead(now)
       )
     )
@@ -168,7 +191,7 @@ export async function nextToRead(
   const [ranked] = await database
     .select({ address: records.address, keepTrades: records.keepsTrades })
     .from(records)
-    .where(and(eq(records.ranked, true), notReadToday(now), canBeRead(now)))
+    .where(and(eq(records.ranked, true), or(notReadToday(now), toSize(rules, now)), canBeRead(now)))
     .orderBy(asc(records.readAt))
     .limit(1)
   if (ranked) return ranked
@@ -207,7 +230,9 @@ export async function nextToRead(
         // Never read past its first day, or the file shows trades since.
         or(
           eq(records.readUpTo, 0),
-          sql`${listings.allVolume} is distinct from ${records.listedVolume}`
+          sql`${listings.allVolume} is distinct from ${records.listedVolume}`,
+          // A linked wallet is read with the one it is counted in.
+          and(toSize(rules, now), isNull(records.masterAddress))
         ),
         canBeRead(now)
       )
@@ -217,18 +242,35 @@ export async function nextToRead(
   return traded ?? null
 }
 
+/** Figures worked out on another day, or with another smallest trade. */
+const figuresAreOld = (rules: TraderRules, now: number) =>
+  and(
+    isNotNull(records.readAt),
+    gt(records.readUpTo, 0),
+    or(
+      isNull(records.figuresDay),
+      ne(records.figuresDay, dayKeyOf(now)),
+      sql`${records.figuresSmallestUsd} is distinct from ${rules.smallestTradeUsd}::double precision`
+    )
+  )
+
 /**
  * Works every wallet's periods out again once a day, from the totals already
- * kept: the 90 days move on by one whether or not the wallet traded. Then
- * marks the wallets the table shows, which are the ones read every night.
+ * kept: the 90 days move on by one whether or not the wallet traded. And when
+ * the smallest trade that counts is changed. Then marks the wallets the table
+ * shows, which are the ones read every night.
  */
 export async function moveFiguresToToday(
   now: number = Date.now(),
   database: CustomShellDb = db
 ): Promise<void> {
   const today = dayKeyOf(now)
+  const stocks = await stockMarkets()
   let moved = 0
   for (;;) {
+    // Read for each hundred, so two of these at once agree on a setting just changed.
+    const rules = await loadTraderRules(database)
+    const counting = { smallestUsd: rules.smallestTradeUsd, stocks }
     const rows = await database
       .select({
         address: records.address,
@@ -237,13 +279,7 @@ export async function moveFiguresToToday(
         linked: records.linked,
       })
       .from(records)
-      .where(
-        and(
-          isNotNull(records.readAt),
-          gt(records.readUpTo, 0),
-          or(isNull(records.figuresDay), ne(records.figuresDay, today))
-        )
-      )
+      .where(figuresAreOld(rules, now))
       .limit(100)
     if (rows.length === 0) break
     const linkedAddresses = rows.flatMap((row) => row.linked)
@@ -265,7 +301,11 @@ export async function moveFiguresToToday(
       const wallets = [row, ...row.linked.flatMap((address) => linked.get(address) ?? [])]
       await database
         .update(records)
-        .set({ figures: workOutFigures(wallets, now), figuresDay: today })
+        .set({
+          figures: workOutFigures(wallets, now, counting),
+          figuresDay: today,
+          figuresSmallestUsd: counting.smallestUsd,
+        })
         .where(eq(records.address, row.address))
     }
     moved += rows.length
@@ -298,7 +338,8 @@ export async function markRanked(
   const top = rows
     .map((row) => rankFactsOf(row, row.listing, row.figures, row.allTrades, DEFAULT_TRADER_PERIOD))
     .filter((facts) => whyNotRanked(facts, rules, DEFAULT_TRADER_PERIOD, now) === null)
-    .sort(compareByWinRate)
+    .map((facts) => ({ ...facts, rating: ratingOf({ ...facts, ageDays: accountAgeDays(facts.firstDay, now) }, rules) }))
+    .sort(compareByRating)
     .slice(0, rules.tableShows)
     .map((facts) => facts.address)
   await database.transaction(async (tx) => {
@@ -312,20 +353,31 @@ export async function markRanked(
   })
 }
 
-/** Wallets that pass the first cut, and how many of them were ever read. */
+/**
+ * Wallets that pass the first cut, how many of them were ever read, how many
+ * have to be read once more for the sizes of their trades, and how many
+ * figures are being worked out again with a new smallest trade.
+ */
 export async function countReading(
   rules: TraderRules,
-  database: CustomShellDb = db
-): Promise<{ toRead: number; read: number }> {
+  database: CustomShellDb = db,
+  now: number = Date.now()
+): Promise<{ toRead: number; read: number; toSize: number; counting: number }> {
+  const passedBy = (which: SQL | undefined) =>
+    sql<number>`count(*) filter (where ${exists(
+      database
+        .select({ one: sql`1` })
+        .from(records)
+        .where(and(eq(records.address, listings.address), which))
+    )})`.mapWith(Number)
   const [row] = await database
     .select({
       toRead: count(),
-      read: sql<number>`count(*) filter (where ${exists(
-        database
-          .select({ one: sql`1` })
-          .from(records)
-          .where(and(eq(records.address, listings.address), isNotNull(records.readAt)))
-      )})`.mapWith(Number),
+      read: passedBy(isNotNull(records.readAt)),
+      toSize: passedBy(and(toSize(rules, now), isNull(records.masterAddress))),
+      counting: passedBy(
+        sql`${records.figuresSmallestUsd} <> ${rules.smallestTradeUsd}::double precision and ${records.readUpTo} > 0`
+      ),
     })
     .from(listings)
     .where(firstCut(rules))

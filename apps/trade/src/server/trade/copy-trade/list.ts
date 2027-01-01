@@ -9,13 +9,15 @@ import {
   type TraderOrder,
 } from "@/lib/copy-trade/filters"
 import { hearingNow, readListenState } from "@/lib/copy-trade/listen-state"
-import { accountAgeDays, compareByWinRate, whyNotRanked, wonPer100 } from "@/lib/copy-trade/ranking"
+import { accountAgeDays, whyNotRanked, wonPer100 } from "@/lib/copy-trade/ranking"
+import { compareByRating, ratingOf } from "@/lib/copy-trade/rating"
 import { DEFAULT_TRADER_PERIOD, type TraderPeriod, type TraderRules } from "@/lib/copy-trade/rules"
 import { firstTraderOrder, sortTraders } from "@/lib/copy-trade/sort-traders"
 import { styleKeys } from "@/lib/copy-trade/style-labels"
 import type { RunningCopy, TraderFigures, TraderFolder, TraderList, TraderRow } from "@/lib/copy-trade/trader"
 import { shortAddress } from "@/lib/copy-trade/trader-names"
 import { db, type CustomShellDb } from "@/server/db"
+import { downloadFields, downloadOf, type DownloadFacts } from "@/server/trade/copy-trade/downloads"
 import { rankFactsOf } from "@/server/trade/copy-trade/figures"
 import { countReading, traderReadLimit } from "@/server/trade/copy-trade/reader"
 import { loadTraderRules, theSettings } from "@/server/trade/copy-trade/settings"
@@ -51,7 +53,7 @@ const recordFields = (period: TraderPeriod) => ({
   address: records.address,
   kind: records.kind,
   masterAddress: records.masterAddress,
-  readAt: records.readAt,
+  ...downloadFields,
   accountValue: records.accountValue,
   monthVolume: records.monthVolume,
   allPnl: records.allPnl,
@@ -67,7 +69,6 @@ type RecordFields = {
   address: string
   kind: (typeof records.$inferSelect)["kind"]
   masterAddress: string | null
-  readAt: Date | null
   accountValue: number | null
   monthVolume: number | null
   allPnl: number | null
@@ -76,13 +77,18 @@ type RecordFields = {
   figures: TraderFigures | null
   styleFigures: TraderFigures | null
   allTrades: number
-}
+} & DownloadFacts
 
-const notRead = (address: string): RecordFields => ({
+const notRead = (address: string, touched: boolean): RecordFields => ({
   address,
   kind: null,
   masterAddress: null,
   readAt: null,
+  triedAt: null,
+  readError: null,
+  progress: null,
+  keepsTrades: false,
+  touched,
   accountValue: null,
   monthVolume: null,
   allPnl: null,
@@ -100,25 +106,32 @@ function rowOf(
   listing: typeof listings.$inferSelect | null,
   mark: Mark | undefined,
   hidden: boolean,
+  running: RunningCopy[],
   { period, rules, now }: { period: TraderPeriod; rules: TraderRules; now: number }
 ): TraderRow {
   const facts = rankFactsOf(record, listing, record.figures, record.allTrades, period)
+  const ageDays = accountAgeDays(record.firstDay, now)
   return {
     address: record.address,
     name: listing?.name ?? null,
     vault: record.kind === "vault",
+    rating: ratingOf({ ...facts, ageDays }, rules),
     won: facts.won,
     trades: facts.trades,
     averageUsd: record.figures?.averageUsd ?? 0,
-    ageDays: accountAgeDays(record.firstDay, now),
+    averageWin: facts.averageWin,
+    averageLoss: facts.averageLoss,
+    ageDays,
     accountValue: facts.accountValue,
     made: facts.made,
     worstStretch: record.figures?.worstStretch ?? null,
     styles: record.styleFigures ? styleKeys(record.styleFigures, rules) : [],
+    download: downloadOf(record, now),
     folderId: mark?.folderId ?? null,
     following: Boolean(mark?.followingSince),
     added: Boolean(mark?.addedAt),
     hidden,
+    running,
     whyNot: record.masterAddress
       ? `Counted together with ${shortAddress(record.masterAddress)}, the wallet it is linked to.`
       : whyNotRanked(facts, rules, period, now),
@@ -136,7 +149,7 @@ export async function loadTraderRows(
   }: { now?: number; rules: TraderRules; search?: string },
   database: CustomShellDb = db
 ): Promise<TraderRow[]> {
-  const [marked, hiddenRows] = await Promise.all([
+  const [marked, hiddenRows, copies] = await Promise.all([
     database
       .select({
         address: marks.address,
@@ -152,10 +165,11 @@ export async function loadTraderRows(
         )
       ),
     database.select({ address: tradeTraderHidden.address }).from(tradeTraderHidden),
+    runningCopies(userId, database),
   ])
   const markOf = new Map(marked.map((mark) => [mark.address, mark]))
   const hidden = new Set(hiddenRows.map((row) => row.address))
-  const picked = [...new Set([...markOf.keys(), ...hidden])]
+  const picked = [...new Set([...markOf.keys(), ...hidden, ...copies.keys()])]
 
   const read = await database
     .select({ record: recordFields(period), listing: listings })
@@ -198,13 +212,21 @@ export async function loadTraderRows(
   const unread = [...new Set([...missing, ...listingOf.keys()])].filter((address) => !known.has(address))
 
   const context = { period, rules, now }
+  const row = (record: RecordFields, listing: typeof listings.$inferSelect | null) =>
+    rowOf(
+      record,
+      listing,
+      markOf.get(record.address),
+      hidden.has(record.address),
+      copies.get(record.address) ?? [],
+      context
+    )
   return [
-    ...read.map(({ record, listing }) =>
-      rowOf(record, listing, markOf.get(record.address), hidden.has(record.address), context)
-    ),
-    ...unread.map((address) =>
-      rowOf(notRead(address), listingOf.get(address) ?? null, markOf.get(address), hidden.has(address), context)
-    ),
+    ...read.map(({ record, listing }) => row(record, listing)),
+    ...unread.map((address) => {
+      const mark = markOf.get(address)
+      return row(notRead(address, Boolean(mark?.followingSince || mark?.addedAt)), listingOf.get(address) ?? null)
+    }),
   ]
 }
 
@@ -274,23 +296,23 @@ export async function whyOutOfWinners(
   const context = { period: DEFAULT_TRADER_PERIOD, rules, now }
   return new Map(
     read.flatMap(({ record, listing }): [string, string][] => {
-      const { whyNot } = rowOf(record, listing, undefined, false, context)
+      const { whyNot } = rowOf(record, listing, undefined, false, [], context)
       return whyNot === null ? [] : [[record.address, whyNot]]
     })
   )
 }
 
-/** The rows that pass, highest win rate first. */
+/** The rows that pass, best Rating first. */
 export function pickTraders(rows: readonly TraderRow[], filters: TraderFilters): TraderRow[] {
   return rows
     .filter((row) => matchesTraderFilters(row, filters, wonPer100(row.won, row.trades)))
-    .sort(compareByWinRate)
+    .sort(compareByRating)
 }
 
 /**
- * What a tab lists. Winners is only ever the highest win rates, as many as The
- * list allows, whatever heading sorts them (Tyler, 31 Dec 2026: "top 500
- * traders with highest win rate"). The other two list everybody in them.
+ * What a tab lists. Winners is only ever the best Ratings, as many as The list
+ * allows, whatever heading sorts them (Tyler, 1 Jan 2027, of what the Rating
+ * decides: "Who is in the top 500"). The other two list everybody in them.
  */
 export function listedTraders(rows: readonly TraderRow[], filters: TraderFilters, rules: TraderRules): TraderRow[] {
   const matching = pickTraders(rows, filters)
@@ -307,13 +329,12 @@ export async function loadTraderList(
 ): Promise<TraderList> {
   const rules = await loadTraderRules(database)
   const period = filters.period ?? DEFAULT_TRADER_PERIOD
-  const [rows, folders, reading, [settings], ranked, running] = await Promise.all([
+  const [rows, folders, reading, [settings], ranked] = await Promise.all([
     loadTraderRows(userId, period, { rules, now, search: filters.q }, database),
     loadTraderFolders(userId, database),
-    countReading(rules, database),
+    countReading(rules, database, now),
     database.select().from(tradeCopyTradeSettings).where(theSettings),
     countRanked(database),
-    runningCopies(userId, database),
   ])
   const list = traderListOf(filters)
   const listed = Object.fromEntries(
@@ -323,9 +344,7 @@ export async function loadTraderList(
   const pageSize = rules.tableShows
   const page = Math.min(asked, Math.max(1, Math.ceil(listed[list].length / pageSize)))
   return {
-    rows: sortTraders(listed[list], order.sort, order.dir)
-      .slice((page - 1) * pageSize, page * pageSize)
-      .map((row) => ({ ...row, running: running.get(row.address) ?? [] })),
+    rows: sortTraders(listed[list], order.sort, order.dir).slice((page - 1) * pageSize, page * pageSize),
     matches: pickTraders(rows, filters).length,
     counts: { winners: listed.winners.length, all: listed.all.length, favorites: listed.favorites.length },
     page,

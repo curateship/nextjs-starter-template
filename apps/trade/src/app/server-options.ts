@@ -10,6 +10,7 @@ import { keepTradersFresh } from "@/server/trade/copy-trade/reader"
 import { traderViewsScreen } from "@/server/trade/copy-trade/view-screen"
 import { refreshCandleStore } from "@/server/trade/candle-refresh"
 import { watchTrendLines } from "@/server/trade/trend-line-watch"
+import { monitorHearing } from "@/server/trade/copy-trade/hearing-health"
 import { monitorTradingEngine } from "@/server/trade/engine-health"
 import {
   ensureLadderLoop,
@@ -113,6 +114,11 @@ export const appServerOptions: AppServerOptions = {
          * tray for one outage message and one all clear.
          */
         tick: () => monitorTradingEngine(),
+      },
+      {
+        name: "copy-trade-hearing",
+        /** Says it once when Copy trade's line to Hyperliquid is down for five minutes, and once when it is back. */
+        tick: () => monitorHearing(),
       },
       {
         name: LADDER_WORKER_NAME,

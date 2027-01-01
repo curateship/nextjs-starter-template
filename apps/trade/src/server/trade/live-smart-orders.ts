@@ -59,6 +59,7 @@ import { checkLiquidationWarnings } from "@/server/trade/liquidation-warning"
 import {
   heldEngineAccount,
   heldEnginePortfolio,
+  nameMarketsAfterStart,
 } from "@/server/trade/engine-exchange-reads"
 import { writeTradeNotice } from "@/server/trade/notices"
 import { formatPrice, formatUsd } from "@/lib/trade/format"
@@ -1241,6 +1242,7 @@ export async function reconcileLiveLaddersOnce(
 
   const protocol = getProtocol(wallet.protocol)
   const credential = await walletCredential(userId, wallet.id)
+  nameMarketsAfterStart(wallet, rows.map((row) => row.marketKey))
   const accountAnswer = heldEngineAccount(wallet, credential).catch((error) => {
     // **Not knowing what the account holds means not spending, not
     // stopping.** Cash of zero fails the affordability check, so a buy waits

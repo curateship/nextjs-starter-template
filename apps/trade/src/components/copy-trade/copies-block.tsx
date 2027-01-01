@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getCopyTradeErrorMessage, loadMyCopies } from "@/lib/api/trade/copy-trade"
-import { copyStatus } from "@/lib/copy-trade/copy-needs"
+import { copyStatus, unpricedWords } from "@/lib/copy-trade/copy-needs"
 import { hearingWords } from "@/lib/copy-trade/listen-state"
 import { traderName } from "@/lib/copy-trade/trader-names"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -47,7 +47,7 @@ export function CopiesBlock() {
         rows={copies.map((copy) => ({
           key: copy.id,
           name: traderName(copy),
-          line: copy.money === "practice" ? "Practice" : undefined,
+          line: unpricedWords(copy) ?? (copy.money === "practice" ? "Practice" : undefined),
           dot: copyStatus(copy).dot,
           value: formatChange(copy.today / 100),
           onPress: () =>

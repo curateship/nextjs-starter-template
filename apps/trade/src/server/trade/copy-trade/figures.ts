@@ -1,5 +1,5 @@
 import { addHistories, madePercent, worstStretchPercent, type AccountPoint } from "@/lib/copy-trade/account-history"
-import { figuresFor, type DayTotal } from "@/lib/copy-trade/day-totals"
+import { figuresFor, type CountingRules, type DayTotal } from "@/lib/copy-trade/day-totals"
 import type { RankFacts } from "@/lib/copy-trade/ranking"
 import { TRADER_PERIODS, type TraderPeriod } from "@/lib/copy-trade/rules"
 import type { TraderFigures, TraderFiguresByPeriod } from "@/lib/copy-trade/trader"
@@ -10,12 +10,13 @@ export type ReadWallet = { days: DayTotal[]; history: AccountPoint[] }
 
 export function workOutFigures(
   wallets: readonly ReadWallet[],
-  now: number
+  now: number,
+  counting: CountingRules
 ): TraderFiguresByPeriod {
   const days = wallets.flatMap((wallet) => wallet.days)
   const history = addHistories(wallets.map((wallet) => wallet.history))
   const of = (period: TraderPeriod): TraderFigures => ({
-    ...figuresFor(days, period, now),
+    ...figuresFor(days, period, now, counting),
     made: madePercent(history, period, now),
     worstStretch: worstStretchPercent(history, period, now),
   })
@@ -57,7 +58,7 @@ export function madeFor(
 }
 
 /** The figures ranking needs, less the lists it does not. */
-export type CountedFigures = Pick<TraderFigures, "trades" | "won" | "pnl" | "made">
+export type CountedFigures = Pick<TraderFigures, "trades" | "won" | "averageWin" | "averageLoss" | "pnl" | "made">
 
 /**
  * What the ranking rules look at for one period. The file's row goes first while the wallet
@@ -83,6 +84,8 @@ export function rankFactsOf(
     allTrades,
     trades: figures?.trades ?? 0,
     won: figures?.won ?? 0,
+    averageWin: figures?.averageWin ?? 0,
+    averageLoss: figures?.averageLoss ?? null,
     pnl: figures?.pnl ?? 0,
     made: madeFor(period, figures?.made, listing),
   }

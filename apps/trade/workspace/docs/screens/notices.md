@@ -237,7 +237,10 @@ always carry the dollars, the price and the wallet's own label:
   measured against the rungs still holding, which were the dearest ones. A
   selling grid ends on a buy, so its body says "Bought back the last …".
 - **A liquidation:** "The exchange liquidated ETH: exited $500 at $90 …".
-  Level `critical`.
+  Level `critical`. Hyperliquid marks both sides of one, so it counts only when
+  this wallet is the one named on it, here and in the Journal. Until 1 Jan 2027
+  an ordinary order filled by somebody else's liquidation said it too, and the
+  fills saved before then still do.
 - **A practice wallet** says so in the label: "(Test wallet, practice)".
 
 **The bell says entered or exited, never bought, sold, long or short.** Tyler's

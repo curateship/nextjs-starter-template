@@ -1,9 +1,9 @@
-import { and, asc, between, count, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, between, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 
-import { dayResults, type DayResult } from "@/lib/copy-trade/day-totals"
-import { addHistories } from "@/lib/copy-trade/account-history"
+import { dayResult, dayResults, oldestDayApart, type DayResult } from "@/lib/copy-trade/day-totals"
+import { accountLine, addHistories, type AccountLine } from "@/lib/copy-trade/account-history"
 import { whyNotRanked } from "@/lib/copy-trade/ranking"
-import { TRADER_PERIODS } from "@/lib/copy-trade/rules"
+import { TRADER_PERIODS, type TraderPeriod } from "@/lib/copy-trade/rules"
 import { styleKeys } from "@/lib/copy-trade/style-labels"
 import type {
   ChartedTrade,
@@ -11,10 +11,12 @@ import type {
   TraderFiguresByPeriod,
   TraderReading,
   TraderTradePage,
+  TraderTradeQuery,
   TraderTradeSort,
 } from "@/lib/copy-trade/trader"
 import type { LatestMove } from "@/lib/copy-trade/trader-moves"
 import type { TraderPosition } from "@/lib/copy-trade/warning-signs"
+import { dayEnd, dayStart, PNL_TIMEZONE } from "@/lib/trade/pnl/periods"
 import { db, type CustomShellDb } from "@/server/db"
 import {
   hostOf,
@@ -45,7 +47,6 @@ const trades = tradeTraderTrades
 const FRESH_MS = 10 * 60_000
 /** How long one request waits for a read before it tells the browser to ask again. */
 const WAIT_MS = 25_000
-const TRADES_PER_PAGE = 200
 
 export async function loadTrader(
   userId: string,
@@ -111,7 +112,7 @@ export async function loadTrader(
       master: record?.masterAddress ?? null,
     },
     rules,
-    days: await allDays(record, saved, database, now),
+    days: await allDays(address, record, saved, database, now),
     folderId: mark?.folderId ?? null,
     notes: mark?.notes ?? "",
     following: Boolean(mark?.followingSince),
@@ -120,8 +121,14 @@ export async function loadTrader(
   }
 }
 
-/** The days saved for good, and any the record holds that were not saved yet. */
+/**
+ * The days saved for good, any the record holds that were not saved yet, and
+ * the ones before those, added up from the trades kept. A record keeps the last
+ * 100 days apart, so without the kept trades the calendar stopped there
+ * (Tyler, 1 Jan 2027: "The calender is capped at september").
+ */
 async function allDays(
+  address: string,
   record: typeof records.$inferSelect | undefined,
   saved: DayResult[],
   database: CustomShellDb,
@@ -135,12 +142,27 @@ async function allDays(
         .where(inArray(records.address, record.linked))
     : []
   const wallets = [record, ...linked]
-  const worked = dayResults(
-    wallets.flatMap((wallet) => wallet.days),
-    addHistories(wallets.map((wallet) => wallet.history)),
-    now
+  const history = addHistories(wallets.map((wallet) => wallet.history))
+  const worked = dayResults(wallets.flatMap((wallet) => wallet.days), history, now)
+  const day = sql<string>`to_char(to_timestamp(${trades.closedAt} / 1000.0) at time zone ${sql.raw(`'${PNL_TIMEZONE}'`)}, 'YYYY-MM-DD')`
+  const earlier = await database
+    .select({
+      day,
+      pnl: sql<number>`sum(${trades.pnl})`.mapWith(Number),
+      trades: count(),
+      won: sql<number>`count(*) filter (where ${trades.pnl} > 0)`.mapWith(Number),
+    })
+    .from(trades)
+    .where(
+      and(
+        inArray(trades.address, [address, ...record.linked]),
+        lt(trades.closedAt, dayStart(oldestDayApart(now)))
+      )
+    )
+    .groupBy(day)
+  const byDay = new Map(
+    [...earlier.map((total) => dayResult(total, history)), ...worked, ...saved].map((one) => [one.day, one])
   )
-  const byDay = new Map([...worked, ...saved].map((day) => [day.day, day]))
   return [...byDay.values()].sort((left, right) => left.day.localeCompare(right.day))
 }
 
@@ -151,6 +173,28 @@ async function countedWallets(address: string, database: CustomShellDb): Promise
     .from(records)
     .where(eq(records.address, address))
   return [address, ...(record?.linked ?? [])]
+}
+
+/** The account of a trader and its linked wallets as one line, or null when Hyperliquid has no history to draw. */
+export async function loadTraderAccount(
+  address: string,
+  period: TraderPeriod,
+  database: CustomShellDb = db,
+  now: number = Date.now()
+): Promise<AccountLine | null> {
+  const [[record], [listing]] = await Promise.all([
+    database
+      .select({ history: records.history, linked: records.linked, figures: records.figures })
+      .from(records)
+      .where(eq(records.address, address)),
+    database.select().from(tradeTraderListings).where(eq(tradeTraderListings.address, address)),
+  ])
+  if (!record) return null
+  const linked = record.linked.length
+    ? await database.select({ history: records.history }).from(records).where(inArray(records.address, record.linked))
+    : []
+  const history = addHistories([record, ...linked].map((wallet) => wallet.history))
+  return accountLine(history, period, now, madeFor(period, record.figures[period]?.made, listing))
 }
 
 const SORT_COLUMNS = {
@@ -182,22 +226,24 @@ const tradeFields = {
 
 export async function loadTraderTrades(
   address: string,
-  { sort, dir, from }: { sort: TraderTradeSort; dir: "asc" | "desc"; from: number },
+  { sort, dir, page: asked, pageSize, day }: TraderTradeQuery,
   database: CustomShellDb = db
 ): Promise<TraderTradePage> {
-  const mine = inArray(trades.address, await countedWallets(address, database))
+  const mine = and(
+    inArray(trades.address, await countedWallets(address, database)),
+    day ? and(gte(trades.closedAt, dayStart(day)), lt(trades.closedAt, dayEnd(day))) : undefined
+  )
   const way = dir === "asc" ? asc : desc
-  const [rows, [{ total }]] = await Promise.all([
-    database
-      .select(tradeFields)
-      .from(trades)
-      .where(mine)
-      .orderBy(way(SORT_COLUMNS[sort]), desc(trades.closedAt), asc(trades.id))
-      .limit(TRADES_PER_PAGE)
-      .offset(from),
-    database.select({ total: count() }).from(trades).where(mine),
-  ])
-  return { trades: rows, total }
+  const [{ total }] = await database.select({ total: count() }).from(trades).where(mine)
+  const page = Math.min(asked, Math.max(1, Math.ceil(total / pageSize)))
+  const rows = await database
+    .select(tradeFields)
+    .from(trades)
+    .where(mine)
+    .orderBy(way(SORT_COLUMNS[sort]), desc(trades.closedAt), asc(trades.id))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize)
+  return { trades: rows, total, page }
 }
 
 /** One finished trade with its orders, for its chart. */

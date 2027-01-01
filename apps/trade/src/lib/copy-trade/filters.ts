@@ -36,19 +36,22 @@ export const TRADER_LIST_LABELS: Record<TraderListKey, string> = {
 }
 
 /** Slices of a tab, each a row under Filter. */
-export const TRADER_SHOWS = ["added", "vaults", "hidden"] as const
+export const TRADER_SHOWS = ["added", "copying", "vaults", "hidden"] as const
 export type TraderShow = (typeof TRADER_SHOWS)[number]
 
 export const TRADER_SHOW_LABELS: Record<TraderShow, string> = {
   added: "Added by you",
+  copying: "Copying",
   vaults: "Vaults",
   hidden: "Hidden",
 }
 
 export const TRADER_SORTS = [
+  "rating",
   "win",
   "trades",
   "average",
+  "winloss",
   "age",
   "account",
   "made",
@@ -108,11 +111,11 @@ export function readStyles(value: unknown): StyleKey[] {
 
 /**
  * The tab a set of filters opens on when it names none. A folder, a search and
- * the wallets added by hand or hidden hold traders who are not ranked, as they
- * did before there were tabs, so a view or a link from then shows the same rows.
+ * the wallets you copy, added by hand or hid hold traders who are not ranked,
+ * so a view or a link of one shows them all.
  */
 function usualList({ folder, q, show }: TraderFilters): TraderListKey {
-  return folder || q || show === "added" || show === "hidden" ? "all" : "winners"
+  return folder || q || (show && show !== "vaults") ? "all" : "winners"
 }
 
 export function traderListOf(filters: TraderFilters): TraderListKey {
@@ -179,6 +182,7 @@ const STYLE_GROUPS: readonly (readonly StyleKey[])[] = [
   ["minutes", "hours", "days"],
   ["long", "short", "both"],
   ["one-coin", "few-coins", "many-coins"],
+  ["stocks"],
 ]
 
 /**
@@ -208,6 +212,7 @@ export function matchesTraderFilters(
   if (list === "favorites" && !row.following) return false
   if (list === "winners" && row.whyNot !== null) return false
   if (filters.show === "added" && !row.added) return false
+  if (filters.show === "copying" && row.running.length === 0) return false
   if (filters.show === "vaults" && !row.vault) return false
   if (filters.folder && row.folderId !== filters.folder) return false
   if (filters.win && (won100 === null || won100 < filters.win)) return false

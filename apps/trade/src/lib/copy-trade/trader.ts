@@ -1,5 +1,6 @@
 import type { CopyMoney } from "@/lib/copy-trade/copies"
 import type { DayResult, PeriodFigures } from "@/lib/copy-trade/day-totals"
+import type { TraderDownload } from "@/lib/copy-trade/download-status"
 import type { TraderListKey } from "@/lib/copy-trade/filters"
 import type { Hearing } from "@/lib/copy-trade/listen-state"
 import type { TradeOrder } from "@/lib/copy-trade/round-trips"
@@ -28,28 +29,31 @@ export type TraderRow = {
   address: string
   name: string | null
   vault: boolean
+  /** Out of 100, or null with no finished trade in the period. */
+  rating: number | null
   won: number
   trades: number
   /** The average dollars a trade held at its biggest. */
   averageUsd: number
+  averageWin: number
+  /** Null when no trade lost money. */
+  averageLoss: number | null
   ageDays: number | null
   accountValue: number | null
   made: number | null
   worstStretch: number | null
   styles: StyleKey[]
+  /** Whether its trades are here, or still on their way. */
+  download: TraderDownload
   folderId: string | null
   following: boolean
   added: boolean
   hidden: boolean
+  /** This account's copies of the trader that run or are paused. */
+  running: RunningCopy[]
   /** Why it is not ranked for the period picked, or null when it is. */
   whyNot: string | null
 }
-
-/** A row of the table, with this account's copies of the trader that run or are paused. */
-export type ListedTrader = TraderRow & { running: RunningCopy[] }
-
-/** The longest note about one trader. */
-export const TRADER_NOTES_MAX = 10_000
 
 /**
  * What a refused folder change says, on the server and in the browser's toast
@@ -73,6 +77,10 @@ export type TraderListState = {
   /** Wallets that pass the first cut, and how many of them were ever read. */
   toRead: number
   read: number
+  /** Read before sizes were kept, and still to be read again for them. Until then all their trades count. */
+  toSize: number
+  /** Their figures are being worked out again with a new smallest trade. */
+  counting: number
   /** Set where only the first few wallets are read, as on Tyler's Mac. */
   readLimit: number | null
   ranked: number
@@ -82,7 +90,7 @@ export type TraderListState = {
 
 export type TraderList = {
   /** One page of the tab showing. */
-  rows: ListedTrader[]
+  rows: TraderRow[]
   /** How many match in all, when more match than Winners shows. */
   matches: number
   /** How many each tab lists with these filters on. */
@@ -158,7 +166,18 @@ export function tradePercent(trade: { pnl: number; usd: number }): number | null
 export const TRADER_TRADE_SORTS = ["closed", "opened", "coin", "side", "held", "size", "made"] as const
 export type TraderTradeSort = (typeof TRADER_TRADE_SORTS)[number]
 
-export type TraderTradePage = { trades: TraderTradeRow[]; total: number }
+/** Which of an opened trader's trades to list. */
+export type TraderTradeQuery = {
+  sort: TraderTradeSort
+  dir: "asc" | "desc"
+  page: number
+  pageSize: number
+  /** Only the ones that finished on this Toronto day. */
+  day?: string
+}
+
+/** One page of them. `page` is the one answered: never past the last. */
+export type TraderTradePage = { trades: TraderTradeRow[]; total: number; page: number }
 
 /** How a read somebody asked for ended, or that it is still going. */
 export type TraderReading = "read" | "reading" | "no-room" | "failed"

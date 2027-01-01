@@ -29,7 +29,7 @@ export function HadYouCopiedCard({ copies: read }: { copies: ReturnType<typeof u
       icon={<HistoryIcon />}
       title="If you had copied"
       meta="last 30 days"
-      tip="Your other choices are under New copies start with, in the left ⋮. It can't know how much leverage the trader used or how busy a coin was, so it skips nothing for those."
+      tip="Your other choices come from the trade rules new copies start with, in the left ⋮. A size in percent counts as the dollars here. It can't know how much leverage the trader used or how busy a coin was, so it skips nothing for those."
     >
       {copies === null ? (
         error ? (

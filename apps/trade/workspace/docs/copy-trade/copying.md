@@ -1,19 +1,21 @@
 # Copying a Hyperliquid trader
 
 A copy follows one Hyperliquid address and puts the same trades into one of your
-own Hyperliquid wallets, at the dollars per trade you picked. There is no fee.
+own Hyperliquid wallets, at a size you picked. There is no fee. What a new copy
+starts with, and what each choice does, is `trade-rules.md`.
 
 `decideCopy` in `src/lib/trade/copy/copy-rules.ts` makes every decision, and
 `src/server/trade/copy-engine.ts` places the orders.
 
 ## Starting one
 
-- **Copy** opens a dropdown with the wallet, the dollars per trade and the most
-  in copied positions at once. Which trades and Limits hold the rest.
+- **Copy** opens a dropdown filled in from your trade rules: the wallet, the size,
+  what to do when the trader adds or sells part, and the most at once. Which trades
+  and Limits hold the rest.
 - **Before your first copy** shows once: this is not advice, copies can lose
   money, and copies fill later and at other prices than the trader's.
-- **Try with practice money** starts a practice copy at once with the choices in
-  Settings. It makes a wallet named Copy practice with $10,000 when there is no
+- **Try with practice money** starts a practice copy at once with the trade rules
+  for new copies. It makes a wallet named Copy practice with $10,000 when there is no
   practice wallet on Hyperliquid.
 - **The first wallet picked** in the dropdown is a real one once real-money
   copying is on, and a practice one before that.
@@ -21,13 +23,19 @@ own Hyperliquid wallets, at the dollars per trade you picked. There is no fee.
   real money, but never twice into one wallet.
 - **A copy follows one address.** The trader's figures count the wallets linked
   to it too, and the dropdown says so when there are any.
+- **Go real** is in the footer of every practice copy, a stopped one too. It opens
+  the Copy form with that copy's own choices and your first real wallet that can
+  take a copy. The real copy starts first. Only then does the practice copy stop,
+  and sell what it holds. When the real one is refused, the practice copy carries
+  on. The real copy follows new trades only, so what the trader already holds is not
+  bought. The stopped practice copy keeps its result in the Copying table.
 - **A mistyped coin is refused by name.** It would otherwise never be copied, or
   never be left out, and nothing would say so.
 
 ## How Trade hears a trade
 
-1. **Every trade on Hyperliquid's main market is listened to.** Each one names
-   both wallets, so any number of traders can be followed. Hyperliquid's own
+1. **Every trade on Hyperliquid is listened to**, on its main market and on the
+   stock and other markets that groups host there. Each one names both wallets, so any number of traders can be followed. Hyperliquid's own
    per-wallet lines allow ten.
 2. **For a copied trader that is a doorbell.** A public trade does not say which
    order it belongs to or what the trader held before. Trade then asks
@@ -56,9 +64,10 @@ own Hyperliquid wallets, at the dollars per trade you picked. There is no fee.
 
 ## What a copy does about a trade
 
-- **The trader opens from nothing:** the copy puts in one trade's dollars.
-- **The trader adds:** another trade's dollars.
-- **The trader sells part:** the copy sells the same share. A trader who sells
+- **The trader opens from nothing:** the copy puts in one trade's size.
+- **The trader adds:** nothing, or the same size again. The copy's own choice.
+- **The trader sells part:** the copy sells the same share, or keeps all until the
+  trader is out. Also its own choice. Selling the same share, a trader who sells
   40 of 100 coins makes a copy holding 1.11 SOL sell 0.444.
 - **The trader sells everything:** so does the copy.
 - **The trader turns from long to short in one trade:** the copy closes, and the
@@ -119,32 +128,99 @@ Every skip writes a row in the Journal with the reason. The bin takes one away.
 - A coin your wallet already holds or has an order on. A copy never mixes with
   your own trades.
 - An add to a position the copy no longer holds, or while the copy is still
-  buying or selling that coin.
+  buying or selling that coin. Only in a copy that buys again on an add.
 - A size below Hyperliquid's smallest order.
 - A coin that is not on your list, when you copy only some coins.
-- A trade on a market another group hosts, such as `xyz:GOOGL`.
 - A side you left out, with Longs only or Shorts only.
 - A coin on your list of coins to leave out.
 - A trader's position smaller than the least you set. The copy waits, and opens
   if the trader adds enough.
-- A trade that would take all your copies together past Most money in all copies
-  at once. Practice and real copies are counted apart.
+- A trade that would take all your copies together past Most money in all copies. Practice and real copies are counted apart.
 - A coin another copy already holds in that wallet: "First trader keeps the
   coin" (Tyler, 30 Dec 2026).
 
-Trades the trader makes while a copy is paused are never copied. Resuming sells
+Trades the trader opens while a copy is paused are never copied. Resuming sells
 the share the trader sold meanwhile.
+
+## Stocks and other hosted markets
+
+Hyperliquid has a main market of its own, and lets other groups host theirs. Most
+stocks are with a group called xyz, as in `xyz:GOOGL`. Since 1 Jan 2027 every copy
+trades them when its trader does (Tyler: "All of them, always"). There is no
+setting. A single one can go on a copy's Coins to leave out, however it is typed.
+
+- **The same limits hold.** Many hosted markets trade less than $1,000,000 a day,
+  and those are skipped.
+- **Each group is asked by itself** what the trader holds. A group that doesn't
+  answer counts as not known, never as nothing held. Its copied positions stay as
+  they are, Trade asks again within 30 seconds, and the copies on other groups
+  carry on.
+- **A position Trade can't read** makes the whole group count as not known too. Left
+  out, it would look sold, and the copy would sell after it.
+- **Your own wallet is asked the same way.** Before Trade asks what a real wallet
+  holds, it names every group a copy in it is in (`nameMarketsInUse` in
+  `engine-exchange-reads.ts`). Just after a restart it would otherwise read the main
+  market alone and take the rest for sold. A copy would stop being followed, and a
+  sale still waiting would be sent a second time.
+- **Notices for favorites** cover these markets too.
+- **A hosted market Hyperliquid refuses** never stops the listening. Trade asks again
+  every 30 seconds, then catches up on what the trader did there. The Listening tab
+  says how many are not heard yet.
+- **Every group settles in USDC.** Checked on 1 Jan 2027: 220 open hosted markets in
+  three groups, xyz, io and para. 183 of them only allow a position its own money
+  set apart, which is how Trade places every order, so nothing is skipped for it.
+
+**A stock split closes the position.** Hyperliquid can't turn 10 shares into 80, so
+the group closes everybody's position at one price, cancels their orders and opens
+the market again at the new price. It closes the trader's and yours at the same
+moment.
+
+- **A real copy** counts that as its own sale. So does a position Hyperliquid closes
+  by force. If you held some of the same coin by hand, the trade reads Left the copy.
+  An order of yours that somebody else's forced close filled is an ordinary trade
+  (`../screens/notices.md`).
+- **A practice copy** is not closed, because nobody does that for practice wallets.
+  Its position stays at the old price, so an 8-for-1 split reads as a loss of 88%
+  until the trader's next trade, when it is sold at that loss. It can set off the loss
+  limit too. The same goes for a practice trade you made yourself. Three stocks split between September and December
+  2026.
 
 ## When a copy pauses
 
-A pause never closes a position. It stops new copies and following out alike,
-calls off a copy that is still buying, and keeps what was bought. A bell notice
-says why. You resume it from Copying once the cause has cleared.
+A pause by itself closes no position. It stops buying, calls off a copy that is
+still buying, and keeps what was bought. A bell notice says why, and which of the
+two below happens next. You resume it from Copying once the cause has cleared.
 
 - The wallet's key stops working, or the wallet is removed or switched off.
-- Copied trades lost more than the copy's loss limit.
+- The copy lost more than its loss limit, closed and open trades together. This is
+  looked at every five seconds as prices move, and when the trader trades.
 - Real-money copying is switched off, for a copy on a real wallet.
 - You paused it.
+
+**Still sell while paused** is a choice on each copy, under Limits. It is off at
+first, and off on every copy that ran before 1 Jan 2027.
+
+- **Off:** the copy does nothing until you resume it. Your copied positions stay
+  open until you close them.
+- **On:** the copy sells when the trader sells, by its own rule for a part sale,
+  and buys nothing. When the trader adds, only their new size is remembered. A trade
+  they open meanwhile is never followed, also after Resume.
+- **It covers two of the four:** you paused it, and the loss limit. In the other two
+  the wallet can't sell. A paused copy that loses its key or its wallet is paused
+  again with that reason, and the bell says so.
+- **Switched on during a pause,** it first sells the share the trader sold since.
+
+`followsTheTrader` in `copy-engine.ts` is the one question every step of the engine
+asks, from listening to saving what the trader holds.
+
+## When Trade hears nothing
+
+The bell rings once when the line to Hyperliquid has been down for five minutes, and
+once when it is back, with how long it was down. It says how many of your copies
+can't follow their traders, and a click opens Copying. It goes to accounts that copy
+or follow somebody, and only while Listen to every coin is on. A shorter drop says
+nothing. When the whole trading engine stops, only the engine's own notice rings.
+`src/server/trade/copy-trade/hearing-health.ts` runs it, every 15 seconds.
 
 ## Stopping
 
@@ -163,7 +239,30 @@ A trade any part of a copy made says "Copied from" and the trader's name. Until
 - **How Trade knows:** each order a copy sends is written to `trade_copy_orders`
   as soon as it has an id. A fill arrives with its order id and nothing else.
 - **`trade_copy_fills` holds one row per copied fill**, practice and real. What a
-  copy made is those rows added up. They outlive the copy and the wallet.
+  copy made on closed trades is those rows added up. They outlive the copy and the
+  wallet.
+
+## What a copy made, open trades included
+
+Tyler picked this on 1 Jan 2027. Before, Made, The trader, Today and the loss limit
+counted closed trades only.
+
+- **An open trade counts at the price now**, on both sides. A copy that bought $200
+  at $100 shows a loss of $20 while the price is $90.
+- **Only the copy's own coins count.** A position you closed yourself leaves the
+  result, and so does one you kept when you stopped the copy. The Copied tab says
+  Left the copy.
+- **Today** is what was banked since midnight in Toronto, plus how much the open
+  trades moved since then. A trade up $30 at midnight and sold today for $50 up
+  counts $20 today.
+- **A price older than two minutes is not used.** The copy then says which coin it
+  leaves out. The loss limit goes by the last price heard.
+- **A sale counts once.** The loss limit takes what was just sold out of the open part,
+  which is up to five seconds old.
+- **The engine works it out** every five seconds and writes it to `trade_copy_open`,
+  because only the engine hears prices. The prices are the ones Hyperliquid pushes
+  anyway, so nothing more is asked of it. `copy-trade/open-trades.ts` does it, and
+  the website only adds up.
 
 ## The Copying table
 
@@ -178,8 +277,9 @@ A trade any part of a copy made says "Copied from" and the trader's name. Until
 
 ## If you had copied
 
-The card puts the trader's last 30 days through the same rules a copy follows,
-with Hyperliquid's fee taken off. Three things can't be known afterwards, so it
+The card puts the trader's last 30 days through the trade rules for new copies,
+with Hyperliquid's fee taken off. A size in percent counts as the dollars typed in
+the card. Three things can't be known afterwards, so it
 skips nothing for them: how much leverage the trader used, how far the price had
 moved, and how busy the coin was. The real result is usually lower. Once your
 copies of a trader have been measured, the card uses their price difference.
@@ -195,8 +295,8 @@ Tyler's rules of 1 Jan 2027, when Copying took the three-panel design's shape.
 - **One coloured dot says how a copy stands.** Green is running, grey is paused by
   you or stopped, and orange is one that paused itself or whose trader no longer
   passes Winners' rules. A click on an orange dot says which.
-- **Everything a copy can do is in its footer:** Pause or Resume, Change settings,
-  Stop copying and Open the trader. A right-click on a row has the same list.
+- **Everything a copy can do is in its footer:** Pause or Resume, Go real, Change
+  settings, Stop copying and Open the trader. A right-click on a row has the same list.
 - **Mass select** pauses, resumes or stops several. Stopping asks, and says how
   many hold something.
 - **Try with practice money** opens the copy it starts.
@@ -204,8 +304,9 @@ Tyler's rules of 1 Jan 2027, when Copying took the three-panel design's shape.
 ## Its settings, in the left ⋮
 
 - **The list** and **Style labels:** `the-list-of-traders.md`.
-- **New copies start with:** $200 per trade, $1,000 at once, 5x, $1 in every
-  $100 of price movement, no loss limit and no limit over all copies.
+- **Trade rules:** `trade-rules.md`. They took the place of New copies start with.
+- **Most money in all copies:** no limit at first. A trade that would take every
+  copy together past it is skipped.
 - **Real-money copying:** off at first. Switching it on asks first. Switching it
   off pauses the copies on real wallets.
 - **Listening** is a tab of its own (Tyler, 1 Jan 2027: "Listening should be its own
@@ -216,9 +317,13 @@ Tyler's rules of 1 Jan 2027, when Copying took the three-panel design's shape.
 
 Measured on Tyler's Mac on 31 Dec 2026, not yet on the live server.
 
-- **Listening:** 177 coins on one line, 44 trades a second and 161 in the busiest
-  second. It used less than 1% of one processor core and none of the 1,200
-  requests a minute Hyperliquid allows.
+- **Listening to the main market:** 177 coins on one line, 44 trades a second and 161
+  in the busiest second. It used less than 1% of one processor core and none of the
+  1,200 requests a minute Hyperliquid allows.
+- **With every hosted market,** measured on 1 Jan 2027: 397 coins, of the 1,000 one
+  line may hold. 20 trades a second, 5 of them on hosted markets, 75 in the busiest
+  second and 0.4% of one core. That was a holiday with the stock markets shut, so
+  measure it again on a trading day.
 - **Delay:** typically 0.35 seconds from the trade to Trade hearing it. All 95
   pieces heard in a 15 second check were in Hyperliquid's own history.
 - **What listening may ask:** 300 a minute, coming back five a second, and at

@@ -66,6 +66,14 @@ function keyFor(network: NetworkId, address: string): string {
   return `${network}:${address.toLowerCase()}`
 }
 
+const isTrusted = (feed: Feed) => feed.at > 0 && Date.now() - feed.at < TRUST_MS
+
+/** Whether Hyperliquid has said which markets this wallet uses. It only looks, and opens no feed. */
+export function walletFeedHasSpoken(network: NetworkId, address: string): boolean {
+  const feed = feeds.get(keyFor(network, address))
+  return feed !== undefined && isTrusted(feed)
+}
+
 /**
  * The markets this wallet has money on, or null when the feed cannot say yet.
  *
@@ -82,7 +90,7 @@ export function marketsWalletUses(
   const feed = feeds.get(key)
   if (feed) {
     feed.askedAt = Date.now()
-    if (feed.at > 0 && Date.now() - feed.at < TRUST_MS) return [...feed.inUse]
+    if (isTrusted(feed)) return [...feed.inUse]
     return null
   }
   void open(network, address)
@@ -165,7 +173,7 @@ export function marketsWalletHasMoneyOn(
   const feed = feeds.get(key)
   if (feed) {
     feed.askedAt = Date.now()
-    if (feed.at > 0 && Date.now() - feed.at < TRUST_MS) return [...feed.funded]
+    if (isTrusted(feed)) return [...feed.funded]
     return null
   }
   void open(network, address)

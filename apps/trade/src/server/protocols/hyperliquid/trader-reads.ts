@@ -160,7 +160,7 @@ export async function readTraderFillsPage(
   let oldest: number | null = null
   for (const row of rows) {
     oldest = oldest === null ? row.time : Math.min(oldest, row.time)
-    const fill = readTraderFill(row)
+    const fill = readTraderFill(row, address)
     if (fill) fills.push(fill)
   }
   return { fills, rows: rows.length, oldest }
@@ -169,10 +169,10 @@ export async function readTraderFillsPage(
 const traderFillSchema = fillSchema.extend({ startPosition: z.string() })
 
 /** One perps row, or null for a spot row or one Trade cannot read. */
-export function readTraderFill(row: unknown): TraderFill | null {
+export function readTraderFill(row: unknown, address: string): TraderFill | null {
   const parsed = traderFillSchema.safeParse(row)
   if (!parsed.success || isSpot(parsed.data.coin)) return null
-  const fill = readHyperliquidFill(parsed.data)
+  const fill = readHyperliquidFill(parsed.data, address)
   const heldBefore = num(parsed.data.startPosition)
   return fill && heldBefore !== null ? { ...fill, heldBefore } : null
 }
@@ -184,9 +184,9 @@ const twapPieceSchema = z.object({ fill: z.unknown(), twapId: z.number() })
  * small order every 30 seconds, and to the person who placed it that is one
  * order, so every piece carries the TWAP's id in place of its own order's.
  */
-export function readTwapFill(row: unknown): TraderFill | null {
+export function readTwapFill(row: unknown, address: string): TraderFill | null {
   const parsed = twapPieceSchema.safeParse(row)
-  const fill = parsed.success ? readTraderFill(parsed.data.fill) : null
+  const fill = parsed.success ? readTraderFill(parsed.data.fill, address) : null
   return parsed.success && fill
     ? { ...fill, orderId: `twap:${parsed.data.twapId}` }
     : null
@@ -196,16 +196,14 @@ const heard = (fill: TraderFill | null): HeardFill | null =>
   fill && {
     ...fill,
     orderKey: fill.orderId,
-    // A market another group hosts carries the group's name first.
-    hosted: fill.marketId.includes(":"),
   }
 
 export type TwapPage = { fills: TraderFill[]; rows: number; oldest: number | null; newest: number | null }
 
-function twapPage(rows: readonly { fill: { time: number } }[]): TwapPage {
+function twapPage(address: string, rows: readonly { fill: { time: number } }[]): TwapPage {
   const times = rows.map((row) => row.fill.time)
   return {
-    fills: rows.map(readTwapFill).filter((fill) => fill !== null),
+    fills: rows.map((row) => readTwapFill(row, address)).filter((fill) => fill !== null),
     rows: rows.length,
     oldest: times.length > 0 ? Math.min(...times) : null,
     newest: times.length > 0 ? Math.max(...times) : null,
@@ -223,13 +221,14 @@ function twapPage(rows: readonly { fill: { time: number } }[]): TwapPage {
  */
 export async function readTwapPage(address: string, since: number): Promise<TwapPage> {
   return twapPage(
+    address,
     await client().userTwapSliceFillsByTime({ user: wallet(address), startTime: since })
   )
 }
 
 /** The newest 2,000 pieces, for a wallet with more of them than is worth reading. */
 export async function readNewestTwaps(address: string): Promise<TwapPage> {
-  return twapPage(await client().userTwapSliceFills({ user: wallet(address) }))
+  return twapPage(address, await client().userTwapSliceFills({ user: wallet(address) }))
 }
 
 export type HeardPage = { fills: HeardFill[]; rows: number; newest: number | null }
@@ -251,7 +250,7 @@ export async function readFillsSince(
     startTime: since,
   })
   return {
-    fills: rows.map((row) => heard(readTraderFill(row))).filter((fill) => fill !== null),
+    fills: rows.map((row) => heard(readTraderFill(row, address))).filter((fill) => fill !== null),
     rows: rows.length,
     newest: rows.reduce<number | null>(
       (latest, row) => Math.max(latest ?? 0, row.time),
@@ -269,24 +268,26 @@ export async function readTwapsSince(address: string, since: number): Promise<He
 /** One holding of a wallet, as the listener follows it. */
 export type TraderHolding = { szi: number; entryPx: number; leverage: number }
 
+/** What a wallet holds with one group, and the moment that was true. */
+export type TraderHoldings = { at: number; held: Map<string, TraderHolding> }
+
 /**
- * What a wallet holds on the main market and the moment that was true, so
- * trades heard after it can be counted on top. It costs 2.
+ * What a wallet holds on the main market, or with one group that hosts its
+ * own, and the moment that was true, so trades heard after it can be counted
+ * on top. It costs 2.
  */
-export async function readTraderHoldings(
-  address: string
-): Promise<{ at: number; held: Map<string, TraderHolding> }> {
+export async function readTraderHoldings(address: string, host = ""): Promise<TraderHoldings> {
   const state = z
     .object({ assetPositions: z.array(z.unknown()), time: z.number() })
-    .parse(await client().clearinghouseState({ user: wallet(address) }))
+    .parse(await client().clearinghouseState({ user: wallet(address), ...(host ? { dex: host } : {}) }))
   const held = new Map<string, TraderHolding>()
   for (const row of state.assetPositions) {
-    const parsed = positionSchema.safeParse(row)
-    if (!parsed.success) continue
-    const { position } = parsed.data
+    const { position } = positionSchema.parse(row)
     const szi = num(position.szi)
+    if (szi === 0) continue
     const entryPx = num(position.entryPx ?? "")
-    if (!szi || !entryPx) continue
+    // Left out, it would read as sold, and a copy would sell after it.
+    if (szi === null || !entryPx) throw new Error(`Hyperliquid's ${position.coin} position could not be read`)
     held.set(position.coin, { szi, entryPx, leverage: position.leverage.value })
   }
   return { at: state.time, held }

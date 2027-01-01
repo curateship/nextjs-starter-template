@@ -42,7 +42,9 @@ All of them are in `src/components/shared/notes/`, with their rules in
   inside it. Its heading band is as tall as a panel's header, 57px
   (`--dashboard-card-header-height`; Tyler, 8 Nov 2026: "Make the block
   header the same height as the panel's header"), and its title is dark grey
-  ("blocks header should be dark gray"). Pressing the title folds the card, and this browser remembers
+  ("blocks header should be dark gray"). Its icon is 16px at any depth inside
+  the heading, and goes away in a left panel too narrow for both (Tyler,
+  1 Jan 2027: "why is the icons so big"). Pressing the title folds the card, and this browser remembers
   the fold. `blockView({ kind, title, icon, Draw })` makes an app block's
   view. `Draw` is the app's own component, and it reads its figures from a
   context of the app's own. `BlockHeadingActions` puts buttons in the

@@ -18,7 +18,10 @@ the left and chart on the right". "Like this" is Directory's big window for a po
 
 ## How it works
 
-- **The list** has the same trades in the same order as the one you clicked in.
+- **The list** has the same trades in the same order as the one you clicked in. A
+  trader's trades come in the same pages too, with the arrows under the list. Turning a
+  page here turns it behind the window as well, and the chart stays until you pick
+  another trade.
 - **One line above the chart** has that trade's figures. It slides sideways when it
   doesn't fit.
 - **The up and down arrows** move through the list. The chart loads once you stop on a

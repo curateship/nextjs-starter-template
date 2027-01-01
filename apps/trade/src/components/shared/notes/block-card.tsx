@@ -274,8 +274,7 @@ export function BlockCard({
       <BlockHeadingContext.Provider value={heading}>
         <FoldHeading
           band
-          // No room for both in a panel at its narrowest, and the name says more.
-          icon={<span className="contents @max-[11rem]/left-panel:hidden">{icon}</span>}
+          icon={icon}
           title={title}
           count={count || undefined}
           open={open}

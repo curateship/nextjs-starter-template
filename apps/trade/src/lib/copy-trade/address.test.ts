@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { copyHref, readCopyTradeSearch, readCopyTradeSections, traderHref } from "@/lib/copy-trade/copy-trade-search"
 import { describeTraderFilters, keptTraderFilters, matchesTraderFilters, readTraderFilters, traderListOf } from "@/lib/copy-trade/filters"
 import { DEFAULT_TRADER_RULES } from "@/lib/copy-trade/rules"
-import { sortTraders } from "@/lib/copy-trade/sort-traders"
+import { sortTraders, winLossText } from "@/lib/copy-trade/sort-traders"
 import { tradeInterval, tradeView, tradeWindow } from "@/lib/copy-trade/trade-window"
 import type { TraderRow } from "@/lib/copy-trade/trader"
 
@@ -15,18 +15,23 @@ const row = (over: Partial<TraderRow>): TraderRow => ({
   address: ADDRESS,
   name: null,
   vault: false,
+  rating: 60,
   won: 60,
   trades: 100,
   averageUsd: 1_000,
+  averageWin: 50,
+  averageLoss: 190,
   ageDays: 400,
   accountValue: 50_000,
   made: 10,
   worstStretch: 5,
   styles: ["hours", "long", "few-coins"],
+  download: { state: "totals", at: 1 },
   folderId: null,
   following: false,
   added: false,
   hidden: false,
+  running: [],
   whyNot: null,
   ...over,
 })
@@ -48,6 +53,16 @@ describe("the dashboard's address", () => {
     })
     expect(readCopyTradeSearch({ view: "copying", open: "one", full: "1", tab: "skipped", trade }).trade).toBeUndefined()
     expect(readCopyTradeSearch({ open: ADDRESS, trade }).trade).toBeUndefined()
+    // A day picked in the calendar narrows an opened trader's Trades, and only a real day does.
+    expect(readCopyTradeSearch({ open: ADDRESS, full: "1", day: "2026-09-24" }).day).toBe("2026-09-24")
+    expect(readCopyTradeSearch({ open: ADDRESS, full: "1", day: "2026-02-30" }).day).toBeUndefined()
+    expect(readCopyTradeSearch({ open: ADDRESS, day: "2026-09-24" }).day).toBeUndefined()
+    expect(readCopyTradeSearch({ open: ADDRESS, full: "1", tab: "account", day: "2026-09-24" }).day).toBeUndefined()
+    expect(readCopyTradeSearch({ open: ADDRESS, full: "1", tab: "account", trade })).toMatchObject({
+      tab: "account",
+      trade: undefined,
+    })
+    expect(readCopyTradeSearch({ open: ADDRESS, tab: "account" }).tab).toBeUndefined()
   })
 
   it("drops what is not an address, a tab or a known choice", () => {
@@ -148,6 +163,17 @@ it("orders by a heading, with nothing under it last both ways", () => {
   ]
   expect(sortTraders(rows, "age", "desc").map((one) => one.address)).toEqual(["0x3", "0x2", "0x1"])
   expect(sortTraders(rows, "age", "asc").map((one) => one.address)).toEqual(["0x2", "0x3", "0x1"])
+
+  // Won $50 for each $190 lost, $50 for $20, never lost, and nothing finished.
+  const ratios = [
+    row({ address: "0x1", averageLoss: 190 }),
+    row({ address: "0x2", averageLoss: 20 }),
+    row({ address: "0x3", averageLoss: null }),
+    row({ address: "0x4", trades: 0, won: 0, rating: null }),
+  ]
+  expect(ratios.slice(0, 3).map(winLossText)).toEqual(["$50 / $190", "$50 / $20", "No losses"])
+  expect(sortTraders(ratios, "winloss", "desc").map((one) => one.address)).toEqual(["0x3", "0x2", "0x1", "0x4"])
+  expect(sortTraders(ratios, "winloss", "asc").map((one) => one.address)).toEqual(["0x1", "0x2", "0x3", "0x4"])
 })
 
 describe("a finished trade's chart", () => {

@@ -211,7 +211,7 @@ async function open(network: NetworkId, address: string): Promise<void> {
           feed.gaps += 1
         }
         for (const row of event.fills) {
-          const fill = readHyperliquidFill(row)
+          const fill = readHyperliquidFill(row, address)
           if (!fill) continue
           const fresh = !feed.fills.has(fill.fillId)
           feed.fills.set(fill.fillId, fill)

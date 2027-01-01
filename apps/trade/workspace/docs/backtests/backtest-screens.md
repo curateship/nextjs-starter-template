@@ -12,12 +12,13 @@ in Filter, beside Recipe, which shows one recipe's backtests alone.
 ## The middle's header: Chart and Graph
 
 Two tabs, then what the picture needs at the right (Tyler, 10 Nov 2026: "this
-should be 3 tabs", then "remove canvas from the tab", "remoev the arrow back",
-"move this to header right"):
+should be 3 tabs", then "remove canvas from the tab", "move this to header right"):
 
-- **No back arrow and no run name.** While the page panel is shut, its reopen
-  button takes the arrow's spot. The Dashboards block's Backtests row goes
-  back to the table.
+- **The back arrow** before the tabs goes back to the Backtests table, with the
+  same line picked (Tyler, 1 Jan 2027: "Add back icon here to go back to
+  backtest dashboard"). It had gone on 10 Nov 2026. While the page panel is
+  shut, its reopen button sits before the arrow.
+- **No run name.** The right panel has it.
 - **Chart:** the picked coin's candles. Its coin, candle size and orders sit
   at the header's right on a wide screen.
 - **Graph:** the pot over the whole run, with 1W to All at the header's right

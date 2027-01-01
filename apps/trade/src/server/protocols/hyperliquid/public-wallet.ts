@@ -65,7 +65,7 @@ export async function readPublicWalletActivity(
 
   const fills: WalletOrderFill[] = []
   for (const row of rows) {
-    const fill = readHyperliquidFill(row)
+    const fill = readHyperliquidFill(row, user)
     // A row this app cannot read is skipped rather than throwing the whole
     // answer away: one odd fill out of two thousand must not turn a working
     // page into an error, and the figures move by that fill alone.

@@ -56,8 +56,8 @@ export function warningSigns(facts: WarningFacts): WarningSign[] {
           : `$${share} of every $100 came from one trade.`,
     })
   }
-  if (figures.trades > 0) {
-    const per100 = Math.round((figures.addedWhileLosing / figures.trades) * 100)
+  if (figures.everyTrade > 0) {
+    const per100 = Math.round((figures.addedWhileLosing / figures.everyTrade) * 100)
     if (per100 >= 30) {
       signs.push({
         key: "adds-to-losers",

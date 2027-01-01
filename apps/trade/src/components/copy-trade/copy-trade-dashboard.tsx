@@ -7,6 +7,7 @@ import { CopyingSection } from "@/components/copy-trade/copying-section"
 import { CopyTradeOverview } from "@/components/copy-trade/copy-trade-overview"
 import { CopyTradeListening } from "@/components/copy-trade/copy-trade-listening"
 import { CopyTradeSettingsRows } from "@/components/copy-trade/copy-trade-settings"
+import { TradeRulesBand } from "@/components/copy-trade/trade-rules-settings"
 import { TraderRecord } from "@/components/copy-trade/trader-record"
 import { TradersSection } from "@/components/copy-trade/traders-section"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
@@ -277,6 +278,7 @@ export function CopyTradeDashboard({ loaded, search }: { loaded: CopyTradeLoaded
                 appBlocks={COPY_TRADE_PAGE_BLOCKS}
                 blocks={(children) => <CopyTradeBlocksProvider value={blocks}>{children}</CopyTradeBlocksProvider>}
                 settings={<CopyTradeSettingsRows />}
+                settingsToggles={<TradeRulesBand />}
                 tabs={[
                   { value: "listening", label: "Listening", content: <CopyTradeListening /> },
                   {

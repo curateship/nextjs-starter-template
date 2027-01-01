@@ -18,6 +18,8 @@ const listenStateSchema = z.object({
   /** When any trade was last heard. */
   heardAt: moment,
   coins: count,
+  /** Hosted markets Hyperliquid refused, which are asked for again. */
+  unheard: count,
   trades: count,
   busiestSecond: count,
   /** Times the line had to be opened again. */

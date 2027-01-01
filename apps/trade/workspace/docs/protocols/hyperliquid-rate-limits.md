@@ -97,7 +97,13 @@ cannot have changed (pace / don't ask).
   use, found no position, and the grid declared itself stopped out three
   seconds after buying. Placing an order now writes its market's venue down
   for five minutes, and every read asks those venues too. (`orders.ts`,
-  `rememberPlacedVenue`)
+  `rememberUsedVenue`)
+- **Just after a start, every order the engine is working names its market
+  too.** Until the socket's first push, a wallet is read on the main market
+  alone. A position on a hosted market then read as sold and its resting order
+  as gone, so a close could be sent twice. Once the socket has spoken nothing
+  is named, because an order still waiting for its price would have its market
+  asked about all day. (`engine-exchange-reads.ts`, `nameMarketsAfterStart`)
 - **Market descriptions are one call, kept for 10 minutes.** `allPerpMetas`
   returns every market's coin list at once; the answer is cached because it
   only changes when a coin is listed. The reconnect storm is dead twice

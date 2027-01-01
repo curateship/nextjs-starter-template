@@ -24,11 +24,11 @@ export const fillSchema = z.object({
   closedPnl: z.string().optional(),
   fee: z.string().optional(),
   dir: z.string().optional(),
-  liquidation: z.unknown().optional(),
+  liquidation: z.object({ liquidatedUser: z.string() }).nullish().catch(null),
 })
 
 /**
- * One fill row as this app keeps it, or null when it cannot be read.
+ * One fill row of `address` as this app keeps it, or null when it cannot be read.
  *
  * **One reader for both ways in.** The same rows arrive two ways — asked for
  * over HTTP, and pushed down the socket by `user-fills-feed.ts` — and the two
@@ -40,7 +40,7 @@ export const fillSchema = z.object({
  * an unreadable row: the asked-for path refuses the whole answer, and the feed
  * skips the row rather than letting one bad message kill a live subscription.
  */
-export function readHyperliquidFill(row: unknown): WalletOrderFill | null {
+export function readHyperliquidFill(row: unknown, address: string): WalletOrderFill | null {
   const parsed = fillSchema.safeParse(row)
   if (!parsed.success) return null
   const fill = parsed.data
@@ -58,9 +58,9 @@ export function readHyperliquidFill(row: unknown): WalletOrderFill | null {
     closedPnl: num(fill.closedPnl ?? "0") ?? 0,
     fee: num(fill.fee ?? "0") ?? 0,
     dir: fill.dir ?? "",
-    // The exchange sends an object here when it closed the position itself
-    // and nothing at all when it did not, so its presence is the answer.
-    liquidation: fill.liquidation !== undefined && fill.liquidation !== null,
+    // The exchange marks both sides of a forced close, the wallet it closed and
+    // whoever's order it traded against, so the name on it is the answer.
+    liquidation: fill.liquidation?.liquidatedUser.toLowerCase() === address.toLowerCase(),
   }
 }
 

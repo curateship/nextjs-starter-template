@@ -22,13 +22,14 @@ export function ShortDollars({ value }: { value: number }) {
   return <ShortFigure full={full} short={full.length > 7 ? formatCompactUsd(value) : full} />
 }
 
-/** "+43.64%", and "+43.6%". `percent` is out of 100. */
+/** "+43.64%", and "+43.6%". A small one keeps both decimals, which take no more room. `percent` is out of 100. */
 export function ShortChange({ percent, className }: { percent: number; className?: string }) {
-  const digits = Math.abs(percent) >= 100 ? 0 : 1
+  const size = Math.abs(percent)
+  const digits = size >= 100 ? 0 : size >= 10 ? 1 : 2
   return (
     <ShortFigure
       full={formatChange(percent / 100)}
-      short={`${percent < 0 ? "-" : "+"}${Math.abs(percent).toFixed(digits)}%`}
+      short={`${percent < 0 ? "-" : "+"}${size.toFixed(digits)}%`}
       className={className}
     />
   )

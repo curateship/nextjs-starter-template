@@ -11,7 +11,7 @@ import {
   formatPx,
   formatSize,
   orderTimeInForce,
-  rememberPlacedVenue,
+  rememberUsedVenue,
   venueAssetId,
 } from "@/server/protocols/hyperliquid/orders"
 import {
@@ -247,26 +247,19 @@ describe("reading order fills", () => {
     ])
   })
 
-  it("notices when the exchange closed the position itself", async () => {
+  it("notices when the exchange closed the position itself, and not when it closed the other side's", async () => {
+    const row = { coin: "BTC", px: "50000", sz: "1", side: "A", time: 5, oid: 3, tid: 4 }
+    const closed = (liquidatedUser: string) => ({ liquidatedUser, markPx: "50000", method: "market" })
     userFillsByTime.mockResolvedValue([
-      {
-        coin: "BTC",
-        px: "50000",
-        sz: "1",
-        side: "A",
-        time: 5,
-        oid: 3,
-        tid: 4,
-        liquidation: {
-          liquidatedUser: "0xabc",
-          markPx: "50000",
-          method: "market",
-        },
-      },
+      { ...row, liquidation: closed(TEST_ADDRESS) },
+      // Both sides of the trade carry the mark, so an ordinary order that was
+      // filled by somebody else's forced close has it too.
+      { ...row, tid: 5, liquidation: closed(`0x${"a".repeat(40)}`) },
+      { ...row, tid: 6, liquidation: null },
     ])
 
     const fills = await fetchHyperliquidOrderFills("testnet", TEST_ADDRESS, 0)
-    expect(fills[0].liquidation).toBe(true)
+    expect(fills.map((fill) => fill.liquidation)).toEqual([true, false, false])
   })
 })
 
@@ -637,7 +630,10 @@ describe("reading the portfolio", () => {
       )
       frontendOpenOrders.mockResolvedValue([])
 
-      rememberPlacedVenue("testnet", `0x${"7".repeat(40)}`, "xyz:IBM")
+      // Just after a restart nobody has named the venue, and the answer is kept.
+      const cold = await fetchHyperliquidPortfolio("testnet", `0x${"7".repeat(40)}`)
+      expect(cold.positions).toEqual([])
+      rememberUsedVenue("testnet", `0x${"7".repeat(40)}`, "xyz:IBM")
       const portfolio = await fetchHyperliquidPortfolio(
         "testnet",
         `0x${"7".repeat(40)}`

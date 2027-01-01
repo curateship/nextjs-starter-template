@@ -53,7 +53,7 @@ export function TradeWindow({
   onClose,
   line,
   unlisted = "Trade",
-  after,
+  pages,
   ownMoney = false,
   headerEnd,
   children,
@@ -67,8 +67,8 @@ export function TradeWindow({
   line: string
   /** The title of a trade the list hasn't got, as one opened from a link can be. */
   unlisted?: string
-  /** Under the list: Load more. */
-  after?: React.ReactNode
+  /** Under the list, and always in sight: its pages. */
+  pages?: React.ReactNode
   /** These are the reader's own results, which Hide P&L blurs. */
   ownMoney?: boolean
   headerEnd?: React.ReactNode
@@ -128,6 +128,7 @@ export function TradeWindow({
       left={{
         label: "Trades",
         content: (
+          <>
           <ScrollArea className="min-h-0 flex-1">
             <ul ref={list} className="grid grid-cols-[minmax(0,1fr)] gap-0.5 p-2">
               {trades.map((one) => (
@@ -143,8 +144,9 @@ export function TradeWindow({
                 />
               ))}
             </ul>
-            {after ? <div className="grid justify-items-center pb-3">{after}</div> : null}
           </ScrollArea>
+          {pages}
+          </>
         ),
       }}
     >

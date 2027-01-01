@@ -66,6 +66,8 @@ export function PnlMonthGrid({
   countsTrades = true,
   recordsSince,
   inPanel = false,
+  picked,
+  onPick,
 }: {
   days: ReadonlyMap<DayKey, DayResult>
   month: Month
@@ -83,6 +85,10 @@ export function PnlMonthGrid({
    * month and its arrows are one line, and the month's total is the line under.
    */
   inPanel?: boolean
+  /** The day whose trades are listed beside this, drawn with a ring. */
+  picked?: DayKey
+  /** Makes a day with trades a button. */
+  onPick?: (day: DayKey) => void
 }) {
   const latest = currentMonth(now)
   const earliest =
@@ -173,6 +179,8 @@ export function PnlMonthGrid({
                 sinceLabel={sinceLabel}
                 future={dayStart(day) > now}
                 countsTrades={countsTrades}
+                picked={day === picked}
+                onPick={onPick}
               />
             ))}
           </div>
@@ -189,6 +197,8 @@ function DayTile({
   future,
   countsTrades,
   sinceLabel,
+  picked,
+  onPick,
 }: {
   day: DayKey
   result: DayResult | null
@@ -196,6 +206,8 @@ function DayTile({
   future: boolean
   countsTrades: boolean
   sinceLabel: string
+  picked: boolean
+  onPick?: (day: DayKey) => void
 }) {
   const number = Number(day.slice(-2))
   const quiet = beforeRecords || future
@@ -210,14 +222,19 @@ function DayTile({
         ? "No trades."
         : `${formatSignedUsd(result.money)}${countsTrades ? ` across ${result.trades} ${result.trades === 1 ? "trade" : "trades"}` : ""}${result.unpriced ? `, plus ${result.unpriced} ${result.unpriced === 1 ? "fill" : "fills"} the exchange has not priced` : ""}.`
 
+  const pick = onPick && traded && !quiet ? () => onPick(day) : undefined
+  const Tile = pick ? "button" : "div"
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div
-          tabIndex={0}
+        <Tile
+          {...(pick ? { type: "button" as const, onClick: pick, "aria-pressed": picked } : { tabIndex: 0 })}
           aria-label={`${day}: ${words}`}
           className={cn(
             "flex aspect-square min-h-11 flex-col items-center justify-center rounded-md text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            pick && "cursor-pointer hover:brightness-95 dark:hover:brightness-125",
+            picked && "ring-2 ring-foreground",
             quiet
               ? "text-muted-foreground/50"
               : traded
@@ -235,7 +252,7 @@ function DayTile({
                 : formatWholeUsd(result.money)}
             </PnlAmount>
           ) : null}
-        </div>
+        </Tile>
       </TooltipTrigger>
       <TooltipContent>{words}</TooltipContent>
     </Tooltip>

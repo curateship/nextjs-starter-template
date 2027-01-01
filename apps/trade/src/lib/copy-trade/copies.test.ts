@@ -5,10 +5,11 @@ import {
   hadYouCopied,
   scoreCopy,
   type CopyFill,
+  type HeldTrade,
   type PastTrade,
   type WalletFill,
 } from "@/lib/copy-trade/copies"
-import type { CopySettings } from "@/lib/trade/copy/copy-rules"
+import { COPY_RULES, type CopyRules } from "@/lib/copy-trade/rule-sets"
 import { TAKER_FEE_RATE } from "@/lib/trade/paper"
 
 let id = 0
@@ -60,6 +61,56 @@ describe("which coins are the copy's", () => {
   })
 })
 
+describe("a copy's score with trades it still holds", () => {
+  const held = (extra: Partial<HeldTrade> = {}): HeldTrade => ({
+    marketId: "SOL",
+    openedAt: 0,
+    coins: 2,
+    now: { px: 90, openUsd: -22 },
+    ...extra,
+  })
+
+  it("counts the open loss on both sides, at the price each got in at", () => {
+    const fills = [fill("buy", 101, 2, { traderPx: 100, fee: 1 })]
+    const score = scoreCopy(fills, 1_000, [held()])
+    expect(score.madeUsd).toBe(-23)
+    expect(score.made).toBeCloseTo(-2.3)
+    // Their two coins are down $10 each, and carry the same $1 in fees.
+    expect(score.trader).toBeCloseTo(-2.1)
+    expect(score.trades[0]).toMatchObject({ closedAt: null, leftCopy: false })
+    expect(score.trades[0].yours).toBeCloseTo((-23 / 202) * 100)
+    expect(score.unpriced).toEqual([])
+  })
+
+  it("says which trade it leaves out when its price can't be read", () => {
+    const score = scoreCopy([fill("buy", 100, 2), fill("sell", 110, 1)], 1_000, [held({ coins: 1, now: null })])
+    expect(score.unpriced).toEqual(["SOL"])
+    expect(score.madeUsd).toBe(10)
+    expect(score.trades[0].yours).toBeNull()
+    // Bought a moment ago, and not counted yet.
+    expect(scoreCopy([fill("buy", 100, 2)], 1_000, [held({ coins: null, now: null })]).unpriced).toEqual(["SOL"])
+  })
+
+  it("leaves out a position you closed yourself, and starts a new trade after it", () => {
+    const old = fill("buy", 100, 2)
+    expect(scoreCopy([old], 1_000, [held({ coins: 0, now: { px: 1, openUsd: 0 } })])).toMatchObject({
+      madeUsd: 0,
+      unpriced: [],
+      trades: [{ leftCopy: true, closedAt: null, yours: null }],
+    })
+    const again = fill("buy", 50, 2)
+    const score = scoreCopy([old, again], 1_000, [
+      held({ openedAt: again.at - 1, now: { px: 60, openUsd: 20 } }),
+    ])
+    expect(score.copied).toBe(2)
+    expect(score.trades.map((trade) => [trade.leftCopy, trade.yours])).toEqual([
+      [false, 20],
+      [true, null],
+    ])
+    expect(score.trader).toBeCloseTo(2)
+  })
+})
+
 describe("a copy's score", () => {
   it("counts a trade at both prices, and says how late and how much worse it was", () => {
     const score = scoreCopy(
@@ -88,10 +139,11 @@ describe("a copy's score", () => {
     expect(score.madeUsd).toBeCloseTo(11, 9)
   })
 
-  it("keeps what is still held on top, with no result yet", () => {
+  it("keeps what is still held on top, with no result while its price can't be read", () => {
     const score = scoreCopy(
       [fill("buy", 100, 1), fill("buy", 50, 1, { marketId: "ETH" }), fill("sell", 55, 1, { marketId: "ETH" })],
-      1_000
+      1_000,
+      [{ marketId: "SOL", openedAt: 0, coins: 1, now: null }]
     )
     expect(score.trades.map((trade) => [trade.marketId, trade.closedAt !== null, trade.yours])).toEqual([
       ["SOL", false, null],
@@ -107,8 +159,8 @@ describe("a copy's score", () => {
   })
 })
 
-const choices: Omit<CopySettings, "walletId"> = {
-  dollarsPerTrade: 200, maxOpenUsd: 1_000, maxLeverage: 5, coins: null, priceAllowance: 0.01, lossLimitUsd: null,
+const choices: CopyRules = {
+  ...COPY_RULES, dollarsPerTrade: 200, maxOpenUsd: 1_000, maxLeverage: 5, adds: "again",
 }
 const order = (side: "buy" | "sell", px: number, sz: number, at: number) => ({ orderId: `${at}`, side, px, sz, at })
 const past = (marketId: string, orders: PastTrade["orders"], direction: "long" | "short" = "long"): PastTrade => ({
@@ -133,6 +185,15 @@ describe("if you had copied", () => {
     expect(madeUsd).toBeCloseTo(20 + 40 - (400 + 220 + 240) * TAKER_FEE_RATE, 9)
   })
 
+  it("buys once and sells their share of it, when it stays the same on an add", () => {
+    const trade = past("SOL", [order("buy", 100, 10, 1), order("buy", 100, 10, 2), order("sell", 110, 10, 3), order("sell", 120, 10, 4)])
+    const { madeUsd } = hadYouCopied([trade], { ...choices, adds: "same" }, null)
+    // $200 in, half out up 10% and half up 20%.
+    expect(madeUsd).toBeCloseTo(10 + 20 - (200 + 110 + 120) * TAKER_FEE_RATE, 9)
+    const kept = hadYouCopied([trade], { ...choices, adds: "same", partSales: "keep" }, null)
+    expect(kept.madeUsd).toBeCloseTo(40 - (200 + 240) * TAKER_FEE_RATE, 9)
+  })
+
   it("skips a trade past the most allowed at once, and counts it", () => {
     const five = ["A", "B", "C", "D", "E", "F"].map((coin, at) =>
       past(coin, [order("buy", 1, 100, at + 1), order("sell", 1, 100, at + 100)])
@@ -140,14 +201,15 @@ describe("if you had copied", () => {
     expect(hadYouCopied(five, choices, null)).toMatchObject({ copied: 5, skipped: 1 })
   })
 
-  it("follows the choices, and never a market another group hosts", () => {
+  it("follows the choices, on a market another group hosts too", () => {
     const trades = [
       past("SOL", [order("sell", 100, 1, 1), order("buy", 90, 1, 2)], "short"),
       past("xyz:SILVER", [order("buy", 1, 100, 3), order("sell", 2, 100, 4)]),
       past("ETH", [order("buy", 10, 1, 5), order("sell", 20, 1, 6)]),
     ]
-    expect(hadYouCopied(trades, { ...choices, side: "long" }, null)).toMatchObject({ copied: 1, skipped: 2 })
-    expect(hadYouCopied(trades, { ...choices, minTraderUsd: 50 }, null)).toMatchObject({ copied: 1, skipped: 2 })
+    expect(hadYouCopied(trades, { ...choices, side: "long" }, null)).toMatchObject({ copied: 2, skipped: 1 })
+    expect(hadYouCopied(trades, { ...choices, minTraderUsd: 50 }, null)).toMatchObject({ copied: 2, skipped: 1 })
+    expect(hadYouCopied(trades, { ...choices, coinsOut: ["xyz:SILVER"] }, null)).toMatchObject({ copied: 2, skipped: 1 })
   })
 
   it("makes less once a worse price is measured", () => {

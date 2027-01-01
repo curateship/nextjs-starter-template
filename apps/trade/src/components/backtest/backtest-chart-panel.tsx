@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ArrowLeftIcon } from "lucide-react"
 
 import { BacktestFocusLayer } from "@/components/backtest/backtest-focus-layer"
 import {
@@ -16,6 +17,7 @@ import { PaintLayer } from "@/components/trade/paint/paint-layer"
 import { PaintToolbar } from "@/components/trade/paint/paint-toolbar"
 import { useChartDrawings } from "@/components/trade/paint/use-drawings"
 import { PriceChart } from "@/components/trade/price-chart"
+import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { useErrorToast } from "@/lib/toast/error-toast"
 import type { CandleBar } from "@/lib/protocols/contracts"
@@ -82,6 +84,7 @@ export function BacktestChartPanel({
   loading,
   error,
   live,
+  onBack,
   headerEnd,
   savedView = null,
   chartToolbarPosition,
@@ -117,6 +120,8 @@ export function BacktestChartPanel({
   error: string | null
   /** The run has not finished, so more marks may still appear. */
   live: boolean
+  /** Goes back to the Backtests table. */
+  onBack: () => void
   /** The end of the header: the button that reopens a shut right panel. */
   headerEnd: React.ReactNode
   /**
@@ -270,14 +275,15 @@ export function BacktestChartPanel({
   return (
     <>
       {/* The middle's one header on the Bots dashboard: the button that
-          reopens a shut page panel, then the Chart (one coin's candles) and
-          Graph (the pot over the whole run) tabs (Tyler, 10 Nov 2026: "this
-          should be 3 tabs", then "remoev the arrow back ... this spot should
-          house this uncollapse icon", "remove canvas from the tab"). The
-          Dashboards block's Backtests row goes back to the table. Graph is
-          left out on a run with no line to draw. */}
+          reopens a shut page panel, the back arrow (Tyler, 1 Jan 2027: "Add
+          back icon here to go back to backtest dashboard"), then the Chart
+          (one coin's candles) and Graph (the pot over the whole run) tabs.
+          Graph is left out on a run with no line to draw. */}
       <DashboardCardHeader className="gap-2">
         <PanelReopenButton side="left" label="Show the page" />
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to the backtests" onClick={onBack}>
+          <ArrowLeftIcon className="size-4" />
+        </Button>
         <DashboardTabs
           className="flex-none"
           value={showGraph ? "graph" : "chart"}

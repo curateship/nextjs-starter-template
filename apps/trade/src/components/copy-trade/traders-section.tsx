@@ -4,11 +4,13 @@ import { BookmarkPlusIcon, EyeIcon, EyeOffIcon, FolderIcon, StarIcon, Trash2Icon
 
 import { AddWalletDropdown } from "@/components/copy-trade/add-wallet-dropdown"
 import type { CopyTradeSectionProps } from "@/components/copy-trade/copy-trade-dashboard"
+import { DownloadCell } from "@/components/copy-trade/download-cell"
 import { useTraderFiling } from "@/components/copy-trade/folder-cell"
 import { starWords, traderActions } from "@/components/copy-trade/trader-actions"
 import { TraderFilterFields } from "@/components/copy-trade/trader-filter-fields"
 import { TraderPanel } from "@/components/copy-trade/trader-panel"
 import { TraderViews } from "@/components/copy-trade/trader-views"
+import { useDownloads } from "@/components/copy-trade/use-downloads"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
@@ -44,7 +46,7 @@ import { hearingWords } from "@/lib/copy-trade/listen-state"
 import { winRateText } from "@/lib/copy-trade/ranking"
 import { DEFAULT_TRADER_PERIOD } from "@/lib/copy-trade/rules"
 import { TRADER_VIEWS_SCREEN, type TraderScan } from "@/lib/copy-trade/scans"
-import { ageText, firstTraderOrder, sortTraders } from "@/lib/copy-trade/sort-traders"
+import { ageText, firstTraderOrder, sortTraders, winLossText } from "@/lib/copy-trade/sort-traders"
 import { styleLabel } from "@/lib/copy-trade/style-labels"
 import type { TraderList, TraderListState } from "@/lib/copy-trade/trader"
 import { TRADER_COLUMNS } from "@/lib/copy-trade/trader-columns"
@@ -65,12 +67,12 @@ const COLUMN_CLASS = new Map(TRADER_COLUMNS.map((column) => [column.key, column.
 const FILE_IS_OLD_MS = 3 * 60 * 60_000
 
 /**
- * The Traders table: Hyperliquid's wallets with the highest win rate for the
- * period picked (Tyler, 31 Dec 2026: "top 500 traders with highest win rate,
- * average amounts in trade and account age").
+ * The Traders table: Hyperliquid's wallets with the best Rating for the period
+ * picked. The Rating is made of the win rate, the number of trades, the average
+ * win against the average loss and the account's age (`rating.ts`).
  *
- * - **The tabs** are Winners, All and Favorites. Winners is the highest win
- *   rates whatever heading is picked, and a heading only orders them.
+ * - **The tabs** are Winners, All and Favorites. Winners is the best Ratings
+ *   whatever heading is picked, and a heading only orders them.
  * - **A line** opens the trader's trades in the middle. Its cog shows them on
  *   the right, its star makes them a favorite.
  * - **Filter** holds the saved views, the period, the slices, folders, floors
@@ -118,6 +120,7 @@ export function TradersSection({
   const rows = React.useMemo(() => sortTraders(list.rows, sort, direction), [list.rows, sort, direction])
   const ids = rows.map((row) => row.address)
   const openId = search.open ?? ids[0]
+  const downloadOf = useDownloads(list.rows, refresh)
 
   const change = (values: Partial<CopyTradeSearch>) => go({ ...search, ...values })
   const setFilters = (next: TraderFilters, open = search.open) =>
@@ -136,7 +139,7 @@ export function TradersSection({
   const toggleSort = (column: TraderSort) => {
     const next = column === sort ? (direction === "asc" ? "desc" : "asc") : firstDirection(column)
     change({
-      sort: column === "win" ? undefined : column,
+      sort: column === "rating" ? undefined : column,
       dir: next === firstDirection(column) ? undefined : next,
       page: undefined,
     })
@@ -320,7 +323,7 @@ export function TradersSection({
       after={
         tab === "winners" && list.matches > rows.length ? (
           <p className="px-6 py-3 text-sm text-muted-foreground">
-            {`The ${rows.length.toLocaleString("en-US")} highest win rates of ${list.matches.toLocaleString("en-US")} winners. Filter to see others, or show more in the left ⋮, The list.`}
+            {`The ${rows.length.toLocaleString("en-US")} best Ratings of ${list.matches.toLocaleString("en-US")} winners. Filter to see others, or show more in the left ⋮, The list.`}
           </p>
         ) : null
       }
@@ -356,18 +359,29 @@ export function TradersSection({
             onRightClick={(x, y) => setRowMenu({ address: row.address, x, y })}
           >
             <MainCell name={name} line={row.whyNot ?? undefined}>
-              {row.name ? <span className="shrink-0 text-xs text-muted-foreground">{shortAddress(row.address)}</span> : null}
-              {row.vault ? <Chip muted>Vault</Chip> : null}
+              {/* A narrow table keeps its room for the chips that are about you. */}
+              {row.name ? <span className="hidden shrink-0 text-xs text-muted-foreground @min-[1100px]:inline">{shortAddress(row.address)}</span> : null}
+              {row.vault ? <Chip muted className="hidden @min-[550px]:inline-flex">Vault</Chip> : null}
+              {row.running.length ? <Chip muted>Copying</Chip> : null}
               {fresh?.has(row.address) ? <Chip>New</Chip> : null}
             </MainCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("rating")}>
+              {row.rating ?? "-"}
+            </TableCell>
             <TableCell column="meta" className={COLUMN_CLASS.get("win")}>
               {winRateText(row.won, row.trades)}
             </TableCell>
             <TableCell column="meta" className={COLUMN_CLASS.get("trades")}>
               {row.trades.toLocaleString("en-US")}
             </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("status")}>
+              <DownloadCell download={downloadOf(row)} />
+            </TableCell>
             <TableCell column="meta" className={COLUMN_CLASS.get("average")}>
               {row.trades > 0 ? formatWholeUsd(row.averageUsd) : <NotKnown />}
+            </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("winloss")}>
+              {row.trades > 0 ? winLossText(row) : <NotKnown />}
             </TableCell>
             <TableCell column="meta" className={COLUMN_CLASS.get("age")}>
               {ageText(row.ageDays)}
@@ -437,6 +451,7 @@ export function TradersSection({
           refreshes={list}
           folders={list.folders}
           onChanged={refresh}
+          onPickDay={(day) => go({ ...search, open: openId, full: true, day }, { push: true })}
           onOpenTrader={(address) => go({ ...search, open: address, full: true }, { push: true })}
           onOpenCopy={openCopy}
         />
@@ -498,9 +513,20 @@ function NotKnown() {
   return <span className="text-muted-foreground">Not known</span>
 }
 
+/** What Trade still does to the list, or null when it is done. */
+function stillReading({ read, toRead, readLimit, toSize, counting }: TraderListState): string | null {
+  const most = readLimit === null ? toRead : Math.min(readLimit, toRead)
+  const words = [
+    read < most ? `Reading ${most.toLocaleString("en-US")} wallets, ${read.toLocaleString("en-US")} done` : null,
+    toSize > 0 ? `${toSize.toLocaleString("en-US")} to read again for the smallest trade` : null,
+    counting > 0 ? `Counting ${counting.toLocaleString("en-US")} again` : null,
+  ]
+  return words.filter((one) => one !== null).join(" · ") || null
+}
+
 /**
- * How fresh the list is, after the section's name: how far the first read has
- * got, or when Hyperliquid's file was last read, in amber once that is more
+ * How fresh the list is, after the section's name: how far Trade is with the
+ * wallets, or when Hyperliquid's file was last read, in amber once that is more
  * than three hours ago. A minute can pass between the server drawing it and the
  * browser, so the two are allowed to differ here.
  */
@@ -512,7 +538,6 @@ function ListAge({ state }: { state: TraderListState }) {
     return () => window.clearInterval(timer)
   }, [])
   const old = state.fileReadAt !== null && now - state.fileReadAt > FILE_IS_OLD_MS
-  const most = state.readLimit === null ? state.toRead : Math.min(state.readLimit, state.toRead)
   if (state.fileReadAt === null) return null
   if (old) {
     return (
@@ -526,9 +551,7 @@ function ListAge({ state }: { state: TraderListState }) {
   }
   return (
     <span className="min-w-0 truncate text-xs text-muted-foreground @max-5xl:hidden" suppressHydrationWarning>
-      {state.read < most
-        ? `Reading ${most.toLocaleString("en-US")} wallets, ${state.read.toLocaleString("en-US")} done`
-        : `Read ${formatTimeAgo(new Date(state.fileReadAt)).toLowerCase()}`}
+      {stillReading(state) ?? `Read ${formatTimeAgo(new Date(state.fileReadAt)).toLowerCase()}`}
     </span>
   )
 }

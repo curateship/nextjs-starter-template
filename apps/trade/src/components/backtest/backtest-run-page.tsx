@@ -99,6 +99,7 @@ export function BacktestRunPage({
   initialPanelLayouts,
   heading,
   record,
+  onBack,
   onCoin,
   frame,
 }: {
@@ -112,6 +113,8 @@ export function BacktestRunPage({
   /** The end of the middle's header: the button that reopens a shut right panel. */
   heading: React.ReactNode
   record: BacktestRecord
+  /** Goes back to the Backtests table. */
+  onBack: () => void
   /** Puts the coin on the chart in the address; `push` when somebody picked it. */
   onCoin: (marketKey: string, push: boolean) => void
   /** The Bots dashboard's frame: the middle and the right panel. */
@@ -404,6 +407,7 @@ export function BacktestRunPage({
       loading={activeCoin !== null && shown === null && shownError === null}
       error={shownError}
       live={!done}
+      onBack={onBack}
       headerEnd={heading}
       savedView={chartView}
       chartToolbarPosition={panelLayouts.layouts.chartToolbarPosition}

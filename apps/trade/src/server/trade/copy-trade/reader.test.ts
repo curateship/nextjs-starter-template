@@ -22,6 +22,7 @@ import {
   onePass,
   traderReadLimit,
 } from "@/server/trade/copy-trade/reader"
+import { saveTraderRules } from "@/server/trade/copy-trade/settings"
 import {
   tradeCopyTradeSettings,
   tradeTraderDays,
@@ -101,6 +102,8 @@ vi.mock("@/server/protocols/hyperliquid/trader-reads", async (original) => {
   }
 })
 
+vi.mock("@/server/trade/copy-trade/stock-markets", () => ({ stockMarkets: async () => new Set(["xyz:TSLA"]) }))
+
 const address = (tail: string) => `0x${tail.padStart(40, "0")}`
 const A = address("a")
 const B = address("b")
@@ -139,10 +142,11 @@ function history(days: number, change: Partial<TraderHistory> = {}): TraderHisto
 }
 
 let made = 0
-/** `count` finished longs, one a day going back from yesterday, `won` of them up $10. */
-function trades(count: number, won: number, marketId = "BTC"): TraderFill[] {
+/** `count` finished longs of $100 a coin, two a day going back from yesterday, `won` of them up $10. */
+function trades(count: number, won: number, marketId = "BTC", sizeOf: (at: number) => number = () => 10): TraderFill[] {
   return Array.from({ length: count }, (_, i) => {
     const at = now - (i / 2 + 1) * DAY
+    const sz = sizeOf(i)
     const piece = (side: "buy" | "sell", when: number, closedPnl: number): TraderFill => {
       made += 1
       return {
@@ -151,13 +155,13 @@ function trades(count: number, won: number, marketId = "BTC"): TraderFill[] {
         marketId,
         side,
         px: 100,
-        sz: 10,
+        sz,
         at: when,
         closedPnl,
         fee: 0,
         dir: "",
         liquidation: false,
-        heldBefore: side === "buy" ? 0 : 10,
+        heldBefore: side === "buy" ? 0 : sz,
       }
     }
     return [piece("buy", at - HOUR, 0), piece("sell", at, i < won ? 10 : -5)]
@@ -326,8 +330,21 @@ describe("reading a wallet", () => {
     expect(days.reduce((sum, day) => sum + day.trades, 0)).toBe(100)
   })
 
+  it("writes down how far it has come after every page, and nothing once it ends", async () => {
+    exchange.histories.set(A, history(400))
+    exchange.fills.set(A, trades(100, 60))
+    const seen: unknown[] = []
+    exchange.meanwhile = async () => seen.push((await record(A)).progress)
+    await readTrader(A, { who: "person", keepTrades: true, now }, db)
+    const fills = exchange.fills.get(A) as TraderFill[]
+    const come = { fills: fills.length, backTo: Math.min(...fills.map((fill) => fill.at)) }
+    // Asked in this order: its history, its orders, its TWAPs, its linked wallets, its kind.
+    expect(seen).toEqual([null, null, come, come, come])
+    expect((await record(A)).progress).toBeNull()
+  })
+
   it("stops reading back once ranking has what it needs", () => {
-    const rules = { tradesNeeded: 100 }
+    const rules = { tradesNeeded: 100, smallestTradeUsd: 100 }
     const soFar = (days: number, rows: number, finished: number) => ({
       fills: trades(finished, finished),
       rows,
@@ -336,6 +353,9 @@ describe("reading a wallet", () => {
     // 95 days covered, with the 100 trades and without them.
     expect(enoughToRank(soFar(95, 2_000, 100), rules, now)).toBe(true)
     expect(enoughToRank(soFar(95, 2_000, 99), rules, now)).toBe(false)
+    // Only trades that count are trades: these held $1,000 each.
+    expect(enoughToRank(soFar(95, 2_000, 100), { ...rules, smallestTradeUsd: 2_500 }, now)).toBe(true)
+    expect(enoughToRank({ ...soFar(95, 500, 100) }, { ...rules, smallestTradeUsd: 2_500 }, now)).toBe(true)
     // Six trades in 2,000 orders never gets to 100 either.
     expect(enoughToRank(soFar(95, 2_000, 6), rules, now)).toBe(true)
     // Two days in 2,000 orders never gets to 30 days inside 10,000.
@@ -470,6 +490,104 @@ describe("reading a wallet", () => {
     exchange.fail = new Error("bad answer")
     expect(await readTrader(A, { who: "background", keepTrades: false }, db)).toBe("failed")
     expect(await record(A)).toMatchObject({ failures: 1, readError: "bad answer" })
+  })
+})
+
+describe("the smallest trade that counts", () => {
+  const all = async (who = A) => (await record(who)).figures.all
+  const daysKept = () => db.select().from(tradeTraderDays).orderBy(tradeTraderDays.day)
+  /** As a wallet was saved before sizes were kept. */
+  async function saveAsBefore(who = A) {
+    const { days } = await record(who)
+    await db
+      .update(tradeTraderRecords)
+      .set({ days: days.map(({ small: _, ...day }) => day), sizesCounted: false, figuresSmallestUsd: null })
+      .where(eq(tradeTraderRecords.address, who))
+  }
+  const next = (at = now, rules = DEFAULT_TRADER_RULES) => nextToRead(rules, at, db, null)
+
+  beforeEach(() => {
+    exchange.histories.set(A, history(1_400))
+    // 100 trades of $1,000, and four of $15 that each lost $5.
+    exchange.fills.set(A, [...trades(100, 60), ...trades(4, 0, "ETH", () => 0.15)])
+  })
+
+  it("leaves a $15 trade out of the win rate and in the money, and another setting asks nothing", async () => {
+    await readTrader(A, { who: "person", keepTrades: true, now }, db)
+    expect(await all()).toMatchObject({ trades: 100, won: 60, everyTrade: 104, pnl: 380 })
+    expect((await daysKept()).reduce((sum, day) => sum + day.trades, 0)).toBe(104)
+    exchange.asked = []
+    await saveTraderRules({ smallestTradeUsd: 0 }, db)
+    await moveFiguresToToday(now, db)
+    expect(await all()).toMatchObject({ trades: 104, won: 60, pnl: 380 })
+    await saveTraderRules({ smallestTradeUsd: 2_500 }, db)
+    await moveFiguresToToday(now, db)
+    expect(await all()).toMatchObject({ trades: 0, won: 0, everyTrade: 104, pnl: 380 })
+    expect(exchange.asked).toEqual([])
+  })
+
+  it("reads a wallet in the table once more, and changes no day kept for good", async () => {
+    await db.insert(tradeTraderListings).values(listed(A))
+    await readTrader(A, { who: "background", keepTrades: false, now }, db)
+    await db.update(tradeTraderRecords).set({ ranked: true })
+    await readTrader(A, { who: "background", keepTrades: false, now }, db)
+    await saveAsBefore()
+    await moveFiguresToToday(now, db)
+    // Its old figures stand until then.
+    expect(await all()).toMatchObject({ trades: 104, everyTrade: 104 })
+    const kept = await daysKept()
+    expect(kept.length).toBeGreaterThan(0)
+
+    expect(await next()).toEqual({ address: A, keepTrades: false })
+    exchange.asked = []
+    await readTrader(A, { who: "background", keepTrades: false, now }, db)
+    expect(exchange.asked).toContain("fills from 0")
+    expect(await all()).toMatchObject({ trades: 100, everyTrade: 104, pnl: 380 })
+    expect(await daysKept()).toEqual(kept)
+    expect(await next()).toBeNull()
+  })
+
+  it("sizes a touched wallet from the trades kept, without reading them again", async () => {
+    await readTrader(A, { who: "person", keepTrades: true, now }, db)
+    await saveAsBefore()
+    const kept = await daysKept()
+    exchange.asked = []
+    await readTrader(A, { who: "background", keepTrades: true, now }, db)
+    expect(exchange.asked).not.toContain("fills from 0")
+    expect(await all()).toMatchObject({ trades: 100, won: 60, everyTrade: 104, pnl: 380 })
+    expect(await daysKept()).toEqual(kept)
+  })
+
+  it("reads further back for trades that count, and adds only the days before", async () => {
+    // Two a day for 1,300 days, one in twelve of $1,000 and the rest of $15.
+    const many = trades(2_600, 2_600, "BTC", (i) => (i % 12 === 0 ? 10 : 0.15))
+    exchange.fills.set(A, many)
+    exchange.meanwhile = () => db.update(tradeCopyTradeSettings).set({ spent: 0 })
+    await saveTraderRules({ smallestTradeUsd: 0 }, db)
+    await readTrader(A, { who: "background", keepTrades: false, now }, db)
+    const before = await record(A)
+    await saveTraderRules({ smallestTradeUsd: 100 }, db)
+    await saveAsBefore()
+    await readTrader(A, { who: "background", keepTrades: false, now }, db)
+    const after = await record(A)
+    expect(after.recordStart).toBeLessThan(before.recordStart ?? 0)
+    expect(after.figures.all?.trades).toBeGreaterThanOrEqual(100)
+    expect(after.days.filter((day) => day.day !== "older").map((day) => [day.day, day.trades, day.pnl])).toEqual(
+      before.days.filter((day) => day.day !== "older").map((day) => [day.day, day.trades, day.pnl])
+    )
+    // Each trade once: at most the one over the old start is missing.
+    const since = many.filter((fill) => fill.side === "buy" && fill.at >= (after.recordStart ?? 0)).length
+    expect(since - (after.figures.all?.everyTrade ?? 0)).toBeGreaterThanOrEqual(0)
+    expect(since - (after.figures.all?.everyTrade ?? 0)).toBeLessThanOrEqual(2)
+  }, 20_000)
+
+  it("does not ask for ever about one that is too young by now", async () => {
+    await db.insert(tradeTraderListings).values(listed(A))
+    await readTrader(A, { who: "background", keepTrades: false, now }, db)
+    await saveAsBefore()
+    await db.update(tradeTraderRecords).set({ ranked: true })
+    expect(await next(now, { ...DEFAULT_TRADER_RULES, daysOldNeeded: 2_000 })).toBeNull()
+    expect(await next()).toEqual({ address: A, keepTrades: false })
   })
 })
 

@@ -14,10 +14,10 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { getCopyTradeErrorMessage, loadTradesOfCopy } from "@/lib/api/trade/copy-trade"
-import type { CopiedTrade, CopyListRow, SkippedTrade } from "@/lib/copy-trade/copies"
+import { endOf, type CopiedTrade, type CopyListRow, type SkippedTrade } from "@/lib/copy-trade/copies"
 import { awayText, speedText } from "@/lib/copy-trade/sort-copies"
 import { marketSymbolOf, traderName } from "@/lib/copy-trade/trader-names"
-import { formatDateTime } from "@/lib/format/format-time"
+import { formatMonthDay } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import { formatChange } from "@/lib/trade/format"
 import { MADE_MONEY_DOT, moneyTone } from "@/lib/trade/money-tone"
@@ -127,9 +127,14 @@ function listed(trade: CopiedTrade): WindowTrade {
     id: trade.id,
     coin: marketSymbolOf(trade.marketId),
     direction: trade.direction,
-    line: trade.closedAt === null ? `Open since ${tradeTime(trade.openedAt)}` : tradeTime(trade.closedAt),
+    line:
+      trade.closedAt !== null
+        ? tradeTime(trade.closedAt)
+        : trade.leftCopy
+          ? `Opened ${tradeTime(trade.openedAt)}, then left the copy`
+          : `Open since ${tradeTime(trade.openedAt)}`,
     result: trade.yours === null ? null : { words: formatChange(trade.yours / 100), tone: moneyTone(trade.yours) },
-    status: tradeStatus(trade.yours, trade.closedAt === null),
+    status: tradeStatus(trade.yours, trade.closedAt === null && !trade.leftCopy),
   }
 }
 
@@ -138,21 +143,26 @@ const PLAIN_ROW = "h-9 [&>td]:py-1"
 
 type CopiedColumn = "coin" | "side" | "closed" | "yours" | "trader" | "later" | "away"
 
+/**
+ * How wide the middle has to be for a column to show, measured in Chromium on
+ * 1 Jan 2027. On a phone the side moves under the coin and Closed is the day alone.
+ */
 const COPIED: TableHeaderColumn<CopiedColumn>[] = [
-  { key: "coin", label: "Coin", column: "main" },
-  { key: "side", label: "Side", column: "meta", className: "hidden @2xl:table-cell" },
+  { key: "coin", label: "Coin", column: "main", className: "min-w-28" },
+  { key: "side", label: "Side", column: "meta", className: "hidden @md:table-cell" },
   { key: "closed", label: "Closed", column: "meta" },
   { key: "yours", label: "Yours", column: "meta" },
-  { key: "trader", label: "The trader", column: "meta" },
-  { key: "later", label: "Later by", column: "meta", className: "hidden @3xl:table-cell" },
-  { key: "away", label: "Price away", column: "meta", className: "hidden @4xl:table-cell" },
+  { key: "trader", label: "The trader", column: "meta", className: "hidden @min-[590px]:table-cell" },
+  { key: "later", label: "Later by", column: "meta", className: "hidden @min-[750px]:table-cell" },
+  { key: "away", label: "Price away", column: "meta", className: "hidden @min-[890px]:table-cell" },
 ]
+const COPIED_CLASS = new Map(COPIED.map((column) => [column.key, column.className]))
 
 const COPIED_VALUE: Record<CopiedColumn, (trade: CopiedTrade) => number | string | null> = {
   coin: (trade) => marketSymbolOf(trade.marketId),
   side: (trade) => trade.direction,
   // Still open counts as newer than any that closed.
-  closed: (trade) => trade.closedAt ?? Infinity,
+  closed: endOf,
   yours: (trade) => trade.yours,
   trader: (trade) => trade.trader,
   later: (trade) => trade.laterMs,
@@ -189,6 +199,7 @@ function CopiedTrades({
     >
       {trades.map((trade) => {
         const coin = marketSymbolOf(trade.marketId)
+        const side = trade.direction === "long" ? "Long" : "Short"
         return (
           <CrmTableRow
             key={trade.id}
@@ -199,6 +210,7 @@ function CopiedTrades({
           >
             <MainCell
               name={coin}
+              narrow={side}
               lead={
                 <Dot
                   className={
@@ -211,18 +223,25 @@ function CopiedTrades({
                 />
               }
             />
-            <TableCell column="meta" className="hidden @2xl:table-cell">
-              {trade.direction === "long" ? "Long" : "Short"}
+            <TableCell column="meta" className={COPIED_CLASS.get("side")}>
+              {side}
             </TableCell>
             <TableCell column="meta">
-              {trade.closedAt === null ? "Open" : formatDateTime(new Date(trade.closedAt))}
+              {trade.closedAt === null ? (
+                trade.leftCopy ? "Left the copy" : "Open"
+              ) : (
+                <>
+                  <span className="@md:hidden">{formatMonthDay(new Date(trade.closedAt))}</span>
+                  <span className="hidden @md:inline">{tradeTime(trade.closedAt)}</span>
+                </>
+              )}
             </TableCell>
             <Percent value={trade.yours} />
-            <Percent value={trade.trader} />
-            <TableCell column="meta" className="hidden @3xl:table-cell">
+            <Percent value={trade.trader} className={COPIED_CLASS.get("trader")} />
+            <TableCell column="meta" className={COPIED_CLASS.get("later")}>
               {speedText(trade.laterMs)}
             </TableCell>
-            <TableCell column="meta" className="hidden @4xl:table-cell">
+            <TableCell column="meta" className={COPIED_CLASS.get("away")}>
               {awayText(trade.priceAway)}
             </TableCell>
           </CrmTableRow>
@@ -232,9 +251,9 @@ function CopiedTrades({
   )
 }
 
-function Percent({ value }: { value: number | null }) {
+function Percent({ value, className }: { value: number | null; className?: string }) {
   return (
-    <TableCell column="meta" className={cn(value !== null && moneyTone(value))}>
+    <TableCell column="meta" className={cn(className, value !== null && moneyTone(value))}>
       {value === null ? "-" : formatChange(value / 100)}
     </TableCell>
   )
@@ -277,7 +296,7 @@ function SkippedTrades({ skipped, total }: { skipped: readonly SkippedTrade[]; t
           <TableCell column="meta" className="text-foreground">
             {marketSymbolOf(one.marketId)}
           </TableCell>
-          <TableCell column="meta">{formatDateTime(new Date(one.at))}</TableCell>
+          <TableCell column="meta">{tradeTime(one.at)}</TableCell>
           <TableCell column="main" className="whitespace-normal">
             {one.why}
           </TableCell>

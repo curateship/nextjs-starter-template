@@ -1,6 +1,7 @@
 import {
   ArrowLeftRightIcon,
   BanIcon,
+  BanknoteArrowDownIcon,
   CalendarIcon,
   CircleDollarSignIcon,
   CirclePauseIcon,
@@ -12,7 +13,9 @@ import {
   InfoIcon,
   LayersIcon,
   ListChecksIcon,
+  MinusIcon,
   PercentIcon,
+  PlusIcon,
   ScaleIcon,
   SlidersHorizontalIcon,
   UserIcon,
@@ -31,12 +34,18 @@ import { Button } from "@/components/ui/button"
 import { getCopyTradeErrorMessage } from "@/lib/api/trade/copy-trade"
 import type { CopyListRow } from "@/lib/copy-trade/copies"
 import { coinWords } from "@/lib/copy-trade/copy-form"
-import { copyConcerns, copyStatus } from "@/lib/copy-trade/copy-needs"
+import { copyConcerns, copyStatus, unpricedWords } from "@/lib/copy-trade/copy-needs"
 import { hearingWords, type Hearing } from "@/lib/copy-trade/listen-state"
 import { awayText, speedText } from "@/lib/copy-trade/sort-copies"
 import { traderName } from "@/lib/copy-trade/trader-names"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { COPY_SIDE_LABELS } from "@/lib/trade/copy/copy-rules"
+import {
+  COPY_ADDS_LABELS,
+  COPY_PART_SALES_LABELS,
+  COPY_SIDE_LABELS,
+  copySizeWords,
+  pausedPositionsWords,
+} from "@/lib/trade/copy/copy-rules"
 import { formatWholeUsd } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
 
@@ -48,12 +57,14 @@ export function CopyPanel({
   hearing,
   onChanged,
   onOpenTrader,
+  onOpenCopy,
 }: {
   /** None while the table has no rows. */
   copy: CopyListRow | undefined
   hearing: Hearing
   onChanged: () => Promise<unknown>
   onOpenTrader: (address: string) => void
+  onOpenCopy: (id: string) => void
 }) {
   const [run, busy] = useAsyncAction(getCopyTradeErrorMessage)
   if (!copy) {
@@ -73,10 +84,11 @@ export function CopyPanel({
       await work()
       await onChanged()
     })
-  const actions = copyActions({ copy, busy, act, onChanged, onOpenTrader })
-  const quiet = copy.status === "active" ? hearingWords(hearing) : null
+  const actions = copyActions({ copy, busy, act, onChanged, onOpenTrader, onOpenCopy })
+  const quiet = copy.status === "active" || copy.stillSells ? hearingWords(hearing) : null
   const filled = copy.copied > 0
   const status = copyStatus(copy)
+  const unpriced = unpricedWords(copy)
 
   return (
     <RecordFrame
@@ -120,6 +132,9 @@ export function CopyPanel({
             {copyConcerns(copy).map((concern) => (
               <RecordNotice key={concern}>{concern}</RecordNotice>
             ))}
+            {copy.status === "paused" ? (
+              <p className="pt-2 text-sm text-muted-foreground">{pausedPositionsWords(copy.stillSells)}</p>
+            ) : null}
             {quiet ? <p className="pt-2 text-sm text-muted-foreground">{quiet}</p> : null}
           </RecordDetails>
 
@@ -127,7 +142,7 @@ export function CopyPanel({
             storageId="copy-trade-copy-result"
             icon={<ScaleIcon />}
             title="Result"
-            tip={`Both results are the same trades, as a percent of the ${formatWholeUsd(settings.maxOpenUsd)} you allow at once, after fees. The trader's side is worked out at the prices the trader got.`}
+            tip={`Both results are the same trades, as a percent of the ${formatWholeUsd(settings.maxOpenUsd)} you allow at once, after fees. Trades still open count at the price now. The trader's side is worked out at the prices the trader got.`}
           >
             <PropertyRows>
               <PropertyFact
@@ -159,6 +174,7 @@ export function CopyPanel({
                 tone={copy.priceAway === null ? "empty" : "plain"}
               />
             </PropertyRows>
+            {unpriced ? <RecordNotice>{unpriced}</RecordNotice> : null}
           </PanelCard>
 
           <PanelCard storageId="copy-trade-copy-choices" icon={<SlidersHorizontalIcon />} title="Choices">
@@ -166,7 +182,24 @@ export function CopyPanel({
               <PropertyFact
                 icon={<CircleDollarSignIcon />}
                 label="Per trade"
-                value={<ShortDollars value={settings.dollarsPerTrade} />}
+                value={
+                  settings.percentPerTrade === null ? (
+                    <ShortDollars value={settings.dollarsPerTrade} />
+                  ) : (
+                    copySizeWords(settings)
+                  )
+                }
+              />
+              <PropertyFact icon={<PlusIcon />} label="They add" value={COPY_ADDS_LABELS[settings.adds]} />
+              <PropertyFact
+                icon={<MinusIcon />}
+                label="They sell part"
+                value={
+                  <ShortFigure
+                    full={COPY_PART_SALES_LABELS[settings.partSales]}
+                    short={settings.partSales === "share" ? "Same share" : "Keep all"}
+                  />
+                }
               />
               <PropertyFact icon={<LayersIcon />} label="Most at once" value={<ShortDollars value={settings.maxOpenUsd} />} />
               <PropertyFact icon={<GaugeIcon />} label="Top leverage" value={`${settings.maxLeverage}x`} />
@@ -199,6 +232,13 @@ export function CopyPanel({
                 value={settings.lossLimitUsd ? formatWholeUsd(settings.lossLimitUsd) : "No limit"}
                 tone={settings.lossLimitUsd ? "plain" : "empty"}
               />
+              <PropertyFact
+                icon={<BanknoteArrowDownIcon />}
+                label="While paused"
+                tip="Still selling, a paused copy sells when the trader sells. It never buys while it is paused."
+                value={settings.sellsPaused ? "Still sells" : "Does nothing"}
+                tone={settings.sellsPaused ? "plain" : "empty"}
+              />
             </PropertyRows>
           </PanelCard>
         </>
@@ -206,7 +246,7 @@ export function CopyPanel({
       footer={
         <RecordFooter
           kind="copy-trade-copy"
-          defaults={["pause", "settings", "stop"]}
+          defaults={["pause", "real", "settings", "stop"]}
           label="More for this copy"
           actions={actions}
         />

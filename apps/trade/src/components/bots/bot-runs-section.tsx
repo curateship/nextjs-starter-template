@@ -269,6 +269,7 @@ export function BotRunsSection({
         needsYou={needing.has(opened.report.head.id)}
         onOpenCanvas={() => openCanvas(opened.report.head)}
         onDelete={() => remove([opened.report.head.id])}
+        onBack={() => go({ ...search, full: undefined, coin: undefined }, { push: true })}
         onCoin={(coin) => go({ ...search, coin })}
         onRunAgain={runAgain}
         frame={(panels) => frame({ ...panels, ids, openId, windows })}

@@ -10,9 +10,10 @@ import {
  *
  * Tyler, 30 Dec 2026: "By moonth and by amount made doesnt tell us anything.
  * We need to know something like top 500 traders with highest win rate,
- * average amounts in trade and account age". So the order is win rate, and a
- * wallet has to have made money for its win rate to count: one that wins 91
- * of 100 and loses it all on the other nine is not a good trader. Nor is one
+ * average amounts in trade and account age". Since 1 Jan 2027 the order is the
+ * Rating (`rating.ts`), which is made of those, and win rate settles a tie. A
+ * wallet has to have made money for either to count: one that wins 91 of 100
+ * and loses it all on the other nine is not a good trader. Nor is one
  * that closes its winners and holds on to its losers, so the whole account has
  * to be up too, open trades included (Tyler, 31 Dec 2026: "2 is fine").
  *
@@ -39,11 +40,15 @@ export type RankFacts = {
    * goes back to the wallet's first trade.
    */
   recordStart: number | null
-  /** Finished trades over the whole record. */
+  /** Finished trades that count, over the whole record. */
   allTrades: number
   /** Inside the period picked. */
   trades: number
   won: number
+  averageWin: number
+  /** Null when no trade lost money. */
+  averageLoss: number | null
+  /** From every trade, however small. */
   pnl: number
   /** Percent the whole account made in the period, open trades included, as the Made column shows it. */
   made: number | null
@@ -94,8 +99,10 @@ export function whyNotRanked(
   if (!((wallet.allPnl ?? 0) > 0)) {
     return "The account has lost money since it began."
   }
+  const finished = (trades: number) =>
+    `Finished ${count(trades, "trade", "trades")}${rules.smallestTradeUsd > 0 ? ` of ${dollars(rules.smallestTradeUsd)} or more` : ""}`
   if (wallet.allTrades < rules.tradesNeeded) {
-    return `Finished ${count(wallet.allTrades, "trade", "trades")}. Ranking needs ${rules.tradesNeeded}.`
+    return `${finished(wallet.allTrades)}. Ranking needs ${rules.tradesNeeded}.`
   }
   const days = periodDays(period)
   // All needs what 90 days does, or a few days of a very busy wallet would sit
@@ -106,7 +113,7 @@ export function whyNotRanked(
     return `It trades so often that its record covers only ${count(covers, "day", "days")}. Ranking here needs ${covered}.`
   }
   if (days !== null && wallet.trades < rules.periodTradesNeeded) {
-    return `Finished ${count(wallet.trades, "trade", "trades")} in the last ${days} days. Ranking needs ${rules.periodTradesNeeded}.`
+    return `${finished(wallet.trades)} in the last ${days} days. Ranking needs ${rules.periodTradesNeeded}.`
   }
   if (!(wallet.pnl > 0)) {
     return `Won ${winRateText(wallet.won, wallet.trades)} trades and lost money overall.`
@@ -121,7 +128,7 @@ export function whyNotRanked(
 }
 
 /**
- * Best first: the higher win rate, then the wallet with more trades. The rate
+ * The higher win rate first, then the wallet with more trades. The rate
  * compared is the exact one, not the rounded one on screen, except that two
  * rows showing the same number are a tie and the trades decide it, so what is
  * on screen always explains its own order.

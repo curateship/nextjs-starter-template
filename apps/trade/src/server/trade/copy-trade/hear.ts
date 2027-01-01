@@ -7,16 +7,16 @@ import {
   type MoveOnMarket,
 } from "@/lib/copy-trade/trader-moves"
 import { traderName } from "@/lib/copy-trade/trader-names"
+import { parseMarketKey } from "@/lib/protocols/contracts"
 import {
   FILLS_PER_PAGE,
   fillsPageCost,
   READ_COST,
+  hostOf,
   readFillsSince,
-  readTraderHoldings,
   readTwapsSince,
   traderMarketKey,
   type HeardPage,
-  type TraderHolding,
 } from "@/server/protocols/hyperliquid/trader-reads"
 import {
   listenToEveryTrade,
@@ -27,6 +27,7 @@ import {
   actOnMove,
   callOffIdleEntries,
   finishLeaving,
+  followsTheTrader,
   noteFailedCopy,
   sellWhatIsOwed,
   squareCopy,
@@ -38,6 +39,8 @@ import {
   FollowedTraders,
   forgetOldMoves,
 } from "@/server/trade/copy-trade/followed"
+import { holdingIn, readGroups, type HeldByGroup } from "@/server/trade/copy-trade/held-by-group"
+import { measureOpenTrades } from "@/server/trade/copy-trade/open-trades"
 import { loadListening, saveListenState } from "@/server/trade/copy-trade/settings"
 import { db } from "@/server/trade/db"
 import { recordEngineError } from "@/server/trade/engine-errors"
@@ -174,6 +177,9 @@ export async function hearOutsideTraders(now = Date.now()): Promise<void> {
   await callOffIdleEntries()
   await finishLeaving(now)
   await sellWhatIsOwed(now)
+  await measureOpenTrades(now).catch((error) =>
+    recordEngineError("copy-trade", "Counting what copies still hold failed", error)
+  )
   if (now - tidiedAt > TIDY_EVERY_MS) {
     tidiedAt = now
     await forgetOldMoves(now)
@@ -219,6 +225,7 @@ function startHearing(now: number): Hearing {
       hearing.copied.has(address) || hearing.followed.has(address),
     onPiece: (piece) => hearPiece(hearing, piece),
     onLine: () => {
+      hearing.followed.listenTo(tradesFeedState().hosts)
       hearing.followed.load()
       for (const trader of hearing.copied.values()) {
         trader.look = true
@@ -353,11 +360,13 @@ export async function lookOnce(trader: CopiedTrader): Promise<number | null> {
   // only a trader who was quiet, and putting the copies in step is right for both.
   const oldest = Date.now() - LONG_GAP_MS
   const squaring = trader.square || marks.orders < oldest
-  const wait = take(fillsPageCost(0) + (squaring ? READ_COST.positions : 0))
+  const hosts = squaring ? await hostsToSquare(address) : []
+  const wait = take(fillsPageCost(0) + hosts.length * READ_COST.positions)
   if (wait > 0) return wait
 
   // What they hold is asked first, so its moment is one the trades cover.
-  let holdings = squaring ? await readTraderHoldings(address) : null
+  const groups: HeldByGroup = await readGroups(address, hosts)
+  const unread = hosts.some((host) => !groups.has(host))
   const asked = Date.now()
   const orders = await readFillsSince(address, Math.max(marks.orders, oldest) + 1)
   const read = new Map(orders.fills.map((fill) => [fill.fillId, fill.at]))
@@ -385,7 +394,7 @@ export async function lookOnce(trader: CopiedTrader): Promise<number | null> {
       : [Math.max(fills[0]?.at ?? newest, newest - 1)]
   )
   const cutShort = ends.length > 0
-  const limit = Math.min(holdings?.at ?? Infinity, ...ends)
+  const limit = Math.min(...[...groups.values()].map((group) => group.at), ...ends)
   if (!cutShort && trader.tries < RETRY_MS.length && missing(limit)) {
     trader.tries += 1
     return RETRY_MS[trader.tries - 1]
@@ -426,24 +435,21 @@ export async function lookOnce(trader: CopiedTrader): Promise<number | null> {
   trader.look = cutShort
   trader.square = true
 
-  const copies = await activeCopies(address)
-  // Leverage only matters to a move that puts money in.
-  if (
-    copies.length > 0 &&
-    !holdings &&
-    movesFromFills(fills).some((move) => !move.hosted && putsIn(move))
-  ) {
-    spend(READ_COST.positions)
-    holdings = await readTraderHoldings(address).catch(() => null)
-  }
-  const held = holdings?.held ?? null
+  const copies = await copiesFollowing(address)
+  // Leverage only matters to a move that puts money in. What is read for it is
+  // newer than the trades in hand, so no copy is put in step with that.
+  const opened = copies.length > 0 ? movesFromFills(fills).filter(putsIn) : []
+  const askFor = new Set(opened.map((move) => hostOf(move.marketId)).filter((host) => !groups.has(host)))
+  spend(askFor.size * READ_COST.positions)
+  const newer = await readGroups(address, askFor).catch((): HeldByGroup => new Map())
+  const known: HeldByGroup = new Map([...newer, ...groups])
   const acted = await Promise.all(
     copies.map(async ({ copy, trader: name, counted }) => {
       let whole = true
       for (const move of movesFromFills(uncounted(fills, copy, counted))) {
         const marketKey = traderMarketKey(move.marketId)
         try {
-          await actOnMove(copy, name, marketKey, move, leverageOf(move, held))
+          await actOnMove(copy, name, marketKey, move, leverageOf(move, known))
         } catch (error) {
           whole = false
           recordEngineError(
@@ -454,9 +460,9 @@ export async function lookOnce(trader: CopiedTrader): Promise<number | null> {
           await noteFailedCopy(copy, name, marketKey, error)
         }
       }
-      if (squaring && held && !cutShort) {
+      if (squaring && !cutShort) {
         try {
-          await squareCopy(copy, name, heldByKey(held), limit)
+          await squareCopy(copy, name, groups)
         } catch (error) {
           whole = false
           recordEngineError("copy-trade", `Putting copy ${copy.id} in step failed`, error)
@@ -465,7 +471,8 @@ export async function lookOnce(trader: CopiedTrader): Promise<number | null> {
       return whole
     })
   )
-  if (acted.includes(false)) {
+  // A group that could not be read is asked again, and the copies there wait.
+  if (acted.includes(false) || (unread && !cutShort)) {
     trader.look = true
     trader.failed += 1
     return ACT_AGAIN_MS[Math.min(trader.failed, ACT_AGAIN_MS.length) - 1]
@@ -496,17 +503,21 @@ function uncounted(
 const putsIn = (move: MoveOnMarket) =>
   Math.abs(move.heldAfter) > Math.abs(move.heldBefore)
 
-function leverageOf(
-  move: MoveOnMarket,
-  held: ReadonlyMap<string, TraderHolding> | null
-): HeardLeverage {
+function leverageOf(move: MoveOnMarket, groups: HeldByGroup): HeardLeverage {
   if (!putsIn(move)) return null
-  if (!held) return "unknown"
-  return held.get(move.marketId)?.leverage ?? "out"
+  const holding = holdingIn(groups, move.marketId)
+  return holding === undefined ? "unknown" : (holding?.leverage ?? "out")
 }
 
-const heldByKey = (held: ReadonlyMap<string, TraderHolding>) =>
-  new Map([...held].map(([id, one]) => [traderMarketKey(id), one.szi]))
+/** The main market, and every group where a copy of this trader is in something. */
+async function hostsToSquare(address: string): Promise<string[]> {
+  const legs = await db
+    .selectDistinct({ marketKey: tradeCopyLegs.marketKey })
+    .from(tradeCopyLegs)
+    .innerJoin(tradeCopies, eq(tradeCopies.id, tradeCopyLegs.copyId))
+    .where(and(eq(tradeCopies.traderAddress, address), followsTheTrader))
+  return [...new Set(["", ...legs.map((leg) => hostOf(parseMarketKey(leg.marketKey)?.marketId ?? ""))])]
+}
 
 /** How far each of a wallet's two lists has been heard. */
 type Marks = { orders: number; twaps: number }
@@ -540,12 +551,12 @@ async function claim(address: string, from: Marks, to: Marks): Promise<boolean> 
   return claimed.length > 0
 }
 
-/** Every wallet copied, with which copies run. Resuming one moves its start. */
+/** Every wallet copied, with which copies follow it. Resuming one moves its start. */
 async function copiedTraders(): Promise<Map<string, string>> {
   const rows = await db
     .select({ address: tradeCopies.traderAddress, id: tradeCopies.id, from: tradeCopies.heardFrom })
     .from(tradeCopies)
-    .where(and(eq(tradeCopies.status, "active"), isNotNull(tradeCopies.traderAddress)))
+    .where(and(followsTheTrader, isNotNull(tradeCopies.traderAddress)))
     .orderBy(tradeCopies.id)
   const copied = new Map<string, string>()
   for (const { address, id, from } of rows) {
@@ -554,7 +565,7 @@ async function copiedTraders(): Promise<Map<string, string>> {
   return copied
 }
 
-type ActiveCopy = {
+type FollowingCopy = {
   copy: CopyRow
   /** The trader, as the Journal names them. */
   trader: string
@@ -562,7 +573,7 @@ type ActiveCopy = {
   counted: Map<string, number>
 }
 
-async function activeCopies(address: string): Promise<ActiveCopy[]> {
+async function copiesFollowing(address: string): Promise<FollowingCopy[]> {
   const rows = await db
     .select({ copy: tradeCopies, name: tradeTraderListings.name })
     .from(tradeCopies)
@@ -571,7 +582,7 @@ async function activeCopies(address: string): Promise<ActiveCopy[]> {
       eq(tradeTraderListings.address, tradeCopies.traderAddress)
     )
     .where(
-      and(eq(tradeCopies.traderAddress, address), eq(tradeCopies.status, "active"))
+      and(eq(tradeCopies.traderAddress, address), followsTheTrader)
     )
   if (rows.length === 0) return []
   const legs = await db
@@ -603,6 +614,7 @@ async function sayState(hearing: Hearing, now: number): Promise<void> {
     openSince: feed.openSince,
     heardAt: feed.heardAt || null,
     coins: feed.coins,
+    unheard: feed.unheard,
     trades: feed.trades,
     busiestSecond: feed.busiestSecond,
     drops: hearing.drops,

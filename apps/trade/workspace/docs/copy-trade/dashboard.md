@@ -11,6 +11,8 @@ and copies their trades into one of your own wallets. Only admins can open it.
 - **What it ranks by:** "By moonth and by amount made doesnt tell us anything.
   We need to know something like top 500 traders with highest win rate, average
   amounts in trade and account age".
+- **What it ranks by since 1 Jan 2027:** the Rating, a number out of 100, in
+  `the-list-of-traders.md`.
 - **Names:** "Show Hyperliquid's name".
 - **No public side:** "All these public profile, claims wallet is confusing. I
   think we should remove the public profile feature. I dont play to make this
@@ -40,16 +42,38 @@ shell's blocks.
   with a star.
 - **The period** is in Filter: Last 30 days, Last 90 days or All. It opens on 90
   days.
-- **Winners is always the highest win rates for that period**, 500 of them unless
-  The list says otherwise. A click on another heading only puts those same rows in
+- **Winners is always the best Ratings for that period**, 500 of them unless The
+  list says otherwise. A click on another heading only puts those same rows in
   another order.
-- **Win rate** reads "62 of 100". Made / lost and Worst stretch are percentages.
+- **Win rate** reads "62 of 100". Made / lost and Worst stretch are percentages. Win
+  / loss is the average win beside the average loss, and sorts by how many times the
+  loss the win is.
 - **Columns** drop out as the middle narrows, so nothing is ever cut: Folder first,
-  then Style, Account size, Worst stretch, Made / lost, Account age, Average trade
-  and Trades. Trader and Win rate always show. The ⋮ at the end of the headings
-  hides, shows and moves them.
-- **Filter** also has Added by you, Vaults, Hidden, each folder, each style label, a
-  lowest win rate and a lowest number of trades, and the saved views.
+  then Style, Account size, Worst stretch, Win / loss, Made / lost, Account age,
+  Average trade, Status, Trades and, on the smallest phones, Win rate. Trader and Rating
+  always show. The ⋮ at the end of the headings hides, shows and moves them.
+- **A grey Copying chip** is beside a trader you have a running or paused copy of.
+- **Filter** also has Copying, Added by you, Vaults, Hidden, each folder, each style
+  label with Trades stocks among them, a lowest win rate and a lowest number of
+  trades, and the saved views. Copying in the All tab lists every trader you copy,
+  ranked or not.
+- **Status says whether a trader's trades are in Trade yet** (Tyler, 1 Jan 2027: "if
+  its being downloaded then show its running status"), and its words say more when
+  pointed at:
+  - **Downloaded:** every trade Hyperliquid keeps of the wallet is here. That is every
+    trader you opened, added or made a favorite.
+  - **Downloading 4,000:** it is being read now, and 4,000 buys and sells are in. Pointing
+    at it says how far back it has come. There is no percent, because Hyperliquid never
+    says how many there are.
+  - **Waiting:** its read has not started yet.
+  - **Totals only:** read for the figures in this table, without keeping the trades. They
+    are downloaded once you open the trader.
+  - **Failed:** the last read failed, and why. Trade tries again by itself.
+  - **Not downloaded:** never read.
+
+  The column asks Trade's own database every 3 seconds while a trader in the table is on
+  its way, and every 15 seconds otherwise. It asks Hyperliquid nothing. When a download
+  ends, the list is read again for its figures, at most every 30 seconds.
 - **A row that is not ranked says why**, such as "Account is 40 days old.
   Ranking needs 180."
 - **Hide this wallet** takes it out of the table for every admin. It is under
@@ -62,11 +86,25 @@ shell's blocks.
 ## One trader
 
 A click on a row opens the trader in the middle, with every finished trade. The header
-is a back arrow and "Trades" (Tyler, 1 Jan 2027: "remove wallet name, just back arrow is
-enough"). The name is on the right. The cog shows the trader on the right and leaves the table
+is a back arrow and two tabs, Trades and Account (Tyler, 1 Jan 2027: "remove wallet name,
+just back arrow is enough"). The name is on the right. The cog shows the trader on the right and leaves the table
 where it is.
 
 - **A click on a trade** opens the big window, in `../screens/trade-window.md`.
+- **The trades come in pages**, 50 rows unless you pick another number (Tyler, 1 Jan
+  2027: "Dont use infinite scroll ... use standard pagination"). Another order or
+  another day starts at the first page.
+- **One day's trades:** a click on a day in Months lists the trades that finished that
+  day, and the day shows beside the tabs with an × that lists them all again. From the
+  Traders table the click opens the trader with that day picked. The day is in the
+  address (`?day=`), so a reload and a pasted link keep it.
+- **Account** is the whole account as a line, in percent made since the period began,
+  with the worst stretch shaded and its dates said. The period is picked in the header
+  and is the table's own, so the right panel and the table follow it. The line ends on
+  the Made / lost the table shows. Linked wallets are counted together.
+- **Hyperliquid keeps old points far apart.** Past about a month there is one every
+  week or two, so a fall and a recovery in between don't show, and the tab says from
+  which day. With no history at all there is a sentence in place of a line.
 - **The right panel** has Details, Results, If you had copied, Warning signs,
   Open positions, Other wallets, Months and Notes, and one footer.
 - **A figure is said shorter while the panel is at its narrowest**, in place of
@@ -79,7 +117,16 @@ where it is.
   market that another group hosts on Hyperliquid is asked for too, when the
   wallet was in one at its last read.
 - **Months** come from days Trade saves itself. A day's result is the money
-  banked that day.
+  banked that day. They go back to the trader's first trade that Hyperliquid had kept
+  when you first opened them: the last 100 days come from the wallet's saved totals, and
+  the days before those are added up from the trades themselves. Until 1 Jan 2027 the
+  calendar stopped at the 100 days. A trader you never opened still has only those.
+- **A day can have a result and no trades**, when Trade saved the day before you opened
+  the trader and Hyperliquid had dropped the trades by then. The list says so.
+- **Notes** are the shell's editor: select words for bold, headings, lists and links, or
+  type "/" for blocks (Tyler, 1 Jan 2027: "replace with standard tip tap editor"). They
+  save as you type, and the line under them says Saved, or why not. Notes written as
+  plain text before that open with their lines as they were.
 
 ## Ways in from the rest of Trade
 
@@ -100,5 +147,5 @@ where it is.
   `trades-feed.ts` in `src/server/protocols/hyperliquid/`.
 - Screens: `src/components/copy-trade/`. The address is read by
   `src/lib/copy-trade/copy-trade-search.ts`.
-- Tables: migrations 0264 to 0270, and 0272. Migration 0271 is the clean-up after
+- Tables: migrations 0264 to 0270, 0272, and 0274 to 0278. Migration 0271 is the clean-up after
   public profiles, in `copying.md`.

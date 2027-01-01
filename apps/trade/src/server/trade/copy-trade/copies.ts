@@ -10,21 +10,22 @@ import {
   type CopyListRow,
   type CopyWallet,
   type HadYouCopied,
+  type HeldTrade,
   type SkippedTrade,
 } from "@/lib/copy-trade/copies"
-import { COPY_DEFAULTS, type CopyDefaults } from "@/lib/copy-trade/copy-defaults"
+import type { CopyRuleSet } from "@/lib/copy-trade/rule-sets"
 import { hearingNow, type Hearing } from "@/lib/copy-trade/listen-state"
+import { isPriced, movedToday, type OpenTrade } from "@/lib/copy-trade/open-trades"
 import { traderName } from "@/lib/copy-trade/trader-names"
 import { marketSymbol, parseMarketKey } from "@/lib/protocols/contracts"
 import {
   COPY_DOLLARS_MIN,
   copyPauseWords,
-  copySettingsProblem,
+  sellsInPause,
   type CopySettings,
 } from "@/lib/trade/copy/copy-rules"
 import { dayKeyOf, dayStart } from "@/lib/trade/pnl/periods"
 import type { TradeWallet } from "@/lib/trade/wallets"
-import { loadRawMarketCatalog } from "@/server/protocols/market-catalog"
 import {
   pauseRealCopies,
   whyCopierCannotTrade,
@@ -32,14 +33,18 @@ import {
 } from "@/server/trade/copy-engine"
 import { realMoneyCopying, setRealMoneyCopying } from "@/server/trade/copy-ledger"
 import { whyOutOfWinners } from "@/server/trade/copy-trade/list"
-import { loadCopyDefaults, loadListening } from "@/server/trade/copy-trade/settings"
+import { checkedChoices, refuse } from "@/server/trade/copy-trade/choices"
+import { loadDefaultRules, loadRuleSets } from "@/server/trade/copy-trade/rule-sets"
+import { loadListening } from "@/server/trade/copy-trade/settings"
 import { db } from "@/server/trade/db"
+import { recordEngineError } from "@/server/trade/engine-errors"
 import {
   tradeCopies,
   tradeCopyConsents,
   tradeCopyFills,
   tradeCopyLegs,
   tradeCopyNotes,
+  tradeCopyOpen,
   tradeTraderHeard,
   tradeTraderListings,
   tradeTraderRecords,
@@ -68,11 +73,9 @@ export const COPY_ERRORS = {
   consent: "Read and accept the note about copying before your first copy.",
   itself: "That is the trader's own wallet. Copy into another one.",
   keepsWallet: "A copy keeps its wallet. Stop it and start a new one to use another wallet.",
-  coinsUnread: "Hyperliquid's list of coins could not be read. Try again in a minute.",
+  noPractice: "That is not a practice copy of yours.",
+  notReal: "Pick a real wallet. That one holds practice money.",
 } as const
-
-/** A refusal whose sentence the screen shows as it is. */
-const refuse = (sentence: string, cause?: unknown) => new Error(`COPY_INPUT:${sentence}`, { cause })
 
 const nameOf = (address: string, name: string | null | undefined) =>
   traderName({ address, name: name ?? null })
@@ -103,7 +106,8 @@ async function copyWallets(userId: string): Promise<CopyWallet[]> {
 
 export type CopyStart = {
   wallets: CopyWallet[]
-  defaults: CopyDefaults
+  /** Every set of trade rules, and the one marked default is what the form opens on. */
+  sets: CopyRuleSet[]
   /** The three notes were accepted before. */
   consented: boolean
   hearing: Hearing
@@ -112,9 +116,9 @@ export type CopyStart = {
 }
 
 export async function loadCopyStart(userId: string, address: string): Promise<CopyStart> {
-  const [wallets, defaults, [consent], listening, [record]] = await Promise.all([
+  const [wallets, sets, [consent], listening, [record]] = await Promise.all([
     copyWallets(userId),
-    loadCopyDefaults(),
+    loadRuleSets(userId),
     db
       .select({ at: tradeCopyConsents.acceptedAt })
       .from(tradeCopyConsents)
@@ -127,7 +131,7 @@ export async function loadCopyStart(userId: string, address: string): Promise<Co
   ])
   return {
     wallets,
-    defaults,
+    sets,
     consented: consent !== undefined,
     hearing: hearingNow(listening.listen, listening.state, Date.now()),
     linked: record?.linked ?? 0,
@@ -140,38 +144,6 @@ export async function acceptCopyNotes(userId: string): Promise<void> {
 
 // ----- Starting, changing, pausing and stopping ---------------------------------
 
-/** The columns a copy's choices are kept in. */
-function choiceColumns(input: CopySettings) {
-  const problem = copySettingsProblem(input)
-  if (problem) throw refuse(problem.message)
-  const once = (coins: string[] | null | undefined) => (coins ? [...new Set(coins)] : null)
-  return {
-    dollarsPerTrade: input.dollarsPerTrade,
-    maxOpenUsd: input.maxOpenUsd,
-    maxLeverage: input.maxLeverage,
-    coins: once(input.coins),
-    coinsOut: once(input.coinsOut),
-    side: input.side ?? ("both" as const),
-    minTraderUsd: input.minTraderUsd ?? null,
-    priceAllowance: input.priceAllowance,
-    lossLimitUsd: input.lossLimitUsd,
-  }
-}
-
-/** A mistyped coin would never be copied, or never be left out, and nothing would say so. */
-async function checkCoins({ coins, coinsOut }: Pick<CopySettings, "coins" | "coinsOut">) {
-  const asked = [...(coins ?? []), ...(coinsOut ?? [])]
-  if (asked.length === 0) return
-  const { rows } = await loadRawMarketCatalog(VENUE, "mainnet").catch((error) => {
-    throw refuse(COPY_ERRORS.coinsUnread, error)
-  })
-  const known = new Set(rows.map((row) => row.marketId.toLowerCase()))
-  const unknown = asked.filter((coin) => !known.has(coin.toLowerCase()))
-  if (unknown.length > 0) {
-    throw refuse(`Hyperliquid has no coin called ${unknown.join(" or ")}. Check the spelling.`)
-  }
-}
-
 const isTaken = (error: unknown) =>
   (error as { cause?: { code?: string } } | null)?.cause?.code === "23505"
 
@@ -182,7 +154,7 @@ async function beginCopy(
   settings: CopySettings
 ): Promise<string> {
   if (wallet.address?.toLowerCase() === address) throw refuse(COPY_ERRORS.itself)
-  await checkCoins(settings)
+  const choices = await checkedChoices(settings)
   const id = randomUUID()
   const now = new Date()
   // From this moment, so a trade made before the engine looks is not missed.
@@ -197,7 +169,7 @@ async function beginCopy(
       copierWalletId: wallet.id,
       traderAddress: address,
       protocol: VENUE,
-      ...choiceColumns(settings),
+      ...choices,
       status: "active",
       heardFrom: now.getTime(),
       createdAt: now,
@@ -233,15 +205,15 @@ export async function startCopying(
 }
 
 /**
- * Try with practice money: the default choices and a practice wallet, with
- * nothing to fill in. It uses the wallet named "Copy practice", or the first
+ * Try with practice money: the default set of trade rules and a practice
+ * wallet, with nothing to fill in. It uses the wallet named "Copy practice", or the first
  * practice wallet on Hyperliquid, and makes one where there is none.
  */
 export async function tryWithPractice(
   userId: string,
   address: string
 ): Promise<{ id: string }> {
-  const [wallets, defaults] = await Promise.all([listWallets(userId), loadCopyDefaults()])
+  const [wallets, rules] = await Promise.all([listWallets(userId), loadDefaultRules(userId)])
   const usable = wallets.filter(
     (wallet) =>
       wallet.kind === "paper" &&
@@ -259,21 +231,8 @@ export async function tryWithPractice(
       network: "mainnet",
       startingBalance: PRACTICE_MONEY,
     }))
-  const id = await beginCopy(userId, address, wallet, {
-    walletId: wallet.id,
-    ...defaultChoices(defaults),
-  })
-  return { id }
+  return { id: await beginCopy(userId, address, wallet, { walletId: wallet.id, ...rules }) }
 }
-
-const defaultChoices = (defaults: CopyDefaults): Omit<CopySettings, "walletId"> => ({
-  dollarsPerTrade: defaults.dollarsPerTrade,
-  maxOpenUsd: defaults.maxOpenUsd,
-  maxLeverage: defaults.maxLeverage,
-  priceAllowance: defaults.priceAllowance,
-  lossLimitUsd: defaults.lossLimitUsd,
-  coins: null,
-})
 
 async function ownCopy(userId: string, id: string): Promise<CopyRow & { traderAddress: string }> {
   const [copy] = await db
@@ -299,14 +258,17 @@ export async function changeCopy(
 ): Promise<void> {
   const copy = await ownCopy(userId, id)
   if (settings.walletId !== copy.copierWalletId) throw refuse(COPY_ERRORS.keepsWallet)
-  await checkCoins(settings)
   await db
     .update(tradeCopies)
-    .set({ ...choiceColumns(settings), updatedAt: new Date() })
+    .set({ ...(await checkedChoices(settings)), updatedAt: new Date() })
     .where(eq(tradeCopies.id, copy.id))
 }
 
-/** Pausing closes nothing. Trades made while it is paused are never copied. */
+/**
+ * Pausing closes nothing by itself, and a trade the trader opens meanwhile is
+ * never copied. With Still sell while paused on, the engine goes on selling
+ * when they do.
+ */
 export async function pauseCopying(userId: string, id: string): Promise<void> {
   const copy = await ownCopy(userId, id)
   const now = new Date()
@@ -373,6 +335,38 @@ export async function stopCopying(
   })
 }
 
+/**
+ * Go real: a copy with real money in place of a practice one. The real one is
+ * started first, so when it is refused the practice copy runs on. Answers
+ * whether the practice copy is stopped, because the real one runs either way.
+ */
+export async function goReal(
+  userId: string,
+  practiceId: string,
+  settings: CopySettings
+): Promise<{ id: string; practiceStopped: boolean }> {
+  const practiceCopy = and(eq(tradeCopies.id, practiceId), eq(tradeCopies.copierUserId, userId))
+  const [practice] = await db
+    .select({ address: tradeCopies.traderAddress, status: tradeCopies.status, kind: tradeWallets.kind })
+    .from(tradeCopies)
+    .leftJoin(
+      tradeWallets,
+      and(eq(tradeWallets.userId, tradeCopies.copierUserId), eq(tradeWallets.id, tradeCopies.copierWalletId))
+    )
+    .where(practiceCopy)
+  if (!practice?.address || practice.kind === "live") throw refuse(COPY_ERRORS.noPractice)
+  const wallet = await findWallet(userId, settings.walletId)
+  if (wallet?.kind === "paper") throw refuse(COPY_ERRORS.notReal)
+  const { id } = await startCopying(userId, practice.address, settings)
+  if (practice.status !== "stopped") {
+    await stopCopying(userId, practiceId, true).catch((error) =>
+      recordEngineError("copy-trade", `Stopping practice copy ${practiceId} after Go real failed`, error)
+    )
+  }
+  const [after] = await db.select({ status: tradeCopies.status }).from(tradeCopies).where(practiceCopy)
+  return { id, practiceStopped: after?.status === "stopped" }
+}
+
 /** Copy trade's left ⋮, Settings. Off pauses every copy into a real wallet and closes nothing. */
 export async function switchRealMoneyCopies(on: boolean): Promise<void> {
   await setRealMoneyCopying(on)
@@ -384,6 +378,10 @@ export async function switchRealMoneyCopies(on: boolean): Promise<void> {
 const settingsOf = (copy: CopyRow): CopySettings => ({
   walletId: copy.copierWalletId,
   dollarsPerTrade: copy.dollarsPerTrade,
+  percentPerTrade: copy.percentPerTrade,
+  adds: copy.adds,
+  partSales: copy.partSales,
+  sellsPaused: copy.sellsPaused,
   maxOpenUsd: copy.maxOpenUsd,
   maxLeverage: copy.maxLeverage,
   coins: copy.coins,
@@ -406,7 +404,7 @@ async function fillsOf(copyIds: readonly string[]): Promise<Map<string, CopyFill
     const list = byCopy.get(row.copyId) ?? []
     list.push({
       fillId: `${row.walletId}:${row.fillId}`,
-      marketId: parseMarketKey(row.marketKey)?.marketId ?? marketSymbol(row.marketKey),
+      marketId: marketIdOf(row.marketKey),
       side: row.side,
       px: row.px,
       sz: row.sz,
@@ -420,8 +418,50 @@ async function fillsOf(copyIds: readonly string[]): Promise<Map<string, CopyFill
   return byCopy
 }
 
+const marketIdOf = (marketKey: string) =>
+  parseMarketKey(marketKey)?.marketId ?? marketSymbol(marketKey)
+
+type Holding = { held: HeldTrade[]; moved: { marketId: string; trade: OpenTrade }[] }
+
+/** What each copy holds and held today, as the engine last wrote it. It asks the exchange nothing. */
+async function holdingOf(copyIds: readonly string[], now: number): Promise<Map<string, Holding>> {
+  const byCopy = new Map<string, Holding>(copyIds.map((id) => [id, { held: [], moved: [] }]))
+  if (copyIds.length === 0) return byCopy
+  const [legs, open] = await Promise.all([
+    db
+      .select({
+        copyId: tradeCopyLegs.copyId,
+        marketKey: tradeCopyLegs.marketKey,
+        openedAt: tradeCopyLegs.openedAt,
+      })
+      .from(tradeCopyLegs)
+      .where(and(inArray(tradeCopyLegs.copyId, [...copyIds]), eq(tradeCopyLegs.waiting, false))),
+    db.select().from(tradeCopyOpen).where(inArray(tradeCopyOpen.copyId, [...copyIds])),
+  ])
+  const measured = new Map(open.map((row) => [`${row.copyId} ${row.marketKey}`, row]))
+  for (const { copyId, marketKey, openedAt } of legs) {
+    const row = measured.get(`${copyId} ${marketKey}`)
+    const since = openedAt ?? 0
+    // Bought in the last few seconds, and not looked at yet, is not known either.
+    const seen = row?.openedAt === since ? row : undefined
+    byCopy.get(copyId)?.held.push({
+      marketId: marketIdOf(marketKey),
+      openedAt: since,
+      coins: seen?.coins ?? null,
+      now:
+        seen && isPriced(seen, now) && seen.px !== null && seen.openUsd !== null
+          ? { px: seen.px, openUsd: seen.openUsd }
+          : null,
+    })
+  }
+  for (const row of open) {
+    byCopy.get(row.copyId)?.moved.push({ marketId: marketIdOf(row.marketKey), trade: row })
+  }
+  return byCopy
+}
+
 /** What each copy banked since midnight in Toronto, after fees, in dollars. */
-async function madeToday(copyIds: readonly string[]): Promise<Map<string, number>> {
+async function bankedToday(copyIds: readonly string[]): Promise<Map<string, number>> {
   if (copyIds.length === 0) return new Map()
   const rows = await db
     .select({
@@ -467,9 +507,12 @@ async function copyRows(userId: string, id?: string) {
     )
     .orderBy(desc(tradeCopies.createdAt))
   const ids = copies.map(({ copy }) => copy.id)
-  const [fills, today, skipped] = await Promise.all([
+  const now = Date.now()
+  const today = dayKeyOf(now)
+  const [fills, banked, holding, skipped] = await Promise.all([
     fillsOf(ids),
-    madeToday(ids),
+    bankedToday(ids),
+    holdingOf(ids, now),
     ids.length === 0
       ? []
       : db
@@ -481,7 +524,13 @@ async function copyRows(userId: string, id?: string) {
   const skippedBy = new Map(skipped.map((row) => [row.copyId, row.total]))
   return copies.flatMap(({ copy, name, walletLabel, walletKind }) => {
     if (!copy.traderAddress) return []
-    const { trades, ...score } = scoreCopy(fills.get(copy.id) ?? [], copy.maxOpenUsd)
+    const own = fills.get(copy.id) ?? []
+    const { held, moved } = holding.get(copy.id) ?? { held: [], moved: [] }
+    const { trades, ...score } = scoreCopy(own, copy.maxOpenUsd, held)
+    const movedUsd = moved.reduce((sum, { marketId, trade }) => {
+      const here = own.filter((fill) => fill.marketId === marketId)
+      return sum + (movedToday(trade, here, dayStart(today), today, now) ?? 0)
+    }, 0)
     const row: CopyListRow = {
       ...score,
       id: copy.id,
@@ -493,13 +542,14 @@ async function copyRows(userId: string, id?: string) {
           ? copyPauseWords(copy.pausedReason, nameOf(copy.traderAddress, name))
           : null,
       pausedItself: copy.status === "paused" && copy.pausedReason !== null && copy.pausedReason !== "you-paused",
+      stillSells: copy.status === "paused" && sellsInPause(copy.pausedReason, copy.sellsPaused),
       traderLeft: null,
       walletLabel: walletLabel ?? "Removed wallet",
       money: walletKind === "live" ? "real" : "practice",
       settings: settingsOf(copy),
       skipped: skippedBy.get(copy.id) ?? 0,
       startedAt: copy.createdAt.getTime(),
-      today: ((today.get(copy.id) ?? 0) / copy.maxOpenUsd) * 100,
+      today: (((banked.get(copy.id) ?? 0) + movedUsd) / copy.maxOpenUsd) * 100,
     }
     return [{ row, trades }]
   })
@@ -551,7 +601,7 @@ export async function loadCopyTrades(userId: string, id: string): Promise<CopyDe
     trades: copy.trades,
     skipped: notes.map((note) => ({
       id: note.id,
-      marketId: parseMarketKey(note.marketKey)?.marketId ?? marketSymbol(note.marketKey),
+      marketId: marketIdOf(note.marketKey),
       at: note.createdAt.getTime(),
       why: note.note,
     })),
@@ -579,7 +629,7 @@ export async function loadTraderCopies(
   dollarsPerTrade: number | null
 ): Promise<TraderCopies> {
   const since = Date.now() - HAD_DAYS * DAY_MS
-  const [copies, [record], defaults] = await Promise.all([
+  const [copies, [record], rules] = await Promise.all([
     db
       .select({ id: tradeCopies.id, status: tradeCopies.status, kind: tradeWallets.kind })
       .from(tradeCopies)
@@ -596,11 +646,11 @@ export async function loadTraderCopies(
       .select({ keepsTrades: tradeTraderRecords.keepsTrades, readAt: tradeTraderRecords.readAt })
       .from(tradeTraderRecords)
       .where(eq(tradeTraderRecords.address, address)),
-    loadCopyDefaults(),
+    loadDefaultRules(userId),
   ])
   const fills = [...(await fillsOf(copies.map((copy) => copy.id))).values()]
   const measured = fills.flatMap((list) =>
-    scoreCopy(list, COPY_DEFAULTS.maxOpenUsd).trades.flatMap(({ laterMs, priceAway }) =>
+    scoreCopy(list, rules.maxOpenUsd).trades.flatMap(({ laterMs, priceAway }) =>
       laterMs === null || priceAway === null ? [] : { laterMs, priceAway }
     )
   )
@@ -611,7 +661,7 @@ export async function loadTraderCopies(
       ? null
       : { laterMs, priceAway, trades: measured.length }
 
-  const dollars = Math.max(COPY_DOLLARS_MIN, dollarsPerTrade ?? defaults.dollarsPerTrade)
+  const dollars = Math.max(COPY_DOLLARS_MIN, dollarsPerTrade ?? rules.dollarsPerTrade)
   let had: HadYouCopied | null = null
   if (record?.keepsTrades && record.readAt) {
     const past = await db
@@ -632,10 +682,10 @@ export async function loadTraderCopies(
     had = hadYouCopied(
       past.filter((trade) => trade.orders.length > 0),
       {
-        ...defaultChoices(defaults),
+        ...rules,
         dollarsPerTrade: dollars,
         // One trade is never more than the most at once, or nothing is copied.
-        maxOpenUsd: Math.max(defaults.maxOpenUsd, dollars),
+        maxOpenUsd: Math.max(rules.maxOpenUsd, dollars),
       },
       speed?.priceAway ?? null
     )

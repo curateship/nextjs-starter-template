@@ -70,6 +70,7 @@ export function FlowRunPage({
   needsYou,
   onOpenCanvas,
   onDelete,
+  onBack,
   onCoin,
   onRunAgain,
   frame,
@@ -87,6 +88,8 @@ export function FlowRunPage({
   /** Opens its recipe on the canvas. */
   onOpenCanvas: () => void
   onDelete: () => Promise<void>
+  /** Goes back to the Bots table. */
+  onBack: () => void
   /** Puts the coin on the chart in the address. */
   onCoin: (marketKey: string) => void
   /** Opens the new run "Run again" started. */
@@ -347,6 +350,7 @@ export function FlowRunPage({
       loading={activeCoin !== null && shown === null && chartError === null}
       error={chartError}
       walletLabel={report.head.walletLabel}
+      onBack={onBack}
       headerEnd={heading}
       chartToolbarPosition={panelLayouts.layouts.chartToolbarPosition}
       onChartToolbarPositionChange={panelLayouts.rememberChartToolbarPosition}
