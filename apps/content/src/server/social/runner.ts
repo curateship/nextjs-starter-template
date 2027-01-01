@@ -385,7 +385,7 @@ async function runJob(job: QueuedJob, db: CustomShellDb): Promise<void> {
       paused === "account"
         ? "This account is paused, so it does not warm up or take health readings. Resume it on the Accounts dashboard."
         : paused === "network"
-          ? "This account's network is paused on its project, so it does not warm up or take readings. Resume it in the project's left column."
+          ? "This account's network is paused on its project, so it does not warm up or take readings. Resume it in the project's ⋮, under Networks."
           : "This account's project is paused, so it does not warm up or take health readings. Resume the project on its dashboard."
     )
   }

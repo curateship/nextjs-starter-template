@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { act } from "react"
-import { createRoot } from "react-dom/client"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
@@ -27,6 +26,7 @@ import {
   useFiredPriceAlerts,
   type PriceAlertsPanelProps,
 } from "@/components/trade/price-alerts-panel"
+import { createRoot } from "@/components/trade/render-with-tooltips"
 
 function PriceAlertsPanel(props: PriceAlertsPanelProps) {
   const fired = useFiredPriceAlerts()
@@ -214,7 +214,7 @@ describe("the Alerts panel", () => {
     // Both counts include the lines: one price and one line armed, one
     // line fired. Fired is the first tab, Alert the second.
     const tabs = Array.from(
-      host.querySelectorAll<HTMLButtonElement>('[data-slot="tabs-trigger"]')
+      host.querySelectorAll<HTMLButtonElement>('[data-slot="dashboard-tab"]')
     )
     expect(tabs[0]?.textContent).toContain("Fired")
     expect(tabs[0]?.textContent).toContain("1")

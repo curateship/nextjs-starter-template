@@ -1,3 +1,4 @@
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { ProxyQualityLines } from "@/components/browser/proxy-quality-lines"
 import * as React from "react"
 import {
@@ -17,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { PhoneSectionCard } from "@/components/phones/phone-section-card"
 import { checkIcloud, getPhoneHealthErrorMessage, loadIcloudState, type IcloudState } from "@/lib/api/phones/health"
 import type { PhoneRecord } from "@/lib/api/phones/phones"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
+import { formatDateTime } from "@/lib/format/format-time"
 import { storeWords } from "@/lib/phones/options"
 import type { SeenVerdict, SetupVerdict } from "@/lib/phones/setup-check"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -114,12 +115,12 @@ export function PhoneSetupPanel({
                 ))}
               </ul>
               <p className="text-xs text-muted-foreground">
-                {setupSummary(check)}Read {formatTimeAgo(new Date(check.checkedAt)).toLowerCase()}.
+                {setupSummary(check)}Read {editedWhen(check.checkedAt)}.
               </p>
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Not checked yet. Check the setup, in the ⋮, asks the rack to read the phone&apos;s Wi-Fi, location
+              Not checked yet. Check the setup, in the footer&apos;s ⋮, asks the rack to read the phone&apos;s Wi-Fi, location
               permissions, clock, language and {storeWords(phone.kind).replace(/^the /, "")} setting,
               and the address apps see.
             </p>

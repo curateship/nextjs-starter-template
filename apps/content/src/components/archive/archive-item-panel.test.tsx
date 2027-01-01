@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import * as React from "react"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -16,10 +15,10 @@ vi.mock("@/lib/api/archive/items", () => ({
   loadArchiveItem,
   getArchiveErrorMessage: () => "failed",
 }))
-// The ⋮ has its own reads and is not under test.
-vi.mock("@/components/shared/notes/tabbed-menu", () => ({ TabbedMenu: () => null }))
 
-import { ArchiveItemPanel, type CopyStatus } from "@/components/archive/archive-item-panel"
+import { ArchiveItemPanel } from "@/components/archive/archive-item-panel"
+import { copyStatus } from "@/components/archive/archive-item-parts"
+import { TooltipProvider } from "@/components/ui/tooltip"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 globalThis.ResizeObserver ??= class {
@@ -38,6 +37,7 @@ const upload = {
   status: "ready",
   source: "upload",
   title: "Queen Street",
+  description: "",
   caption: "",
   captions: {},
   aspect: "16:9",
@@ -62,12 +62,26 @@ const upload = {
 
 const post = { network: "youtube", handle: "Sam", postedAt: "2026-12-18T12:00:00Z", status: "posted", views: 120, url: null, days: [] }
 
-async function draw(item: object, cards?: (copy: unknown, status: CopyStatus | undefined) => React.ReactNode) {
+const PIN = { tick: "pin", label: "Pin", icon: () => null, act: () => undefined }
+
+async function draw(item: object, { canManage = true } = {}) {
   loadArchiveItem.mockResolvedValue(item)
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root?.render(<ArchiveItemPanel itemId="i1" canManage onChanged={() => undefined} onOpen={() => undefined} cards={cards} />))
+  await act(async () =>
+    root?.render(
+      <TooltipProvider>
+        <ArchiveItemPanel
+          card={item as never}
+          canManage={canManage}
+          work={{ busy: false } as never}
+          actions={{ actionsFor: () => [PIN], move: vi.fn(), rename: vi.fn() } as never}
+          skip={() => undefined}
+        />
+      </TooltipProvider>
+    )
+  )
 }
 
 afterEach(() => {
@@ -77,15 +91,19 @@ afterEach(() => {
 
 const text = () => host?.textContent ?? ""
 
-describe("an uploaded video's Video card (draft-panel.md)", () => {
-  it("plays the file, says where it stands and when it was added, and has Download and no Edit", async () => {
+const buttons = () => [...document.querySelectorAll("button")].map((each) => each.textContent)
+
+describe("an upload's panel (archive.md)", () => {
+  it("plays a video in its Video card, says where it stands, and keeps the facts in Details", async () => {
     await draw(upload)
     expect(document.querySelector("button[aria-label=Play]")?.textContent).toBe("1:30")
     expect(text()).toContain("Uploaded, not posted")
-    expect(text()).toContain("Added Dec 17, 2026")
+    expect(text()).toContain("Added")
+    expect(text()).toContain("Dec 17, 2026")
     expect(text()).toContain("1920 × 1080")
-    expect(document.querySelector("a[download]")?.textContent).toBe("Download")
-    expect([...document.querySelectorAll("button")].some((each) => each.textContent === "Edit")).toBe(false)
+    expect(document.querySelector('[data-slot="record-status"]')?.getAttribute("aria-label")).toContain("Status: Uploaded")
+    // It has no editor here.
+    expect(buttons()).not.toContain("Open in the editor")
     // Nothing to say of posts or drafts, so no empty part with a line over it.
     expect(document.querySelector("section[aria-label=Status]")).toBeNull()
   })
@@ -97,21 +115,20 @@ describe("an uploaded video's Video card (draft-panel.md)", () => {
     const status = document.querySelector("section[aria-label=Status]")
     expect(status?.textContent).toContain("120 views")
     expect(status?.querySelector("[role=checkbox]")).toBeTruthy()
-    expect(document.querySelector("a[download]")).toBeNull()
+    expect(buttons()).not.toContain("Download")
+    expect(buttons()).toContain("Pin")
+  })
+
+  it("gives a guest Download and nothing that changes it", async () => {
+    await draw(upload, { canManage: false })
+    expect(buttons()).toContain("Download")
+    expect(buttons()).not.toContain("Pin")
+    expect(text()).not.toContain("Move to")
   })
 })
 
 describe("the status a finished draft's own cards are given", () => {
-  it("is a video's words, with its posts and drafts only when it has any", async () => {
-    const cards = vi.fn((_copy: unknown, _status: CopyStatus | undefined) => null)
-    await draw({ ...upload, source: "editor" }, cards)
-    expect(cards.mock.lastCall?.[1]).toEqual({ words: "Exported, not posted", more: null })
-  })
-
-  it("is nothing for a carousel, whose Status card says it", async () => {
-    const cards = vi.fn((_copy: unknown, _status: CopyStatus | undefined) => null)
-    await draw({ ...upload, kind: "carousel", source: "editor", slideFiles: [{ kind: "image", url: "https://media.test/1.jpg" }] }, cards)
-    expect(cards.mock.lastCall?.[1]).toBeUndefined()
-    expect(text()).toContain("Exported, not posted.")
+  it("is its words, with its posts and drafts only when it has any", () => {
+    expect(copyStatus({ ...upload, source: "editor" } as never, true, () => undefined)).toEqual({ words: "Exported, not posted", more: null })
   })
 })

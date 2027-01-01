@@ -28,19 +28,19 @@ const PIECE_MS = 8000
 export const MAX_MOVING_STILL_MS = Math.max(...SHOT_LENGTHS) * 1000
 
 export const MOVING_STILL_TOO_LONG_MESSAGE =
-  "Make it move works on pictures up to 32 seconds long. Shorten this one first."
+  "Make it move works on images up to 32 seconds long. Shorten this one first."
 export const MOVING_STILL_NOT_FULL_FRAME_MESSAGE =
-  "A moving shot always fills the frame. Set this picture's Size to 100% first."
+  "A moving shot always fills the frame. Set this image's Size to 100% first."
 export const MOVING_STILL_BUSY_MESSAGE =
-  "This picture is already being made to move."
+  "This image is already being made to move."
 export const MOVING_STILL_NOT_FOUND_MESSAGE =
-  "That picture is no longer on the timeline."
+  "That image is no longer on the timeline."
 export const MOVING_STILL_LOOP_LENGTH_MESSAGE =
   "A loop is one piece: pick 4, 6 or 8 seconds."
 export const MOVING_STILL_LOOP_COMPANY_MESSAGE =
-  "Only Wan and Seedance can end on the picture they start on. Pick one of them for a loop."
+  "Only Wan and Seedance can end on the image they start on. Pick one of them for a loop."
 export const MOVING_STILL_UNREADABLE_MESSAGE =
-  "That picture's file could not be read, so it cannot be made to move."
+  "That image's file could not be read, so it can't be made to move."
 
 /**
  * The lengths a picture of this length can ask for. Up to 8 seconds that is

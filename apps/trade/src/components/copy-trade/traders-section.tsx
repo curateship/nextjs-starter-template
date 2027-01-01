@@ -5,25 +5,26 @@ import { BookmarkPlusIcon, EyeIcon, EyeOffIcon, FolderIcon, StarIcon, Trash2Icon
 import { AddWalletDropdown } from "@/components/copy-trade/add-wallet-dropdown"
 import type { CopyTradeSectionProps } from "@/components/copy-trade/copy-trade-dashboard"
 import { useTraderFiling } from "@/components/copy-trade/folder-cell"
+import { starWords, traderActions } from "@/components/copy-trade/trader-actions"
 import { TraderFilterFields } from "@/components/copy-trade/trader-filter-fields"
 import { TraderPanel } from "@/components/copy-trade/trader-panel"
+import { TraderViews } from "@/components/copy-trade/trader-views"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
+import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { SavedViewsControls, SaveViewDialog, type SavedViewsScreen } from "@/components/shared/saved-views"
-import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { SaveViewDialog, type SavedViewsScreen } from "@/components/shared/saved-views"
 import { ChoiceCell } from "@/components/shared/table-cells"
-import { ViewMenu } from "@/components/shared/view-menu"
-import { ColumnsMenu } from "@/components/trade/columns-menu"
+import { ListTabs, ListTabsProvider, type DashboardListTabs } from "@/components/shared/three-panel/list-tabs"
+import { useRowActions } from "@/components/shared/three-panel/row-actions"
 import { Button } from "@/components/ui/button"
 import { TableCell } from "@/components/ui/table"
 import {
   followTraderList,
   getCopyTradeErrorMessage,
   removeTraderFolder,
-  saveTraderColumns,
   setTradersHidden,
 } from "@/lib/api/trade/copy-trade"
 import { traderFiltersOf, type CopyTradeSearch } from "@/lib/copy-trade/copy-trade-search"
@@ -32,22 +33,21 @@ import {
   firstDirection,
   keptTraderFilters,
   readTraderFilters,
+  TRADER_LIST_LABELS,
+  TRADER_LISTS,
+  traderListOf,
   type TraderFilters,
+  type TraderListKey,
   type TraderSort,
 } from "@/lib/copy-trade/filters"
 import { hearingWords } from "@/lib/copy-trade/listen-state"
 import { winRateText } from "@/lib/copy-trade/ranking"
-import {
-  DEFAULT_TRADER_PERIOD,
-  TRADER_PERIOD_LABELS,
-  TRADER_PERIODS,
-  type TraderPeriod,
-} from "@/lib/copy-trade/rules"
+import { DEFAULT_TRADER_PERIOD } from "@/lib/copy-trade/rules"
 import { TRADER_VIEWS_SCREEN, type TraderScan } from "@/lib/copy-trade/scans"
-import { ageText, sortTraders } from "@/lib/copy-trade/sort-traders"
+import { ageText, firstTraderOrder, sortTraders } from "@/lib/copy-trade/sort-traders"
 import { styleLabel } from "@/lib/copy-trade/style-labels"
 import type { TraderList, TraderListState } from "@/lib/copy-trade/trader"
-import { TRADER_COLUMNS, type HidableTraderColumn, type TraderColumn } from "@/lib/copy-trade/trader-columns"
+import { TRADER_COLUMNS } from "@/lib/copy-trade/trader-columns"
 import { shortAddress, traderName } from "@/lib/copy-trade/trader-names"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -59,24 +59,7 @@ import { formatChange, formatWholeUsd } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
 import { cn } from "@/lib/utils"
 
-/**
- * How wide the middle has to be for a column to show. Win rate, Trades,
- * Average trade and Account age always do: they are what the list is ranked
- * on. Folder drops out first, then Style, then Account size. Each width is the
- * columns before it added up, so a row's star and cog always stay in view.
- */
-const COLUMN_CLASS: Partial<Record<TraderColumn, string>> = {
-  name: "min-w-60",
-  made: "hidden @min-[61rem]:table-cell",
-  stretch: "hidden @min-[70.5rem]:table-cell",
-  account: "hidden @min-[80rem]:table-cell",
-  style: "hidden @min-[100.5rem]:table-cell",
-  folder: "hidden @min-[105.5rem]:table-cell",
-}
-
-const HIDABLE = TRADER_COLUMNS.filter(
-  (column): column is Extract<(typeof TRADER_COLUMNS)[number], { key: HidableTraderColumn }> => column.key !== "name"
-)
+const COLUMN_CLASS = new Map(TRADER_COLUMNS.map((column) => [column.key, column.className]))
 
 /** Hyperliquid's file is read every hour, so past this something is wrong. */
 const FILE_IS_OLD_MS = 3 * 60 * 60_000
@@ -86,30 +69,30 @@ const FILE_IS_OLD_MS = 3 * 60 * 60_000
  * period picked (Tyler, 31 Dec 2026: "top 500 traders with highest win rate,
  * average amounts in trade and account age").
  *
+ * - **The tabs** are Winners, All and Favorites. Winners is the highest win
+ *   rates whatever heading is picked, and a heading only orders them.
  * - **A line** opens the trader's trades in the middle. Its cog shows them on
- *   the right, its star follows them.
- * - **Filter** holds the slices, folders, floors and style labels. The set can
- *   be saved as a view, which is also a scan on the left page.
- * - **The rows** are the highest win rates whatever the heading picked, and a
- *   heading only orders them.
+ *   the right, its star makes them a favorite.
+ * - **Filter** holds the saved views, the period, the slices, folders, floors
+ *   and style labels. A saved view is also a scan on the left page.
  */
 export function TradersSection({
   list,
-  hiddenColumns: savedHidden,
   scans,
+  openScanId,
   fresh,
   onOpenView,
   makingScan,
   onMakingScan,
   search,
-  heading,
   headingEnd,
   frame,
   go,
 }: {
   list: TraderList
-  hiddenColumns: HidableTraderColumn[]
   scans: TraderScan[]
+  /** The scan whose filters are showing. */
+  openScanId: string | null
   /** Who is new in the scan showing. */
   fresh: ReadonlySet<string> | null
   onOpenView: (view: SavedView) => void
@@ -130,43 +113,34 @@ export function TradersSection({
   const refresh = React.useCallback(() => router.invalidate(), [router])
   const filters = traderFiltersOf(search)
   const period = filters.period ?? DEFAULT_TRADER_PERIOD
-  const sort: TraderSort = search.sort ?? "win"
-  const direction = search.dir ?? firstDirection(sort)
+  const tab = traderListOf(filters)
+  const { sort, dir: direction } = firstTraderOrder(search.sort, search.dir)
   const rows = React.useMemo(() => sortTraders(list.rows, sort, direction), [list.rows, sort, direction])
   const ids = rows.map((row) => row.address)
   const openId = search.open ?? ids[0]
 
   const change = (values: Partial<CopyTradeSearch>) => go({ ...search, ...values })
-  const filter = (values: Partial<TraderFilters>) => change(values)
-  const setFilters = (next: TraderFilters) => go({ view: "traders", open: search.open, sort: search.sort, dir: search.dir, ...next })
-  // The period is a choice of its own in the header, not a filter that is set.
-  const setCount = Object.keys(keptTraderFilters({ ...filters, period: undefined, q: undefined })).length
-  const clearFilters = () => setFilters({ period: filters.period })
+  const setFilters = (next: TraderFilters, open = search.open) =>
+    go({ view: "traders", open, sort: search.sort, dir: search.dir, ...readTraderFilters(next) })
+  // A filter narrows the tab it was picked in, and never moves to another.
+  const filter = (values: Partial<TraderFilters>) => setFilters({ ...filters, list: tab, ...values })
+  const pickTab = (list: TraderListKey) => setFilters({ ...filters, list }, undefined)
+  const setCount = Object.keys(keptTraderFilters({ ...filters, list: undefined, q: undefined })).length
+  const clearFilters = () => setFilters({ list: tab })
+  const tabs: DashboardListTabs = {
+    name: "Traders",
+    tabs: TRADER_LISTS.map((key) => ({ key, label: TRADER_LIST_LABELS[key], count: list.counts[key] })),
+    shown: TRADER_LISTS.length,
+    onPick: (key) => pickTab(key as TraderListKey),
+  }
   const toggleSort = (column: TraderSort) => {
     const next = column === sort ? (direction === "asc" ? "desc" : "asc") : firstDirection(column)
     change({
       sort: column === "win" ? undefined : column,
       dir: next === firstDirection(column) ? undefined : next,
+      page: undefined,
     })
   }
-
-  const [hidden, setHidden] = React.useState(savedHidden)
-  const toggleColumn = (key: HidableTraderColumn) => {
-    const next = hidden.includes(key) ? hidden.filter((one) => one !== key) : [...hidden, key]
-    setHidden(next)
-    saveTraderColumns(next).catch((error: unknown) => {
-      setHidden(hidden)
-      showErrorToast(getCopyTradeErrorMessage(error))
-    })
-  }
-  const shows = (key: TraderColumn) => key === "name" || !hidden.includes(key)
-  const columns = TRADER_COLUMNS.filter((column) => shows(column.key)).map((column): TableHeaderColumn<TraderSort> => {
-    const look = { label: column.label, className: COLUMN_CLASS[column.key] }
-    if (column.key === "style" || column.key === "folder") {
-      return { ...look, key: column.key, sortable: false, column: "meta" }
-    }
-    return { ...look, key: column.key, column: column.key === "name" ? "main" : "meta" }
-  })
 
   const [run, busy] = useAsyncAction(getCopyTradeErrorMessage)
   const act = (work: () => Promise<unknown>) =>
@@ -175,6 +149,8 @@ export function TradersSection({
       await refresh()
     })
   const filing = useTraderFiling(list.folders, refresh)
+  const rowActions = useRowActions()
+  const openCopy = (id: string) => go({ view: "copying", open: id, full: true }, { push: true })
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   useClearSelectionOnListChange(selection.setSelected, ids.join("\n"))
@@ -194,8 +170,8 @@ export function TradersSection({
     <CrmListHeader
       tabs={
         <>
-          {heading}
-          {filters.show === "following" && list.state.hearing !== "hearing" ? (
+          <ListTabs value={tab} />
+          {tab === "favorites" && list.state.hearing !== "hearing" ? (
             <span className="min-w-0 truncate text-xs text-amber-700 dark:text-amber-300">
               {hearingWords(list.state.hearing)}
             </span>
@@ -240,7 +216,7 @@ export function TradersSection({
                     }}
                   >
                     <StarIcon className="size-4 text-muted-foreground" />
-                    {follow ? "Follow" : "Stop following"}
+                    {starWords(!follow)}
                   </SelectedMenuRow>
                   <SelectedMenuRow page="folder" onClick={() => menu.step("folder")}>
                     <FolderIcon className="size-4 text-muted-foreground" />
@@ -266,17 +242,29 @@ export function TradersSection({
         ) : null
       }
       filter={
-        <>
           <FilterPopover
             count={setCount}
             onClear={clearFilters}
             save={
-              <Button type="button" disabled={setCount === 0} onClick={() => setSaving(true)}>
+              <Button
+                type="button"
+                onClick={() => {
+                  if (Object.keys(keptTraderFilters(filters)).length) return setSaving(true)
+                  showErrorToast("Pick a tab or a filter first, so the view shows something.")
+                }}
+              >
                 <BookmarkPlusIcon className="size-4" />
                 Save as view
               </Button>
             }
           >
+            <TraderViews
+              views={scans}
+              openId={openScanId}
+              rules={list.rules}
+              folders={list.folders}
+              onOpen={onOpenView}
+            />
             <TraderFilterFields filters={filters} folders={list.folders} rules={list.rules} onChange={filter} />
             {folder ? (
               <Button type="button" variant="ghost" className="justify-start text-destructive" onClick={() => setDeletingFolder(true)}>
@@ -285,42 +273,11 @@ export function TradersSection({
               </Button>
             ) : null}
           </FilterPopover>
-          <SavedViewsControls
-            here={here}
-            views={scans}
-            filters={keptTraderFilters(filters)}
-            saveButton={false}
-            buttonVariant="ghost"
-            onOpen={onOpenView}
-            onClose={() => setFilters({})}
-            editFields={({ filters: editing, change: edit }) => (
-              <TraderFilterFields
-                filters={readTraderFilters(editing)}
-                folders={list.folders}
-                rules={list.rules}
-                onChange={edit}
-              />
-            )}
-          />
-        </>
-      }
-      view={
-        <ViewMenu
-          label="Period"
-          value={period}
-          onValueChange={(value) =>
-            filter({ period: value === DEFAULT_TRADER_PERIOD ? undefined : (value as TraderPeriod) })
-          }
-          choices={TRADER_PERIODS.map((one) => ({ value: one, label: TRADER_PERIOD_LABELS[one] }))}
-        />
       }
       primary={
-        <>
-          <AddWalletDropdown
-            onAdded={(address) => go({ view: "traders", show: "added", open: address, full: true }, { push: true })}
-          />
-          <ColumnsMenu columns={HIDABLE} hidden={hidden} onToggle={toggleColumn} />
-        </>
+        <AddWalletDropdown
+          onAdded={(address) => go({ view: "traders", show: "added", open: address, full: true }, { push: true })}
+        />
       }
       menuLabel="More for traders"
       search={{
@@ -336,10 +293,13 @@ export function TradersSection({
 
   const table = (
     <CrmTable<TraderSort>
-      columns={columns}
+      name="copy-traders"
+      columns={TRADER_COLUMNS}
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      onSortReset={() => change({ sort: undefined, dir: undefined, page: undefined })}
+      listKey={JSON.stringify([filters, sort, direction, list.page])}
       select={
         massSelect
           ? {
@@ -350,11 +310,17 @@ export function TradersSection({
             }
           : null
       }
-      empty={rows.length ? null : <NoTraders state={list.state} filters={filters} onClear={clearFilters} />}
+      empty={
+        rows.length ? null : (
+          <span className="whitespace-normal">
+            <NoTraders list={list} tab={tab} filters={filters} onClear={clearFilters} onShowAll={() => pickTab("all")} />
+          </span>
+        )
+      }
       after={
-        list.matches > rows.length ? (
+        tab === "winners" && list.matches > rows.length ? (
           <p className="px-6 py-3 text-sm text-muted-foreground">
-            {`The ${rows.length.toLocaleString("en-US")} highest win rates of ${list.matches.toLocaleString("en-US")} traders. Filter to see others, or show more in Settings, Copy trade.`}
+            {`The ${rows.length.toLocaleString("en-US")} highest win rates of ${list.matches.toLocaleString("en-US")} winners. Filter to see others, or show more in the left ⋮, The list.`}
           </p>
         ) : null
       }
@@ -382,7 +348,7 @@ export function TradersSection({
             }}
             buttons={[
               {
-                label: row.following ? `Stop following ${name}` : `Follow ${name}`,
+                label: row.following ? `Remove ${name} from favorites` : `Make ${name} a favorite`,
                 icon: <StarIcon className={cn("size-4", row.following && "fill-amber-400 text-amber-500")} />,
                 onPress: () => void act(() => followTraderList([row.address], !row.following)),
               },
@@ -394,52 +360,48 @@ export function TradersSection({
               {row.vault ? <Chip muted>Vault</Chip> : null}
               {fresh?.has(row.address) ? <Chip>New</Chip> : null}
             </MainCell>
-            {shows("win") ? <TableCell column="meta">{winRateText(row.won, row.trades)}</TableCell> : null}
-            {shows("trades") ? <TableCell column="meta">{row.trades.toLocaleString("en-US")}</TableCell> : null}
-            {shows("average") ? (
-              <TableCell column="meta">{row.trades > 0 ? formatWholeUsd(row.averageUsd) : <NotKnown />}</TableCell>
-            ) : null}
-            {shows("age") ? <TableCell column="meta">{ageText(row.ageDays)}</TableCell> : null}
-            {shows("account") ? (
-              <TableCell column="meta" className={COLUMN_CLASS.account}>
-                {row.accountValue === null ? <NotKnown /> : formatWholeUsd(row.accountValue)}
-              </TableCell>
-            ) : null}
-            {shows("made") ? (
-              <TableCell column="meta" className={cn(COLUMN_CLASS.made, row.made !== null && moneyTone(row.made))}>
-                {row.made === null ? <NotKnown /> : formatChange(row.made / 100)}
-              </TableCell>
-            ) : null}
-            {shows("stretch") ? (
-              <TableCell column="meta" className={COLUMN_CLASS.stretch}>
-                {row.worstStretch === null ? <NotKnown /> : `-${row.worstStretch.toFixed(1)}%`}
-              </TableCell>
-            ) : null}
-            {shows("style") ? (
-              <TableCell column="meta" className={COLUMN_CLASS.style}>
-                <span className="flex items-center gap-1">
-                  {row.styles.map((key) => (
-                    <Chip key={key} muted>
-                      {styleLabel(key, list.rules)}
-                    </Chip>
-                  ))}
-                </span>
-              </TableCell>
-            ) : null}
-            {shows("folder") ? (
-              <TableCell column="meta" className={COLUMN_CLASS.folder}>
-                <ChoiceCell
-                  label={`Folder of ${name}: ${filing.nameOf(filing.selected(row.folderId)) ?? "none"}`}
-                  value={filing.selected(row.folderId)}
-                  options={filing.options}
-                  onPick={(picked) => filing.pick(picked, [row.address])}
-                >
-                  {(picked) =>
-                    filing.nameOf(picked) ? <Chip muted>{filing.nameOf(picked)}</Chip> : <span className="text-muted-foreground">None</span>
-                  }
-                </ChoiceCell>
-              </TableCell>
-            ) : null}
+            <TableCell column="meta" className={COLUMN_CLASS.get("win")}>
+              {winRateText(row.won, row.trades)}
+            </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("trades")}>
+              {row.trades.toLocaleString("en-US")}
+            </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("average")}>
+              {row.trades > 0 ? formatWholeUsd(row.averageUsd) : <NotKnown />}
+            </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("age")}>
+              {ageText(row.ageDays)}
+            </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("account")}>
+              {row.accountValue === null ? <NotKnown /> : formatWholeUsd(row.accountValue)}
+            </TableCell>
+            <TableCell column="meta" className={cn(COLUMN_CLASS.get("made"), row.made !== null && moneyTone(row.made))}>
+              {row.made === null ? <NotKnown /> : formatChange(row.made / 100)}
+            </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("stretch")}>
+              {row.worstStretch === null ? <NotKnown /> : `-${row.worstStretch.toFixed(1)}%`}
+            </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("style")}>
+              <span className="flex items-center gap-1">
+                {row.styles.map((key) => (
+                  <Chip key={key} muted>
+                    {styleLabel(key, list.rules)}
+                  </Chip>
+                ))}
+              </span>
+            </TableCell>
+            <TableCell column="meta" className={COLUMN_CLASS.get("folder")}>
+              <ChoiceCell
+                label={`Folder of ${name}: ${filing.nameOf(filing.selected(row.folderId)) ?? "none"}`}
+                value={filing.selected(row.folderId)}
+                options={filing.options}
+                onPick={(picked) => filing.pick(picked, [row.address])}
+              >
+                {(picked) =>
+                  filing.nameOf(picked) ? <Chip muted>{filing.nameOf(picked)}</Chip> : <span className="text-muted-foreground">None</span>
+                }
+              </ChoiceCell>
+            </TableCell>
           </CrmTableRow>
         )
       })}
@@ -447,8 +409,23 @@ export function TradersSection({
   )
 
   return frame({
-    header,
-    middle: table,
+    header: <ListTabsProvider value={tabs}>{header}</ListTabsProvider>,
+    middle: (
+      <>
+        {table}
+        {list.counts[tab] > list.pageSize ? (
+          <div className="border-t">
+            <DashboardTablePagination
+              page={list.page}
+              pageSize={list.pageSize}
+              total={list.counts[tab]}
+              totalPages={Math.ceil(list.counts[tab] / list.pageSize)}
+              onPageChange={(page) => change({ page: page > 1 ? page : undefined })}
+            />
+          </div>
+        ) : null}
+      </>
+    ),
     ids,
     openId,
     right: {
@@ -461,30 +438,29 @@ export function TradersSection({
           folders={list.folders}
           onChanged={refresh}
           onOpenTrader={(address) => go({ ...search, open: address, full: true }, { push: true })}
-          onOpenCopy={(id) => go({ view: "copying", open: id, full: true }, { push: true })}
+          onOpenCopy={openCopy}
         />
       ),
     },
     windows: (
       <>
         {filing.window}
+        {rowActions.asked}
         {rowMenu && pointed ? (
           <CrmRowMenu
             at={rowMenu}
             massSelect={{ on: massSelect, onToggle: toggleMassSelect }}
             onClose={() => setRowMenu(null)}
-            items={[
-              {
-                label: pointed.following ? "Stop following" : "Follow",
-                icon: <StarIcon className="size-4" />,
-                onSelect: () => void act(() => followTraderList([pointed.address], !pointed.following)),
-              },
-              {
-                label: pointed.hidden ? "Show again" : "Hide",
-                icon: pointed.hidden ? <EyeIcon className="size-4" /> : <EyeOffIcon className="size-4" />,
-                onSelect: () => void act(() => setTradersHidden([pointed.address], !pointed.hidden)),
-              },
-            ]}
+            items={rowActions.items(
+              traderActions({
+                trader: { ...pointed, name: traderName(pointed) },
+                running: pointed.running,
+                busy,
+                act: (work) => void act(work),
+                onChanged: refresh,
+                onOpenCopy: openCopy,
+              })
+            )}
           />
         ) : null}
         <SaveViewDialog
@@ -558,21 +534,45 @@ function ListAge({ state }: { state: TraderListState }) {
 }
 
 function NoTraders({
-  state,
+  list: { state, counts },
+  tab,
   filters,
   onClear,
+  onShowAll,
 }: {
-  state: TraderListState
+  list: TraderList
+  tab: TraderListKey
   filters: TraderFilters
   onClear: () => void
+  onShowAll: () => void
 }) {
-  if (Object.keys(keptTraderFilters({ ...filters, period: undefined })).length > 0) {
+  const elsewhere = tab !== "all" && counts.all > 0
+  const narrowed = Object.keys(keptTraderFilters({ ...filters, list: undefined, period: undefined })).length > 0
+  if (narrowed) {
     return (
       <span className="grid justify-items-center gap-2">
         {filters.q ? `No traders match "${filters.q}".` : "No traders match those filters."}
-        <Button type="button" variant="outline" size="sm" onClick={onClear}>
-          Clear filters
-        </Button>
+        {elsewhere ? (
+          <Button type="button" variant="outline" size="sm" onClick={onShowAll}>
+            {`Show the ${counts.all.toLocaleString("en-US")} in All`}
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" size="sm" onClick={onClear}>
+            Clear filters
+          </Button>
+        )}
+      </span>
+    )
+  }
+  if (tab === "favorites") {
+    return (
+      <span className="grid justify-items-center gap-2">
+        No favorites yet. The star on a trader's line keeps them here.
+        {elsewhere ? (
+          <Button type="button" variant="outline" size="sm" onClick={onShowAll}>
+            Show every trader
+          </Button>
+        ) : null}
       </span>
     )
   }
@@ -583,5 +583,5 @@ function NoTraders({
   }
   return state.read < state.toRead
     ? "Nobody ranks for this period yet. Trade is still reading wallets."
-    : "Nobody ranks for this period. The rules are in Settings, Copy trade."
+    : "Nobody ranks for this period. The rules are in the left ⋮, The list."
 }

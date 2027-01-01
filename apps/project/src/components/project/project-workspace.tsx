@@ -1,17 +1,19 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 
 import { ProjectDetailsPanel } from "@/components/project/project-details-panel"
 import { PersonPages } from "@/components/project/person-pages"
-import { ProjectMilestoneSide, ProjectMilestonesMiddle } from "@/components/project/project-milestones"
-import { ProjectNoteSide, ProjectNotesMiddle } from "@/components/project/project-notes-panel"
+import { ProjectMilestonesSection } from "@/components/project/project-milestones"
+import { ProjectNotesSection } from "@/components/project/project-notes-panel"
 import { ProjectTasksPanel } from "@/components/project/project-tasks-panel"
 import { TaskSidePanel } from "@/components/project/task-side-panel"
 import { ThreePanels } from "@/components/project/three-panels"
 import type { ProjectPage } from "@/lib/api/project/projects"
 import { useTaskAddress } from "@/lib/hooks/use-task-address"
-import { PROJECT_PANEL_LAYOUT_KEY, projectOpenTaskKey } from "@/lib/project/panel-keys"
-import { projectSectionKey, sectionOfAddress, shownRow, type ProjectSection } from "@/lib/project/project-sections"
+import { projectOpenTaskKey, taskFiltersKey } from "@/lib/project/panel-keys"
+import { LIST_KEYS, projectSectionKey, type ProjectSection, type SectionFrame, type SectionSearch } from "@/lib/project/project-sections"
+import { useKeptFilters } from "@/lib/project/use-kept-filters"
 import { useProjectNotes } from "@/lib/project/use-project-notes"
 import type { TaskFilters } from "@/lib/project/task-filters"
 import { useProjectLive } from "@/lib/project/use-project-live"
@@ -41,24 +43,23 @@ const SECTION_ROW: Record<ProjectSection, string> = { tasks: "Task", notes: "Not
  * and milestone block and instead create a dashboards for it"): the fixed
  * Dashboards block on the left page picks Tasks, Notes or Milestones, and the
  * middle and right panels change while the left page stays as it is. The
- * address says which (`?section=`, or what it opens: `?note=` for Notes,
- * `?milestone=` for Milestones), and this browser remembers the last one per
- * project. A "Just me" list has no page, so it is always on Tasks.
+ * address says which (`readSectionSearch`), and this browser remembers the last
+ * one per project, with the row each had open. A "Just me" list has no page, so it is always on Tasks.
  */
 export function ProjectWorkspace({
   page,
   openTaskId,
   filters,
   openChat = false,
-  address = {},
+  search = {},
 }: {
   page: ProjectPage
   openTaskId: string | undefined
   filters: TaskFilters
   /** A chat notice's link: open the Chat tab. */
   openChat?: boolean
-  /** Which dashboard, and the note or milestone open on it. */
-  address?: { section?: ProjectSection; note?: string; milestone?: string }
+  /** Which dashboard, and on Notes or Milestones its open row, search and filters. */
+  search?: SectionSearch
 }) {
   const taskAddress = useTaskAddress()
   const navigate = useNavigate()
@@ -71,7 +72,7 @@ export function ProjectWorkspace({
   const shared = !page.project.personal
   // A "Just me" list has no page and no Dashboards block, so it stays on Tasks; only a
   // # link to one of its notes opens its Notes.
-  const section: ProjectSection = shared ? sectionOfAddress(address) : address.note ? "notes" : "tasks"
+  const section: ProjectSection = (shared || search.section === "notes" ? search.section : undefined) ?? "tasks"
   // Only on Tasks: Notes and Milestones keep the open task in the address untouched, so
   // going back to Tasks shows it again.
   const quietTask = useRememberedTask({
@@ -109,8 +110,10 @@ export function ProjectWorkspace({
       }),
     [navigate]
   )
-  const setFilters = React.useCallback(
-    (patch: Partial<TaskFilters>) =>
+  const setFilters = useKeptFilters({
+    storageKey: taskFiltersKey(page.project.id),
+    filters,
+    onFilters: (patch) =>
       void navigate({
         to: ".",
         replace: true,
@@ -120,15 +123,9 @@ export function ProjectWorkspace({
           return next
         },
       }),
-    [navigate]
-  )
+  })
 
   const notes = useProjectNotes(page.project.id, shared || section === "notes")
-  // The right panel is never empty: with nothing in the address it shows the first row.
-  const note =
-    section === "notes" && notes.loaded.state === "ready" ? shownRow(notes.loaded.list.notes, address.note) : undefined
-  const milestone = section === "milestones" ? shownRow(page.milestones, address.milestone) : undefined
-  const readOnly = page.project.archived
 
   // The dashboard comes back when the project is opened again from a bare address.
   React.useEffect(() => {
@@ -140,29 +137,37 @@ export function ProjectWorkspace({
     }
   }, [shared, page.project.id, section])
 
-  /** Moves to another dashboard, or opens a row on this one, keeping the task filters. */
+  /** Moves to another dashboard. Each list's own search, filters and open row stay with it. */
   const go = React.useCallback(
-    (next: { section: ProjectSection; note?: string; milestone?: string }) =>
+    (next: ProjectSection) =>
       void navigate({
         to: ".",
         replace: true,
         search: (previous: Record<string, unknown>) => {
           // The open task stays, for the way back to Tasks; Notes and Milestones ignore it.
-          const { chat: _chat, note: _note, milestone: _milestone, section: _section, ...rest } = previous
-          return {
-            ...rest,
-            ...(next.section === "tasks" ? {} : { section: next.section }),
-            ...(next.note ? { note: next.note } : {}),
-            ...(next.milestone ? { milestone: next.milestone } : {}),
-          }
+          const { chat: _chat, section: _section, ...rest } = previous
+          for (const key of LIST_KEYS) delete rest[key]
+          return { ...rest, ...(next === "tasks" ? {} : { section: next }) }
         },
       }),
     [navigate]
   )
+  /** Opens a row on its own dashboard, from wherever on the page it was made or named. */
+  const openOn = (next: ProjectSection, id: string) => {
+    if (next === section && next === "tasks") return taskAddress.open(id)
+    void navigate({
+      to: ".",
+      search: (previous: Record<string, unknown>) => {
+        const { chat: _chat, section: _section, ...rest } = previous
+        for (const key of LIST_KEYS) delete rest[key]
+        return { ...rest, ...(next === "tasks" ? { task: id } : { section: next, open: id }) }
+      },
+    })
+  }
   const blocks = React.useMemo(
     () => ({
       section,
-      onPick: (next: ProjectSection) => go({ section: next }),
+      onPick: go,
       counts: {
         tasks: page.tasks.length,
         notes: notes.loaded.state === "ready" ? notes.loaded.list.notes.length : undefined,
@@ -172,84 +177,85 @@ export function ProjectWorkspace({
     [section, go, page.tasks.length, notes.loaded, page.milestones.length]
   )
 
-  const openNote = (noteId: string) => go({ section: "notes", note: noteId })
-  // A deleted note gives way to the first one left.
-  const noteDeleted = (noteId: string) => {
-    if (note?.id === noteId) go({ section: "notes" })
-  }
-
-  const middle =
-    section === "notes" ? (
-      <ProjectNotesMiddle state={notes} openId={note?.id} onOpen={openNote} onDeleted={noteDeleted} />
-    ) : section === "milestones" ? (
-      <ProjectMilestonesMiddle
-        projectId={page.project.id}
-        milestones={page.milestones}
-        openId={milestone?.id}
-        readOnly={readOnly}
-        onOpen={(milestoneId) => go({ section: "milestones", milestone: milestoneId })}
-      />
-    ) : (
-      <ProjectTasksPanel
-        page={page}
-        filters={filters}
-        onFilters={setFilters}
-        onOpenTask={taskAddress.open}
-        openTaskId={openTaskId}
-        openChat={openChat}
-        onChatOpened={chatOpened}
-        onRows={setRows}
-        onNoteRestored={notes.reload}
-      />
-    )
-  const right =
-    section === "notes" ? (
-      <ProjectNoteSide state={notes} note={note} onOpen={openNote} onDeleted={noteDeleted} />
-    ) : section === "milestones" ? (
-      <ProjectMilestoneSide
-        projectId={page.project.id}
-        milestone={milestone}
-        milestones={page.milestones}
-        tasks={page.tasks}
-        readOnly={readOnly}
-        // As New task does: me when I'm on the project, or the site admin viewing it.
-        newTaskAssignee={page.members.some((member) => member.userId === page.myUserId) || page.siteAdminMe ? page.myUserId : null}
-      />
-    ) : (
-      <TaskSidePanel taskId={openTaskId} onClose={taskAddress.back} onLoaded={taskLoaded} />
-    )
+  // The frame and the left page stay put while the dashboard changes. Notes and Milestones are
+  // drawn in the middle, and put their open row in the right panel's spot from there.
+  const [rightSpot, setRightSpot] = React.useState<HTMLDivElement | null>(null)
+  const [rowClicked, setRowClicked] = React.useState<string>()
+  const cover = page.project.personal ? null : page.project.bannerUrl
+  const frame: SectionFrame = ({ middle, right, showRightFor }) => (
+    <>
+      {middle}
+      {/* The project's cover carried on behind the right panel's header. */}
+      {rightSpot ? createPortal(<RightCoverProvider value={cover}>{right}</RightCoverProvider>, rightSpot) : null}
+      <RowClicked id={showRightFor} tell={setRowClicked} />
+    </>
+  )
 
   return (
     <PersonPages>
       <ThreePanels
         reopenInHeader
-        layoutKey={PROJECT_PANEL_LAYOUT_KEY}
+        // A list picked in the left panel shows at once on a narrow screen.
+        showMiddleFor={section}
         // A task opened on arrival leaves a narrow screen on the list.
-        showRightFor={
-          section === "notes"
-            ? address.note
-            : section === "milestones"
-              ? address.milestone
-              : openTaskId === quietTask
-                ? undefined
-                : openTaskId
-        }
+        showRightFor={section !== "tasks" ? rowClicked : openTaskId === quietTask ? undefined : openTaskId}
         keptRight={openTaskId}
         left={{
           label: "Details",
           showLabel: "Show the project details",
-          content: <ProjectDetailsPanel page={page} blocks={blocks} />,
+          content: <ProjectDetailsPanel page={page} blocks={blocks} notes={notes} onOpen={openOn} />,
         }}
-        middle={{ label: SECTION_LIST[section], content: middle }}
+        middle={{
+          label: SECTION_LIST[section],
+          content:
+            section === "notes" ? (
+              <ProjectNotesSection projectId={page.project.id} state={notes} search={search} frame={frame} />
+            ) : section === "milestones" ? (
+              <ProjectMilestonesSection
+                projectId={page.project.id}
+                milestones={page.milestones}
+                tasks={page.tasks}
+                readOnly={page.project.archived}
+                // As New task does: me when I'm on the project, or the site admin viewing it.
+                newTaskAssignee={page.members.some((member) => member.userId === page.myUserId) || page.siteAdminMe ? page.myUserId : null}
+                search={search}
+                frame={frame}
+              />
+            ) : (
+              <ProjectTasksPanel
+                page={page}
+                filters={filters}
+                onFilters={setFilters}
+                onOpenTask={taskAddress.open}
+                openTaskId={openTaskId}
+                openChat={openChat}
+                onChatOpened={chatOpened}
+                onRows={setRows}
+              />
+            ),
+        }}
         right={{
           label: SECTION_ROW[section],
           showLabel: `Show the ${SECTION_ROW[section].toLowerCase()}`,
-          content: (
-            // The project's cover carried on behind the right panel's header.
-            <RightCoverProvider value={page.project.personal ? null : page.project.bannerUrl}>{right}</RightCoverProvider>
-          ),
+          content:
+            section === "tasks" ? (
+              <RightCoverProvider value={cover}>
+                <TaskSidePanel taskId={openTaskId} onLoaded={taskLoaded} />
+              </RightCoverProvider>
+            ) : (
+              <div ref={setRightSpot} className="flex min-h-0 flex-1 flex-col" />
+            ),
         }}
       />
     </PersonPages>
   )
+}
+
+/** Tells the frame which row of a dashboard was clicked, for as long as that dashboard shows. */
+function RowClicked({ id, tell }: { id: string | undefined; tell: (id: string | undefined) => void }) {
+  React.useEffect(() => {
+    tell(id)
+    return () => tell(undefined)
+  }, [id, tell])
+  return null
 }

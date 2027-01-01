@@ -11,10 +11,11 @@ on its own task; these put them in one place.
 For the site admin only. Tyler chose it on the Team dashboard, rather than a
 page of its own, on 10 Oct 2026. The block is "Attention" in the "/" list. On
 the page it draws only for the site admin; a member reading the team's page
-sees nothing in its place. Three tabs fill the
-panel at its usual width, so the team's Activity went beside Calendar in the
-middle panel instead (Tyler, 12 Oct 2026; see
-[Teams and invites](teams-and-invites.md#the-teams-activity)).
+sees nothing in its place.
+The same tasks, with the same headings, are the middle panel's **Needs you**
+tab on the site admin's Team dashboard since 1 Jan 2027, drawn as the task
+table, with a Why column that says how long and answers it (see
+[My dashboard](my-dashboard.md#the-needs-you-tab)).
 
 - **Six kinds, grouped:**
   - **Stuck**, from the day it is marked Stuck, because someone can't carry
@@ -34,7 +35,7 @@ middle panel instead (Tyler, 12 Oct 2026; see
     (`lastTouched` in `team-running.ts`).
 - **One card per kind**, as Tyler drew it on 16 Oct 2026
   (`assets/pasted-image-1792198368279821000.png`), in this order: Overdue,
-  Blocked (Stuck), Handed over not accepted, Waiting for review, Picked on
+  Stuck, Handed over not accepted, Waiting for review, Picked on
   3+ days, then Untouched, added 20 Oct 2026. Each has a coloured dot and
   its count.
 - **Each row** is the task's title, then whose it is ("Ben Tester → Sam
@@ -51,6 +52,7 @@ middle panel instead (Tyler, 12 Oct 2026; see
   counts from its last change or from when it was made.
 - **What it leaves out:** Done tasks (except those waiting for review), archived projects, the bin, and "Just me"
   tasks, which only their person can see.
+- **A stuck task always says Stuck.** Blocked is only for a person's check-in.
 - **The bell gives the numbers, this gives the names.** The site admin's morning
   notice ("5 of 6 checked in, 1 blocked") is in
   [The morning check-in](morning-check-in.md#the-teams-morning).
@@ -87,5 +89,5 @@ For everyone, to see who has room before handing out more work.
 
 - **Rules:** `loadNeedsAttention` and `loadWorkload` in
   `src/server/project/team-running.ts`.
-- **Screen:** `src/components/project/team-work-panels.tsx`, in the right
-  panel of `src/components/project/team-dashboard.tsx`.
+- **Screen:** `src/components/project/team-work-panels.tsx`, drawn as blocks by
+  `src/components/project/notes/team-blocks.tsx`.

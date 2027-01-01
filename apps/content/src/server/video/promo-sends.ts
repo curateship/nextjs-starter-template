@@ -619,7 +619,7 @@ export async function applyPromoEvent(
   const [row] = await db.select().from(videoPromoSends).where(eq(videoPromoSends.id, event.sendId)).limit(1)
   if (!row) return { known: false }
   if (event.type === "arrived") await markArrived(row.id, event.itemId, event.itemUrl, db, at)
-  else await failSend(row, event.error || "Content couldn't copy it. Try again.", db, at)
+  else await failSend(row, event.error || "Content could not copy it. Try again.", db, at)
   return { known: true }
 }
 

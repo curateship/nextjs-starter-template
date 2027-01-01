@@ -3,9 +3,9 @@ import {
   AlertCircleIcon,
   FilmIcon,
   Loader2Icon,
-  RotateCwIcon,
-  XIcon,
+  RefreshCwIcon,
   WandSparklesIcon,
+  XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -442,7 +442,7 @@ function AnimateStillDialog({
             <DialogDescription>
               {again
                 ? "The new shot takes this clip's place on the timeline and nothing else moves."
-                : "The moving shot takes this picture's place on the timeline and nothing else moves."}
+                : "The moving shot takes this image's place on the timeline and nothing else moves."}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -455,7 +455,7 @@ function AnimateStillDialog({
             <DialogBody>
               <Card size="sm">
                 <CardHeader>
-                  <CardTitle>{again ? "The clip" : "The picture"}</CardTitle>
+                  <CardTitle>{again ? "The clip" : "The image"}</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-4">
                   {clip.url ? (
@@ -481,8 +481,8 @@ function AnimateStillDialog({
                   ) : null}
                   <p className="text-sm text-muted-foreground">
                     {again
-                      ? `${seconds} seconds from ${formatClock(clip.startMs)}. The new shot starts from the same picture this one did, and the clip keeps its sound settings.`
-                      : `${seconds} seconds from ${formatClock(clip.startMs)}. The shot starts from this exact picture and lands muted.`}
+                      ? `${seconds} seconds from ${formatClock(clip.startMs)}. The new shot starts from the same image this one did, and the clip keeps its sound settings.`
+                      : `${seconds} seconds from ${formatClock(clip.startMs)}. The shot starts from this exact image and lands muted.`}
                   </p>
                 </CardContent>
               </Card>
@@ -542,7 +542,7 @@ function AnimateStillDialog({
                   {again ? null : (
                     <div className="grid gap-1.5">
                       <div className="flex items-center justify-between gap-3">
-                        <Label htmlFor="still-end-on-start">End on the same picture</Label>
+                        <Label htmlFor="still-end-on-start">End on the same image</Label>
                         <Switch
                           id="still-end-on-start"
                           checked={endOnStart}
@@ -552,8 +552,8 @@ function AnimateStillDialog({
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {onlyLoop
-                          ? "This picture is longer than any shot, so the shot ends on the picture it starts on and loops for as long as the picture runs."
-                          : "The shot ends on the picture it starts on and loops for as long as the picture runs, with no join to see."}
+                          ? "This image is longer than any shot, so the shot ends on the image it starts on and loops for as long as the image runs."
+                          : "The shot ends on the image it starts on and loops for as long as the image runs, with no join to see."}
                         {endOnStart && !model.endFrame ? " Only Wan and Seedance can do this: pick one of them below." : ""}
                       </p>
                     </div>
@@ -568,9 +568,9 @@ function AnimateStillDialog({
                   />
                   <p className="text-xs text-muted-foreground">
                     {endOnStart
-                      ? `Loops for the picture's ${seconds} seconds when it lands. `
+                      ? `Loops for the image's ${seconds} seconds when it lands. `
                       : lengthSeconds * 1000 > clip.durationMs
-                      ? `Trimmed back to the ${again ? "clip" : "picture"}'s ${seconds} seconds when it lands. `
+                      ? `Trimmed back to the ${again ? "clip" : "image"}'s ${seconds} seconds when it lands. `
                       : ""}
                     {makingPriceLine(pick.company, pick.quality, lengthSeconds, sound)}
                   </p>
@@ -590,7 +590,7 @@ function AnimateStillDialog({
                 {busy ? (
                   <Loader2Icon className="animate-spin" />
                 ) : again ? (
-                  <RotateCwIcon />
+                  <RefreshCwIcon />
                 ) : (
                   <FilmIcon />
                 )}
@@ -622,11 +622,11 @@ export function MakeItMoveCard({ clip }: { clip: EditorClip }) {
       <InspectorCard
         icon={<WandSparklesIcon />}
         title="Make it move"
-        description={`Couldn't make it move. ${shot.error_message ?? "The shot could not be made."}`}
+        description={`Could not make it move. ${shot.error_message ?? "The shot could not be made."}`}
       >
         <div className="flex gap-2">
           <Button type="button" variant="outline" className="flex-1" onClick={() => stills.retry(shot)}>
-            <RotateCwIcon />
+            <RefreshCwIcon />
             Try again
           </Button>
           <Button type="button" variant="ghost" className="flex-1" onClick={() => stills.clear(shot)}>
@@ -642,7 +642,7 @@ export function MakeItMoveCard({ clip }: { clip: EditorClip }) {
       <InspectorCard
         icon={<WandSparklesIcon />}
         title="Make it move"
-        description="It takes a few minutes, and the moving shot takes this picture's place by itself."
+        description="It takes a few minutes, and the moving shot takes this image's place by itself."
       >
         <p role="status" className="flex items-center gap-2 text-sm font-medium">
           <Loader2Icon aria-hidden className="size-4 motion-safe:animate-spin" />
@@ -663,7 +663,7 @@ export function MakeItMoveCard({ clip }: { clip: EditorClip }) {
     <InspectorCard
       icon={<WandSparklesIcon />}
       title="Make it move"
-      description={`An AI video model turns this picture into a moving shot in the same place, from ${formatCents(shotCostCents(shortest))} on Google. The next step picks the model.`}
+      description={`An AI video model turns this image into a moving shot in the same place, from ${formatCents(shotCostCents(shortest))} on Google. The next step picks the model.`}
     >
       <Button type="button" variant="outline" className="w-full" onClick={() => stills.open(clip.id)}>
         <FilmIcon />
@@ -695,10 +695,10 @@ export function StillMarker({
   const failed = shot.status === "error"
   const label = again
     ? failed
-      ? "Couldn't make it again"
+      ? "Could not make it again"
       : "Making it again"
     : failed
-      ? "Couldn't make it move"
+      ? "Could not make it move"
       : "Making it move"
   return (
     <span

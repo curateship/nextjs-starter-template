@@ -96,8 +96,8 @@ async function ownPostMedia(
   const kind = input.kind ?? "text"
   if (kind === "picture") {
     const imageUrl = (input.imageUrl ?? "").trim()
-    if (!imageUrl) throw new Refusal("Pick the picture the post shows.")
-    if (!(await isOwnedImageUrl(userId, imageUrl, db))) throw new Refusal("Pick a picture you uploaded yourself.")
+    if (!imageUrl) throw new Refusal("Pick the image the post shows.")
+    if (!(await isOwnedImageUrl(userId, imageUrl, db))) throw new Refusal("Pick an image you uploaded yourself.")
     return { kind, imageUrl, linkUrl: "" }
   }
   if (kind === "link") {

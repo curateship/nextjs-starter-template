@@ -214,18 +214,18 @@ The tab's own count is the number of rows drawn, so the count, the table and
 Close all's Positions row always agree. Clicking a row opens it in the right
 panel (`trade-details-panel.md`).
 
-Hovering over the Positions tab opens a small popover with the ticker, Type
+Hovering over the Positions tab opens a small popover with the market, Type
 (the same Long/Short and leverage badge as the table), current value and
-current profit or loss. Each row is a button that opens that market's chart
+what it is making or losing. Each row is a button that opens that market's chart
 and closes the popover. The popover sits flush under the panel header's line, with
 no gap to cross, and waits 450ms after the pointer leaves the tab before it
 shuts, so a slow or slanting move from the narrow tab still reaches it (Tyler,
-13 Nov 2026: "it sometimes dispeared before I get to it"). Ticker, Type, Value and Current P&L are sort buttons.
-Ticker and Type start alphabetically, while the two money columns start with
+13 Nov 2026: "it sometimes dispeared before I get to it"). Market, Type, Value and Making / losing are sort buttons.
+Market and Type start alphabetically, while the two money columns start with
 the largest figure; pressing the same heading again reverses its order. The
 popover grows with its rows and only scrolls when they run past the space on
 screen. A Total row sits under the list, outside the scrolling part, with
-the sum of Value and of Current P&L for the rows on the tab showing (Tyler, 13
+the sum of Value and of Making / losing for the rows on the tab showing (Tyler, 13
 Nov 2026: "add total to the footer"). With no rows there is no Total row.
 
 The popover has two tabs, `[Hyperliquid] [All protocols]`, drawn as Settings →

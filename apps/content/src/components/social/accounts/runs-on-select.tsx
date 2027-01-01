@@ -33,7 +33,7 @@ export function RunsOnSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} className="w-full sm:w-fit sm:min-w-64" aria-invalid={invalid || undefined}>
+      <SelectTrigger id={id} className="w-full" aria-invalid={invalid || undefined}>
         <SelectValue placeholder={profiles.length ? "Pick a browser profile or a phone" : "Pick a phone"} />
       </SelectTrigger>
       <SelectContent>

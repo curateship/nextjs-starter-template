@@ -48,7 +48,7 @@ not picked.
   (Tyler, 2 Dec 2026), the form below unchanged.
 - **Right column:** the project's channels, each with where it runs, whether
   it is signed in and its last upload (`network-modules.md`), or an open
-  comment with its answer box (`?comment=<id>`).
+  comment with its answer box (`?open=<id>`).
 - **Tables fold** the channel and the date into the line under the title when
   the column is narrower than 56rem, as Instagram's do.
 - **A guest** sent from Project sees the module and answers comments. Uploads
@@ -93,8 +93,7 @@ From top to bottom, in New post's popover, as Tyler condensed it on 2 Dec
    YouTube's own **AI-made or altered** tick (its hint says what YouTube
    asks; ticked, YouTube labels the video). What was typed stays while it is
    off. From archive for the video lists
-   the project's videos, with a draft ticked for YouTube in Video's send
-   window first, and a pick shows its cover, its name and "a Short" or "a
+   the project's videos, with a draft waiting for YouTube first, and a pick shows its cover, its name and "a Short" or "a
    video", with Clear. Picking a video this way fills an empty Thumbnail
    box with that video's starred wide thumbnail from the Thumbnail editor
    (Tyler, 9 Dec 2026: "Main thumbnail fills the YouTube upload"); a box
@@ -277,8 +276,7 @@ phone that stopped part-way may already have uploaded it.
 ## Description templates
 
 The ⋮'s Templates tab lists them, each with its number of sections, and New
-template; each opens a window (`?window=templates`) listing the project's
-templates. A template is a name and a list of sections in order. Each section
+template; each opens the project's templates (`?window=templates`). A template is a name and a list of sections in order. Each section
 has a name and is **Fixed words** or **AI writes it**.
 
 - **Fixed words** are copied into the description word for word, by Promo and

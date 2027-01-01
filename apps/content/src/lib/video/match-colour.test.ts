@@ -51,7 +51,7 @@ describe("the four numbers", () => {
     expect(apart(through(blue, found), STREET)).toBeLessThan(5)
   })
 
-  it("leave the same picture alone, and give it the good clip's own numbers", () => {
+  it("leave the same image alone, and give it the good clip's own numbers", () => {
     expect(matchedColour(good, STREET)).toEqual(UNTOUCHED_COLOUR)
     const lifted = { brightness: 0.05, contrast: 1.1, saturation: 1.1, warmth: 0.1 }
     expect(matchedColour({ ...good, colour: lifted }, STREET)).toEqual(lifted)
@@ -81,7 +81,7 @@ describe("the four numbers", () => {
     expect(day.saturation).toBeGreaterThanOrEqual(0.75)
   })
 
-  it("do not make up colour for a grey picture, or contrast for a flat one", () => {
+  it("do not make up colour for a grey image, or contrast for a flat one", () => {
     const grey = new Float32Array(300).fill(0.5)
     const found = matchedColour(good, grey)
     expect(found.saturation).toBe(1)
@@ -106,7 +106,7 @@ describe("which clips change", () => {
     { id: "sound", muted: false, clips: [clip("song", "s", 0, { kind: "audio" })] },
   ]
 
-  it("is every other video and picture on the track when no other is picked", () => {
+  it("is every other video and image on the track when no other is picked", () => {
     const plan = matchPlan(tracks, "good", ["good"])!
     expect(plan.clips.map((one) => one.id)).toEqual(["same", "blue", "still"])
     expect(plan.files.map((file) => file.mediaId)).toEqual(["b", "d"])

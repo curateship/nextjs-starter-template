@@ -60,7 +60,7 @@ vi.mock("@/server/video/asset-factories/person-board", () => ({
   pictureSize: async () => ({ width: 1080, height: 1920 }),
   shrinkReference: async (bytes: Uint8Array) => ({ bytes, mimeType: "image/jpeg" }),
   buildPersonBoard: async () => {
-    throw new Error("No person board for a timeline picture")
+    throw new Error("No person board for a timeline image")
   },
 }))
 
@@ -207,7 +207,7 @@ async function savedTimeline(videoId: string) {
   return { timeline: video.timeline as ProjectTimeline, version: video.version }
 }
 
-describe("asking for a moving shot of a picture", () => {
+describe("asking for a moving shot of an image", () => {
   it("records the clip it is for, with no first frame", async () => {
     const video = await seedProject()
     const shot = await makeLighthouseMove(video.id)
@@ -247,7 +247,7 @@ describe("asking for a moving shot of a picture", () => {
     expect(rows.map((row) => row.shotId)).toEqual([second.id])
   })
 
-  it("refuses a clip that is not a picture, and a length that does not fit", async () => {
+  it("refuses a clip that is not an image, and a length that does not fit", async () => {
     const video = await seedProject()
     const ask = (clipId: string, lengthSeconds: 4 | 16) =>
       createStillShot(user.id, {
@@ -260,7 +260,7 @@ describe("asking for a moving shot of a picture", () => {
     // A video the AI did not make has nothing to make it again from.
     await expect(ask("eight", 4)).rejects.toThrow(REMAKE_NOT_FOUND_MESSAGE)
     // A 4 second picture never pays for two 8 second pieces it would throw away.
-    await expect(ask("seven", 16)).rejects.toThrow("Pick a length at least as long as the picture")
+    await expect(ask("seven", 16)).rejects.toThrow("Pick a length at least as long as the image")
     expect(await database.select().from(videoAiGenerations)).toEqual([])
   })
 
@@ -288,7 +288,7 @@ describe("asking for a moving shot of a picture", () => {
 })
 
 describe("landing a finished shot", () => {
-  it("replaces the picture with nobody editing, as one save, and moves nothing else", async () => {
+  it("replaces the image with nobody editing, as one save, and moves nothing else", async () => {
     const video = await seedProject()
     await makeLighthouseMove(video.id)
     const piece = await googleMakesIt()
@@ -364,7 +364,7 @@ describe("landing a finished shot", () => {
     expect(landed.clipOutcome).toBe("replaced")
   })
 
-  it("puts the shot in Media with a notice when the picture was deleted meanwhile", async () => {
+  it("puts the shot in Media with a notice when the image was deleted meanwhile", async () => {
     const video = await seedProject()
     await makeLighthouseMove(video.id)
     const piece = await googleMakesIt()
@@ -409,7 +409,7 @@ describe("landing a finished shot", () => {
     await makeLighthouseMove(video.id)
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ error: { message: "Bad picture" } }, { status: 400 }))
+      vi.fn(async () => Response.json({ error: { message: "Bad image" } }, { status: 400 }))
     )
     await videoGenerationTick()
     await movingStillTick()
@@ -417,7 +417,7 @@ describe("landing a finished shot", () => {
     const { shots } = await listStillShots(user.id, video.id)
     expect(shots).toHaveLength(1)
     expect(shots[0].status).toBe("error")
-    expect(shots[0].error_message).toBe("Google could not start the video: Bad picture")
+    expect(shots[0].error_message).toBe("Google could not start the video: Bad image")
     expect(starts((await savedTimeline(video.id)).timeline)).toEqual(starts(SEEDED))
     expect((await savedTimeline(video.id)).timeline.tracks[0].clips[1].kind).toBe("image")
   })
@@ -470,7 +470,7 @@ describe("making a moving clip again", () => {
     })
   })
 
-  it("starts on the picture it was first made from and takes the clip's place, as loud as it was", async () => {
+  it("starts on the image it was first made from and takes the clip's place, as loud as it was", async () => {
     const { video, first } = await landedLighthouse()
     const shot = await makeItAgain(video.id)
     const [row] = await database
@@ -556,7 +556,7 @@ describe("making a moving clip again", () => {
     expect(rows).toHaveLength(1)
   })
 
-  it("still lands a shot whose starting picture was deleted from Media meanwhile", async () => {
+  it("still lands a shot whose starting image was deleted from Media meanwhile", async () => {
     const video = await seedProject()
     const shot = await makeLighthouseMove(video.id)
     const piece = await googleMakesIt()
@@ -574,7 +574,7 @@ describe("making a moving clip again", () => {
   })
 })
 
-describe("making a picture move on Seedance", () => {
+describe("making an image move on Seedance", () => {
   const savedSecret = process.env.CUSTOM_SHELL_SECRET_ENCRYPTION_KEY
   beforeEach(() => {
     process.env.CUSTOM_SHELL_SECRET_ENCRYPTION_KEY = "test-secret"
@@ -634,7 +634,7 @@ describe("making a picture move on Seedance", () => {
     ])
   })
 
-  it("ends on the picture it starts on and lands as one looped clip as long as the picture", async () => {
+  it("ends on the image it starts on and lands as one looped clip as long as the image", async () => {
     const video = await seedProject()
     await saveVideoKey("seedance", "ark-1234")
     await createStillShot(user.id, {
@@ -670,7 +670,7 @@ describe("making a picture move on Seedance", () => {
     expect(seven).toMatchObject({ kind: "video", startMs: 5000, durationMs: 4000, loop: true })
   })
 
-  it("refuses to end on the same picture on Google", async () => {
+  it("refuses to end on the same image on Google", async () => {
     const video = await seedProject()
     await expect(
       createStillShot(user.id, {
@@ -685,7 +685,7 @@ describe("making a picture move on Seedance", () => {
     ).rejects.toThrow(MOVING_STILL_LOOP_COMPANY_MESSAGE)
   })
 
-  it("makes a picture loop for a Flow step with no project, charged to the step", async () => {
+  it("makes an image loop for a Flow step with no project, charged to the step", async () => {
     await seedProject()
     await saveVideoKey("seedance", "ark-1234")
     const flows = await listFlows(user.id, database)

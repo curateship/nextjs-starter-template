@@ -25,6 +25,7 @@ import {
   FolderIcon,
 } from "lucide-react"
 
+import { BesideDollars, ShortChange, ShortDollars, ShortFigure } from "@/components/copy-trade/short-figure"
 import type { useTraderFiling } from "@/components/copy-trade/folder-cell"
 import { PnlMonthGrid } from "@/components/pnl/pnl-month-grid"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -36,16 +37,16 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Textarea } from "@/components/ui/textarea"
 import { getCopyTradeErrorMessage, saveTraderNotes } from "@/lib/api/trade/copy-trade"
-import { accountAgeDays, winRateText, wonPer100 } from "@/lib/copy-trade/ranking"
+import { accountAgeDays, wonPer100 } from "@/lib/copy-trade/ranking"
 import { TRADER_PERIOD_LABELS, type TraderPeriod } from "@/lib/copy-trade/rules"
 import { ageText } from "@/lib/copy-trade/sort-traders"
 import { TRADER_NOTES_MAX, type TraderDetail } from "@/lib/copy-trade/trader"
 import { marketSymbolOf, shortAddress } from "@/lib/copy-trade/trader-names"
 import { warningSigns, type TraderPosition } from "@/lib/copy-trade/warning-signs"
-import { formatDate, formatTimeAgo } from "@/lib/format/format-time"
-import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
+import { formatDate, formatDuration, formatTimeAgo } from "@/lib/format/format-time"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { formatChange, formatSignedUsd, formatWholeUsd } from "@/lib/trade/format"
+import { formatChange, formatWholeUsd } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
 import type { DayResult } from "@/lib/trade/pnl/day-buckets"
 import { currentMonth, dayStart } from "@/lib/trade/pnl/periods"
@@ -67,10 +68,18 @@ export function TraderDetails({
   filing: ReturnType<typeof useTraderFiling>
 }) {
   const [now] = React.useState(() => Date.now())
+  const age = accountAgeDays(trader.firstDay, now)
   const folder = filing.nameOf(filing.selected(trader.folderId))
   return (
     <RecordDetails storageId="copy-trade-trader-details">
       <PropertyRows>
+        <PropertyFact
+          icon={<UserIcon />}
+          label="Name"
+          tip="The name its owner set on Hyperliquid's own leaderboard."
+          value={trader.name ?? "None"}
+          tone={trader.name ? "plain" : "empty"}
+        />
         <PropertyFact
           icon={<WalletIcon />}
           label="Address"
@@ -81,17 +90,10 @@ export function TraderDetails({
             </span>
           }
         />
-        <PropertyFact
-          icon={<UserIcon />}
-          label="Name"
-          tip="The name its owner set on Hyperliquid's own leaderboard."
-          value={trader.name ?? "None"}
-          tone={trader.name ? "plain" : "empty"}
-        />
         {trader.kind === "vault" ? (
           <PropertyFact
             icon={<TagIcon />}
-            label="Kind"
+            label="Type"
             tip="A vault trades money other people put in, through one wallet."
             value="Vault"
           />
@@ -99,13 +101,13 @@ export function TraderDetails({
         <PropertyFact
           icon={<LayersIcon />}
           label="Account size"
-          value={trader.accountValue === null ? "Not known" : formatWholeUsd(trader.accountValue)}
+          value={trader.accountValue === null ? "Not known" : <ShortDollars value={trader.accountValue} />}
           tone={trader.accountValue === null ? "empty" : "plain"}
         />
         <PropertyFact
           icon={<HourglassIcon />}
           label="Account age"
-          value={ageText(accountAgeDays(trader.firstDay, now))}
+          value={age === null ? ageText(age) : <ShortFigure full={ageText(age)} short={`${age.toLocaleString("en-US")}d`} />}
           tone={trader.firstDay === null ? "empty" : "plain"}
         />
         <PropertyMenuRow
@@ -120,7 +122,7 @@ export function TraderDetails({
         />
         <PropertyFact
           icon={<StarIcon />}
-          label="Following"
+          label="Favorite"
           value={trader.following ? "Yes" : "No"}
           tone={trader.following ? "plain" : "empty"}
         />
@@ -128,7 +130,16 @@ export function TraderDetails({
           icon={<RefreshCwIcon />}
           label="Last read"
           value={
-            trader.reading ? "Reading now" : trader.readAt === null ? "Not yet" : formatTimeAgo(new Date(trader.readAt))
+            trader.reading ? (
+              "Reading now"
+            ) : trader.readAt === null ? (
+              "Not yet"
+            ) : (
+              <ShortFigure
+                full={formatTimeAgo(new Date(trader.readAt))}
+                short={`${formatDuration(now - trader.readAt).split(" ")[0]} ago`}
+              />
+            )
           }
           tone={trader.readAt === null ? "empty" : "plain"}
         />
@@ -163,7 +174,12 @@ function CopyAddressButton({ address }: { address: string }) {
   )
 }
 
-/** The counted figures for the period picked in the Traders header. */
+/** "76 of 100", and "76%" where that has no room. */
+function Of100({ per }: { per: number | null }) {
+  return per === null ? "-" : <ShortFigure full={`${per} of 100`} short={`${per}%`} />
+}
+
+/** The counted figures for the period picked in Filter. */
 export function TraderResults({
   trader,
   period,
@@ -189,12 +205,12 @@ export function TraderResults({
       {figures && figures.trades > 0 ? (
         <>
           <PropertyRows>
-            <PropertyFact icon={<TrophyIcon />} label="Win rate" value={winRateText(figures.won, figures.trades)} />
+            <PropertyFact icon={<TrophyIcon />} label="Win rate" value={<Of100 per={wonPer100(figures.won, figures.trades)} />} />
             <PropertyFact icon={<HistoryIcon />} label="Trades" value={figures.trades.toLocaleString("en-US")} />
-            <PropertyFact icon={<ScaleIcon />} label="Average trade" value={formatWholeUsd(figures.averageUsd)} />
+            <PropertyFact icon={<ScaleIcon />} label="Average trade" value={<ShortDollars value={figures.averageUsd} />} />
             <PropertyFact
               icon={<PercentIcon />}
-              label="Made"
+              label="Made / lost"
               tip={
                 period === "90"
                   ? "Trade works out this percent from the account's history, so money moved in or out can bend it. The dollars are the finished trades after fees."
@@ -202,14 +218,16 @@ export function TraderResults({
               }
               value={
                 <span className="flex min-w-0 items-center gap-1.5 truncate">
-                  <span className={cn("shrink-0", figures.made !== null && moneyTone(figures.made))}>
-                    {figures.made === null ? "Not known" : formatChange(figures.made / 100)}
-                  </span>
-                  <span className="hidden truncate text-muted-foreground @[14.75rem]/details:inline">{formatSignedUsd(figures.pnl)}</span>
+                  {figures.made === null ? (
+                    "Not known"
+                  ) : (
+                    <ShortChange percent={figures.made} className={cn("shrink-0", moneyTone(figures.made))} />
+                  )}
+                  <BesideDollars value={figures.pnl} />
                 </span>
               }
             />
-            <PropertyFact icon={<ReceiptIcon />} label="Fees paid" value={formatWholeUsd(figures.fees)} />
+            <PropertyFact icon={<ReceiptIcon />} label="Fees paid" value={<ShortDollars value={figures.fees} />} />
             <PropertyFact
               icon={<TrendingDownIcon />}
               label="Worst stretch"
@@ -220,11 +238,16 @@ export function TraderResults({
               <PropertyFact
                 icon={<HourglassIcon />}
                 label="Typical hold"
-                value={describeDuration(figures.typicalMinutes * 60_000)}
+                value={
+                  <ShortFigure
+                    full={describeDuration(figures.typicalMinutes * 60_000)}
+                    short={formatDuration(figures.typicalMinutes * 60_000)}
+                  />
+                }
               />
             )}
             {long === null ? null : (
-              <PropertyFact icon={<ActivityIcon />} label="Longs" value={`${long} of 100`} />
+              <PropertyFact icon={<ActivityIcon />} label="Longs" value={<Of100 per={long} />} />
             )}
             {children}
           </PropertyRows>
@@ -431,6 +454,7 @@ export function TraderMonths({ trader }: { trader: TraderDetail }) {
       <ShowPublicFigures>
         <div className="-mx-1">
           <PnlMonthGrid
+            inPanel
             days={days}
             month={month}
             onMonthChange={setMonth}
@@ -443,26 +467,42 @@ export function TraderMonths({ trader }: { trader: TraderDetail }) {
   )
 }
 
-/** Tyler's own words about a trader. Leaving the box saves them. */
+/** Tyler's own words about a trader. They save themselves while he types, and the line under them says so. */
 export function TraderNotes({ trader, onSaved }: { trader: TraderDetail; onSaved: () => void }) {
-  const [text, setText] = useSyncedDraft(trader.notes)
-  const save = () => {
-    if (text.trim() === trader.notes.trim()) return
-    saveTraderNotes(trader.address, text.trim())
-      .then(onSaved)
-      .catch((error: unknown) => showErrorToast(getCopyTradeErrorMessage(error)))
-  }
+  const [text, setText] = React.useState(trader.notes)
+  const [error, setError] = React.useState<string | null>(null)
+  const { state } = useFormAutoSave({
+    value: text,
+    ready: true,
+    save: async (notes) => {
+      await saveTraderNotes(trader.address, notes.trim())
+      setError(null)
+      onSaved()
+    },
+    describeError: (failure) => {
+      const why = getCopyTradeErrorMessage(failure)
+      setError(why)
+      return why
+    },
+  })
   return (
-    <PanelCard storageId="copy-trade-trader-notes" icon={<StickyNoteIcon />} title="Notes" tip="Only you see these. They save when you leave the box.">
-      <Textarea
-        aria-label="Notes about this trader"
-        rows={4}
-        maxLength={TRADER_NOTES_MAX}
-        placeholder="What you think of this trader"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={save}
-      />
+    <PanelCard storageId="copy-trade-trader-notes" icon={<StickyNoteIcon />} title="Notes" tip="Only you see these.">
+      <div className="grid gap-1.5">
+        <Textarea
+          aria-label="Notes about this trader"
+          rows={4}
+          maxLength={TRADER_NOTES_MAX}
+          placeholder="What you think of this trader"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        {/* Nothing to say until there are notes. */}
+        {text || state !== "saved" ? (
+          <p role="status" className={cn("text-xs", state === "failed" ? "text-destructive" : "text-muted-foreground")}>
+            {state === "failed" ? `Not saved. ${error ?? ""}` : state === "saved" ? "Saved" : "Saving…"}
+          </p>
+        ) : null}
+      </div>
     </PanelCard>
   )
 }

@@ -11,20 +11,20 @@ and never trims a file used anywhere else.
 
 ## What it does
 
-1. The ⋮ (on Content, the Editors block and in the editor) has **Trim to
+1. A video's right panel, its right-click menu and the editor's ⋮ have **Trim to
    what's used** for a video. In the editor the last edit is saved first.
-2. A window says how many files it cuts, about how much it frees, that the
+2. A question says how many files it cuts, about how much it frees, that the
    cut-away footage is gone for good, and that older saved versions of this
    video lose it too. Each file it leaves whole is listed with the reason.
    The button reads "Trim and free about 1.2 GB".
 3. Nothing to cut, or a trim of this video already under way, is said in a
-   red note instead of the window.
+   red note instead of the question.
 4. The worker cuts, one trim at a time on the server, alongside its other
    work rather than in its way. A long cut keeps its claim by renewing it
    every five minutes, so it is never picked up a second time. The row reads
    "Trimming" with a turning circle while the trim runs, and goes back to
    "Trim to what's used" once it is done: the page looks every 10 seconds
-   whether the trim still runs. The same circle shows while the window's
+   whether the trim still runs. The same circle shows while the
    plan is being read. The bell says "Trimmed to what's
    used: about 1.2 GB freed" when it is done, "Nothing was trimmed" when every
    file turned out to be left whole, or why it stopped.
@@ -78,7 +78,7 @@ elsewhere when it next saves, as with two open tabs.
 ## Not undoable
 
 Older saved versions of the video still name the old file. Going back to one
-gives clips with no footage; the window says so before the press.
+gives clips with no footage; the question says so first.
 
 ## Where it lives
 
@@ -87,6 +87,6 @@ gives clips with no footage; the window says so before the press.
   run by the `content-trim-to-used` worker in `src/app/server-options.ts`. It
   is pressed by hand, so it runs without `VIRAL_WATCH_ENABLED`.
 - The presses: `src/lib/api/video/trim-to-used.ts`, owner only.
-- The row and window: `src/components/content-app/draft-details/draft-menu.tsx`.
+- On screen: `src/components/content-app/draft-details/use-trim-to-used.tsx`.
 - Each press is a row of `video_media_trims` (`drizzle/0280`): the plan, its
   status, and the bytes freed.

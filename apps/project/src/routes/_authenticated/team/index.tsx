@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
+import { ArrangedProject } from "@/components/project/arranged-project"
 import { TeamDashboardScreen } from "@/components/project/team-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { getProjectErrorMessage } from "@/lib/project/errors"
@@ -29,13 +30,15 @@ export const Route = createFileRoute("/_authenticated/team/")({
 function TeamRoute() {
   const { data, checkins, meetings, figures, tasks } = Route.useLoaderData()
   return (
-    <TeamDashboardScreen
-      data={data}
-      checkins={checkins}
-      meetings={meetings}
-      figures={figures}
-      tasks={tasks}
-      search={Route.useSearch()}
-    />
+    <ArrangedProject>
+      <TeamDashboardScreen
+        data={data}
+        checkins={checkins}
+        meetings={meetings}
+        figures={figures}
+        tasks={tasks}
+        search={Route.useSearch()}
+      />
+    </ArrangedProject>
   )
 }

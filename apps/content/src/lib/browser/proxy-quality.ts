@@ -209,7 +209,7 @@ export function qualityLines(facts: GradeFacts, limits: QualityLimits): QualityL
   const test = facts.test
 
   if (!test) {
-    lines.push({ id: "test", label: "Answers", verdict: "noted", text: "Not tested yet.", at: null })
+    lines.push({ id: "test", label: "Answers", verdict: "noted", text: "Not checked yet.", at: null })
   } else if (!test.ok) {
     lines.push({ id: "test", label: "Answers", verdict: "bad", text: `Failed its last test. ${sentence(test.error ?? "It did not answer.")}`, at: null })
   } else {
@@ -318,7 +318,7 @@ export function qualityLines(facts: GradeFacts, limits: QualityLimits): QualityL
   if (q.headers) {
     lines.push(
       "skipped" in q.headers
-        ? { id: "headers", label: "Proxy headers", verdict: "good", text: "A socks5 proxy cannot add headers.", at: q.headers.at }
+        ? { id: "headers", label: "Proxy headers", verdict: "good", text: "A socks5 proxy can't add headers.", at: q.headers.at }
         : failed(q.headers)
           ? { id: "headers", label: "Proxy headers", verdict: "noted", text: `The headers check failed. ${sentence(q.headers.error)}`, at: q.headers.at }
           : {

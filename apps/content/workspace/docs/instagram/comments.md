@@ -66,9 +66,9 @@ everything with my voice?": no.
 - The server: `noteAppAlerts`, `runInboxRead`, `storeInboxReading`,
   `sendInboxReply`, `runInboxReply` and `skipInbox` in
   `src/server/social/phone-apps/inbox.ts`.
-- The screen: the Comments table in
-  `src/components/social/phone-apps/app-tables.tsx`, and the answer in
-  `inbox-answer.tsx`.
+- On screen: the Comments list in
+  `src/components/social/phone-apps/app-module.tsx`, the open comment in
+  `inbox-record.tsx`, and the answer in `inbox-answer.tsx`.
 - The rack: `new_alerts` (the notifications), `action_app_inbox`,
   `comments_from_screen` and `action_app_reply` in `rack/promo_rack.py`.
 - The tables: `promo_inbox` and `promo_inbox_seen`, from

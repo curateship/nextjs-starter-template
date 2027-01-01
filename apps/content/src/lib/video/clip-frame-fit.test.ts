@@ -47,7 +47,7 @@ describe("frameFitFilter", () => {
   })
 })
 
-describe("where a filled picture's crop sits", () => {
+describe("where a filled image's crop sits", () => {
   it("reads unset as the middle and stores nothing for it", () => {
     expect(clipFillFocus({})).toBe(0.5)
     expect(storedFillFocus(0.5)).toBeUndefined()

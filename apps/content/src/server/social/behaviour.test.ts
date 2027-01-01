@@ -59,7 +59,7 @@ describe("Settings → Behaviour", () => {
   it("refuses a profile that holds an account as the reader, by name", async () => {
     const settings = await readBehaviour(userId, db)
     await expect(saveBehaviour(userId, { ...settings, readerProfileId: mainId }, db)).rejects.toThrow(
-      "The profile Main holds an account, so it cannot be the reader."
+      "The profile Main holds an account, so it can't be the reader."
     )
   })
 

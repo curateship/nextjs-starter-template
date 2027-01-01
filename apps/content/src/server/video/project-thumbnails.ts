@@ -41,7 +41,7 @@ const LEASE_SECONDS = 120
 const HEARTBEAT_MS = 30_000
 const DISCOVER_BATCH = 50
 const FRAME_TIMEOUT_MS = 2 * 60_000
-const FRAME_FAILED_MESSAGE = "The video's picture could not be made"
+const FRAME_FAILED_MESSAGE = "The video's image could not be made"
 const SOURCE_GONE_MESSAGE = "The first clip's file is no longer in the library"
 
 type WorkerState = { draining: boolean }

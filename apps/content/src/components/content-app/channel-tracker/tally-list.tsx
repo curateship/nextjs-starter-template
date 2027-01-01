@@ -1,44 +1,25 @@
 import * as React from "react"
-import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
-import {
-  ColumnsIcon,
-  FolderOpenIcon,
-  Loader2Icon,
-  PlusIcon,
-  Trash2Icon,
-  TvMinimalPlayIcon,
-} from "lucide-react"
+import { Loader2Icon, PlusIcon, TvMinimalPlayIcon } from "lucide-react"
 
-import { PinButton } from "@/components/content-app/pin-button"
-import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
-import { pinnedFirst } from "@/lib/content-app/pinned-first"
-import type { CrmFrame } from "@/components/crm/crm-frame"
-import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
-import { ListHeader } from "@/components/content-app/list-header"
-import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
-import { ChannelSummary } from "@/components/content-app/channel-tracker/tally-panes"
-import { ChannelAvatar, dollarsText, ProjectSelect, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
-import { ChannelRecord, OpenTallyButton } from "@/components/content-app/channel-tracker/tally-screen"
+import { ChannelRecord, channelLink } from "@/components/content-app/channel-tracker/channel-record"
 import { NewVideos } from "@/components/content-app/channel-tracker/new-videos"
 import { ProjectHeading } from "@/components/content-app/channel-tracker/project-heading"
-import { ProjectReadsMenu, ReadsNote, useProjectReads, type ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
-import { TrackerListHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
-import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
+import { useProjectReads } from "@/components/content-app/channel-tracker/project-reads"
+import { SavedTallies, useFollowReads } from "@/components/content-app/channel-tracker/saved-tallies"
+import { ChannelAvatar, dollarsText, ProjectSelect, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { trackerHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
+import { When } from "@/components/content-app/when"
+import type { CrmFrame } from "@/components/crm/crm-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { PanelReopenButton } from "@/components/shared/three-panels"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { NoneCell } from "@/components/shared/table-cells"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { TableCell } from "@/components/ui/table"
 import {
   getTrackerErrorMessage,
   loadTallies,
@@ -51,127 +32,69 @@ import {
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { CHANNEL_INPUT_ERROR, readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
 import { tallyProject, ytProjectTally } from "@/lib/content-app/channel-tracker/project-sums"
-import { moneyByVideo, viewsPerVideo } from "@/lib/content-app/channel-tracker/tally"
-import { COMPARE_MAX, NO_PROJECT, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
-import { useHiddenColumns } from "@/lib/content-app/hidden-columns"
-import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
+import { viewsPerVideo } from "@/lib/content-app/channel-tracker/tally"
+import { NO_PROJECT, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
-import { useRememberedChoice } from "@/lib/remembered-choice"
-import { postedDateText } from "@/lib/social/wording"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useLoad } from "@/lib/hooks/use-load"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import { useRememberedChoice } from "@/lib/remembered-choice"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
+import { TrackerWaiting } from "@/components/content-app/channel-tracker/tracker-waiting"
 
 type Column = "channel" | "long" | "shorts" | "longViews" | "shortsViews" | "average" | "money" | "ran"
-
-/**
- * The columns the ⋮ can hide; the channel's name always shows. Each is as wide as its figures (`TIGHT_COLUMN`)
- * and keeps the width it drops out at as the middle narrows, picked so that every column showing fits beside a
- * name of 12 letters or more with the bin still inside the panel: at 1280 the list was 100px wider than its
- * panel, with Last run cut and the bin out of view (polish batch 7, 30 Nov 2026).
- */
-type TallyColumn = Exclude<Column, "channel">
-const TALLY_COLUMNS: ReadonlyArray<{ key: TallyColumn; label: string; className: string }> = [
-  { key: "long", label: "Long videos", className: "hidden md:hidden @2xl:table-cell" },
-  { key: "shorts", label: "Shorts", className: "hidden md:hidden @2xl:table-cell" },
-  // The views columns only on a wide middle, so the channel's name keeps its room.
-  { key: "longViews", label: "Long views", className: "hidden md:hidden @6xl:table-cell" },
-  { key: "shortsViews", label: "Shorts views", className: "hidden md:hidden @6xl:table-cell" },
-  // Every view over every video, all sides (Tyler, 29 Nov 2026: "add a col for average view per video").
-  // From a 1,024px middle, not 896: at 1440 it took the room "Maximiniano Nascimento" needed (polish batch 11).
-  { key: "average", label: "Avg views", className: "hidden md:hidden @5xl:table-cell" },
-  { key: "money", label: "Earned", className: "hidden md:hidden @3xl:table-cell" },
-  { key: "ran", label: "Last run", className: "hidden md:hidden @lg:table-cell" },
-]
-/** Under this width no column shows, so a row says what it earned under its name (`@lg`, 32rem). */
-const COLUMNS_FROM_PX = 512
-const TALLY_COLUMN_KEYS: readonly TallyColumn[] = TALLY_COLUMNS.map((column) => column.key)
-const ALL_COLUMNS: readonly Column[] = ["channel", ...TALLY_COLUMN_KEYS]
+const COLUMNS: readonly Column[] = ["channel", "long", "shorts", "longViews", "shortsViews", "average", "money", "ran"]
 /** A name starts A to Z; every number starts biggest first. */
 const sortStartsOn = (column: Column) => (column === "channel" ? "asc" : "desc")
 
 /** The saved list's read, kept between visits so coming back draws it at once. */
 const LIST_READ = "content-channel-tallies"
 
-/** How often the list asks again while a channel on it is being read. */
-const READING_CHECK_MS = 10_000
+/** Every view over every video, or null for the sample's made-up numbers and a channel with nothing read. */
+const averageOf = (row: TallyListRow) => (row.isSample ? null : viewsPerVideo(row.totals))
 
 /**
  * YT Channel Tracker's saved tallies (Part 3; Tyler, 28 Nov 2026: "results
  * can be saved"). It opens on the Projects table (`TrackerProjects`; Tyler,
  * 2 Dec 2026: "a project table instead of all the channels"), and a project
- * opened there (`?project=<id>`, or `none`) lists its channels: a row per
- * channel with its long videos, Shorts, their views and its money. One click
- * shows a row on the right and a double click opens it
- * (`one-click-two-clicks.md`).
- *
- * - **Tally a channel** is the one primary button: a dropdown with the link
- *   box and the project it is filed under.
- * - **Select** in the ⋮ ticks channels; the ticked ones can be compared side
- *   by side, two to four (Part 24), or deleted.
+ * opened there (`?project=<id>`, or `none`) lists its channels
+ * (`SavedTallies`): a row per channel with its long videos, Shorts, their
+ * views and its money. Tally a channel is the one primary button: a dropdown
+ * with the link box and the project it is filed under.
  */
-export function TallyList({
-  search,
-  projects,
-  frame,
-}: {
-  search: ToolSearch
-  projects: ProjectRow[]
-  frame: CrmFrame
-}) {
+export function TallyList({ search, projects, frame }: { search: ToolSearch; projects: ProjectRow[]; frame: CrmFrame }) {
   const navigate = useNavigate()
   const read = useLoad(loadTallies, getTrackerErrorMessage, { remember: LIST_READ })
-  const setTallies = read.setData
-  // A channel reading: the list and the Projects table follow it as it lands, as the Instagram list does.
-  const reading = Boolean(read.data?.some((row) => row.reading))
-  React.useEffect(() => {
-    if (!reading) return
-    let gone = false
-    const timer = window.setInterval(() => {
-      void loadTallies()
-        .then((next) => (gone ? undefined : setTallies(next)))
-        .catch(() => {})
-    }, READING_CHECK_MS)
-    return () => {
-      gone = true
-      window.clearInterval(timer)
-    }
-  }, [reading, setTallies])
+  const { data: tallies, setData: setTallies } = read
+  // A channel reading: the list and the Projects table follow it as it lands.
+  useFollowReads(Boolean(tallies?.some((row) => row.reading)), loadTallies, setTallies)
   const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: id } })
   const newTally = <NewTally projects={projects} projectHere={search.project} onMade={goToTally} />
-  const heading = search.project ? <ProjectHeading search={search} /> : <TrackerListHeading tool="yt-channel" />
-  const projectTallies = React.useMemo(() => read.data?.map(ytProjectTally) ?? [], [read.data])
-  const inProject = search.project
-  if (!read.data) {
-    return frame({
-      ids: [],
-      middle: (
-        <>
-          <ListHeader tabs={heading} search={null} massSelect={null} menuLabel="More for tallies" />
-          {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading your tallies" />}
-        </>
-      ),
-      right: { label: "Tally", showLabel: "Show the tally", content: <EmptyRecord title="Tally" icon={null} line="" loading hideLabel="Hide the tally" /> },
-    })
+  const projectTallies = React.useMemo(() => tallies?.map(ytProjectTally) ?? [], [tallies])
+  if (!tallies) {
+    return (
+      <TrackerWaiting
+        frame={frame}
+        noun="channel"
+        {...(search.project ? { tabs: <ProjectHeading search={search} /> } : { heading: trackerHeading("yt-channel") })}
+        error={read.error}
+        onRetry={read.retry}
+        words="Reading your channels"
+      />
+    )
   }
-  if (!inProject) return <TrackerProjects tool="yt-channel" tallies={projectTallies} projects={projects} search={search} frame={frame} newTally={newTally} />
+  if (!search.project) return <TrackerProjects tool="yt-channel" tallies={projectTallies} projects={projects} search={search} frame={frame} newTally={newTally} />
   return (
     <OpenProject
-      key={inProject}
+      key={search.project}
       projects={projects}
-      tallies={read.data}
-      setTallies={read.setData}
-      reload={read.retry}
+      tallies={tallies}
+      setTallies={setTallies}
+      reload={async () => setTallies(await loadTallies())}
       search={search}
-      project={inProject}
+      project={search.project}
       frame={frame}
-      goToTally={goToTally}
       newTally={newTally}
     />
   )
@@ -179,398 +102,133 @@ export function TallyList({
 
 /** One project's page: its Channels tab or its New videos tab, and the reading of all its channels, which both show. */
 function OpenProject({
-  reload,
   projects,
   ...page
-}: Omit<React.ComponentProps<typeof SavedTallies>, "reads"> & {
-  /** Reads the saved tallies again. */
-  reload: () => void
+}: {
   projects: ProjectRow[]
+  tallies: TallyListRow[]
+  setTallies: React.Dispatch<React.SetStateAction<TallyListRow[] | null>>
+  /** Reads the saved tallies again. */
+  reload: () => Promise<unknown>
+  search: ToolSearch
+  project: string
+  frame: CrmFrame
+  newTally: React.ReactNode
 }) {
-  const { tallies, search, project, frame, newTally } = page
+  const { tallies, search, project, frame, newTally, reload } = page
   const projectId = project === NO_PROJECT ? null : project
   const [version, setVersion] = React.useState(0)
   const reads = useProjectReads(search.tool, projectId, () => {
-    reload()
+    void reload().catch((error: unknown) => showErrorToast(getTrackerErrorMessage(error)))
     setVersion((count) => count + 1)
   })
+  // The heading sort holds as it was left (Tyler, 29 Nov 2026: "the sorting does not save").
+  const sorting = useRememberedTableSort<Column>("content-tally-list", COLUMNS, { sort: "ran", direction: "desc" }, sortStartsOn)
   if (search.feed === "new") {
     // The sample's videos are made up and never on New videos, so it is no choice in the Filter either.
     const channels = tallies.filter((row) => !row.isSample && tallyProject(row).id === project).map((row) => ({ id: row.id, title: row.title }))
     return <NewVideos search={search} projectId={projectId} projects={projects} channels={channels} frame={frame} reads={reads} version={version} newTally={newTally} />
   }
-  return <SavedTallies {...page} reads={reads} />
+  return (
+    <SavedTallies<TallyListRow, Column>
+      {...page}
+      name="content-tally-list"
+      icon={TvMinimalPlayIcon}
+      reads={reads}
+      nameOf={(row) => row.title}
+      searched={(row) => `${row.title} ${row.handle ?? ""}`}
+      sorting={sorting}
+      startsOn="ran"
+      sortBy={{
+        channel: (row) => row.title.toLowerCase(),
+        long: (row) => row.totals.long.videos,
+        shorts: (row) => row.totals.short.videos,
+        longViews: (row) => row.totals.long.views,
+        shortsViews: (row) => row.totals.short.views,
+        average: (row) => averageOf(row) ?? -1,
+        money: (row) => totalDollars(row.dollars) ?? -1,
+        ran: (row) => (row.lastRunAt ? Date.parse(row.lastRunAt) : 0),
+      }}
+      main={{
+        key: "channel",
+        label: "Channel",
+        cell: (row) => ({
+          // The channel's own image before its name (Tyler, 29 Nov 2026: "Add channel avatar"), an icon when it has none.
+          lead: <ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />,
+          line: <ChannelLine row={row} />,
+        }),
+      }}
+      // Each column comes in at the width where it fits beside a name of 12 letters or more.
+      columns={[
+        { key: "long", label: "Long videos", className: "hidden md:hidden @2xl:table-cell", cellClassName: "tabular-nums", cell: (row) => row.totals.long.videos.toLocaleString("en-US") },
+        { key: "shorts", label: "Shorts", className: "hidden md:hidden @2xl:table-cell", cellClassName: "tabular-nums", cell: (row) => row.totals.short.videos.toLocaleString("en-US") },
+        { key: "longViews", label: "Long views", className: "hidden md:hidden @6xl:table-cell", cellClassName: "tabular-nums", cell: (row) => formatCount(row.totals.long.views) },
+        { key: "shortsViews", label: "Shorts views", className: "hidden md:hidden @6xl:table-cell", cellClassName: "tabular-nums", cell: (row) => formatCount(row.totals.short.views) },
+        // Every view over every video, all sides (Tyler, 29 Nov 2026: "add a col for average view per video").
+        {
+          key: "average",
+          label: "Avg views",
+          className: "hidden md:hidden @5xl:table-cell",
+          cellClassName: "tabular-nums",
+          cell: (row) => {
+            const average = averageOf(row)
+            return average === null ? <NoneCell /> : formatCount(Math.round(average))
+          },
+        },
+        {
+          key: "money",
+          label: "Earned",
+          className: "hidden md:hidden @3xl:table-cell",
+          cellClassName: "tabular-nums",
+          cell: (row) => {
+            const earned = totalDollars(row.dollars)
+            return earned === null ? <NoneCell /> : dollarsText(earned)
+          },
+        },
+        { key: "ran", label: "Last run", className: "hidden md:hidden @lg:table-cell", cell: (row) => (row.reading ? "Reading now" : <When at={row.lastRunAt} />) },
+      ]}
+      empty="No channels in this project yet. Paste a channel into Tally a channel to count its long videos and Shorts."
+      deleteWords="Every run goes too. The channel on YouTube is not touched, and it can be tallied again any time."
+      pin={pinSavedTally}
+      remove={removeTallies}
+      describeError={getTrackerErrorMessage}
+      renderRecord={(row, actions) => <SavedTallyPanel key={row.id} row={row} projects={projects} actions={actions} onSaved={reload} />}
+    />
+  )
 }
 
-/** One project's channels, at `?project=<id>` or `none`. */
-function SavedTallies({
-  tallies,
-  setTallies,
-  search,
-  project,
-  frame,
-  goToTally,
-  newTally,
-  reads,
-}: {
-  tallies: TallyListRow[]
-  setTallies: React.Dispatch<React.SetStateAction<TallyListRow[] | null>>
-  search: ToolSearch
-  /** The project open: its id, or `NO_PROJECT`. */
-  project: string
-  frame: CrmFrame
-  goToTally: (id: string) => void
-  newTally: React.ReactNode
-  /** Reading every channel here for new videos (`project-reads.tsx`). */
-  reads: ProjectReads
-}) {
-  const navigate = useNavigate()
-  const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
-  const q = search.q ?? ""
-  // The heading sort holds as it was left (Tyler, 29 Nov 2026: "the sorting does not save").
-  const { sort, direction, toggleSort } = useRememberedTableSort<Column>("content-tally-list", ALL_COLUMNS, { sort: "ran", direction: "desc" }, sortStartsOn)
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
-  const [deleting, setDeleting] = React.useState<TallyListRow[] | null>(null)
-  const closingDeleting = useLastValue(deleting)
-  const shownDeleting = deleting ?? closingDeleting
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [run, busy] = useAsyncAction(getTrackerErrorMessage)
-
-  const [hiddenColumns, toggleColumn] = useHiddenColumns<TallyColumn>("content-tally-list-hidden-columns", TALLY_COLUMN_KEYS)
-  const [listBox, listWidth] = useBoxWidth()
-  const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
-  const shownColumns = TALLY_COLUMNS.filter((column) => !hiddenColumns.has(column.key))
-  /**
-   * The line under a channel's name. On a phone, where no column shows, what it earned, so the list is more than
-   * names (polish batch 9, 30 Nov 2026); wider, or with no CPM, its @handle. The sample says so here, where its
-   * badge beside the name left the name one letter.
-   */
-  const lineOf = (row: TallyListRow) => {
-    if (row.isSample) return "Sample"
-    const earned = totalDollars(row.dollars)
-    if (onPhone && earned !== null) return `Earned ${dollarsText(earned)}`
-    return row.handle ? `@${row.handle}` : (row.projectName ?? undefined)
-  }
-  const rows = React.useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    const sign = direction === "asc" ? 1 : -1
-    const value = (row: TallyListRow): number | string => {
-      if (sort === "channel") return row.title.toLowerCase()
-      if (sort === "long") return row.totals.long.videos
-      if (sort === "shorts") return row.totals.short.videos
-      if (sort === "longViews") return row.totals.long.views
-      if (sort === "shortsViews") return row.totals.short.views
-      if (sort === "average") return averageOf(row) ?? -1
-      if (sort === "money") return totalDollars(row.dollars) ?? -1
-      return row.lastRunAt ? Date.parse(row.lastRunAt) : 0
-    }
-    const sorted = tallies
-      .filter((row) => tallyProject(row).id === project)
-      .filter((row) => !needle || `${row.title} ${row.handle ?? ""}`.toLowerCase().includes(needle))
-      .sort((a, b) => {
-        const left = value(a)
-        const right = value(b)
-        const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
-        return order * sign || a.title.localeCompare(b.title)
-      })
-    return pinnedFirst(sorted, (row) => row.pinned)
-  }, [direction, project, q, sort, tallies])
-  const ids = rows.map((row) => row.id)
-  const openRow = tallies.find((row) => row.id === search.open) ?? null
-
-  // The right panel is never empty: the first row opens while none of the list's is.
-  const firstId = rows[0]?.id
-  const openInList = Boolean(search.open && ids.includes(search.open))
-  React.useEffect(() => {
-    if (firstId && !openInList) setListSearch({ open: firstId })
-  }, [firstId, openInList, setListSearch])
-  const [pressedId, setPressedId] = React.useState<string>()
-  const pick = (id: string) => {
-    setPressedId(id)
-    setOpen(id)
-  }
-
-  useClearSelectionOnListChange(selection.setSelected, `${q}|${project}`)
-  const selected = rows.filter((row) => selection.selected.has(row.id))
-  const toggleMassSelect = (tickId?: string) => {
-    if (massSelect) {
-      selection.clear()
-      setMassSelect(false)
-      return
-    }
-    setMassSelect(true)
-    if (tickId) selection.setSelected(new Set([tickId]))
-  }
-
-  const compare = (list: TallyListRow[]) => {
-    if (list.length < 2 || list.length > COMPARE_MAX) {
-      showErrorToast(`Tick 2 to ${COMPARE_MAX} tallies to compare them side by side.`)
-      return
-    }
-    void navigate({ to: "/admin/projects", search: { tool: search.tool, compare: list.map((row) => row.id).join(",") } })
-  }
-
-  async function remove(list: TallyListRow[]) {
-    const gone = new Set(list.map((row) => row.id))
-    const ok = await run(async () => {
-      await removeTallies([...gone])
-      setTallies((current) => (current ? current.filter((row) => !gone.has(row.id)) : current))
-      selection.clear()
-    })
-    if (ok) setDeleting(null)
-  }
-
-  /** The row moves at once, and goes back if the save is refused. */
-  function pin(row: TallyListRow) {
-    const show = (pinned: boolean) => setTallies((current) => current?.map((each) => (each.id === row.id ? { ...each, pinned } : each)) ?? current)
-    show(!row.pinned)
-    void run(async () => {
-      try {
-        await pinSavedTally(row.id, !row.pinned)
-      } catch (error) {
-        show(row.pinned)
-        throw error
-      }
-    })
-  }
-
-  const actionsFor = (row: TallyListRow): RowMenuItem[] => [
-    { label: "Open tally", icon: <FolderOpenIcon className="size-4" />, onSelect: () => goToTally(row.id) },
-    pinMenuItem(row.pinned, () => pin(row)),
-    { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([row]) },
-  ]
-
-  const middle = (
+/** Under a channel's name: what it earned on a phone, where no column shows, and its @handle wider or with no CPM. */
+function ChannelLine({ row }: { row: TallyListRow }) {
+  const words = row.isSample ? "Sample" : row.handle ? `@${row.handle}` : null
+  const earned = row.isSample ? null : totalDollars(row.dollars)
+  if (earned === null) return words
+  return (
     <>
-      <ListHeader
-        tabs={<ProjectHeading search={search} />}
-        end={<PanelReopenButton side="right" label="Show the tally" />}
-        selected={
-          massSelect && selected.length ? (
-            <SelectedMenu
-              count={selected.length}
-              busy={busy}
-              onClear={selection.clear}
-              pages={{}}
-              main={(menu) => (
-                <>
-                  <SelectedMenuRow
-                    onClick={() => {
-                      menu.close()
-                      compare(selected)
-                    }}
-                  >
-                    <ColumnsIcon className="size-4" />
-                    Compare side by side
-                  </SelectedMenuRow>
-                  <SelectedMenuRow
-                    className="text-destructive"
-                    onClick={() => {
-                      menu.close()
-                      setDeleting(selected)
-                    }}
-                  >
-                    <Trash2Icon className="size-4" />
-                    Delete
-                  </SelectedMenuRow>
-                </>
-              )}
-            />
-          ) : null
-        }
-        menuLabel="More for tallies"
-        search={{
-          name: "tally-search",
-          label: "Search tallies by channel name",
-          placeholder: "Search channels",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
-        }}
-        // Select is in the project's own ⋮, with the reading of its channels.
-        massSelect={null}
-        primary={
-          <>
-            {newTally}
-            <ProjectReadsMenu reads={reads} massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }} />
-          </>
-        }
-      />
-      <ReadsNote reads={reads} />
-      {/* The box whose width says whether any column shows; it takes no room of its own. */}
-      <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
-      <EnterOnDoubleClick onEnter={goToTally}>
-        <CrmTable<Column>
-          columns={[
-            { key: "channel", label: "Channel", column: "main", className: "min-w-40" },
-            ...shownColumns.map(({ key, label, className }) => ({ key, label, column: "meta" as const, className: cn(TIGHT_COLUMN, className) })),
-            // The ⋮ over the bins: a tick per column to hide or show it (Tyler, 29 Nov 2026: "Add a 3 dot dropdown
-            // here that I can hide/unhide a col"). The table's own actions column has no heading of its own to hold
-            // it, so this list draws its last column, the bins included.
-            {
-              key: "columns",
-              sortable: false,
-              column: "meta",
-              className: cn(TIGHT_COLUMN, "w-px text-right"),
-              label: <ColumnsMenu columns={TALLY_COLUMNS} hidden={hiddenColumns} onToggle={toggleColumn} />,
-            },
-          ]}
-          sort={sort}
-          direction={direction}
-          onSort={toggleSort}
-          actions={false}
-          select={
-            massSelect
-              ? { noun: "tallies", disabled: ids.length === 0, checked: selection.selectAllState(ids), onToggle: () => selection.toggleVisible(ids) }
-              : null
-          }
-          empty={
-            rows.length > 0
-              ? null
-              : q
-                ? "No tallies match that."
-                : "No channels in this project yet. Paste a channel into Tally a channel to count its long videos and Shorts."
-          }
-        >
-          {rows.map((row) => (
-            <CrmTableRow
-              key={row.id}
-              open={row.id === search.open}
-              label={row.title}
-              tick={{ shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) }}
-              onOpen={() => pick(row.id)}
-              cog={false}
-              onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
-            >
-              {/* The channel's own picture before its name (Tyler, 29 Nov 2026: "Add channel avatar"), an icon when it has none. */}
-              <MainCell
-                lead={<ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />}
-                name={row.title}
-                line={lineOf(row)}
-              >
-                {row.pinned ? <PinnedMark /> : null}
-                <span hidden {...rowMark(row.id)} />
-              </MainCell>
-              {shownColumns.map(({ key, className }) => (
-                <TableCell key={key} column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums", className)}>
-                  {key === "long" ? (
-                    row.totals.long.videos.toLocaleString("en-US")
-                  ) : key === "shorts" ? (
-                    row.totals.short.videos.toLocaleString("en-US")
-                  ) : key === "longViews" ? (
-                    formatCount(row.totals.long.views)
-                  ) : key === "shortsViews" ? (
-                    formatCount(row.totals.short.views)
-                  ) : key === "average" ? (
-                    averageText(averageOf(row))
-                  ) : key === "money" ? (
-                    dollarsText(totalDollars(row.dollars))
-                  ) : row.reading ? (
-                    "Reading now"
-                  ) : row.lastRunAt ? (
-                    postedDateText(new Date(row.lastRunAt))
-                  ) : (
-                    "Not read yet"
-                  )}
-                </TableCell>
-              ))}
-              {/* The bin, drawn as the table draws its own (`CrmTableRow`), under the ⋮. */}
-              <TableCell column="actions" className={cn(TIGHT_COLUMN, "text-right")}>
-                <PinButton name={row.title} pinned={row.pinned} onPin={() => pin(row)} />
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete ${row.title}`} className="hover:text-destructive" onClick={() => setDeleting([row])}>
-                  <Trash2Icon className="size-4" />
-                </Button>
-              </TableCell>
-            </CrmTableRow>
-          ))}
-        </CrmTable>
-      </EnterOnDoubleClick>
-      {rightClick ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={(() => {
-            const row = tallies.find((each) => each.id === rightClick.id)
-            return row ? actionsFor(row) : []
-          })()}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
+      <span className="@lg:hidden">Earned {dollarsText(earned)}</span>
+      <span className="hidden @lg:inline">{words}</span>
     </>
   )
-
-  return frame({
-    ids,
-    showMiddleFor: `${q}|${project}`,
-    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
-    middle,
-    right: {
-      label: "Tally",
-      showLabel: "Show the tally",
-      content: openRow ? (
-        <SavedTallyPanel key={openRow.id} row={openRow} onOpen={() => goToTally(openRow.id)} />
-      ) : (
-        <EmptyRecord
-          title="Tally"
-          icon={<TvMinimalPlayIcon aria-hidden />}
-          line={rows.length ? "Click a tally to see it here." : "Tally a channel to see it here."}
-          loading={Boolean(firstId)}
-          hideLabel="Hide the tally"
-        />
-      ),
-    },
-    windows: (
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null)
-        }}
-        title={shownDeleting && shownDeleting.length === 1 ? `Delete ${shownDeleting[0].title}?` : `Delete ${shownDeleting?.length ?? 0} tallies?`}
-        description="Every run of it goes too. The channel on YouTube is not touched, and it can be tallied again any time."
-        confirmLabel="Delete"
-        destructive
-        loading={busy}
-        onConfirm={() => {
-          if (deleting) void remove(deleting)
-        }}
-      />
-    ),
-  })
-}
-
-/** Every view over every video, or null for the sample's made-up numbers and a channel with nothing read. */
-function averageOf(row: TallyListRow): number | null {
-  return row.isSample ? null : viewsPerVideo(row.totals)
-}
-
-/** "84.6k", or "-" with no average. */
-function averageText(average: number | null): string {
-  return average === null ? "-" : formatCount(Math.round(average))
 }
 
 /**
  * One saved tally on the right: the panel the tally itself opens with (`ChannelRecord`), over every video, read
  * again when a run lands. Its name and Open tally show at once, while the figures are read.
  */
-function SavedTallyPanel({ row, onOpen }: { row: TallyListRow; onOpen: () => void }) {
+function SavedTallyPanel({ row, projects, actions, onSaved }: { row: TallyListRow; projects: ProjectRow[]; actions: RecordAction[]; onSaved: () => Promise<unknown> }) {
   const read = useLoad(() => loadTallyView(row.id), getTrackerErrorMessage, { keys: [row.id, row.lastRunAt, row.reading] })
   const tally = read.data
-  const moneyMap = React.useMemo(() => (tally ? moneyByVideo(tally.videos, tally.money) : null), [tally])
-  if (tally && moneyMap) {
-    return (
-      <ChannelRecord tally={tally} summary={<ChannelSummary tally={tally} videos={tally.videos} moneyMap={moneyMap} money={tally.money} onList />} onOpen={onOpen} />
-    )
+  if (tally) {
+    const [open, ...rest] = actions
+    return <ChannelRecord tally={tally} projects={projects} actions={[open, ...channelLink(tally), ...rest]} onTally={read.setData} onSaved={onSaved} />
   }
   return (
     <RecordFrame
       avatar={<ChannelAvatar url={row.avatarUrl} className="size-6" />}
       title={row.title}
-      line={row.isSample ? "Sample" : row.handle ? `@${row.handle}` : null}
+      line={row.handle && !row.isSample ? `@${row.handle}` : null}
       hideLabel="Hide the channel"
       body={read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading the channel" />}
-      footer={<OpenTallyButton onOpen={onOpen} />}
+      footer={<RecordFooter kind="content-tracked-channel" defaults={["open", "open-on"]} label="More for this channel" actions={actions} />}
     />
   )
 }

@@ -24,11 +24,15 @@ type PaceRule = { slowingAt: number; behindAt: number }
  * Late is what the red due date already says: not Done, and the due date (or
  * the "Due by" time) has passed on the reader's own clock.
  */
-export function countLate(
-  tasks: readonly { dueDate: string | null; dueAt?: string | null; status: TaskStatus }[],
+export function lateTasks<T extends { dueDate: string | null; dueAt?: string | null; status: TaskStatus }>(
+  tasks: readonly T[],
   now = new Date()
 ) {
-  return tasks.filter((task) => isOverdue(task.dueDate, task.status, task.dueAt ?? null, now)).length
+  return tasks.filter((task) => isOverdue(task.dueDate, task.status, task.dueAt ?? null, now))
+}
+
+export function countLate(tasks: Parameters<typeof lateTasks>[0], now = new Date()) {
+  return lateTasks(tasks, now).length
 }
 
 /** Behind wins where the two numbers are the same, so Slowing down never shows then. */

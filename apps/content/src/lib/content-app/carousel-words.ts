@@ -4,7 +4,7 @@ import type { VaultItem } from "@/lib/viral/vault"
 import { segmentRoleLabels } from "@/lib/viral/viral-breakdown"
 
 /**
- * What Make a carousel hands the AI to write from (`make-carousel-button.tsx`):
+ * What Make a carousel hands the AI to write from:
  * a found video's analysis, or a vault idea, as plain words. The AI writes
  * one slide per point it finds in them.
  */

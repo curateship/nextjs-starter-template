@@ -1,4 +1,6 @@
 import * as React from "react"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { listTimeText } from "@/lib/content-app/list-time"
 import { keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
 
@@ -6,6 +8,8 @@ import { WidgetCard, WidgetMenuOptions } from "@/components/shared/widgets/widge
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
 import type { ProjectsDashboardData } from "@/components/social/projects-dashboard/projects-dashboard"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { accountTone } from "@/components/social/accounts/account-status-badge"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -14,16 +18,13 @@ import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { getPartsErrorMessage, loadContentWidgets, type RunWaitReason } from "@/lib/api/content-app/projects"
 import { getProjectsDashboardErrorMessage, loadPostsNeedingYou, loadResults, type ResultsDays } from "@/lib/api/social/projects-dashboard"
 import { storageLine } from "@/lib/archive/items"
-import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
 import { DRAFT_ICONS, DRAFT_KIND_LABELS } from "@/components/content-app/content-layout"
 import { SmallDraftPicture } from "@/components/content-app/small-draft-picture"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, UNKNOWN_STATUS_LABEL } from "@/lib/social/account-status"
-import type { AccountStatusFilter } from "@/lib/social/projects-dashboard-search"
 import { isNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { findProjectsWidget, PROJECTS_WIDGET_OFFER, type ProjectsWidgetId } from "@/lib/social/projects-dashboard-page"
-import { postedDateText } from "@/lib/social/wording"
 import { cn } from "@/lib/utils"
 import { ProjectPictureTile } from "@/components/content-app/record-picture"
 
@@ -163,7 +164,7 @@ type ContentRead = { data: Awaited<ReturnType<typeof loadContentWidgets>> | null
 function FoundTodayWidget({ read }: { read: ContentRead }) {
   const navigate = useNavigate()
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
-  if (!read.data) return <Quiet>Reading…</Quiet>
+  if (!read.data) return <LoadingRow label="Reading this widget" />
   const rows = read.data.found
   if (!rows.length) return <Quiet>IG Keyword Tracker found nothing new today.</Quiet>
   return (
@@ -192,7 +193,7 @@ function FoundTodayWidget({ read }: { read: ContentRead }) {
 function DraftsWidget({ read }: { read: ContentRead }) {
   const navigate = useNavigate()
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
-  if (!read.data) return <Quiet>Reading…</Quiet>
+  if (!read.data) return <LoadingRow label="Reading this widget" />
   const rows = read.data.drafts
   if (!rows.length) return <Quiet>No video, carousel or thumbnail is being made.</Quiet>
   return (
@@ -204,7 +205,7 @@ function DraftsWidget({ read }: { read: ContentRead }) {
           line={`${DRAFT_KIND_LABELS[row.kind]} · ${row.projectName}`}
           // The draft's own picture, as its card on the project's Content shows it; its line names the project.
           lead={<SmallDraftPicture id={row.id} picture={row.picture} width={48} icon={DRAFT_ICONS[row.kind]} />}
-          value={upperFirst(editedWhen(row.updatedAt))}
+          value={listTimeText(row.updatedAt)}
           onPress={() =>
             void (row.kind === "carousel"
               ? navigate({ to: "/admin/video-carousels/$projectId", params: { projectId: row.projectId }, search: { carousel: row.id } })
@@ -235,7 +236,7 @@ const RUN_WAIT_WORDS: Record<RunWaitReason, string> = {
 function RunsWaitingWidget({ read }: { read: ContentRead }) {
   const navigate = useNavigate()
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
-  if (!read.data) return <Quiet>Reading…</Quiet>
+  if (!read.data) return <LoadingRow label="Reading this widget" />
   const rows = read.data.runs
   if (!rows.length) return <Quiet>No run is waiting on you.</Quiet>
   return (
@@ -248,7 +249,7 @@ function RunsWaitingWidget({ read }: { read: ContentRead }) {
             .filter(Boolean)
             .join(" · ")}
           project={row.projectId && row.projectName ? { id: row.projectId, name: row.projectName } : null}
-          value={postedDateText(new Date(row.updatedAt))}
+          value={listTimeText(row.updatedAt)}
           onPress={() =>
             void (row.projectId
               ? navigate({ to: "/admin/projects/$projectId", params: { projectId: row.projectId }, search: { pane: "flow", run: row.runId } })
@@ -268,7 +269,7 @@ function PostsWidget({
 }) {
   const navigate = useNavigate()
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
-  if (!read.data) return <Quiet>Reading…</Quiet>
+  if (!read.data) return <LoadingRow label="Reading this widget" />
   const rows = read.data
   if (!rows.length) return <Quiet>No failed posts or drafts waiting.</Quiet>
   return (
@@ -303,21 +304,12 @@ function MessagesWidget({ data }: { data: ProjectsDashboardData }) {
           key={row.id}
           title={row.thread}
           line={`${isNetwork(row.platform) ? NETWORK_NAMES[row.platform] : row.platform} · ${row.lines[row.lines.length - 1]?.text ?? ""}`}
-          value={postedDateText(new Date(row.updatedAt))}
+          value={listTimeText(row.updatedAt)}
           onPress={() => void navigate({ to: "/admin/projects", search: { section: "messages", open: row.id } })}
         />
       ))}
     </Scroll>
   )
-}
-
-const STATUS_BARS: Record<AccountStatusFilter, string> = {
-  warming_up: "bg-muted-foreground/40",
-  ready: "bg-sky-500",
-  working: "bg-emerald-500",
-  at_risk: "bg-amber-500",
-  banned: "bg-destructive",
-  unknown: "bg-muted-foreground/20",
 }
 
 /** Accounts by status: how many accounts in use are in each, each row opening Accounts filtered to it. */
@@ -345,7 +337,7 @@ function AccountsWidget({ data }: { data: ProjectsDashboardData }) {
         >
           <span className="truncate">{label}</span>
           <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-            <span className={cn("block h-full rounded-full", STATUS_BARS[status])} style={{ width: `${(count / most) * 100}%` }} />
+            <span className={cn("block h-full rounded-full", STATUS_DOT[accountTone(status)])} style={{ width: `${(count / most) * 100}%` }} />
           </span>
           <span className="text-right text-muted-foreground tabular-nums">{count}</span>
         </button>
@@ -450,7 +442,7 @@ function ResultsWidget() {
     </WidgetMenuOptions>
   )
   if (read.error) return <>{menu}<ErrorRow message={read.error} onRetry={read.retry} className="p-3" /></>
-  if (!read.data) return <>{menu}<Quiet>Reading…</Quiet></>
+  if (!read.data) return <>{menu}<LoadingRow label="Reading this widget" /></>
   const rows = read.data
   if (!rows.length) return <>{menu}<Quiet>Nothing went out in the {PERIOD_LABELS[days].toLowerCase()}.</Quiet></>
   return (

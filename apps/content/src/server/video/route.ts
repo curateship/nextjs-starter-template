@@ -121,7 +121,7 @@ export async function findOwnedPlaces(
 async function mapPicture(userId: string, projectId: string, videoId: string, points: RoutePoint[], view: MapView, key: string, name: string) {
   const response = await fetchGoogle(staticMapUrl(points, view, key))
   const type = response.headers.get("content-type") ?? ""
-  if (!type.startsWith("image/")) throw new Error("Google Maps sent no picture. Check the key allows the Maps Static API.")
+  if (!type.startsWith("image/")) throw new Error("Google Maps sent no image. Check the key allows the Maps Static API.")
   const bytes = new Uint8Array(await response.arrayBuffer())
   return storeProjectFile(userId, projectId, new File([bytes], name, { type: type.split(";")[0] }), videoId)
 }

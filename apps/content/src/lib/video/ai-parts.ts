@@ -157,7 +157,7 @@ export function aiPartLines(parts: AiPart[], handEdited: boolean): string[] {
       lines.push(`Voice read by AI (${joinWords(speakers)})`)
     } else if (part.kind === "picture") {
       lines.push(
-        `${placed("Picture", "Pictures", part.atSeconds)} made by AI (${pictureModelName(part.model)})${edited}`
+        `${placed("Image", "Images", part.atSeconds)} made by AI (${pictureModelName(part.model)})${edited}`
       )
     } else if (part.kind === "clip") {
       lines.push(

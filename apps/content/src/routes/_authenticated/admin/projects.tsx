@@ -11,6 +11,7 @@ import { researchSearchOf } from "@/lib/content-app/research-search"
 import { readProjectsSearch } from "@/lib/social/projects-dashboard-search"
 import { restoreDashboardPlace, ssrUnlessBare } from "@/lib/layout/dashboard-place"
 import { returnToLastProjectsPage } from "@/components/content-app/coming-back"
+import { projectsTabTitle } from "@/lib/content-app/tab-title"
 import { PROJECTS_PLACE_KEY } from "@/lib/social/panel-keys"
 import { loadIgResearchProject } from "@/components/content-app/ig-research/load-research"
 
@@ -54,6 +55,11 @@ export const Route = createFileRoute("/_authenticated/admin/projects")({
       deps.igResearch ? loadIgResearchProject(deps.igResearch) : null,
     ])
     return { projects, accounts, messages, archive, research, igResearch }
+  },
+  // The browser tab names what is open (Polish/22 Part 61).
+  head: ({ match, loaderData }) => {
+    const research = loaderData?.igResearch
+    return { meta: [{ title: projectsTabTitle(match.search, research && "screen" in research ? research.screen.project.name : undefined) }] }
   },
   errorComponent: routeErrorComponent(getProjectErrorMessage),
   component: ProjectsRoute,

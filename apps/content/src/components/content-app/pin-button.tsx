@@ -1,8 +1,8 @@
-import { PinIcon } from "lucide-react"
+import * as React from "react"
+import { PinIcon, type LucideIcon, type LucideProps } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import type { RecordAction } from "@/components/shared/record-footer"
 import { PINNED_PIN } from "@/components/content-app/pinned-mark"
-import { Hint } from "@/components/video-assets/hint"
 import { cn } from "@/lib/utils"
 
 /**
@@ -19,38 +19,20 @@ function dropRestOfDoubleClick() {
   window.addEventListener("dblclick", drop, true)
 }
 
-/**
- * The pin in a table's last column (Tyler, 19 Dec 2026: "Add pinned icon to
- * the action col for tables with pin function", then "its an action
- * icon,clicking it to pin or unpin"): grey, and orange once pinned. One click
- * pins the row to the top, the next takes it off again.
- *
- * For a table whose last column is the shell's own (`CrmTableRow`'s
- * `buttons`). A table drawing its own last column uses `PinButton`.
- */
-export function pinRowButton(name: string, pinned: boolean, onPin: () => void) {
-  return {
-    label: `${pinned ? "Unpin" : "Pin"} ${name}`,
-    icon: (
-      <Hint label={pinned ? "Unpin" : "Pin to the top"}>
-        {/* As big as the button, so the name shows wherever it is pointed at. */}
-        <span className="grid size-7 place-items-center">
-          <PinIcon className={cn("size-4", pinned ? PINNED_PIN : "text-muted-foreground")} />
-        </span>
-      </Hint>
-    ),
-    onPress: () => {
-      dropRestOfDoubleClick()
-      onPin()
-    },
-  }
-}
+const OrangePin: LucideIcon = React.forwardRef<SVGSVGElement, LucideProps>(function OrangePin({ className, ...props }, ref) {
+  return <PinIcon ref={ref} className={cn(className, PINNED_PIN)} {...props} />
+})
 
-export function PinButton({ name, pinned, onPin }: { name: string; pinned: boolean; onPin: () => void }) {
-  const { label, icon, onPress } = pinRowButton(name, pinned, onPin)
-  return (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={onPress}>
-      {icon}
-    </Button>
-  )
-}
+/**
+ * Pin and Unpin for a list on `RecordsList` (Tyler, 19 Dec 2026: "its an action icon,clicking it to pin or
+ * unpin"). Its row draws the icon when its `rowIcons` has "pin": grey, and orange once pinned.
+ */
+export const pinAction = (pinned: boolean, onPin: () => void): RecordAction => ({
+  tick: "pin",
+  label: pinned ? "Unpin" : "Pin",
+  icon: pinned ? OrangePin : PinIcon,
+  act: () => {
+    dropRestOfDoubleClick()
+    onPin()
+  },
+})

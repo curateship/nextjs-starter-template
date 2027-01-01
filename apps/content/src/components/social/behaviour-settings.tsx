@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CardGroup } from "@/components/ui/card"
@@ -176,7 +177,7 @@ function BehaviourSettingsPanel() {
           <Link
             to="/admin/anti-detect"
             search={{ section: "profiles" }}
-            className="font-medium text-foreground underline underline-offset-2"
+            className={textLinkClassName}
           >
             Anti Detect dashboard&apos;s Profiles
           </Link>
@@ -410,7 +411,7 @@ function clockLine(account: BehaviourAccount, settings: BehaviourSettings): stri
 function warmUpLine(account: BehaviourAccount): string {
   const name = accountName(account)
   if (account.ageUnknown) {
-    return `${name}: Content has not read how old it is yet, so its warm-up cannot be counted. Tick it on the Accounts dashboard and click Check now.`
+    return `${name}: Content has not read how old it is yet, so its warm-up can't be counted. Tick it on the Accounts dashboard and click Check now.`
   }
   const age = account.redditCreatedAt ? `is ${accountAgeText(account.redditCreatedAt)}` : "has no age read"
   if (!account.warmUpEndsAt) return `${name} ${age} and past its warm-up.`

@@ -19,9 +19,6 @@ export type TradingEngineSettingsPage = {
   liquidationWarning: LiquidationWarning
   asterMargins: AsterMarginModeSetting[] | null
   orderStyle: OrderStyle
-  /** What the engine has got wrong lately, newest first. */
-  engineErrors: EngineErrorRow[]
-  engineUptime: EngineUptime
 }
 
 const loadFn = createServerFn({ method: "GET" })
@@ -32,15 +29,11 @@ const loadFn = createServerFn({ method: "GET" })
       liquidationWarning,
       asterMargins,
       orderStyle,
-      engineErrors,
-      engineUptime,
     ] = await Promise.all([
       workersDashboard(true),
       loadLiquidationWarning(context.user.id),
       loadRememberedAsterMarginModeSettings(context.user.id).catch(() => null),
       loadOrderStyle(context.user.id),
-      listEngineErrors(),
-      loadEngineUptime(),
     ])
 
     return {
@@ -48,8 +41,6 @@ const loadFn = createServerFn({ method: "GET" })
       liquidationWarning,
       asterMargins,
       orderStyle,
-      engineErrors,
-      engineUptime,
     }
   })
 
@@ -61,3 +52,30 @@ export const getTradingEngineSettingsErrorMessage = createErrorMessage(
   {},
   "The trading engine settings could not be loaded. Try again."
 )
+
+/**
+ * The engine's two logs, one read for each Overview widget. They are apart from
+ * Overview's own read, which every member has: what the engine does is an
+ * admin's to see.
+ */
+const loadDowntimeFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler((): Promise<EngineUptime> => loadEngineUptime())
+
+const loadErrorsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler((): Promise<EngineErrorRow[]> => listEngineErrors())
+
+/** When the engine was down in the last 30 days. */
+export function loadEngineDowntime() {
+  return loadDowntimeFn()
+}
+
+/** What the engine has got wrong lately, newest first. */
+export function loadEngineErrors() {
+  return loadErrorsFn()
+}
+
+export const getEngineDowntimeErrorMessage = createErrorMessage({}, "The engine's downtime could not be loaded. Try again.")
+
+export const getEngineErrorsErrorMessage = createErrorMessage({}, "The engine's errors could not be loaded. Try again.")

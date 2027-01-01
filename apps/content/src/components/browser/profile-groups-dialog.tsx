@@ -1,17 +1,8 @@
 import * as React from "react"
 import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
+import { FormDropdown, FormSection } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Hint } from "@/components/social/hint"
@@ -34,7 +25,7 @@ const PROFILE_GROUPS = {
 
 /**
  * Folders and labels, named, renamed and removed. Each change is saved as it
- * is made, so the window ends with Done. Removing one leaves its profiles
+ * is made, so it ends with Done. Removing one leaves its profiles
  * where they are, without it.
  *
  * The Emails list has folders and labels of its own (Emails task, part 16),
@@ -56,29 +47,18 @@ export function ProfileGroupsDialog({
   groups?: { change: (input: GroupChange) => Promise<void>; message: (error: unknown) => string; description: string }
 }) {
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Folders and labels</DialogTitle>
-          <DialogDescription>{groups.description}</DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <div className="grid gap-6">
-            <GroupCard what="folder" title="Folders" items={folders} groups={groups} onChanged={onChanged} />
-            <GroupCard what="label" title="Labels" items={labels} groups={groups} onChanged={onChanged} />
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" onClick={onClose}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDropdown open={open} title="Folders and labels" tip={groups.description} onClose={onClose} footer={
+        <Button type="button" size="sm" onClick={onClose}>
+          Done
+        </Button>
+      }>
+      <GroupSection what="folder" title="Folders" items={folders} groups={groups} onChanged={onChanged} />
+      <GroupSection what="label" title="Labels" items={labels} groups={groups} onChanged={onChanged} />
+    </FormDropdown>
   )
 }
 
-function GroupCard({
+function GroupSection({
   what,
   title,
   items,
@@ -110,11 +90,7 @@ function GroupCard({
   }
 
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <FormSection title={title}>
         {items.length ? (
           <div className="grid gap-2">
             {items.map((item) => (
@@ -147,8 +123,7 @@ function GroupCard({
             Add
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </FormSection>
   )
 }
 

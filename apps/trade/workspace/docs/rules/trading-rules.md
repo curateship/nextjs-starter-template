@@ -139,7 +139,7 @@ add up to.
   is placed. The chosen number stays on the order and is used when it fills.
 - **A plain order is a watched trigger by default.** The level stays in this
   app, invisible to the book, spending nothing until it fires. Resting on the
-  exchange remains a choice in Settings → Trading engine, and its honest cost
+  exchange remains a choice in Trading engine, in the left ⋮, and its honest cost
   is stated there: a watched order only fires while the engine runs.
 - **A plain order is not a strategy.** It coexists with a ladder on the same
   coin, several can sit on one coin, it counts and shows under Open orders,
@@ -428,9 +428,9 @@ add up to.
   once. Buying the lowest rung moves every rung down one step at once. Reaching
   the edge counts; the grid never waits for price to move beyond it.
 - Tyler, 27 Aug 2026: **"Basically, the grid keep walking up until it hit this
-  line."** The End Grid line stays fixed while the range follows price up.
+  line."** The End grid line stays fixed while the range follows price up.
   Reaching the line closes the grid before the range can move again.
-- Tyler, 27 Aug 2026: **The End Grid line automatically starts above the
+- Tyler, 27 Aug 2026: **The End grid line automatically starts above the
   current price.** Trade measures its distance from the current price or the
   top of the range, whichever is higher, so the line starts above both.
 - **The stop hangs off the losing end of the range, never off the average
@@ -526,7 +526,7 @@ add up to.
   four, and it keeps counting up. It is a start date, never "the last two
   days" and never "since yesterday" — a rolling window would drop the earliest
   trades every midnight. Settled is recorded trade money since midnight that
-  day in Toronto; Made or lost adds current open profit. The balance the
+  day in Toronto; Made / lost adds current open profit. The balance the
   wallet had when it was added, older profit, deposits, and withdrawals do not
   enter either figure. This rule was broken twice by writing it as "today
   minus N days", so it is now fenced: `profit-window.test.ts` fails any build

@@ -4,9 +4,9 @@ import { Loader2Icon } from "lucide-react"
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
 import { CardGroup } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -121,7 +121,7 @@ export default function ClaudeSettings() {
         )}
       </CollapsibleSettingsCard>
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={asking === "new"}
         onOpenChange={(open) => {
           if (!open) setAsking(null)
@@ -132,7 +132,7 @@ export default function ClaudeSettings() {
         loading={working}
         onConfirm={() => void make()}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={asking === "off"}
         onOpenChange={(open) => {
           if (!open) setAsking(null)

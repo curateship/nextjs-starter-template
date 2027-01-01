@@ -75,7 +75,7 @@ describe("reading how long a dropped file runs", () => {
     expect(player.removeAttribute).toHaveBeenCalledWith("src")
   })
 
-  it("says so plainly when the file cannot be opened", async () => {
+  it("says so plainly when the file can't be opened", async () => {
     const length = loadMediaDurationMs("https://media.test/song.mp3", "audio")
     player.onerror?.()
     await expect(length).rejects.toThrow(
@@ -163,7 +163,7 @@ describe("parseTypedTime", () => {
     expect(parseTypedTime("1:02:15", 30)).toBe(3_735_000)
   })
 
-  it("reads the frame after a dot the way a paused picture writes it", () => {
+  it("reads the frame after a dot the way a paused image writes it", () => {
     expect(parseTypedTime("1:23.12", 30)).toBe(83_400)
     expect(parseTypedTime(formatClockWithFrame(83_400, 30), 30)).toBe(83_400)
   })

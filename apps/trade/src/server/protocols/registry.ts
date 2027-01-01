@@ -68,6 +68,7 @@ import { verifyHyperliquidAgentKey } from "@/server/protocols/hyperliquid/agent"
 import {
   candleIntervalMs,
   fetchHyperliquidCandleHistory,
+  HYPERLIQUID_BARS_KEPT,
   fetchHyperliquidCandles,
 } from "@/server/protocols/hyperliquid/candles"
 import { fetchHyperliquidMarkets } from "@/server/protocols/hyperliquid/markets"
@@ -461,6 +462,12 @@ export type ProtocolEntry = {
      * where the source does not say.
      */
     historyFloor?(marketId: string, interval: CandleInterval): number | null
+    /**
+     * How many of its newest bars this source keeps at every size. An older
+     * trade skips the sizes it can no longer have, since asking costs the
+     * same as an answer. Absent where the source does not say.
+     */
+    barsKept?: number
     /**
      * The latest moment this source has published finished bars for, when
      * that lags behind the clock. Dukascopy writes a day's files after the
@@ -981,6 +988,7 @@ const PROTOCOLS: Record<ProtocolId, ProtocolEntry> = {
           interval,
           await fetchHyperliquidCandleHistory(network, marketId, interval, from, to)
         ),
+      barsKept: HYPERLIQUID_BARS_KEPT,
       intervalMs: candleIntervalMs,
       prices: fetchHyperliquidPrices,
       roundPx: roundOrderPx,

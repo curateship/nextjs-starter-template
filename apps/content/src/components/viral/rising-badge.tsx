@@ -1,5 +1,6 @@
 import { TrendingUpIcon } from "lucide-react"
 
+import { NoneCell } from "@/components/shared/table-cells"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatCount } from "@/lib/viral/creators"
@@ -11,7 +12,7 @@ import { isRising, type ViralGrowth } from "@/lib/viral/rising"
  * gained, muted, or a dash before there are two daily figures.
  */
 export function RisingBadge({ growth }: { growth: ViralGrowth }) {
-  if (growth.gained === null) return <span className="text-muted-foreground">-</span>
+  if (growth.gained === null) return <NoneCell />
   const gained = `${growth.gained >= 0 ? "+" : ""}${formatCount(growth.gained)}`
   if (!isRising(growth)) return <span className="text-muted-foreground tabular-nums">{gained}</span>
   return (

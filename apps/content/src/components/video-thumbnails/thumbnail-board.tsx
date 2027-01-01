@@ -1,5 +1,5 @@
 import * as React from "react"
-import { HighlighterIcon, ImageIcon, Loader2Icon, Redo2Icon, RotateCwIcon, ScanEyeIcon, Undo2Icon } from "lucide-react"
+import { HighlighterIcon, ImageIcon, Loader2Icon, Redo2Icon, RefreshCwIcon, ScanEyeIcon, Undo2Icon } from "lucide-react"
 
 import { Hint } from "@/components/video-assets/hint"
 import { Button } from "@/components/ui/button"
@@ -59,7 +59,7 @@ export function ThumbnailBoard() {
       <BoardMessage>
         <p className="text-sm text-muted-foreground">{loadError}</p>
         <Button type="button" variant="outline" onClick={reload}>
-          <RotateCwIcon />
+          <RefreshCwIcon />
           Try again
         </Button>
       </BoardMessage>
@@ -448,14 +448,14 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
     }
     const files = dropped.filter((file) => file.type.startsWith("image/"))
     if (!files.length) {
-      if (dropped.length) showErrorToast("Only pictures go on a thumbnail.")
+      if (dropped.length) showErrorToast("Only images go on a thumbnail.")
       return
     }
     if (design.layers.length + files.length > THUMBNAIL_LAYER_MAX) {
       showErrorToast(`A thumbnail holds up to ${THUMBNAIL_LAYER_MAX} layers.`)
       return
     }
-    await run(files.length === 1 ? "Adding the picture…" : `Adding ${files.length} pictures…`, async () => {
+    await run(files.length === 1 ? "Adding the image…" : `Adding ${files.length} images…`, async () => {
       try {
         for (const file of files) {
           const media = await uploadMedia(file)

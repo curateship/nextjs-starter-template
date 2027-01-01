@@ -12,8 +12,8 @@ card").
   puts its details where the list was, under a back arrow. There are never two
   boxes for one path.
 - **A dropdown keeps one width through all its views** (Tyler, 30 Dec 2026: "the
-  wallet and folder should keep teh same width"). The dashboard's ⋮ is 384px
-  for its rows, Wallet and Folders. A wallet's name is cut short below that.
+  wallet and folder should keep teh same width"). That is the shared 326px, the
+  same as every other dropdown's.
 - **The back arrow and Escape both go back one view.** The keyboard lands on
   the row that was opened. On the first view, Escape closes the dropdown.
 - **A click outside closes it**, and so does a second click on its button.
@@ -43,21 +43,16 @@ card").
   UI standard says. Two were moved into their dropdowns because Tyler picked
   them on 30 Dec 2026: emptying a wallet (`../wallets/flatten-wallet.md`) and
   stopping a copy (`../copy-trade/copying.md`).
-- A trading rule.
-- Switching real-money copying on in Settings, Copy trade.
 
 ## Code
 
-- `src/components/trade/dropdown-view.tsx`: `DropdownViews` is the dropdown,
-  `DropdownViewsContent` its box, `DropdownView` one view in it.
-- `src/components/trade/option-card.tsx`: the card that folds. `problem` is
-  what opens it.
-  `foldId` lets many records share one remembered fold. `styled` gives the card
-  the border from Settings, Styling.
-- `DropdownAt` in `dropdown-view.tsx` with `use-dropdown-at.ts`: the one
+- `src/components/shared/dropdown-view.tsx`: `DropdownViews` is the dropdown and
+  `DropdownView` one view in it. They come from the shell.
+- `src/components/trade/ask-view.tsx`: a question in a dropdown.
+- `src/components/trade/option-card.tsx`: the card that folds. `problem` is what
+  opens it. `foldId` lets many records share one remembered fold. `styled` gives the
+  card the border from Settings, Styling.
+- `src/components/shared/clicked-dropdown.tsx` with `use-dropdown-at.ts`: the one
   dropdown a table shares between its rows.
-- `src/components/trade/dropdown-name-view.tsx`: a view that asks for a name.
-- `src/components/trade/card-folds.tsx`: `CardFolds` when the page's loader
-  reads the folds, `PageCardFolds` for any other page.
-- `src/components/trade/on-single-click.ts`: for a red button that answers a
-  question asked in a dropdown. The second click of a double-click is ignored.
+- `src/components/trade/card-folds.tsx`: `CardFolds` when the page's loader reads the
+  folds, `PageCardFolds` for any other page.

@@ -6,8 +6,21 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { readStyles, TRADER_SHOW_LABELS, TRADER_SHOWS, type TraderFilters } from "@/lib/copy-trade/filters"
-import type { TraderRules } from "@/lib/copy-trade/rules"
+import {
+  readStyles,
+  TRADER_LIST_LABELS,
+  TRADER_LISTS,
+  TRADER_SHOW_LABELS,
+  TRADER_SHOWS,
+  traderListOf,
+  type TraderFilters,
+} from "@/lib/copy-trade/filters"
+import {
+  DEFAULT_TRADER_PERIOD,
+  TRADER_PERIOD_LABELS,
+  TRADER_PERIODS,
+  type TraderRules,
+} from "@/lib/copy-trade/rules"
 import { STYLE_KEYS, styleLabel } from "@/lib/copy-trade/style-labels"
 import type { TraderFolder } from "@/lib/copy-trade/trader"
 
@@ -23,17 +36,56 @@ export function TraderFilterFields({
   filters,
   folders,
   rules,
+  withList = false,
   onChange,
 }: {
   filters: TraderFilters
   folders: readonly TraderFolder[]
   rules: TraderRules
+  /** A row for the tab, where the tabs themselves are out of reach: a saved view being edited. */
+  withList?: boolean
   onChange: (change: Partial<TraderFilters>) => void
 }) {
   const id = React.useId()
   const styles = readStyles(filters.style)
   return (
     <>
+      <FilterRow id={`${id}-period`} label="Period">
+        <Select
+          value={filters.period ?? DEFAULT_TRADER_PERIOD}
+          onValueChange={(value) => onChange({ period: TRADER_PERIODS.find((period) => period === value) })}
+        >
+          <SelectTrigger id={`${id}-period`} className="h-8 w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TRADER_PERIODS.map((period) => (
+              <SelectItem key={period} value={period}>
+                {TRADER_PERIOD_LABELS[period]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FilterRow>
+      {withList ? (
+        <FilterRow id={`${id}-list`} label="Tab">
+          <Select
+            value={traderListOf(filters)}
+            onValueChange={(value) => onChange({ list: TRADER_LISTS.find((list) => list === value) })}
+          >
+            <SelectTrigger id={`${id}-list`} className="h-8 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TRADER_LISTS.map((list) => (
+                <SelectItem key={list} value={list}>
+                  {TRADER_LIST_LABELS[list]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterRow>
+      ) : null}
       <FilterRow id={`${id}-show`} label="Show">
         <Select
           value={filters.show ?? ANY}
@@ -43,7 +95,7 @@ export function TraderFilterFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ANY}>Every ranked trader</SelectItem>
+            <SelectItem value={ANY}>Everybody in this tab</SelectItem>
             {TRADER_SHOWS.map((show) => (
               <SelectItem key={show} value={show}>
                 {TRADER_SHOW_LABELS[show]}

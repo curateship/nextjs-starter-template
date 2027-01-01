@@ -1,14 +1,42 @@
 import * as React from "react"
-import { AlertTriangleIcon, ClockIcon, ExternalLinkIcon, HeartIcon, LinkIcon, ListPlusIcon, Loader2Icon, MessageCircleReplyIcon, MessageSquareIcon, RefreshCwIcon, ShieldCheckIcon, SparklesIcon, Undo2Icon, XIcon } from "lucide-react"
+import {
+  AlertTriangleIcon,
+  CalendarIcon,
+  ClockIcon,
+  EyeIcon,
+  FolderIcon,
+  HeartIcon,
+  LinkIcon,
+  ListPlusIcon,
+  Loader2Icon,
+  MessageCircleReplyIcon,
+  RefreshCwIcon,
+  Repeat2Icon,
+  SearchIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  Undo2Icon,
+  UserIcon,
+  UsersIcon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
+import { CharsOf } from "@/components/content-app/chars-of"
+import { editedWhen } from "@/lib/content-app/edited-when"
+import { PROPERTY_LINK, PropertyDate, PropertyFact } from "@/components/shared/property-rows"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { type PostPanelProps, sentStatus } from "@/components/social/commenting/commenting-types"
+import { PostChips } from "@/components/social/commenting/post-chips"
 import { Hint } from "@/components/social/hint"
+import { POST_STATUS, PostRecord } from "@/components/social/post-record"
 import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { getProjectErrorMessage, putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
 import { isString, keptKey, oneOf, textFieldsOrNull, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   addToXList,
@@ -20,18 +48,16 @@ import {
   sendXReply,
   takeBackXReply,
   type XFindDetail,
+  type XModuleView,
   type XRulesVerdict,
 } from "@/lib/api/social/x"
 import { holdsLink, X_DRAFTS_PER_PRESS, X_REWRITE_WORDS, X_REWRITES, X_TIDY_AFTER_HOURS, xLength, xPostLimit } from "@/lib/social/x/options"
 import { shortCount, xPaceLine, xPaceWarning, xPostingRefusal, xWaitingText } from "@/lib/social/x/wording"
-import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-import type { XAccount } from "./x-account-picker"
-import { FindChips } from "./x-finds"
-import { XPanelFrame } from "./x-panel-frame"
-import { authorWords, countWord, upWords, xFollowersText } from "./x-words"
+import { XAccountPicker } from "./x-account-picker"
+import { authorWords, countWord, xFollowersText, xPostTitle } from "./x-words"
 
 type Kind = "reply" | "quote"
 const isKind = oneOf<Kind>(["reply", "quote"])
@@ -48,24 +74,20 @@ const isUnder = textFieldsOrNull(["id", "handle", "text"])
  */
 export function XFindPanel({
   projectId,
-  find,
+  view,
+  openId,
+  row,
+  post: find,
   loading,
-  account,
-  accountPicker,
-  onBack,
-  onSkip,
+  projectName,
+  speaker,
+  onSpeaker,
+  actions,
   onChanged,
-}: {
-  projectId: string
-  find: XFindDetail | null
-  loading: boolean
-  account: XAccount | null
-  /** The Reply as dropdown, drawn on its own row above the box. */
-  accountPicker: React.ReactNode
-  onBack?: () => void
-  onSkip: (findId: string) => Promise<void>
-  onChanged: () => Promise<void>
-}) {
+  onAccounts,
+  onRetry,
+}: PostPanelProps<XModuleView, XFindDetail>) {
+  const account = view?.accounts.find((each) => each.id === speaker?.accountId) ?? null
   // A half-typed reply is kept per post, with whether it is a quote and which reply it answers, until it is sent
   // or the post is skipped (coming-back.md).
   const owner = useKeptOwner()
@@ -82,7 +104,7 @@ export function XFindPanel({
     setHelpFor(account?.id ?? null)
     setHelpOnly(account?.helpNext ?? false)
   }
-  const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "skip" | "read" | "list" | "rewrite">(null)
+  const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "read" | "list" | "rewrite">(null)
   const [verdict, setVerdict] = React.useState<{ text: string; result: XRulesVerdict } | null>(null)
   const [undo, setUndo] = React.useState<{ replyId: string; text: string; kind: Kind; until: number } | null>(null)
   const [similar, setSimilar] = React.useState("")
@@ -99,18 +121,12 @@ export function XFindPanel({
     return () => clearInterval(timer)
   }, [undo])
 
-  if (loading && !find) {
-    return (
-      <XPanelFrame title="Post" icon={<MessageSquareIcon />} onBack={onBack}>
-        <LoadingRow label="Reading the post" />
-      </XPanelFrame>
-    )
-  }
+  const title = row?.title ?? (find ? xPostTitle(find) : "Post")
   if (!find) {
     return (
-      <XPanelFrame title="Post" icon={<MessageSquareIcon />} onBack={onBack}>
-        <p className="p-4 text-sm text-muted-foreground">Pick a post from the list and it opens here, with its top replies and the reply you would send.</p>
-      </XPanelFrame>
+      <PostRecord network="x" openId={openId} title={title} status={row ? POST_STATUS[row.status === "shortlisted" ? "new" : row.status] : null} details={null} loading={loading ? "Reading the post" : null} box={null} actions={actions}>
+        <ErrorRow message="The post could not be read." onRetry={onRetry} />
+      </PostRecord>
     )
   }
 
@@ -135,13 +151,6 @@ export function XFindPanel({
     } finally {
       setBusy(null)
     }
-  }
-
-  async function skip() {
-    await onSkip(post.id)
-    forgetText()
-    forgetKind()
-    forgetUnder()
   }
 
   function pickKind(next: Kind) {
@@ -199,127 +208,59 @@ export function XFindPanel({
     })
   }
 
-  const header = (
-    <>
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{authorWords(post)}</span>
-      {post.status !== "commented" ? (
-        <Button type="button" variant="outline" disabled={busy === "skip"} onClick={() => void run("skip", skip)}>
-          {busy === "skip" ? <Loader2Icon className="animate-spin" /> : null}
-          Skip
-        </Button>
-      ) : null}
-      {account?.handle ? (
-        <Hint label={`Put @${post.author.handle} on @${account.handle}'s public X list`}>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            aria-label={`Put @${post.author.handle} on @${account.handle}'s public X list`}
-            disabled={busy === "list"}
-            onClick={() =>
-              void run("list", async () => {
-                await addToXList({ accountId: account.id, findId: post.id })
-                await onChanged()
-              })
-            }
-          >
-            {busy === "list" ? <Loader2Icon className="animate-spin" /> : <ListPlusIcon />}
-          </Button>
-        </Hint>
-      ) : null}
-      <Hint label="Open this post on X">
-        <Button type="button" size="icon" variant="ghost" asChild>
-          <a href={post.url} target="_blank" rel="noreferrer" aria-label="Open this post on X">
-            <ExternalLinkIcon />
-          </a>
-        </Button>
-      </Hint>
-    </>
-  )
+  const followers = xFollowersText(post.author.followers)
+  // The actions its row has, and putting its writer on the picked account's public list.
+  const offered: RecordAction[] = account?.handle
+    ? [
+        ...actions.filter((action) => !action.destructive),
+        {
+          tick: "list",
+          label: `Put @${post.author.handle} on @${account.handle}'s X list`,
+          short: "X list",
+          icon: ListPlusIcon,
+          act: () =>
+            void run("list", async () => {
+              await addToXList({ accountId: account.id, findId: post.id })
+              await onChanged()
+            }),
+        },
+        ...actions.filter((action) => action.destructive),
+      ]
+    : actions
 
   return (
-    <XPanelFrame header={header} onBack={onBack}>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-4 p-4">
-          <div className="grid gap-2">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <FindChips find={post} />
-              <span>{authorWords(post)}</span>
-              {xFollowersText(post.author.followers) ? <span>{xFollowersText(post.author.followers)}</span> : null}
-              {post.postedAt ? <span>{postedDateText(new Date(post.postedAt))}</span> : null}
-            </p>
-            {post.text ? <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.text}</p> : <p className="text-sm text-muted-foreground">X gave none of this post&apos;s words.</p>}
-            {post.link ? (
-              <a href={post.link} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
-                <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{post.link}</span>
-              </a>
-            ) : null}
-            <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
-              <span>{post.views === null ? "Views not read" : `${shortCount(post.views)} ${countWord(post.views, "view", "views")}`}</span>
-              <span>
-                {shortCount(post.likes)} {countWord(post.likes, "like", "likes")}
-              </span>
-              <span>
-                {shortCount(post.replies)} {countWord(post.replies, "reply", "replies")}
-              </span>
-              <span>
-                {shortCount(post.reposts)} {countWord(post.reposts, "repost", "reposts")}
-              </span>
-              {post.old ? <span>Older than {X_TIDY_AFTER_HOURS} hours</span> : null}
-            </p>
-            {post.keywords.length ? <p className="text-xs text-muted-foreground">Found by {post.keywords.join(", ")}</p> : null}
-          </div>
-
-          <TopReplies
-            find={post}
-            reading={post.reading || busy === "read"}
-            under={under?.id ?? null}
-            onRead={() =>
-              void run("read", async () => {
-                await readXPostNow(post.id)
-                await onChanged()
-              })
-            }
-            onReplyTo={(reply) => {
-              pickKind("reply")
-              setUnder(reply)
-            }}
-          />
-
-          {post.past.length ? (
-            <div className="grid gap-2 border-t pt-4">
-              <p className="text-xs font-medium text-muted-foreground">What you said before on posts like this</p>
-              {post.past.map((past) => (
-                <div key={past.id} className="grid gap-1 rounded-lg bg-muted/50 p-3">
-                  <p className="truncate text-xs text-muted-foreground">
-                    On &quot;{past.targetText}&quot;{past.likes !== null ? ` · ${past.likes} ${countWord(past.likes, "like", "likes")}` : ""}
-                  </p>
-                  <p className="text-sm whitespace-pre-wrap">{past.text}</p>
-                </div>
-              ))}
-            </div>
+    <PostRecord
+      network="x"
+      openId={openId}
+      title={title}
+      status={POST_STATUS[post.status === "shortlisted" ? "new" : post.status]}
+      loading={null}
+      actions={offered}
+      details={
+        <>
+          {projectName ? <PropertyFact icon={<FolderIcon />} label="Project" value={projectName} /> : null}
+          <PropertyFact icon={<UserIcon />} label="By" value={authorWords(post)} tip={followers ?? undefined} />
+          <PropertyFact icon={<UsersIcon />} label="Followers" value={post.author.followers === null ? "Not read yet" : shortCount(post.author.followers)} tone={post.author.followers === null ? "empty" : "plain"} />
+          <PropertyFact icon={<CalendarIcon />} label="Posted" value={post.postedAt ? <PropertyDate value={post.postedAt} time /> : "Unknown"} tone={post.postedAt ? "plain" : "empty"} tip={post.old ? `Older than ${X_TIDY_AFTER_HOURS} hours` : undefined} />
+          <PropertyFact icon={<EyeIcon />} label="Views" value={post.views === null ? "Not read yet" : shortCount(post.views)} tone={post.views === null ? "empty" : "plain"} />
+          <PropertyFact icon={<HeartIcon />} label="Likes" value={shortCount(post.likes)} />
+          <PropertyFact icon={<MessageCircleReplyIcon />} label="Replies" value={shortCount(post.replies)} />
+          <PropertyFact icon={<Repeat2Icon />} label="Reposts" value={shortCount(post.reposts)} />
+          {post.link ? (
+            <PropertyFact
+              icon={<LinkIcon />}
+              label="Link"
+              value={
+                <a href={post.link} target="_blank" rel="noreferrer" className={PROPERTY_LINK}>
+                  {post.link}
+                </a>
+              }
+            />
           ) : null}
-
-          {post.sentHere.length ? (
-            <div className="grid gap-2 border-t pt-4">
-              <p className="text-xs font-medium text-muted-foreground">Sent on this post</p>
-              {post.sentHere.map((row) => (
-                <div key={row.id} className="grid gap-1 rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">
-                    {row.account ? `@${row.account.handle}` : "An account"} · {row.kind === "quote" ? "Quote" : "Reply"} ·{" "}
-                    {upWords(row)}
-                  </p>
-                  <p className="text-sm whitespace-pre-wrap">{row.text}</p>
-                  {row.status === "failed" ? <p className="text-xs text-destructive">{row.lastError}</p> : null}
-                  {row.similarTo ? <p className="text-xs text-amber-700 dark:text-amber-400">{row.similarTo}</p> : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </ScrollArea>
-
+          {post.keywords.length ? <PropertyFact icon={<SearchIcon />} label="Found by" value={post.keywords.join(", ")} tip={post.keywords.join(", ")} /> : null}
+        </>
+      }
+      box={
       <div className="grid grid-cols-1 gap-3 border-t p-4">
         <div role="radiogroup" aria-label="Reply or quote" className="flex items-center gap-1">
           {(["reply", "quote"] as const).map((item) => (
@@ -489,7 +430,30 @@ export function XFindPanel({
           <Hint label={account ? xPaceLine(account.posting) : null}>
             <span className="justify-self-start text-xs text-muted-foreground">{kind === "reply" ? "Comment as" : "Quote as"}</span>
           </Hint>
-          {accountPicker}
+          <XAccountPicker
+            accounts={view?.accounts ?? []}
+            freeAccounts={view?.freeAccounts ?? []}
+            selectedId={account?.id ?? null}
+            label={kind === "reply" ? "Comment as" : "Quote as"}
+            onSelect={(accountId) => onSpeaker({ accountId, pageId: "" })}
+            onAdd={async (added) => {
+              try {
+                await putAccountInProject(projectId, added)
+                await onAccounts()
+              } catch (failure) {
+                showErrorToast(getProjectErrorMessage(failure))
+              }
+            }}
+            onRemove={async (removed) => {
+              try {
+                await takeAccountOutOfProject(removed)
+                if (removed === speaker?.accountId) onSpeaker(null)
+                await onAccounts()
+              } catch (failure) {
+                showErrorToast(getProjectErrorMessage(failure))
+              }
+            }}
+          />
         </div>
 
         <div className="@container/box grid grid-cols-1 rounded-lg border bg-background focus-within:ring-2 focus-within:ring-ring/50">
@@ -547,7 +511,7 @@ export function XFindPanel({
               </Hint>
             ) : null}
             <span className={cn("flex-1 text-right text-xs tabular-nums", length > limit ? "text-destructive" : "text-muted-foreground")}>
-              {length}/{limit}
+              <CharsOf used={length} max={limit} />
             </span>
             <Button type="button" size="sm" disabled={busy === "post"} onClick={send}>
               {busy === "post" ? <Loader2Icon className="animate-spin" /> : null}
@@ -568,7 +532,61 @@ export function XFindPanel({
           <p className="text-xs text-muted-foreground">{refusal}</p>
         ) : null}
       </div>
-    </XPanelFrame>
+      }
+    >
+      {row?.chips.length ? (
+        <p className="flex flex-wrap gap-1.5">
+          <PostChips chips={row.chips} />
+        </p>
+      ) : null}
+      {post.text ? <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.text}</p> : <p className="text-sm text-muted-foreground">X gave none of this post&apos;s words.</p>}
+
+          <TopReplies
+            find={post}
+            reading={post.reading || busy === "read"}
+            under={under?.id ?? null}
+            onRead={() =>
+              void run("read", async () => {
+                await readXPostNow(post.id)
+                await onChanged()
+              })
+            }
+            onReplyTo={(reply) => {
+              pickKind("reply")
+              setUnder(reply)
+            }}
+          />
+
+          {post.past.length ? (
+            <div className="grid gap-2 border-t pt-4">
+              <p className="text-xs font-medium text-muted-foreground">What you said before on posts like this</p>
+              {post.past.map((past) => (
+                <div key={past.id} className="grid gap-1 rounded-lg bg-muted/50 p-3">
+                  <p className="truncate text-xs text-muted-foreground">
+                    On &quot;{past.targetText}&quot;{past.likes !== null ? ` · ${past.likes} ${countWord(past.likes, "like", "likes")}` : ""}
+                  </p>
+                  <p className="text-sm whitespace-pre-wrap">{past.text}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {post.sentHere.length ? (
+            <div className="grid gap-2 border-t pt-4">
+              <p className="text-xs font-medium text-muted-foreground">Sent on this post</p>
+              {post.sentHere.map((sent) => (
+                <div key={sent.id} className="grid gap-1 rounded-lg border p-3">
+                  <p className="text-xs text-muted-foreground">
+                    {sent.account ? `@${sent.account.handle}` : "An account"} · {sent.kind === "quote" ? "Quote" : "Reply"} · {sentStatus(sent, "X").label}
+                  </p>
+                  <p className="text-sm whitespace-pre-wrap">{sent.text}</p>
+                  {sent.status === "failed" ? <p className="text-xs text-destructive">{sent.lastError}</p> : null}
+                  {sent.similarTo ? <p className="text-xs text-amber-700 dark:text-amber-400">{sent.similarTo}</p> : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+    </PostRecord>
   )
 }
 
@@ -587,9 +605,7 @@ function TopReplies({
   onReplyTo: (reply: { id: string; handle: string; text: string }) => void
 }) {
   if (!find.topReplies && reading) {
-    return (
-      <p role="status" className="border-t pt-4 text-sm text-muted-foreground">Reading the replies…</p>
-    )
+    return <LoadingRow label="Reading the replies" />
   }
   if (!find.topReplies) {
     return (
@@ -625,7 +641,7 @@ function TopReplies({
     <div className="grid gap-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-muted-foreground">
-          Top replies{find.readAt ? `, read ${postedDateText(new Date(find.readAt)).toLowerCase()}` : ""}. The AI adds something they do not say.
+          Top replies{find.readAt ? `, read ${editedWhen(find.readAt)}` : ""}. The AI adds something they do not say.
         </p>
         {readAgain}
       </div>

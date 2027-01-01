@@ -116,9 +116,6 @@ export async function runMediumRespond(
 
 export type MediumResponseView = {
   id: string
-  /** Set by a commenting block that lists every project's rows: the row's project (`every-project.ts`). */
-  projectId?: string
-  projectName?: string
   account: { id: string; handle: string } | null
   storyId: string
   storyUrl: string
@@ -572,7 +569,7 @@ export async function retryFailedResponse(
         now
       )
     }
-    if (!row.findId) throw new Refusal("The story this was for has been tidied away, so it cannot be sent from here again.")
+    if (!row.findId) throw new Refusal("The story this was for has been tidied away, so it can't be sent from here again.")
     return await queueMediumResponse(
       userId,
       { findId: row.findId, accountId: row.accountId, text: row.text, line: row.line, helpOnly: row.helpOnly },

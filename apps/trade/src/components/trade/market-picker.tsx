@@ -66,6 +66,7 @@ import {
 } from "@/lib/trade/market-folders"
 import { cn } from "@/lib/utils"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
+import { CutText } from "@/components/trade/tip"
 
 const FILTER_STORAGE_KEY = "trade-market-picker-filters"
 const filterSchema = z.object({
@@ -819,12 +820,12 @@ function MarketPickerRow({
             }
             onCreate={(name) => folderActions.create(row.key, name)}
           />
-          <span
+          <CutText
+            full={`${displaySymbol(row.symbol)}-${row.quoteAsset}`}
             className="min-w-0 truncate font-semibold"
-            title={`${displaySymbol(row.symbol)}-${row.quoteAsset}`}
           >
             {displaySymbol(row.symbol)}-{row.quoteAsset}
-          </span>
+          </CutText>
           {row.caution ? <CautionBadge caution={row.caution} /> : null}
           {row.maxLeverage !== null ? (
             <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">

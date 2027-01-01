@@ -3,14 +3,13 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { MeetingDialog } from "@/components/project/meeting-dialog"
+import { MeetingForm } from "@/components/project/meeting-form"
 import { ProjectsDashboard } from "@/components/project/projects-dashboard"
 import { SaveViewDialog } from "@/components/project/saved-views"
-import { TaskPlanCard } from "@/components/project/task-plan-card"
+import { RepeatField } from "@/components/project/task-plan-fields"
 import { TeamsDashboard } from "@/components/project/teams-dashboard"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { ProjectsPage } from "@/lib/api/project/projects"
-import type { TaskDetail } from "@/lib/api/project/tasks"
 import type { TeamListRow } from "@/lib/api/project/teams"
 import { NO_CLIENT_FILTER } from "@/lib/project/clients"
 import { TEAM_MIDDLE_TAB_KEY } from "@/lib/project/panel-keys"
@@ -27,6 +26,7 @@ Element.prototype.hasPointerCapture ??= () => false
 const navigate = vi.hoisted(() => vi.fn(async (_options: unknown) => undefined))
 const repeats = vi.hoisted(() => [] as unknown[])
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (Component: unknown) => Component,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useRouter: () => ({ invalidate: async () => undefined }),
   useNavigate: () => navigate,
@@ -71,8 +71,9 @@ describe("a new meeting's times", () => {
   const ends = () => field("meeting-end").value
   beforeEach(() =>
     render(
-      <MeetingDialog
-        open
+      <MeetingForm
+        back={false}
+        onLeave={() => undefined}
         meeting={null}
         day="2099-03-05"
         color="blue"
@@ -108,19 +109,12 @@ describe("a new meeting's times", () => {
 describe("a repeat just picked", () => {
   /** Picks a row of the Repeat dropdown by keyboard, as the mouse does. */
   async function pick(dueDate: string | null, label: string) {
-    const detail = {
-      task: { id: "t1", projectId: "p1", dueDate, repeat: null, snoozedUntil: null },
-      milestones: [],
-      milestoneId: null,
-      waitingOn: [],
-      holdingUp: { tasks: [], elsewhere: 0 },
-      myReminder: null,
-    } as unknown as TaskDetail
     await render(
-      <TaskPlanCard
-        detail={detail}
-        readOnly={false}
-        busy={false}
+      <RepeatField
+        taskId="t1"
+        repeat={null}
+        dueDate={dueDate}
+        disabled={false}
         change={async (work) => {
           await work()
           return true
@@ -184,7 +178,7 @@ describe("the Teams dashboard's numbers", () => {
   } as TeamListRow
   beforeEach(async () => {
     localStorage.setItem(TEAM_MIDDLE_TAB_KEY, "calendar")
-    await render(<TeamsDashboard teams={[team]} settings={null} />)
+    await render(<TeamsDashboard teams={[team]} settings={null} list={{}} />)
   })
 
   it.each([
@@ -230,14 +224,15 @@ describe("searching the Projects dashboard", () => {
       category: null,
       team: { id: "acme", name: "Acme" },
       dueDate: null,
+      people: [],
     }) as ProjectsPage["projects"][number]
 
-  it("finds a client's projects, and Clear empties the search and the filters", async () => {
-    const onFilter = vi.fn()
-    await render(
+  const show = (list: React.ComponentProps<typeof ProjectsDashboard>["list"]) =>
+    render(
       <ProjectsDashboard
-        filter={{}}
-        onFilter={onFilter}
+        list={list}
+        filter={{ category: "Marketing" }}
+        onFilter={() => undefined}
         settings={null}
         onSettings={async () => undefined}
         page={{
@@ -245,25 +240,26 @@ describe("searching the Projects dashboard", () => {
           siteAdmin: true,
           teams: [{ id: "acme", name: "Acme" }],
           teamFilter: null,
-          projects: [project("p1", "Website", "Hart Dental"), project("p2", "Brochure", null)],
+          projects: [
+            { ...project("p1", "Website", "Hart Dental"), category: "Marketing" },
+            { ...project("p2", "Brochure", null), category: "Marketing" },
+          ],
         }}
       />
     )
-    const search = document.querySelector<HTMLInputElement>("input[name=project-search]")!
-    const table = () => document.querySelector("table")!.textContent
-    await type(search, "hart")
+  const table = () => document.querySelector("table")!.textContent
+
+  it("finds a client's projects", async () => {
+    await show({ q: "hart" })
     expect(table()).toContain("Website")
     expect(table()).not.toContain("Brochure")
-    await type(search, "nothing like it")
-    onFilter.mockClear()
-    await click("Clear")
-    expect(search.value).toBe("")
-    expect(onFilter).toHaveBeenCalledExactlyOnceWith({
-      team: undefined,
-      client: undefined,
-      category: undefined,
-      group: undefined,
-    })
-    expect(table()).toContain("Brochure")
+  })
+
+  it("empties the search and the filters with Clear", async () => {
+    await show({ q: "nothing like it" })
+    navigate.mockClear()
+    await click("Clear filters")
+    const { search } = navigate.mock.calls[0][0] as { search: (was: object) => object }
+    expect(search({ q: "nothing like it", category: "Marketing", tab: "archived" })).toEqual({ tab: "archived" })
   })
 })

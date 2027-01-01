@@ -45,7 +45,7 @@ describe("Make a Short", () => {
     expect(clips.every((one) => one.fit === "cover" && one.fillFocus === undefined)).toBe(true)
   })
 
-  it("keeps a small picture's own size and place", () => {
+  it("keeps a small image's own size and place", () => {
     const timeline = walk()
     timeline.tracks.push({ id: "t4", muted: false, clips: [video("pip", 10_000, 5_000, { scale: 0.4, x: 0.8, y: 0.2 })] })
     const pip = shortTimeline(timeline, ["b"]).tracks.flatMap((track) => track.clips).find((one) => one.id === "pip")!

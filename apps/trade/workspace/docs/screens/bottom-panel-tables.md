@@ -12,14 +12,14 @@ The badge appears only in Type, not beside Market. Owned coins keep their
 Owned amount badge in Type. Wallet names remain
 in action confirmations, Open orders and the Journal.
 
-Active Trades, Running bots and the Trades dashboard card use the same frame
+Active trades, Running bots and the All trades card use the same frame
 in their own card wrapper. Their columns and row contents stay different, but
 sorting, scrolling and the state row come from `trade-table.tsx`. The pinned
 heading uses one opaque theme-token mix in light and dark mode, so values moving
 under it cannot show through the labels.
 
-**Five of these tables reopen in the sort they were left in.** Positions, Open
-orders, Grid, DCA and Manual each keep the column and direction last clicked,
+**Six of these tables reopen in the sort they were left in.** Positions, Open
+orders, the Journal, Grid, DCA and Manual each keep the column and direction last clicked,
 in this browser, each under its own name, so sorting Grid by profit does not
 move Positions. A reload, or coming back from another dashboard, draws the
 table already in that order, with no flash of the starting one. A saved column
@@ -27,9 +27,39 @@ the table no longer has is ignored and the table opens in its starting order.
 The choice lives in the browser and not on the account, so another computer
 starts in the starting order. `use-remembered-table-sort.ts` holds the rule.
 
-The Journal is left out on purpose. It starts in order of when each trade
-ended, and there is no Ended column to click back to, so a remembered sort
-would leave no way to return to that order. Its own rule is below.
+## The ⋮ after the headings
+
+Positions, Open orders and the Journal end their headings in a ⋮ that hides,
+shows and drags the columns, the same one every table in Admin has (Tyler,
+31 Dec 2026: "Every table should have a 3 dot dropdown here to hide/unhide and
+rearrange cols"). The first column, the market, always stays first.
+
+- **It is one choice for everybody who runs the site,** as on every other
+  table, and not one per person.
+- **Hiding the column a table is sorted by** puts the table back in its usual
+  order: Value first on Positions, the nearest price on Open orders, and the
+  trade that ended last on the Journal.
+- **Until 1 Jan 2027** the Journal never kept its sort, because there was no
+  way back to "ended last". Hiding the sorted column is now that way back.
+
+## Columns that drop out when the middle is narrow
+
+Each table drops whole columns as its panel narrows, so nothing is cut at the
+edge. The ⋮ says "Needs more room" beside a column that has dropped out.
+
+- **Positions** drops Slippage first, then Fees, Margin, Liquidation, At target
+  / stop, If stopped and Type. Market, Value, Making / losing and the buttons
+  always show.
+- **Open orders** drops Leverage first, then Size, Wallet and Value.
+- **The Journal** drops Slippage first, then Ran for, Wallet and Opened.
+
+## The keyboard
+
+Tab stops on a table once. The up and down arrows move from row to row, and
+Enter opens the row, or ticks it while Mass select is on. Opening a Journal row
+also opens the big window in `trade-window.md`. Enter on a row never
+closes, cancels or deletes anything: those are the row's own buttons, which Tab
+reaches from the row. `src/components/trade/use-row-keys.ts` holds the rule.
 
 The shared frame keeps three safety rules in one place. A first read that has
 not landed cannot claim the account is empty. A failed read stays different
@@ -43,8 +73,8 @@ spinner instead of leaving the panel saying it is reading forever.
 The rows still belong to their tabs. Mainnet rows never carry a "Real" chip.
 Testnet rows keep their Testnet mark, and practice Journal rows keep their
 Practice mark. Positions keep their close actions. Open orders keep the cancel
-action for the exact order shown. The Journal alone keeps selection and removal
-because finished trades do not disappear while a person is choosing them.
+action for the exact order shown. All three have Mass select. A ticked position
+or order that goes away on its own is dropped from what is ticked.
 
 The Journal's columns are Market, Wallet, Side, Opened, Ran for, Value, Made /
 lost, Slippage and How it ended. Value is the dollars the trade went in with:
@@ -58,7 +88,8 @@ The Journal starts in order of when each trade ended, newest first, so a grid
 run closed just now is the top row even when it opened days ago. The Opened
 column still shows its start. An incomplete row is placed by its last saved
 fill. Clicking a heading sorts by that column instead; there is no Ended column,
-so a reload brings the starting order back. Tyler's rule, 24 Sep 2026.
+so hiding the sorted column in the ⋮ is how the starting order comes back.
+Tyler's rule, 24 Sep 2026.
 
 The Journal never drops saved fills because they do not make a complete trade.
 It groups those fills by wallet and market and shows History incomplete in the
@@ -76,17 +107,17 @@ same explicit confirmation as a finished trade.
 Every icon button in a position row and an open-order row names itself on
 hover and on keyboard focus (`positions-table.tsx`). A position row reads, left
 to right, Flip trade, Add to position, Leverage and margin, Stop and exit and
-Close position. An owned coin's last button says Sell all. An open order's
+Close trade. An owned coin's last button says Sell all. An open order's
 button says Cancel order.
 
 Close is an X, not a bin. Closing a position ends the trade, and a bin
 reads as deleting a record. The bin stays on Cancel order and on the Journal's
-Remove, where a row really is thrown away.
+Delete, where a row really is thrown away.
 
 The Leverage and margin tooltip used to say "Add margin". What it opens
 changes leverage too, so the short name now matches.
 
-Leverage and margin, Stop and exit and Close position each open a dropdown
+Leverage and margin, Stop and exit and Close trade each open a dropdown
 beside their button (30 Dec 2026). There is one at a time for the whole table.
 It stays open while the table's figures move, and closes if its position is
 gone. A second click on the button closes it. A click on another row's button
@@ -98,7 +129,7 @@ on the exchange." instead of the button's own name.
 ## Where a height belongs on the shared frame
 
 A panel bounded by its own layout passes no height at all. A card sitting in a
-page that scrolls, such as the Errors card on Settings → Trading engine, passes
+page that scrolls passes
 its ceiling through `viewportClassName` and never through the class name on the
 frame outside. The scrolling box is what overflows. A `max-height` on the frame
 trims the frame and leaves the box at its full height inside it, so the oldest
@@ -108,12 +139,12 @@ scrollbar at all.
 
 ## What each position loses if its stop hits
 
-The Positions table has an "If stopped" column, after Projected P / L. It says
+The Positions table has an "If stopped" column, after At target / stop. It says
 in dollars what firing the stop right now would do to the money. The sum is
 the size held times the distance from today's price to the stop. A long with
 two coins at $100 and a stop at $90 reads "-$20.00". Nothing else is taken
 off. Fees are their own column, and a stop's loss from the entry price is the
-red half of Projected P / L.
+red half of At target / stop.
 
 The figure is measured from today's price, not the entry, because the
 question it answers is "what do I lose from here" when deciding whether the
@@ -123,14 +154,17 @@ sign in the same column, because that is what the stop would bank.
 
 The stop comes from the same place the "No position stop" badge reads: the
 position's own stop, or the stop held by its running grid plan. The whole size held is
-used even when a grid's stop is part-size. A position with no stop shows a
-dash, never a zero, and the column stays blank until both halves of the read
+used even when a grid's stop is part-size. A position with no stop says None,
+never a zero, and the column stays blank until both halves of the read
 have landed.
 
 Sorting by the column puts the biggest loss first. Rows with no stop sort to
 the end, the way a missing liquidation price already does.
 
 ## Slippage
+
+A cell with nothing to show says None in grey, as every table in Admin does.
+Only the totals under the table keep a dash.
 
 Positions and the Journal each have a Slippage column (Tyler, 10 Nov 2026:
 "Add a col for slippage on position table and journal", then "aimed vs
@@ -162,14 +196,14 @@ filled"). It is after Fees on Positions and after Made / lost in the Journal.
   never in the way of the order (`server/trade/order-aims.ts`). Practice fills
   keep theirs in `trade_paper_journal.aimed_px`. An order put back under a new
   id after a failed change keeps its first aim.
-- **A dash, never a short number.** A row shows a dash when any of its fills
+- **None, never a short number.** A row says None when any of its fills
   has no aim: every fill before 10 Nov 2026, every fill from an order placed
   by code older than this (the engine only records aims once Trade has
   restarted on it, and the live site only after a deploy), a Close or flatten (no exchange
   returns an order id for one), a KuCoin order that was dragged (KuCoin gives
   the moved order a new id this app never sees), and fills of orders placed
   outside this app. An open position whose fills on hand do not reach its
-  start also shows a dash. An incomplete Journal history always does.
+  start also says None. An incomplete Journal history always does.
 - **The total** under Positions adds every row and is a dash if any row is.
 
 ## Positions without a stop
@@ -219,7 +253,7 @@ introduced.
 
 ## Totals under positions and open orders
 
-Positions totals Value, Margin, Projected P&L, If stopped, Fees, Slippage and Unrealized P&L. Open orders
+Positions totals Value, Margin, At target / stop, If stopped, Fees, Slippage and Making / losing. Open orders
 totals Value using each waiting price times its order size. The footer uses
 the existing shared table footer slot and opaque sticky-row background. It
 stays visible at the bottom while the table scrolls, with each sum under its
@@ -233,7 +267,7 @@ A missing value makes that column's complete total unavailable, shown as a
 dash. This includes an unpriced owned coin, unknown entry cost for profit,
 while optional targets and stops are summed only where available. Owned coins do not use margin;
 they contribute no margin to a mixed table, and an owned-only table shows a
-dash for margin. Projected P&L keeps two separate sums, target profit / stop
+dash for margin. At target / stop keeps two separate sums, target profit / stop
 profit, measured from entry. If stopped measures the change from the current
 price. Positions without a target or stop are excluded from the corresponding projection
 and If stopped total. These totals show a dash only when no rows have a value.

@@ -157,12 +157,12 @@ async function chooseTab(name: string): Promise<void> {
 describe("the active-trades dropdown", () => {
   it("switches between open positions and every kind of watched order", async () => {
     expect(button("Active trades1").getAttribute("data-state")).toBe("active")
-    expect(headings()).toEqual(["Ticker", "Type", "Order", "Value", "P/L"])
+    expect(headings()).toEqual(["Market", "Type", "Order", "Value", "Making / losing", ""])
     expect(host.querySelector("tbody")?.textContent).toContain("Grid")
 
     await chooseTab("Watching2")
 
-    expect(headings()).toEqual(["Ticker", "Order", "Wallet", "Distance"])
+    expect(headings()).toEqual(["Market", "Order", "Wallet", "Distance", ""])
     expect(host.querySelector("tbody")?.textContent).toContain("Manual")
     expect(host.querySelector("tbody")?.textContent).toContain("DCA ladder")
     expect(host.querySelector("tbody")?.textContent).toContain("Practice")
@@ -207,9 +207,9 @@ describe("the active-trades dropdown", () => {
     })
 
     expect(saved).toEqual([{ kind: "active", columns: ["value"] }])
-    expect(headings()).toEqual(["Ticker", "Type", "Order", "P/L"])
-    expect(host.querySelectorAll("tbody tr:first-child td")).toHaveLength(4)
-    expect(host.querySelectorAll("tfoot td")).toHaveLength(4)
+    expect(headings()).toEqual(["Market", "Type", "Order", "Making / losing", ""])
+    expect(host.querySelectorAll("tbody tr:first-child td")).toHaveLength(5)
+    expect(host.querySelectorAll("tfoot td")).toHaveLength(5)
     expect(host.querySelector("tfoot")?.textContent).toContain("+$42.00")
   })
 

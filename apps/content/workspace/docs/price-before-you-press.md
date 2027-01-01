@@ -54,7 +54,7 @@ nothing said so (Tyler, picking "AI buttons always show their price").
   ([library.md](library.md)).
 - **Make a carousel,** on a vault idea, a hook and an analysed found video:
   "Make a carousel · about 2¢", the saved writer's price for the words sent
-  and about seven slides back (`make-carousel-button.tsx`).
+  and about seven slides back (`useCarouselAction` in `viral/idea-actions.tsx`).
 - **Ideas, in the Commenting block's ⋮** on the Projects dashboard: "Reddit
   ideas · about 1¢", the saved writer's price for about 4,000 characters in and
   1,200 tokens of ideas back ([commenting.md](commenting.md#the-commenting-block)).

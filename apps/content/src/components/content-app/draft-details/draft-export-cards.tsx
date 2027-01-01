@@ -5,7 +5,7 @@ import {
   ExternalLinkIcon,
   FilmIcon,
   Loader2Icon,
-  RotateCwIcon,
+  RefreshCwIcon,
   TrendingDownIcon,
   UploadIcon,
 } from "lucide-react"
@@ -155,7 +155,7 @@ export function ExportsCard({
                     disabled={busyId === job.id}
                     onClick={() => void retry(job)}
                   >
-                    {busyId === job.id ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
+                    {busyId === job.id ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
                   </Button>
                 </Hint>
               ) : (

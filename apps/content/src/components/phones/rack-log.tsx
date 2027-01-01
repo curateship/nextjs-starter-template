@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Loader2Icon, RefreshCwIcon } from "lucide-react"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
@@ -10,7 +11,6 @@ import {
   type RackLogView,
   type RackView,
 } from "@/lib/api/phones/phones"
-import { formatTimeAgo } from "@/lib/format/format-time"
 
 /** The Log tab asks the rack again this often, for this long, until its lines arrive. */
 const LOG_POLL_MS = 3_000
@@ -92,7 +92,7 @@ export function RackLogPanel({ rack }: { rack: Pick<RackView, "id" | "live"> }) 
 
   const waiting = asked !== null
   const words = !rack.live
-    ? "The rack is not checking in, so it cannot send its log."
+    ? "The rack is not checking in, so it can't send its log."
     : error
       ? error
       : waiting
@@ -100,7 +100,7 @@ export function RackLogPanel({ rack }: { rack: Pick<RackView, "id" | "live"> }) 
         : gaveUp
           ? "The rack has not answered in 30 seconds. Click Refresh to ask again."
           : log
-            ? `The rack's last ${log.lines.length} ${log.lines.length === 1 ? "line" : "lines"}, sent ${formatTimeAgo(log.at).toLowerCase()}.`
+            ? `The rack's last ${log.lines.length} ${log.lines.length === 1 ? "line" : "lines"}, sent ${editedWhen(log.at)}.`
             : "No lines yet."
 
   return (

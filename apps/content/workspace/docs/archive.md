@@ -24,7 +24,7 @@ The task it came from is Video's
   A finished card's right panel is the posting copy's panel (next sections).
   An Exported video with no copy yet gets one when its panel opens: the panel
   says it is getting it ready and asks every 3 seconds, and after 90 seconds
-  says "It did not get ready to post. Try again." (`posting-copy-panel.tsx`).
+  says "It did not get ready to post. Try again." (`land-posting-copy.tsx`).
 - **An Archived video's card** shows its own panel, with no posting copy to post
   from, as its files are deleted ([archived-videos.md](archived-videos.md)).
 - **An old link** to a copy, `?archive=1&open=<copy id>`, opens its video's
@@ -115,7 +115,7 @@ serve?", also outrank the code:
   ([One list](#one-list); until 16 Dec 2026 the editors' cards sat under In
   the editors and the copies under Archive). The search box narrows them
   by name; Videos shows the video drafts alone and Carousels the carousel
-  drafts alone; Pictures leaves them out, Status shows only those with the
+  drafts alone; Images leaves them out, Status shows only those with the
   status picked ([content-status.md](content-status.md)), and a guest has
   finished ones only. A guest from Project reaches it from Content too
   (`?archive=1`).
@@ -186,7 +186,7 @@ serve?", also outrank the code:
   ([draft-panel.md](draft-panel.md)). An address with `open=` or `draft=`
   still opens that item. Until 5 Dec 2026 the first Archive item opened over
   the first draft, though it sat further down the list
-  (`src/components/archive/archive-items-panel.tsx`, `onShown`).
+  (`src/components/archive/archive-items-panel.tsx`).
 - **A card is its picture, its length in the corner, and its name
   underneath** ([content-app.md](content-app.md), "The grid"). Its status is
   the heading it sits under. An upload's language and views are a grey line
@@ -210,14 +210,14 @@ serve?", also outrank the code:
 
 - **The one header, left to right** ([list-header.md](list-header.md)): the
   arrow back, Content, Research and Promote; then on the right the search
-  icon, the kind dropdown (All content, Videos, Shorts, Carousels, Pictures), Status
+  icon, the kind dropdown (All content, Videos, Shorts, Carousels, Images), Status
   (All statuses, Draft, Exported, Uploaded, Posted, Archived; `content-kind-menu.tsx`,
   [content-status.md](content-status.md)), Filter, Grid and
   List, Add, and the project's ⋮ (`content-app.md`, "A project's own page").
-  Select is the first action on the ⋮'s General tab, and ticks the drafts,
+  Select is a button in the header, and ticks the drafts,
   thumbnails included, and the uploads in either look. Ticked uploads and
   finished videos and carousels go to the Bin at once; ticked drafts are
-  deleted after one window that says how
+  deleted after one question that says how
   many videos, carousels and thumbnails go: a video's exports go with it, a
   carousel's kept exports stay, and a starred thumbnail takes its picture out
   of the media library, as the Thumbnail editor's own Delete says.
@@ -344,11 +344,9 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   (`src/components/content-app/draft-panel.tsx`). The right panel
   is never empty (Tyler's rule). Pressing a draft's card still opens the
   editor on the whole screen. Only a project with no drafts and no items
-  shows the line "Click a video, carousel or picture…".
-- **Header:** the item's kind icon, its name and its ⋮, over the left page's
-  cover as every right panel on a project's page is (`CoveredPanel` in
-  `src/components/content-app/covered-panel.tsx`; the draft panel, this
-  panel, YouTube's two and X's frame drew a plain header until 28 Nov 2026).
+  shows a line saying what will show there.
+- **Header:** the item's kind icon and its name, which a click renames, with its status as one
+  coloured dot, over the left page's cover as every right panel is.
 - **Body:**
   - the carousel swiped a slide at a time, or the picture shown. A video plays
     once, at the top of its Video card, and not up here too (Tyler, 19 Dec
@@ -374,6 +372,13 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   the top; each shows that copy, and the Video card plays it. Status lists the posts of every copy of
   the video, newest first, so a post from the tall one shows on the wide one's
   tab too.
+- **Details** comes after the video, carousel or image: what it is (Shape, Length, Size,
+  Language, Subtitles, Came from, Added), its Description, and Move to, a list of the
+  other projects that moves it at one click. On a video's card Move to moves the video,
+  with its language copies, thumbnails and posting copies; a carousel's card has none.
+  Copy to went on 16 Dec 2026 (Tyler: "Keep Move to, drop Copy to").
+- **Captions** is its last card, once the item is ready and not in the Bin: one box per
+  network with Write captions, each saved as it is typed.
 - **Status is in the Video card** for a video, its words under the player and
   its posts, drafts and views under the buttons, and a card of its own for a carousel and a picture. "Status card" in this file means
   either.
@@ -381,26 +386,12 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   project uses that keeps drafts (Instagram, TikTok, LinkedIn, and X for a
   picture). Ticking one leaves a draft there, unticking takes it away unless
   it was used (`setItemDrafts`). A guest reads them as a line.
-- **The ⋮** is the record ⋮ a draft's is (`draft-panel.md`, "The ⋮"). What it is,
-  Open in the editor, Download and the captions moved into it from the body
-  (Tyler, 3 Dec 2026, of a picture's panel: "all these move to the 3 dot
-  dropdown"); videos and carousels have the same panel, so the same ⋮.
-  - **General:** the kind's grey group (Picture, Video or Carousel): Name and
-    Description, which open a small box and save when the field is left; what
-    it is as plain rows (Shape, Length, Size, Language, Subtitles, Came from);
-    and Move to, a list of the other projects that moves it at one press. On a
-    video's card Move to moves the video, with its language copies,
-    thumbnails and posting copies; a carousel's card has none. Copy to went on
-    16 Dec 2026 (Tyler: "Keep Move to, drop Copy to"). Then Open in the
-    editor, Archived on a video's card
-    ([archived-videos.md](archived-videos.md)), Download, Download as PDF, Pin to the top and Delete in red, with
-    no lines between. In the Bin, Put back and Delete for good take the place
-    of Pin and Delete.
-  - **Captions**, once the item is ready and not in the Bin: one box per
-    network with Write captions. Each box saves as it is typed; shutting the
-    ⋮ sends a save still waiting at once.
-  - **A guest** gets Download, where allowed, and Captions only, and no ⋮
-    when there is neither.
+- **The footer** ([record-menu.md](record-menu.md)) has Open in the editor, Download and
+  Pin, and a ⋮ with the rest: Download as PDF, Archived on a video
+  ([archived-videos.md](archived-videos.md)) and Delete. In the Bin, Put back and Delete for
+  good take their place. Until 1 Jan 2027 all of it, with the name, what it is and its
+  captions, was in the header's ⋮.
+  - **A guest** gets Download, where allowed, and Captions only.
   - **Delete** goes to the Bin, where Put back returns it, so it doesn't ask
     first. On a video's or carousel's card it bins the whole thing.
   - **Delete for good** asks first, because it can't be undone. A carousel's
@@ -580,11 +571,11 @@ project's files are never lost with it.
 ## The Bin for videos and carousels
 
 Delete on a finished video or carousel bins it for 30 days (Tyler, 16 Dec
-2026: "Bin for 30 days"); a draft is still deleted after one window. The code
+2026: "Bin for 30 days"); a draft is still deleted after one question. The code
 is `src/server/content-app/bin.ts`; drizzle/0312 adds `deleted_at` to
 videos and carousels.
 
-- **From where.** Content's page, every right panel's ⋮, and since 25 Dec 2026
+- **From where.** Content's page, every right panel's footer, and since 25 Dec 2026
   the video and carousel editors' own list on the left, which deleted a
   finished one for good until then ([project-videos.md](project-videos.md)).
 - **What goes.** The video or carousel and every posting copy of it, binned at

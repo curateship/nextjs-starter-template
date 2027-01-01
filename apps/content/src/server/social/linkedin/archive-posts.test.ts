@@ -129,10 +129,10 @@ describe("LinkedIn posts from the Archive", () => {
     await expect(saveLinkedinPost(userId, projectId, null, draft({ documentUrl: "https://elsewhere.test/a.pdf" }), db)).rejects.toThrow("A document post takes")
     await expect(
       saveLinkedinPost(userId, projectId, null, draft({ documentUrl: "https://media.test/promo/archive/c/carousel.pdf", videoUrl: "https://media.test/promo/archive/v/main.mp4" }), db)
-    ).rejects.toThrow("A post carries one of a picture, a video, a poll or a document.")
+    ).rejects.toThrow("A post carries one of an image, a video, a poll or a document.")
     await expect(
       saveLinkedinPost(userId, projectId, null, draft({ documentUrl: "https://media.test/promo/archive/c/carousel.pdf", poll: { question: "Day?", choices: ["Mon", "Fri"], days: 3 } }), db)
-    ).rejects.toThrow("one of a picture, a video, a poll or a document")
+    ).rejects.toThrow("one of an image, a video, a poll or a document")
   })
 
   it("copies a video's subtitles from its archive item when saved, keeps them after the item changes, and sends them with the video", async () => {

@@ -29,7 +29,7 @@ const describeError = createErrorMessage(
     EMPTY_KEY: "Paste a key first.",
     UNKNOWN_REGION: "Pick one of the regions on the list.",
     ENCRYPTION_NOT_CONFIGURED:
-      "The server has no encryption key set, so secrets cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
+      "The server has no encryption key set, so secrets can't be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
     SECRET_UNREADABLE: "The saved key can no longer be read. Paste it again.",
   },
   "Something went wrong with the AI video settings. Check your connection and try again."

@@ -720,7 +720,7 @@ export async function addUploadsToArchive(userId: string, projectId: string, med
         .where(and(eq(customShellMedia.userId, userId), inArray(customShellMedia.storagePath, paths)))
     : []
   const usable = files.filter((file) => file.fileType === "image" || file.fileType === "video")
-  if (!usable.length) throw new Error("Pick a video or a picture. Sound files don't go in a project.")
+  if (!usable.length) throw new Error("Pick a video or an image. Sound files don't go in a project.")
   await db.insert(promoArchiveItems).values(
     usable.map((file) => ({
       id: uuid(),

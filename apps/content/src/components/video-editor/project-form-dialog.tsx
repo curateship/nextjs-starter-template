@@ -207,8 +207,8 @@ export function ProjectFormDialog({
             <DialogDescription>
               {project
                 ? video
-                  ? "What this project is called and the look every AI picture or clip made for its videos starts from, then the most this video may spend on AI."
-                  : "What this project is called, and the look every AI picture or clip made for its videos starts from."
+                  ? "What this project is called and the look every AI image or clip made for its videos starts from, then the most this video may spend on AI."
+                  : "What this project is called, and the look every AI image or clip made for its videos starts from."
                 : "It opens with one empty, upright video. The shape switch changes that in one click."}
             </DialogDescription>
           </DialogHeader>
@@ -247,7 +247,7 @@ export function ProjectFormDialog({
                   fold
                   storageId="video-project-settings-look"
                   title="Look"
-                  description="Sent with every AI picture or clip made for this project. It costs nothing itself."
+                  description="Sent with every AI image or clip made for this project. It costs nothing itself."
                 >
                   <div className="grid gap-2">
                     <FieldLabel
@@ -269,7 +269,7 @@ export function ProjectFormDialog({
                     <LengthCounter length={draft.style.length} max={MAX_STYLE_LENGTH} />
                   </div>
                   <ImageUpload
-                    label="Look picture"
+                    label="Look image"
                     value={draft.lookPictureUrl}
                     onChange={(lookPictureUrl) =>
                       setDraft({ ...draft, lookPictureUrl })

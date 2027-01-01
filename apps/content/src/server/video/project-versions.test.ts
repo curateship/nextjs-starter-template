@@ -180,7 +180,7 @@ describe("video history", () => {
     expect(kept.duration_ms).toBe(12011)
   })
 
-  it("still saves when the version cannot be kept", async () => {
+  it("still saves when the version can't be kept", async () => {
     const project = await newVideo("Reel")
     await saveAt(project, new Date("2026-10-18T17:00:00Z"), timelineOf(5))
     // Every insert into the table is refused from here on.

@@ -37,7 +37,7 @@ export type PendingEntry = {
  * drawn while it is open, and Go back leaves it that way.
  *
  * - A rule set to Block, and sure of every condition it needs, refuses the
- *   entry with only Go back. Changing that is a choice made in Settings, not
+ *   entry with only Go back. Changing that is a choice made in the left ⋮, not
  *   in the moment.
  * - Otherwise each note still unticked is a box here, the same box as on the
  *   chart. A Block rule's notes must all be ticked before the send button
@@ -83,7 +83,7 @@ export function EntryRulesWindow({
           <DialogBody>
             <DialogDescription>
               {blocked
-                ? "Your rule blocks this entry, so nothing has been sent. Change the rule in Settings, Trading rules, to trade it."
+                ? "Your rule blocks this entry, so nothing has been sent. Change the rule in the left ⋮, Trading rules, to trade it."
                 : held
                   ? "Tick every note of a blocking rule before this goes out. Nothing has been sent."
                   : unticked.length > 0
@@ -92,7 +92,7 @@ export function EntryRulesWindow({
             </DialogDescription>
             {notes.length > 0 ? (
               <div className="grid gap-2 rounded-lg border p-3 text-sm">
-                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <p className="text-xs font-semibold text-muted-foreground">
                   Your notes
                 </p>
                 <RuleNoteChecklist marketKey={entry.marketKey} notes={notes} />

@@ -184,7 +184,7 @@ describe("asking for an export", () => {
     expect(unnamed.title).toBe("Reel")
   })
 
-  it("remembers whether to even out the sound, so a later settings change cannot rewrite it", async () => {
+  it("remembers whether to even out the sound, so a later settings change can't rewrite it", async () => {
     const project = await projectWithContent()
     const [job] = await ask(project.id, { normalizeLoudness: false })
     const [row] = await database

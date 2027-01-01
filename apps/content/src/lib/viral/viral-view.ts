@@ -7,9 +7,6 @@
 
 import { type ViralVideo } from "./viral"
 
-/** A grid of covers or a list of rows, remembered per browser. */
-export const VIRAL_LAYOUTS = ["grid", "list"] as const
-
 /** The grid's three card sizes, remembered per browser. */
 export const VIRAL_CARD_SIZES = ["small", "medium", "large"] as const
 export type ViralCardSize = (typeof VIRAL_CARD_SIZES)[number]

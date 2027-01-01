@@ -37,7 +37,7 @@ export function ThumbnailLayerView({
   if (layer.type === "spot") {
     return (
       <div className="grid h-full w-full place-items-center border-2 border-dashed border-white/70 bg-black/30 text-xs text-white">
-        Picture goes here
+        Image goes here
       </div>
     )
   }

@@ -25,7 +25,7 @@ const BLUE = { r: 20, g: 20, b: 220 }
 const GREEN = { r: 20, g: 200, b: 20 }
 
 describe("the person board", () => {
-  it("puts two pictures side by side on one row", async () => {
+  it("puts two images side by side on one row", async () => {
     const board = await stitchBoard([
       await picture(300, 400, RED),
       await picture(300, 400, BLUE),
@@ -35,7 +35,7 @@ describe("the person board", () => {
     expect([meta.width, meta.height]).toEqual([1200, 800])
   })
 
-  it("lays out four pictures two by two, in the order given", async () => {
+  it("lays out four images two by two, in the order given", async () => {
     const board = await stitchBoard([
       await picture(300, 400, RED),
       await picture(300, 400, BLUE),
@@ -53,7 +53,7 @@ describe("the person board", () => {
     expect(third[1]).toBeGreaterThan(160)
   })
 
-  it("shrinks a wide picture into its tile whole, on white, instead of cropping it", async () => {
+  it("shrinks a wide image into its tile whole, on white, instead of cropping it", async () => {
     const board = await stitchBoard([
       await picture(1600, 400, RED),
       await picture(300, 400, BLUE),
@@ -64,16 +64,16 @@ describe("the person board", () => {
     expect((await pixel(board, 300, 400))[0]).toBeGreaterThan(180)
   })
 
-  it("refuses one picture or more than four", async () => {
+  it("refuses one image or more than four", async () => {
     const one = await picture(10, 10, RED)
-    await expect(stitchBoard([one])).rejects.toThrow("A board holds 2 to 4 pictures")
+    await expect(stitchBoard([one])).rejects.toThrow("A board holds 2 to 4 images")
     await expect(stitchBoard([one, one, one, one, one])).rejects.toThrow(
-      "A board holds 2 to 4 pictures"
+      "A board holds 2 to 4 images"
     )
   })
 })
 
-describe("a reference picture for Veo", () => {
+describe("a reference image for Veo", () => {
   it("comes down to 1536 pixels on its longest side as a JPEG", async () => {
     const shrunk = await shrinkReference(await picture(4000, 3000, BLUE))
     expect(shrunk.mimeType).toBe("image/jpeg")
@@ -84,7 +84,7 @@ describe("a reference picture for Veo", () => {
     })
   })
 
-  it("takes three 4 MB pictures down to under 4 MB together", async () => {
+  it("takes three 4 MB images down to under 4 MB together", async () => {
     // Random noise squeezes worst of all, so these are the hardest 4 MB to
     // shrink. A real photo comes out several times smaller.
     const noise = () =>
@@ -100,7 +100,7 @@ describe("a reference picture for Veo", () => {
     expect(total).toBeLessThan(4_000_000)
   })
 
-  it("leaves a small picture its size", async () => {
+  it("leaves a small image its size", async () => {
     const shrunk = await shrinkReference(await picture(640, 480, BLUE))
     expect(await sharp(shrunk.bytes).metadata()).toMatchObject({ width: 640, height: 480 })
   })

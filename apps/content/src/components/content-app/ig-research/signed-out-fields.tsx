@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import type { SaveStatus } from "@/components/shell/sticky-header/sticky-header"
 import { FieldLabel } from "@/components/ui/field-label"
 import { NumberField } from "@/components/ui/number-field"
@@ -88,7 +89,7 @@ export function SignedOutFields({
         {value.proxies.length ? null : (
           <p className="text-sm text-muted-foreground">
             Add a proxy on the{" "}
-            <Link to="/admin/anti-detect" search={{ section: "proxies" }} className="font-medium text-foreground underline underline-offset-2">
+            <Link to="/admin/anti-detect" search={{ section: "proxies" }} className={textLinkClassName}>
               Anti Detect dashboard&apos;s Proxies
             </Link>
             .

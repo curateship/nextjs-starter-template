@@ -25,7 +25,7 @@ export type KeyStatus = {
 export type ApiKeyCardProps = {
   storageId: string
   title: string
-  description: string
+  description: React.ReactNode
   /** The company's name in the card's messages, such as "Pexels". */
   company: string
   /** What a missing key stops, such as "Photo search needs one." */

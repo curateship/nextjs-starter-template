@@ -114,7 +114,7 @@ describe("migration 0145", () => {
     expect(copy).toEqual({ language_of: "p1", language: "Spanish" })
   })
 
-  it("gives history, the picture and AI spend to the video", async () => {
+  it("gives history, the image and AI spend to the video", async () => {
     await oldProject()
     await migrate()
 

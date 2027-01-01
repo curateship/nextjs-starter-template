@@ -40,11 +40,11 @@ const STATE_ORDER: Record<TradingOverviewBotState, number> = {
 type BotColumn = "automation" | "status" | "markets" | "positions" | "money"
 
 const BOT_COLUMNS = [
-  { key: "automation", label: "Automation" },
+  { key: "automation", label: "Bot" },
   { key: "status", label: "Status" },
   { key: "markets", label: "Markets" },
   { key: "positions", label: "Positions" },
-  { key: "money", label: "Made or lost" },
+  { key: "money", label: "Made / lost" },
 ] as const satisfies readonly ColumnSpec<BotColumn>[]
 
 function defaultDirection(column: BotColumn) {

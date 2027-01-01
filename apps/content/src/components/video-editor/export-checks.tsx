@@ -1,6 +1,7 @@
 import * as React from "react"
 import { TriangleAlertIcon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/video-assets/hint"
 import { timelineDurationMs, useEditorSelector } from "@/components/video-editor/editor-store"
@@ -190,7 +191,7 @@ function Places({ gaps, onSeek }: { gaps: Gap[]; onSeek: (ms: number) => void })
           {index > 0 ? (index === named.length - 1 && !more ? " and " : ", ") : null}
           <button
             type="button"
-            className="underline underline-offset-2 hover:text-foreground"
+            className={textLinkClassName}
             aria-label={`Go to the gap at ${formatClock(gap.startMs)}`}
             onClick={() => onSeek(gap.startMs)}
           >
@@ -218,7 +219,7 @@ function Covered({ clashes, onSeek }: { clashes: EndScreenClash[]; onSeek: (ms: 
           {clashNameWords(clash.name)} under {clash.box.label} at{" "}
           <button
             type="button"
-            className="underline underline-offset-2 hover:text-foreground"
+            className={textLinkClassName}
             aria-label={`Go to ${clash.name || "the clip"} at ${formatClock(clash.atMs)}`}
             onClick={() => onSeek(clash.atMs)}
           >

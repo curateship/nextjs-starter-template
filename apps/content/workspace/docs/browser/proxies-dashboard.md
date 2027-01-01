@@ -19,26 +19,26 @@ quality](proxy-quality.md).
 
 - **Proxy.** Its name, its kind (residential, mobile, datacenter or ISP; see
   [ISP proxies and YouTube](../anti-detect-dashboard.md#isp-proxies-and-youtube)), its
-  protocol and its country. Clicking it opens the proxy as a window over the
-  list, with `?open=<id>` in the address. A proxy that was in a counted ban
+  protocol and its country. A click on the row opens the proxy on the
+  right, with `?open=<id>` in the address. A proxy that was in a counted ban
   is refused for that app on any phone or profile ([Bans](../bans.md), part
-  13). Its panel says "Banned on Instagram." in red. The list shows that red
-  badge beside the name only while the list is too narrow for the Grade
+  13). Its panel says "Banned on Instagram." in red. The list shows a red
+  "Banned" badge beside the name only while the list is too narrow for the Grade
   column; from that width on, the list leaves it out (Tyler, 10 Dec 2026:
   "this donrt need to be ehre").
 - **Grade.** Good, Watch or Bad, with the reasons on hover
   ([A proxy's quality](proxy-quality.md)).
 - **Endpoint.** Host and port.
 - **Test.** The last test as a badge: country and speed when it worked, "Failed"
-  with the reason when it did not, "Untested" when nobody has tested it.
+  with the reason when it did not, "Not checked yet" when nobody has tested it.
 - **Used by.** The browser profiles and the phones pointing at it. Its panel
-  names both, and so does the Delete window, since a phone left with no proxy
+  names both, and so does Delete's question, since a phone left with no proxy
   shows the house's own address. Anti-detect has no such column.
 - **Outside address.** What the record of its outside address says: "Same
   address for 12 days", or "Address changed 14 times today". This is how a
   rotating proxy sold as a fixed one gets spotted.
 - **Cost.** What it costs a month and when it renews: "$12.00 a month" over
-  "Renews in 5 days". Shows on a window 1024px or wider.
+  "Renews in 5 days". Shows once the list is about 980px wide.
 - **Actions.** Test and delete; the row opens the proxy on the right.
 
 The header has the search, Select (ticked rows get a Full check or are
@@ -50,7 +50,7 @@ proxies") is on Overview's Browsers and proxies widget.
 
 ## What a proxy costs
 
-The proxy on the right has **What it costs**: a month's cost in dollars and the
+The proxy on the right has a **Cost** card: a month's cost in dollars and the
 day it renews, both optional and both typed in by a person. A pasted list
 leaves them empty. Three days before the renewal the bell rings once, "Renews
 soon: US residential 3", saying the day, the proxy's grade, the bans through
@@ -64,7 +64,7 @@ and `renews_on`, added by `drizzle/0208_promo_new_features.sql`.
 
 ## Adding, editing and deleting
 
-- **The password never comes back out.** Its row in the proxy's ⋮ says
+- **The password never comes back out.** Its line on the proxy's Address card says
   "Stored" and its box starts empty. Leaving it empty keeps the stored one;
   typing replaces it.
 - **A host inside the network is refused** on save, on paste and on test. Promo

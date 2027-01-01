@@ -9,5 +9,5 @@ import { NO_PROJECT, type EditorBackTarget } from "@/lib/content-app/editors"
 export function archivedVideoPlace(projectId: string, project: EditorBackTarget | null, videoId: string) {
   return !project || project.noProject
     ? { to: "/admin/projects" as const, search: { editor: "video" as const, project: NO_PROJECT, open: videoId } }
-    : { to: "/admin/projects/$projectId" as const, params: { projectId }, search: { archive: "1" as const, draft: videoId } }
+    : { to: "/admin/projects/$projectId" as const, params: { projectId }, search: { archive: "1" as const, open: videoId } }
 }

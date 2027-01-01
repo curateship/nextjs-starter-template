@@ -2,13 +2,10 @@ import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 
 import { useDailyNow } from "@/components/project/daily-card"
-import { CityRow } from "@/components/project/daily-city-field"
-import { DailyHabitsSetting, DailySectionsSetting } from "@/components/project/daily-settings"
 import type { InboxPage } from "@/components/project/inbox-card"
-import { MyNoticeSwitches } from "@/components/project/my-notice-switches"
 import { RoutineReminderTimes } from "@/components/project/routine-reminder-times"
-import { MySettingsMenu } from "@/components/project/my-settings-menu"
-import { PickChoicesRow, PickGroup } from "@/components/project/pick-rows"
+import { CityRow, MySettingsMenu, ZoneRow } from "@/components/project/my-settings"
+import { useCoverEverywhere } from "@/components/project/use-cover-everywhere"
 import { MyTasksPanel } from "@/components/project/my-tasks-panel"
 import { PersonPages } from "@/components/project/person-pages"
 import { DashboardBlocksProvider } from "@/components/project/notes/dashboard-blocks"
@@ -16,25 +13,21 @@ import { AdminPageNotes } from "@/components/project/project-page-notes"
 import { PersonAvatar } from "@/components/project/task-bits"
 import { TaskSidePanel } from "@/components/project/task-side-panel"
 import { ThreePanels } from "@/components/project/three-panels"
-import { ZoneChoices } from "@/components/project/time-zone-select"
 import type { FilterProject } from "@/components/project/task-filter-popover"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { CoverRow, LockRow } from "@/components/shared/notes/page-rows"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { saveAdminPageCover, saveAdminPageLock, saveAdminStatusOrder, saveAdminTimeZone, type AdminDashboard } from "@/lib/api/project/admin-dashboard"
 import type { DailyCard as DailyCardData } from "@/lib/api/project/daily-card"
 import { useTaskAddress } from "@/lib/hooks/use-task-address"
 import { adminProjectColumn } from "@/lib/project/admin-projects"
 import { browserTimeZone } from "@/lib/project/days"
-import { ADMIN_DASHBOARD_PANEL_LAYOUT_KEY, ADMIN_OPEN_TASK_KEY } from "@/lib/project/panel-keys"
+import { ADMIN_OPEN_TASK_KEY, MY_TASK_FILTERS_KEY } from "@/lib/project/panel-keys"
 import type { TaskFilters } from "@/lib/project/task-filters"
 import { TeamScope } from "@/lib/project/team-scope"
+import { useKeptFilters } from "@/lib/project/use-kept-filters"
 import { useMyLive } from "@/lib/project/use-my-live"
 import { useRememberedTask } from "@/lib/project/use-remembered-task"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { getProjectErrorMessage } from "@/lib/project/errors"
-import { useZoneRows } from "@/lib/project/zone-rows"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { readActiveView } from "@/lib/saved-views"
 import { cn } from "@/lib/utils"
@@ -50,7 +43,7 @@ export type AdminDashboardSearch = Omit<TaskFilters, "person"> & { task?: string
 /**
  * The site admin's My dashboard (Admin task 03, Tyler, 23 Oct 2026): no
  * check-in or check-out, every task handed to them in any team mixed with
- * their own "Just me" list in the middle, with a Need your attention tab of
+ * their own "Just me" list in the middle, with a Needs you tab of
  * every task across every team that needs them; their own page with its "/"
  * blocks and the Daily card on the left; and the open task on the right,
  * never empty and with no cross. An employee's is `my-dashboard.tsx`.
@@ -73,7 +66,7 @@ export function AdminDashboardScreen({
   const quietTask = useRememberedTask({ storageKey: ADMIN_OPEN_TASK_KEY, taskId: search.task, ids: rows })
   useFirstZone(dashboard.savedZone)
   // Any change in any team loads the page again, so the Projects blocks and the
-  // Need your attention tab never go stale (task "My dashboard/01 Project cards", Tyler's pick).
+  // Needs you tab never go stale (task "My dashboard/01 Project cards", Tyler's pick).
   useMyLive(
     () => true,
     () => void router.invalidate({ filter: (match) => match.routeId === DASHBOARD_ROUTE_ID })
@@ -92,16 +85,28 @@ export function AdminDashboardScreen({
   const projectColumn = React.useMemo(() => adminProjectColumn(dashboard), [dashboard])
   const filterProjects = React.useMemo(() => filterProjectsOf(dashboard), [dashboard])
 
-  const setFilters = (patch: Partial<AdminDashboardSearch>) =>
-    void navigate({
-      to: ".",
-      replace: true,
-      search: (previous: Record<string, unknown>) => {
-        const next: Record<string, unknown> = { ...previous, ...patch }
-        for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key]
-        return next
-      },
-    })
+  const filters: TaskFilters = {
+    q: search.q,
+    status: search.status,
+    priority: search.priority,
+    due: search.due,
+    client: search.client,
+    project: search.project,
+  }
+  const setFilters = useKeptFilters({
+    storageKey: MY_TASK_FILTERS_KEY,
+    filters,
+    onFilters: (patch) =>
+      void navigate({
+        to: ".",
+        replace: true,
+        search: (previous: Record<string, unknown>) => {
+          const next: Record<string, unknown> = { ...previous, ...patch }
+          for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key]
+          return next
+        },
+      }),
+  })
   // Pressing the picked project again goes back to the view picked under it,
   // its own project included (Tyler, 2 Nov 2026: "clicking on project again
   // does not go back to my saved view").
@@ -116,7 +121,6 @@ export function AdminDashboardScreen({
   return (
     <ThreePanels
       reopenInHeader
-      layoutKey={ADMIN_DASHBOARD_PANEL_LAYOUT_KEY}
       // On a phone the Daily card is the first thing seen (Tyler, 29 Oct 2026).
       narrowStart="left"
       // A task opened on arrival leaves a narrow screen on the list.
@@ -154,20 +158,13 @@ export function AdminDashboardScreen({
               myUserId: dashboard.me.id,
               // The site admin may delete any task.
               canDelete: () => true,
-              table: { project: projectColumn },
+              projectColumn,
               projects: filterProjects,
               attention: dashboard.attention,
               projectTeams: dashboard.projectTeams,
             }}
             openTaskId={search.task}
-            filters={{
-              q: search.q,
-              status: search.status,
-              priority: search.priority,
-              due: search.due,
-              client: search.client,
-              project: search.project,
-            }}
+            filters={filters}
             onFilters={setFilters}
             onOpenTask={taskAddress.open}
             onRows={setRows}
@@ -182,7 +179,7 @@ export function AdminDashboardScreen({
             <PersonPages>
               {/* My page's cover carried on behind the task's header. */}
               <RightCoverProvider value={dashboard.cover.url}>
-                <TaskSidePanel taskId={search.task} onClose={taskAddress.back} onLoaded={taskLoaded} />
+                <TaskSidePanel taskId={search.task} onLoaded={taskLoaded} />
               </RightCoverProvider>
             </PersonPages>
           </TeamScope>
@@ -313,122 +310,26 @@ function AdminPanel({
 }
 
 /**
- * My settings for the site admin, behind the ⋮: General (their time zone,
- * weather city and the card's sky), Notifications (the bell notices, with the
- * Daily card's reminder times) and Daily card (Card layout and Routine
- * habits, which the pencil window held until 6 Nov 2026).
+ * My settings for the site admin, behind the ⋮: their page's cover, time zone
+ * and weather city, then Notifications with the routines' reminder times. The
+ * Daily card's own settings are in its block's ⋮ (`daily-settings.tsx`).
  */
 function AdminSettingsMenu({ dashboard, daily }: { dashboard: AdminDashboard; daily: DailyCardData }) {
   return (
     <MySettingsMenu
-      tabs={[
-        {
-          value: "general",
-          label: "General",
-          // Grouped rows, as the task's ⋮ General is (Tyler, 6 Nov 2026: "general should
-          // have the same grouping ui design too"). The page's cover is the shell's
-          // Cover photo row, as on a team's and a project's page (Tyler, 11 Nov 2026:
-          // "this is not using standard", then "Shell row exactly").
-          content: (
-            <div className="grid gap-5 px-4 py-3">
-              <PickGroup title="Page">
-                <AdminCoverRow cover={dashboard.cover} />
-              </PickGroup>
-              <PickGroup title="Location">
-                <AdminZoneRow zone={dashboard.zone} />
-                <CityRow city={daily.settings.city} />
-              </PickGroup>
-            </div>
-          ),
-          // The tab's footer, as the shell's left page ⋮ has Lock blocks.
-          footer: <PageLockButton locked={dashboard.pageLocked} />,
-        },
-        {
-          value: "notifications",
-          label: "Notifications",
-          content: (
-            <div className="px-4 py-3">
-              <MyNoticeSwitches
-                off={dashboard.noticesOff}
-                siteAdmin
-                routineTimes={<RoutineReminderTimes reminders={daily.settings.reminders} />}
-              />
-            </div>
-          ),
-        },
-        {
-          value: "daily",
-          label: "Daily card",
-          content: (
-            <>
-              <DailySectionsSetting daily={daily} />
-              <DailyHabitsSetting daily={daily} />
-            </>
-          ),
-        },
-      ]}
-    />
-  )
-}
-
-/**
- * Locks their own page so it reads only, blocks and all, until it's unlocked
- * (Tyler, 6 Nov 2026: "lock the notes option is missing"). Drawn as the
- * shell's Lock blocks, the General tab's footer (`LockRow`). The words change at once and
- * the page follows once the save is back; a refused save says why.
- */
-function PageLockButton({ locked }: { locked: boolean }) {
-  const router = useRouter()
-  const [run, busy] = useAsyncAction(getProjectErrorMessage)
-  async function toggle() {
-    const ok = await run(
-      () => saveAdminPageLock(!locked)
-    )
-    if (ok) await router.invalidate()
-  }
-  return <LockRow locked={locked} busy={busy} onLock={() => void toggle()} />
-}
-
-/** Their page's cover, the shell's Cover photo row: None, the drawn sky, or a picture. */
-function AdminCoverRow({ cover }: { cover: AdminDashboard["cover"] }) {
-  const router = useRouter()
-  const [run, busy] = useAsyncAction(getProjectErrorMessage)
-  return (
-    <CoverRow
-      cover={{
-        url: cover.url,
-        images: cover.images,
-        busy,
-        set: ({ url, images }) =>
-          void run(() => saveAdminPageCover({ coverUrl: url ?? "", coverImages: images })).then((ok) =>
-            ok ? router.invalidate() : undefined
-          ),
+      page={{ cover: dashboard.cover, locked: dashboard.pageLocked, saveCover: saveAdminPageCover, saveLock: saveAdminPageLock }}
+      everywhere={useCoverEverywhere()}
+      rows={
+        <>
+          <ZoneRow zone={dashboard.zone} save={(timeZone) => saveAdminTimeZone({ timeZone })} />
+          <CityRow city={daily.settings.city} />
+        </>
+      }
+      notices={{
+        off: dashboard.noticesOff,
+        siteAdmin: true,
+        routineTimes: <RoutineReminderTimes reminders={daily.settings.reminders} />,
       }}
     />
-  )
-}
-
-/**
- * The site admin's own zone, a row that opens straight onto the zones with a
- * search box over them; a pick saves at once. Today, Due this week, Meetings
- * today and Done today follow it.
- */
-function AdminZoneRow({ zone }: { zone: string }) {
-  const router = useRouter()
-  const [run] = useAsyncAction(getProjectErrorMessage)
-  const rows = useZoneRows(zone)
-  return (
-    <PickChoicesRow label="Time zone" value={zone.replaceAll("_", " ")} contentClassName="w-72">
-      {(close) => (
-        <ZoneChoices
-          rows={rows}
-          value={zone}
-          onPick={(next) => {
-            close()
-            if (next !== zone) void run(() => saveAdminTimeZone({ timeZone: next })).then((ok) => (ok ? router.invalidate() : undefined))
-          }}
-        />
-      )}
-    </PickChoicesRow>
   )
 }

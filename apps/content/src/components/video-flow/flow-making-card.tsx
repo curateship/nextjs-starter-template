@@ -123,7 +123,7 @@ function ClipFields({ id, settings, set }: FieldsProps) {
           htmlFor={id("loops")}
           hint={
             model.endFrame
-              ? "On, the clip ends on the picture it starts on, so it repeats with no join."
+              ? "On, the clip ends on the image it starts on, so it repeats with no join."
               : `${model.label} can't end on its start. Pick Seedance or Wan to loop.`
           }
         >

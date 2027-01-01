@@ -5,17 +5,9 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/api/trade/trading-rules", () => ({
-  getTradingRulesLoadErrorMessage: vi.fn(() => "Could not load"),
   getTradingRulesSaveErrorMessage: vi.fn(() => "Could not save"),
-  loadTradingRulesSettings: vi.fn(),
   saveTradingRulesSettings: vi.fn(() => Promise.resolve({ saved: true })),
 }))
-vi.mock("@/lib/api/trade/card-folds", () => ({
-  loadRememberedFolds: vi.fn(async () => ({ folds: {} })),
-  saveRememberedFolds: vi.fn(async () => ({ saved: true })),
-  getCardFoldsErrorMessage: vi.fn(() => "Not remembered"),
-}))
-vi.mock("@/app/page-title", () => ({ useTradePageTitle: vi.fn() }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({
   useReportedSaveStatus: () => vi.fn(),
 }))
@@ -24,13 +16,9 @@ vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: vi.fn(),
 }))
 
-import { TradeSettingsProvider } from "@/components/trade/trade-settings-bootstrap"
-import TradingRulesSettings from "@/components/trade/trading-rules-settings"
+import { TradingRulesView } from "@/components/trade/trading-rules-settings"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import {
-  loadTradingRulesSettings,
-  saveTradingRulesSettings,
-} from "@/lib/api/trade/trading-rules"
+import { saveTradingRulesSettings } from "@/lib/api/trade/trading-rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import type { TradingRule, TradingRules } from "@/lib/trade/trading-rules"
 
@@ -68,13 +56,18 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-async function draw(rules: TradingRules) {
+const changed = vi.fn()
+
+async function draw(rules: TradingRules, startAt: string | null = null) {
   await act(async () => {
     root.render(
       <TooltipProvider>
-        <TradeSettingsProvider value={{ tradingRules: rules }}>
-          <TradingRulesSettings />
-        </TradeSettingsProvider>
+        <TradingRulesView
+          rules={rules}
+          startAt={startAt}
+          onRulesChange={changed}
+          onLeave={() => {}}
+        />
       </TooltipProvider>
     )
   })
@@ -99,12 +92,11 @@ async function type(input: HTMLInputElement, value: string) {
   })
 }
 
-describe("the Trading rules tab", () => {
+describe("Trading rules in the left ⋮", () => {
   it("lists each rule with what it covers, what it does and its conditions", async () => {
     await draw({ list: [GUARD] })
 
-    expect(loadTradingRulesSettings).not.toHaveBeenCalled()
-    const row = host.querySelector("tbody tr")
+    const row = host.querySelector("li")
     expect(row?.textContent).toContain("Weekly trend guard")
     expect(row?.textContent).toContain(
       "Price is under EMA 50 on 1 week, and at most 5 real-money grids running on this exchange"
@@ -160,11 +152,10 @@ describe("the Trading rules tab", () => {
 
     await act(async () => button("Weekly trend guard").click())
 
-    const dialog = document.querySelector('[role="dialog"]')
-    expect(dialog?.textContent).toContain("Conditions")
-    expect(dialog?.textContent).toContain("Add a condition")
-    expect(dialog?.textContent).toContain("EMA")
-    expect(dialog?.textContent).toContain("Grids on this exchange")
+    expect(host.textContent).toContain("Conditions")
+    expect(host.textContent).toContain("Add a condition")
+    expect(host.textContent).toContain("EMA")
+    expect(host.textContent).toContain("Grids on this exchange")
     expect(
       document.querySelector<HTMLInputElement>("#rule-condition-0-period")?.value
     ).toBe("50")
@@ -178,10 +169,7 @@ describe("the Trading rules tab", () => {
     await draw({ list: [GUARD] })
 
     await act(async () => button("New rule").click())
-    const box = () =>
-      document.querySelector<HTMLInputElement>(
-        '[data-slot="popover-content"] input'
-      )
+    const box = () => document.querySelector<HTMLInputElement>("form input")
     await act(async () => button("Create rule").click())
     expect(showErrorToast).toHaveBeenLastCalledWith(
       "A rule name needs 1 to 40 letters, with no comma or full stop."
@@ -204,6 +192,34 @@ describe("the Trading rules tab", () => {
     expect(
       document.querySelector<HTMLInputElement>("#rule-name")?.value
     ).toBe("Weekend guard")
+  })
+
+  it("opens straight on the rule whose cog was clicked, and goes back to the list", async () => {
+    await draw({ list: [GUARD] }, GUARD.id)
+    expect(
+      document.querySelector<HTMLInputElement>("#rule-name")?.value
+    ).toBe("Weekly trend guard")
+    await act(async () => button("Back from Weekly trend guard").click())
+    expect(document.querySelector("#rule-name")).toBeNull()
+    expect(button("New rule")).toBeTruthy()
+  })
+
+  it("asks before a rule is deleted, and hands the change back at once", async () => {
+    vi.useFakeTimers()
+    await draw({ list: [GUARD] }, GUARD.id)
+    await act(async () => button("Delete rule").click())
+    expect(host.textContent).toContain("Delete Weekly trend guard?")
+    await act(async () => button("Cancel").click())
+    expect(
+      document.querySelector<HTMLInputElement>("#rule-name")?.value
+    ).toBe("Weekly trend guard")
+
+    await act(async () => button("Delete rule").click())
+    await act(async () => button("Delete rule").click())
+    expect(changed).toHaveBeenLastCalledWith({ list: [] })
+    await act(async () => vi.advanceTimersByTime(700))
+    expect(saveTradingRulesSettings).toHaveBeenCalledWith({ list: [] })
+    expect(host.textContent).toContain("No rules yet.")
   })
 
   it("folds a rule's cards, but never one with a problem in it", async () => {

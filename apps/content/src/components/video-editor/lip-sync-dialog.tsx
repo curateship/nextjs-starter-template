@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -209,7 +210,7 @@ export function LipSyncDialog({ clip, onClose }: { clip: EditorClip; onClose: ()
                       This clip was matched before. Match it again, or{" "}
                       <button
                         type="button"
-                        className="underline underline-offset-2"
+                        className={textLinkClassName}
                         onClick={() => job.media && putIn(job.media)}
                       >
                         put the earlier one in

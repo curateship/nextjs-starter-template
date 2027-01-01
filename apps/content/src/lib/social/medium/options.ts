@@ -95,13 +95,6 @@ export type MediumResponseStatus = (typeof MEDIUM_RESPONSE_STATUSES)[number]
 export const MEDIUM_ARTICLE_STATUSES = ["draft", "waiting", "published", "failed"] as const
 export type MediumArticleStatus = (typeof MEDIUM_ARTICLE_STATUSES)[number]
 
-export const MEDIUM_ARTICLE_STATUS_WORDS: Record<MediumArticleStatus, string> = {
-  draft: "Draft",
-  waiting: "Waiting to publish",
-  published: "Published",
-  failed: "Did not publish",
-}
-
 /** A story on an account's public Medium list. */
 export type MediumListItemStatus = "waiting" | "added" | "failed"
 

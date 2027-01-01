@@ -435,7 +435,7 @@ export async function mediumKeywordIdeas(
   db: CustomShellDb = defaultDb
 ): Promise<KeywordIdea[]> {
   const product = await projectDescription(userId, input.projectId, db)
-  if (!product.trim()) throw new Refusal("Describe the project first, in its left column, so the AI knows what to look for.")
+  if (!product.trim()) throw new Refusal("Describe the project first, in its ⋮ under General, so the AI knows what to look for.")
   const picked = await pickProvider()
   return askModel(
     {

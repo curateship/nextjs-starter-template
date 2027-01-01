@@ -1,8 +1,7 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
-import { DropdownView } from "@/components/trade/dropdown-view"
+import { DropdownView } from "@/components/shared/dropdown-view"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -111,7 +110,7 @@ export function DustSweepView({
     }
     if (!data.realMoneyOn) {
       showErrorToast(
-        "Real-money trading is switched off, so nothing can be swept. Turn it on in Settings first."
+        "Real-money trading is switched off, so nothing can be swept. Turn it on in the left ⋮, Trading engine, first."
       )
       return
     }
@@ -217,14 +216,7 @@ export function DustSweepView({
               className={cn("rounded-md px-2.5 py-1.5 text-xs", WARNING_SURFACE)}
             >
               Real-money trading is switched off, so nothing will be sent. Turn
-              it on in{" "}
-              <Link
-                to="/admin/settings/trading-engine"
-                className="underline underline-offset-2"
-              >
-                Settings, Trading engine
-              </Link>{" "}
-              to sweep.
+              it on in the left ⋮, Trading engine, to sweep.
             </p>
           ) : null}
           <ul className="divide-y rounded-lg border">

@@ -100,11 +100,11 @@ is the old Tools block ([tools.md](tools.md)).
   - **Filter** holds Sort alone: the order the table was left in, or
     **Biggest first**, which weighs each video's files and says "Measuring
     the videos" meanwhile. A click on a column heading ends it.
-  - **Select,** in the ⋮, ticks videos in Grid and List. "2 selected" then
+  - **Select,** in the header, ticks videos in Grid and List. "2 selected" then
     has Archived and Delete. Only ticked videos still on screen count. A click
     ticks, and a double click does not open the editor.
   - **Right-click** has Content's own menu (`useDraftActions`).
-  - **Left out:** Carousels and Pictures, Most viewed and Group. The Carousel
+  - **Left out:** Carousels and Images, Most viewed and Group. The Carousel
     and Thumbnail lists keep search, Grid and List.
   - **In No project,** Delete on a finished video asks and then deletes it for
     good, as there is no page with a Bin to put it back from.

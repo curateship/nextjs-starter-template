@@ -1,5 +1,6 @@
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
-import { readOneOf, readSearchText } from "@/lib/nav/list-search"
+import { readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
+import { readPageSize } from "@/lib/content-app/page-size"
 import { ACCOUNT_STATUSES, MISSING_DETAILS, type MissingDetail } from "@/lib/social/account-status"
 import { NETWORKS, type Network } from "@/lib/social/networks"
 import { RETIRED_REASONS } from "@/lib/bans/options"
@@ -86,6 +87,9 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
   open?: string
   /** Words to find, in the section showing. */
   q?: string
+  /** The page of a long list, and how many rows a page has when not the rows per page setting. */
+  page?: number
+  size?: number
   /** Accounts and Messages: one network. */
   platform?: Network
   /** Accounts: the Retired tab; In use when absent. Vault: "board" in place of the list. */
@@ -137,6 +141,12 @@ export function readAccountsFilter(search: Record<string, unknown>): AccountsFil
 }
 
 
+function readPaging(search: Record<string, unknown>): Pick<ProjectsSearch, "page" | "size"> {
+  const page = readPage(search.page)
+  const size = readPageSize(search.size)
+  return { ...(page ? { page } : {}), ...(size ? { size } : {}) }
+}
+
 /** The address read safely: anything unknown falls back to the default. */
 export function readProjectsSearch(search: Record<string, unknown>): ProjectsSearch {
   // A commenting block's list (`commenting-search.ts`), which reads its own keys.
@@ -164,12 +174,14 @@ export function readProjectsSearch(search: Record<string, unknown>): ProjectsSea
     if (research.tag) out.tag = research.tag
     if (research.type) out.type = research.type
     if (research.show) out.show = research.show
+    Object.assign(out, readPaging(search))
     return out
   }
   const { open } = readOpenSearch(search)
   if (open && ID.test(open)) out.open = open
   const q = readSearchText(search.q)
   if (q) out.q = q
+  Object.assign(out, readPaging(search))
   const platform = readOneOf(search.platform, NETWORKS)
   if (platform) out.platform = platform
   Object.assign(out, readAccountsFilter(search))

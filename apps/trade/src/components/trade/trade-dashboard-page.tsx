@@ -6,6 +6,8 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
 import { DashboardPageMenu } from "@/components/trade/notes/page-menus"
+import { OpenTradeSettings, type TradeSettingsAsk } from "@/components/trade/notes/open-trade-settings"
+import type { PageMenuParts } from "@/components/trade/notes/settings-rows"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { ManageWidgetsProvider } from "@/components/shared/widgets/widget-menus"
 import { useTradePage, type TradePage } from "@/components/trade/notes/trade-page-panel"
@@ -267,9 +269,9 @@ export function TradeDashboard() {
   const navigate = useNavigate()
   const isAdmin = authenticatedRoute.useLoaderData().user.role === "admin"
   const [start] = React.useState(() => data.start ?? NOTHING_SAVED)
-  // The row the address picks, or the one picked last, or Overview the
-  // first time ("Last one you had").
-  const view: DashboardView = viewFromSearch(search) ?? start.view ?? OVERVIEW_VIEW
+  // The row the address picks, or the one picked last ("Last one you had"). A
+  // first visit opens on the block's first protocol, a list and not Overview.
+  const view: DashboardView = viewFromSearch(search) ?? start.view ?? data.protocol
   const onOverview = view === OVERVIEW_VIEW
 
   React.useEffect(() => {
@@ -284,6 +286,17 @@ export function TradeDashboard() {
   const leftMenu = useTabbedMenuState()
   const { openAt: openLeftMenuAt } = leftMenu
   const manageWidgets = React.useCallback(() => openLeftMenuAt("widgets"), [openLeftMenuAt])
+  // A setting opened from elsewhere on the dashboard, such as the cog on the
+  // Rules block. Kept only until the ⋮ has opened on it.
+  const [settingsAsk, setSettingsAsk] = React.useState<TradeSettingsAsk | null>(null)
+  const settingsOpened = React.useCallback(() => setSettingsAsk(null), [])
+  const openTradeSettings = React.useCallback(
+    (ask: TradeSettingsAsk) => {
+      setSettingsAsk(ask)
+      openLeftMenuAt("settings")
+    },
+    [openLeftMenuAt]
+  )
   const overviewRead = useTradingOverview(onOverview)
   const counts = useProtocolPositionCounts()
 
@@ -408,10 +421,14 @@ export function TradeDashboard() {
     />
   )
 
-  const pageMenu = ({ alerts }: { alerts: React.ReactNode }) => (
+  const pageMenu = ({ alerts, tradingRules }: PageMenuParts) => (
     <DashboardPageMenu
+      admin={isAdmin}
       menuState={leftMenu}
+      ask={settingsAsk}
+      onAsked={settingsOpened}
       alerts={alerts}
+      tradingRules={tradingRules}
       lock={page.lock}
       cover={page.cover}
       hideEmptyBlocks={{ on: hideEmpty, onChange: changeHideEmpty }}
@@ -428,6 +445,7 @@ export function TradeDashboard() {
   const readError = widgets.error ?? overviewRead.error
   const overview = !onOverview ? null : widgets.layout && overviewRead.overview ? (
     <TradingOverviewGrid
+      admin={isAdmin}
       overview={overviewRead.overview}
       layout={widgets.layout}
       onChange={widgets.change}
@@ -453,6 +471,7 @@ export function TradeDashboard() {
 
   return (
     <ManageWidgetsProvider value={manageWidgets}>
+    <OpenTradeSettings.Provider value={openTradeSettings}>
     <BlockColumnsProvider value={blockColumns}>
     <ExchangeDashboard
       // Drawn again for each exchange and network, as each exchange's own
@@ -467,6 +486,7 @@ export function TradeDashboard() {
       overview={overview}
     />
     </BlockColumnsProvider>
+    </OpenTradeSettings.Provider>
     </ManageWidgetsProvider>
   )
 }
@@ -488,7 +508,7 @@ function ExchangeDashboard({
 }: {
   data: TradeDashboardData
   page: TradePage
-  pageMenu: (parts: { alerts: React.ReactNode }) => React.ReactNode
+  pageMenu: (parts: PageMenuParts) => React.ReactNode
   protocolsBlock: (parts: { onPicked: () => void }) => React.ReactNode
   protocolsMenu: React.ReactNode
   hideEmptyBlocks: boolean

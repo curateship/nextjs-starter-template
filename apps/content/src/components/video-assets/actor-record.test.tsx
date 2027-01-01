@@ -52,7 +52,16 @@ const actor = {
   reference_media_url: null,
   voice_id: null,
   sheet: [],
+  created_at: "2026-12-10T10:00:00.000Z",
 } as unknown as ActorItem
+
+// jsdom has none of these, and the dropdowns use them.
+Object.assign(Element.prototype, { scrollTo: () => {}, scrollIntoView: () => {} })
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 
 let root: Root | null = null
 
@@ -74,21 +83,23 @@ async function open(onChanged = vi.fn()) {
   await act(async () => {
     root!.render(
       <TooltipProvider>
-        <ActorRecord actor={actor} projects={[]} onChanged={onChanged} onDelete={() => undefined} />
+        <ActorRecord actor={actor} projects={[]} actions={[]} onChanged={onChanged} />
       </TooltipProvider>
     )
   })
   return onChanged
 }
 
-function type(id: string, value: string) {
-  const box = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement
+/** Opens a line of Details and types in its box. */
+async function type(line: string, value: string) {
+  const row = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith(line))!
+  await act(async () => row.click())
+  const box = document.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-slot=popover-content] input, [data-slot=popover-content] textarea")!
   const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), "value")!.set!
   act(() => {
     setter.call(box, value)
     box.dispatchEvent(new Event("input", { bubbles: true }))
   })
-  return box
 }
 
 describe("an actor on Assets' right panel", () => {
@@ -97,34 +108,34 @@ describe("an actor on Assets' right panel", () => {
     expect(document.querySelector("[aria-invalid=true]")).toBeNull()
   })
 
-  it("saves a typed name by itself, without a picture, and hands the list the actor", async () => {
+  it("saves a typed name by itself, without an image, and hands the list the actor", async () => {
     vi.useFakeTimers()
     const onChanged = await open()
-    type("actor-name", "Maya Lee")
+    await type("Name", "Maya Lee")
     await act(async () => {
       await vi.advanceTimersByTimeAsync(800)
     })
     expect(api.updateActor).toHaveBeenCalledTimes(1)
     expect(api.updateActor.mock.calls[0][1]).toMatchObject({ name: "Maya Lee" })
-    // A plain save never makes a new picture.
+    // A plain save never makes a new image.
     expect(api.updateActor.mock.calls[0][2]).toBe(false)
     expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ name: "Maya Lee" }))
   })
 
-  it("never saves an actor with no name, and marks the box red", async () => {
+  it("never saves an actor with no name, and its line says it is missing", async () => {
     vi.useFakeTimers()
     await open()
-    const name = type("actor-name", "")
+    await type("Name", "")
     await act(async () => {
       await vi.advanceTimersByTimeAsync(800)
     })
     expect(api.updateActor).not.toHaveBeenCalled()
-    expect(name.getAttribute("aria-invalid")).toBe("true")
+    expect(document.body.textContent).toContain("Untitled actor")
   })
 
-  it("sends a waiting change before Re-pose, so the new picture is the last word", async () => {
+  it("sends a waiting change before Re-pose, so the new image is the last word", async () => {
     await open()
-    type("actor-description", "Now smiling")
+    await type("Description", "Now smiling")
     const repose = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.startsWith("Re-pose"))!
     await act(async () => {
       repose.click()

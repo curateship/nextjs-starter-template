@@ -4,10 +4,8 @@ import ReactCrop, { centerCrop, makeAspectCrop, type PercentCrop } from "react-i
 import "react-image-crop/dist/ReactCrop.css"
 
 import { MediaPicker } from "@/components/media/media-picker"
+import { FormDropdown } from "@/components/shared/clicked-dropdown"
 import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useProjectPicture } from "@/lib/content-app/project-pictures"
 import { pictureCropStyle, pictureLetter, type PictureCrop, type RecordPicture } from "@/lib/content-app/record-picture"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -100,8 +98,8 @@ export function ProjectChoice({ projectId, name }: { projectId: string; name: st
  * The picture in a project's or a flow's right panel header, in place of its
  * icon, which changes it (Tyler, 3 Dec 2026: "replace the icon with the
  * picutre instead"). Pressed with no picture it opens the media library, where a picture is
- * uploaded or picked; with one it opens a menu of Change picture, Crop and
- * Remove picture. A picked picture opens the crop window before it is saved.
+ * uploaded or picked; with one it opens a menu of Change image, Crop and
+ * Remove picture. A picked picture opens the crop dropdown before it is saved.
  * Remove takes it off and leaves the file in the media library.
  */
 export function RecordPictureEditor({
@@ -116,7 +114,7 @@ export function RecordPictureEditor({
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [pickerOpen, setPickerOpen] = React.useState(false)
-  /** The picture in the crop window: just picked, or the one it has. */
+  /** The image being cropped: just picked, or the one it has. */
   const [cropping, setCropping] = React.useState<RecordPicture | null>(null)
   const [busy, setBusy] = React.useState(false)
 
@@ -137,7 +135,7 @@ export function RecordPictureEditor({
     <button
       type="button"
       className={cn("group relative block rounded-md", focusRing)}
-      aria-label={picture.url ? `Change ${name}'s picture` : `Add a picture for ${name}`}
+      aria-label={picture.url ? `Change ${name}'s image` : `Add an image for ${name}`}
       disabled={busy}
       onClick={picture.url ? undefined : () => setPickerOpen(true)}
     >
@@ -151,7 +149,7 @@ export function RecordPictureEditor({
   return (
     <>
       {picture.url ? (
-        <FoldingMenu label={`${name}'s picture`} fit align="start" open={menuOpen} onOpenChange={setMenuOpen} trigger={tile}>
+        <FoldingMenu label={`${name}'s image`} fit align="start" open={menuOpen} onOpenChange={setMenuOpen} trigger={tile}>
           <MenuAction
             icon={<ImageIcon className="size-4" />}
             onClick={() => {
@@ -159,7 +157,7 @@ export function RecordPictureEditor({
               setPickerOpen(true)
             }}
           >
-            Change picture
+            Change image
           </MenuAction>
           <MenuAction
             icon={<CropIcon className="size-4" />}
@@ -179,7 +177,7 @@ export function RecordPictureEditor({
               void save({ url: "", crop: null })
             }}
           >
-            Remove picture
+            Remove image
           </MenuAction>
         </FoldingMenu>
       ) : (
@@ -198,7 +196,7 @@ export function RecordPictureEditor({
           else setCropping({ url, crop: null })
         }}
       />
-      <PictureCropDialog
+      <CropDropdown
         key={cropping?.url ?? "closed"}
         picture={cropping}
         busy={busy}
@@ -212,11 +210,11 @@ export function RecordPictureEditor({
 }
 
 /**
- * The crop window: the picture with a square on it, dragged to move and
+ * The crop dropdown: the image with a square on it, dragged to move and
  * pulled at its corners to zoom. It opens on the square saved before, or the
  * middle square for a picture with none.
  */
-function PictureCropDialog({
+function CropDropdown({
   picture,
   busy,
   onCancel,
@@ -241,63 +239,34 @@ function PictureCropDialog({
   }
 
   return (
-    <Dialog
+    <FormDropdown
       open={picture !== null}
-      onOpenChange={(open) => {
-        if (!open && !busy) onCancel()
+      title="Crop the image"
+      tip="Drag the square to move it, and pull its corners to zoom in or out."
+      busy={busy}
+      submitLabel="Save changes"
+      onSubmit={() => {
+        if (!crop) return
+        const clamp = (value: number) => Math.min(1, Math.max(0, value / 100))
+        onSave({ x: clamp(crop.x), y: clamp(crop.y), width: clamp(crop.width), height: clamp(crop.height) })
       }}
+      onClose={onCancel}
     >
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Crop the picture</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>The square that shows</CardTitle>
-              <CardDescription>Drag the square to move it, and pull its corners to zoom in or out.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <div className="flex justify-center rounded-lg border bg-muted/30 p-3">
-                {picture ? (
-                  <ReactCrop
-                    crop={crop}
-                    onChange={(_, percent) => setCrop(percent)}
-                    aspect={1}
-                    keepSelection
-                    minWidth={16}
-                    minHeight={16}
-                    className="max-h-[clamp(240px,calc(100vh_-_25rem),420px)]"
-                  >
-                    <img
-                      src={picture.url}
-                      alt="The picture to crop"
-                      onLoad={(event) => startCrop(event.currentTarget)}
-                    />
-                  </ReactCrop>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              if (!crop) return
-              const clamp = (value: number) => Math.min(1, Math.max(0, value / 100))
-              onSave({ x: clamp(crop.x), y: clamp(crop.y), width: clamp(crop.width), height: clamp(crop.height) })
-            }}
+      <div className="flex justify-center rounded-lg border bg-muted/30 p-3">
+        {picture ? (
+          <ReactCrop
+            crop={crop}
+            onChange={(_, percent) => setCrop(percent)}
+            aspect={1}
+            keepSelection
+            minWidth={16}
+            minHeight={16}
+            className="max-h-[clamp(240px,calc(100vh_-_25rem),420px)]"
           >
-            {busy ? <Loader2Icon className="animate-spin" /> : null}
-            Save changes
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            <img src={picture.url} alt="The image to crop" onLoad={(event) => startCrop(event.currentTarget)} />
+          </ReactCrop>
+        ) : null}
+      </div>
+    </FormDropdown>
   )
 }

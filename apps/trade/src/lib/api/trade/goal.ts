@@ -9,15 +9,9 @@ import {
   loadGoalProgress,
   loadWalletsWorth,
 } from "@/server/trade/goal"
-import { loadGoal, saveGoal } from "@/server/trade/prefs"
+import { saveGoal } from "@/server/trade/prefs"
 
 const saveGoalInput = z.object({ goal: goalSchema })
-
-const loadGoalFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
-  .handler(async ({ context }): Promise<{ goal: Goal }> => ({
-    goal: await loadGoal(context.user.id),
-  }))
 
 const loadGoalProgressFn = createServerFn({ method: "GET" })
   .middleware([userGet])
@@ -31,7 +25,7 @@ const loadGoalProgressFn = createServerFn({ method: "GET" })
 /**
  * What the wallets are worth, on its own.
  *
- * The Goals screen shows what a percent means in dollars whether the goal is
+ * The goal's dropdown shows what a percent means in dollars whether the goal is
  * on or off, and `loadGoalProgress` answers nothing at all while it is off —
  * deliberately, so a header on an account with no goal never sweeps an
  * exchange. Both read the same held sweep.
@@ -53,10 +47,6 @@ const saveGoalFn = createServerFn({ method: "POST" })
     return { saved: true }
   })
 
-export function loadGoalSetting() {
-  return loadGoalFn()
-}
-
 export function loadDailyGoal() {
   return loadGoalProgressFn()
 }
@@ -68,11 +58,6 @@ export function loadGoalWallets() {
 export function saveGoalSetting(goal: Goal) {
   return saveGoalFn({ data: { goal } })
 }
-
-export const getGoalLoadErrorMessage = createErrorMessage(
-  {},
-  "Your goal could not be loaded. Try again."
-)
 
 export const getGoalSaveErrorMessage = createErrorMessage(
   {},

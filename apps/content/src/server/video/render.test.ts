@@ -39,7 +39,7 @@ describe("how long the export runs", () => {
   })
 })
 
-describe("the size of the picture", () => {
+describe("the size of the image", () => {
   it("is whole and even for every shape and every quality", () => {
     for (const aspect of ["9:16", "16:9", "1:1", "4:3"] as const) {
       for (const quality of RENDER_QUALITIES) {
@@ -94,7 +94,7 @@ describe("the room an export needs on disk", () => {
     )
   })
 
-  it("counts the joined file beside the parts of a picture made in parts, but not twice with the sound evened out", () => {
+  it("counts the joined file beside the parts of an image made in parts, but not twice with the sound evened out", () => {
     const one = exportDiskBytes(10 * 60_000, "high", false)
     expect(exportDiskBytes(10 * 60_000, "high", false, true)).toBe(2 * one)
     // The parts are deleted before the sound is evened out.

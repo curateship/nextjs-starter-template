@@ -6,9 +6,8 @@ import { COPY_TRADE_PAGE_LOCKED, COPY_TRADE_PAGE_TOO_LONG } from "@/lib/copy-tra
 import { COPY_TRADE_VIEWS, type CopyTradeSections } from "@/lib/copy-trade/copy-trade-search"
 import { COPY_TRADE_WIDGET_IDS } from "@/lib/copy-trade/copy-trade-widgets"
 import { copyDefaultsSchema, type CopyDefaults } from "@/lib/copy-trade/copy-defaults"
-import { readTraderFilters, type TraderFilters } from "@/lib/copy-trade/filters"
+import { readTraderFilters, readTraderOrder, type TraderFilters, type TraderOrder } from "@/lib/copy-trade/filters"
 import { traderRulesSchema, type TraderRules } from "@/lib/copy-trade/rules"
-import { TRADER_COLUMNS } from "@/lib/copy-trade/trader-columns"
 import {
   TRADER_ERRORS,
   TRADER_NOTES_MAX,
@@ -16,6 +15,7 @@ import {
   type TraderList,
   type TraderTradeSort,
 } from "@/lib/copy-trade/trader"
+import type { LatestMove } from "@/lib/copy-trade/trader-moves"
 import { PAGE_MAX_LENGTH, type StoredPage } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import { COPY_COINS_MAX, COPY_SIDES, type CopySettings } from "@/lib/trade/copy/copy-rules"
@@ -51,11 +51,9 @@ import {
   getCopyTradePage,
   loadCopyTradeSections,
   loadCopyTradeWidgets,
-  loadHiddenTraderColumns,
   saveCopyTradePageBody,
   saveCopyTradeSections,
   saveCopyTradeWidgets,
-  saveHiddenTraderColumns,
   setCopyTradePageCover,
   setCopyTradePageLock,
 } from "@/server/trade/copy-trade/page"
@@ -71,6 +69,7 @@ import {
 import {
   loadTrader,
   loadTraderPositions,
+  loadTradeOfMove,
   loadTraderTrade,
   loadTraderTrades,
   openTrader,
@@ -151,8 +150,10 @@ const LATEST_MOVES = 50
 
 const loadTradersFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(z.record(z.string(), z.unknown()).transform(readTraderFilters))
-  .handler(({ context, data }): Promise<TraderList> => loadTraderList(context.user.id, data))
+  .inputValidator(
+    z.record(z.string(), z.unknown()).transform((given) => ({ filters: readTraderFilters(given), order: readTraderOrder(given) }))
+  )
+  .handler(({ context, data }): Promise<TraderList> => loadTraderList(context.user.id, data.filters, undefined, undefined, data.order))
 
 const countTradersFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -172,15 +173,6 @@ const loadOverviewFn = createServerFn({ method: "GET" })
 /** What the Overview's widgets show. */
 export const loadCopyTradeOverview = () => loadOverviewFn()
 
-const loadColumnsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .handler(({ context }) => loadHiddenTraderColumns(context.user.id))
-
-const saveColumnsFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ hidden: z.array(z.string().max(20)).max(TRADER_COLUMNS.length) }))
-  .handler(({ context, data }) => saveHiddenTraderColumns(context.user.id, data.hidden))
-
 const loadScansFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(({ context }) => loadTraderScans(context.user.id))
@@ -190,10 +182,9 @@ const openScanFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ viewId: id }))
   .handler(({ context, data }) => openTraderScan(context.user.id, data.viewId))
 
-export const loadTraders = (filters: TraderFilters) => loadTradersFn({ data: { ...filters } })
+export const loadTraders = (filters: TraderFilters, order: TraderOrder & { page?: number } = {}) =>
+  loadTradersFn({ data: { ...filters, ...order } })
 export const countTraders = () => countTradersFn()
-export const loadTraderColumns = () => loadColumnsFn()
-export const saveTraderColumns = (hidden: string[]) => saveColumnsFn({ data: { hidden } })
 export const loadScans = () => loadScansFn()
 export const openScan = (viewId: string) => openScanFn({ data: { viewId } })
 
@@ -229,8 +220,20 @@ const loadTradesFn = createServerFn({ method: "GET" })
 
 const loadTradeFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(oneTrader.extend({ tradeId: z.string().max(120).nullable() }))
+  .inputValidator(oneTrader.extend({ tradeId: z.string().max(120) }))
   .handler(({ data }) => loadTraderTrade(data.address, data.tradeId))
+
+const loadTradeOfMoveFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(
+    oneTrader.extend({
+      marketId: z.string().min(1).max(80),
+      at: z.number().int(),
+      kind: z.enum(["opened", "closed"]),
+      direction: z.enum(["long", "short"]),
+    })
+  )
+  .handler(({ data }) => loadTradeOfMove(data))
 
 const loadTradeCandlesFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -245,8 +248,11 @@ export const loadTradesOf = (
   trader: string,
   page: { sort: TraderTradeSort; dir: "asc" | "desc"; from: number }
 ) => loadTradesFn({ data: { address: trader, ...page } })
-/** One finished trade with its orders; the newest one when no id is given. */
-export const loadTradeOf = (trader: string, tradeId: string | null) => loadTradeFn({ data: { address: trader, tradeId } })
+/** One finished trade with its orders. */
+export const loadTradeOf = (trader: string, tradeId: string) => loadTradeFn({ data: { address: trader, tradeId } })
+/** The trade a line of Latest trades started or ended, when Trade has read it. */
+export const loadTradeOfAMove = ({ address, marketId, at, kind, direction }: LatestMove) =>
+  loadTradeOfMoveFn({ data: { address, marketId, at, kind, direction } })
 /** The coin's candles around one trade, for its chart. */
 export const loadCandlesOf = (trade: { marketId: string; openedAt: number; closedAt: number }) =>
   loadTradeCandlesFn({ data: { marketId: trade.marketId, openedAt: trade.openedAt, closedAt: trade.closedAt } })
@@ -402,7 +408,7 @@ export const removeTraderFolder = (folderId: string) => deleteFolderFn({ data: {
 export const loadFolders = () => loadFoldersFn()
 export const setTradersHidden = (addresses: string[], hide: boolean) => hideFn({ data: { addresses, hide } })
 
-/* ----------------------------- Settings, Copy trade ----------------------- */
+/* ----------------------------- The left ⋮'s Settings ----------------------- */
 
 /** Only the fields sent, so a field somebody else just changed is not put back. */
 const onlySent = <T extends object>(cleaned: T, sent: Record<string, unknown>) =>

@@ -34,7 +34,7 @@ function editorWith(clips: EditorClip[][], subtitles: Subtitle[]): EditorState {
 }
 
 describe("which clip a line belongs to", () => {
-  it("picks a voice line over a video with sound over a still, and the lowest picture lane last", () => {
+  it("picks a voice line over a video with sound over a still, and the lowest image lane last", () => {
     const tracks = [
       { id: "top", muted: false, clips: [video("upper-still", 0, 10_000, { kind: "image" })] },
       { id: "pic", muted: false, clips: [video("lower-still", 0, 10_000, { kind: "image" })] },

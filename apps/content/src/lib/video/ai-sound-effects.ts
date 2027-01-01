@@ -18,7 +18,7 @@ export const AI_SOUND_MAX_SECONDS = 30
 export const AI_SOUND_WORDS_MAX = 300
 
 export const AI_SOUND_NO_WORDS_MESSAGE = "Say what the sound should be first"
-export const AI_SOUND_FAILED_MESSAGE = "The sound couldn't be made this time. Try again."
+export const AI_SOUND_FAILED_MESSAGE = "The sound could not be made this time. Try again."
 export const AI_SOUND_LENGTH_MESSAGE = `A sound can be ${AI_SOUND_MIN_SECONDS} to ${AI_SOUND_MAX_SECONDS} seconds long.`
 
 /** Whether a typed length is one the API takes. Empty lets it choose. */

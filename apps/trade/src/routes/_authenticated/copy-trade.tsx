@@ -9,7 +9,6 @@ import {
   getCopyTradeErrorMessage,
   loadCopyTradeLayout,
   loadMyCopies,
-  loadTraderColumns,
   loadTraders,
 } from "@/lib/api/trade/copy-trade"
 import {
@@ -18,6 +17,7 @@ import {
   traderFiltersOf,
   type CopyTradeSearch,
 } from "@/lib/copy-trade/copy-trade-search"
+import { traderListOf } from "@/lib/copy-trade/filters"
 import { shortAddress, traderName } from "@/lib/copy-trade/trader-names"
 
 const authenticatedRoute = getRouteApi("/_authenticated")
@@ -29,9 +29,16 @@ const authenticatedRoute = getRouteApi("/_authenticated")
  */
 export const Route = createFileRoute("/_authenticated/copy-trade")({
   validateSearch: readCopyTradeSearch,
-  // The section and its filters. What is open and how the rows are sorted
-  // read nothing here, so Back to the table is instant.
-  loaderDeps: ({ search }) => ({ view: copyTradeViewOf(search), filters: traderFiltersOf(search) }),
+  // The section and its filters. What is open reads nothing here, so Back to
+  // the table is instant. Nor does sorting Winners, which is all in the browser.
+  loaderDeps: ({ search }) => {
+    const filters = traderFiltersOf(search)
+    return {
+      view: copyTradeViewOf(search),
+      filters,
+      order: traderListOf(filters) === "winners" ? {} : { sort: search.sort, dir: search.dir, page: search.page },
+    }
+  },
   // Kept for no time once the dashboard is left, so coming back reads fresh.
   gcTime: 0,
   loader: async ({ deps, parentMatchPromise }) => {
@@ -47,17 +54,15 @@ export const Route = createFileRoute("/_authenticated/copy-trade")({
 async function loadCopyTrade({
   view,
   filters,
+  order,
 }: {
   view: ReturnType<typeof copyTradeViewOf>
   filters: ReturnType<typeof traderFiltersOf>
+  order: Parameters<typeof loadTraders>[1]
 }): Promise<CopyTradeLoaded> {
   if (view === "traders") {
-    const [list, hiddenColumns, copying] = await Promise.all([
-      loadTraders(filters),
-      loadTraderColumns(),
-      countMyCopies(),
-    ])
-    return { view, ranked: list.state.ranked, copying, list, hiddenColumns }
+    const [list, copying] = await Promise.all([loadTraders(filters, order), countMyCopies()])
+    return { view, ranked: list.state.ranked, copying, list }
   }
   if (view === "copying") {
     const [{ rows, hearing }, ranked] = await Promise.all([loadMyCopies(), countTraders()])

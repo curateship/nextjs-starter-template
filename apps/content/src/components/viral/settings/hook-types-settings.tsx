@@ -3,10 +3,10 @@ import { Loader2Icon, PlusIcon, TagsIcon, Trash2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CardGroup } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -223,7 +223,7 @@ function HookTypesSettingsPanel() {
         )}
       </CollapsibleSettingsCard>
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleting !== null}
         onOpenChange={(open) => {
           if (!open) setDeleting(null)

@@ -2,7 +2,6 @@ import * as React from "react"
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
 import {
   ActivityIcon,
-  CircleAlertIcon,
   ClipboardCheckIcon,
   PlusIcon,
   UsersIcon,
@@ -16,7 +15,7 @@ import { CheckinsCard } from "@/components/project/team-checkins-card"
 import { TeamFiguresGrid } from "@/components/project/team-figures"
 import { MemberGroups } from "@/components/project/team-member-groups"
 import { TeamSideCardTiles } from "@/components/project/team-side-card"
-import { AttentionPanel, WorkloadPanel, useAttention } from "@/components/project/team-work-panels"
+import { WorkloadPanel } from "@/components/project/team-work-panels"
 import { Button } from "@/components/ui/button"
 import type { TeamDay } from "@/lib/api/project/checkins"
 import type { TeamFigures, TeamMemberRow } from "@/lib/api/project/teams"
@@ -25,12 +24,11 @@ import { editingOf } from "@/components/project/notes/block-editing"
 /**
  * The blocks only a team's own page on the Team dashboard offers (task "Team
  * dashboard/admin-3-panel-design", Tyler, 7 Nov 2026: "checkins, workload and
- * attention becomes blocks for the left panel"): Check-ins, Workload and
- * Attention, which were the right panel's tabs, and This week and Members,
- * which were the left panel's cards. They draw from what the Team dashboard
+ * attention becomes blocks for the left panel"): Check-ins and
+ * Workload, which were the right panel's tabs, and This week and Members,
+ * which were the left panel's cards. Attention is now the Needs you tab. They draw from what the Team dashboard
  * already loaded, handed down by `TeamBlocksProvider`, so they follow its
- * live reloads. Workload and Attention load their own lists, as their tabs
- * did.
+ * live reloads. Workload loads its own list, as its tab did.
  */
 
 export type TeamBlocks = {
@@ -41,9 +39,9 @@ export type TeamBlocks = {
   myUserId: string
   members: TeamMemberRow[]
   figures: TeamFigures
-  /** The site admin, who alone sees Attention, resends invites and invites people. */
+  /** The site admin, who alone resends invites and invites people. */
   canRun: boolean
-  /** Changes when Workload and Attention should load again: a live change, or the open task. */
+  /** Changes when Workload should load again: a live change, or the open task. */
   reload: string
   onOpenTask: (taskId: string) => void
   clients: string[]
@@ -158,42 +156,6 @@ export function WorkloadDrawing({ editing }: { editing: BlockEditing }) {
         client={blocks.client}
         onClient={blocks.onClient}
       />
-    </TeamBlockCard>
-  )
-}
-
-// --- Attention ----------------------------------------------------------------
-
-export function AttentionBlockView(props: NodeViewProps) {
-  return (
-    <Frame selected={props.selected}>
-      <AttentionDrawing editing={editingOf(props)} />
-    </Frame>
-  )
-}
-
-/**
- * What needs attention, the site admin's alone as its tab was: a member
- * reading the page sees nothing in its place.
- */
-export function AttentionDrawing({ editing }: { editing: BlockEditing }) {
-  const blocks = useTeamBlocks()
-  if (!blocks) return <NotHere editing={editing} label="Remove attention" />
-  if (!blocks.canRun) return null
-  return <AttentionCards editing={editing} blocks={blocks} />
-}
-
-function AttentionCards({ editing, blocks }: { editing: BlockEditing; blocks: TeamBlocks }) {
-  const attention = useAttention(true, blocks.reload)
-  return (
-    <TeamBlockCard
-      editing={editing}
-      kind="attention"
-      title="Attention"
-      icon={CircleAlertIcon}
-      count={attention.loaded.state === "ready" ? attention.loaded.value.length : undefined}
-    >
-      <AttentionPanel attention={attention} onOpenTask={blocks.onOpenTask} />
     </TeamBlockCard>
   )
 }

@@ -1,3 +1,4 @@
+import { listSavedViewScreens } from "@/server/content-app/list-views"
 import { LIBRARY_SAVED_VIEW_KIND } from "@/lib/viral/library"
 import { VAULT_SAVED_VIEW_KIND } from "@/lib/viral/vault-saved-views"
 import { VIRAL_SAVED_VIEW_KIND } from "@/lib/viral/viral-saved-views"
@@ -460,6 +461,8 @@ export const appServerOptions: AppServerOptions = {
       // Promo's Archive and racks.
       ...archiveSavedViewScreens,
       ...rackSavedViewScreens,
+      // Profiles, Proxies, Emails and Accounts.
+      ...listSavedViewScreens,
       // Research's lists: found videos, the vault and the library.
       [VIRAL_SAVED_VIEW_KIND]: viralSavedViewScreen,
       [VAULT_SAVED_VIEW_KIND]: vaultSavedViewScreen,

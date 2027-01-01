@@ -9,20 +9,20 @@ import {
   recordPictureUrlSchema,
 } from "./record-picture"
 
-describe("a project's or a flow's picture", () => {
-  it("counts the drawn sky and an empty address as no picture, so the letter tile shows", () => {
+describe("a project's or a flow's image", () => {
+  it("counts the drawn sky and an empty address as no image, so the letter tile shows", () => {
     expect(readRecordPicture("", null)).toEqual(NO_PICTURE)
     expect(readRecordPicture("sky", { x: 0, y: 0, width: 1, height: 1 })).toEqual(NO_PICTURE)
   })
 
-  it("keeps a picture with no crop on the middle square, and reads a stored crop back", () => {
+  it("keeps an image with no crop on the middle square, and reads a stored crop back", () => {
     expect(readRecordPicture("/media/a.png", null)).toEqual({ url: "/media/a.png", crop: null })
     const crop = { x: 0.25, y: 0, width: 0.5, height: 1 }
     expect(readRecordPicture("/media/a.png", crop)).toEqual({ url: "/media/a.png", crop })
     expect(readRecordPicture("/media/a.png", { x: "left" })).toEqual({ url: "/media/a.png", crop: null })
   })
 
-  it("refuses a crop that runs past the picture or is a sliver", () => {
+  it("refuses a crop that runs past the image or is a sliver", () => {
     expect(pictureCropSchema.safeParse({ x: 0.6, y: 0, width: 0.5, height: 1 }).success).toBe(false)
     expect(pictureCropSchema.safeParse({ x: 0, y: 0, width: 0, height: 1 }).success).toBe(false)
     expect(pictureCropSchema.safeParse({ x: 0.5, y: 0, width: 0.5, height: 1 }).success).toBe(true)
@@ -36,7 +36,7 @@ describe("a project's or a flow's picture", () => {
     expect(recordPictureUrlSchema.safeParse("javascript:alert(1)").success).toBe(false)
   })
 
-  it("places the picture so the crop's square fills the box", () => {
+  it("places the image so the crop's square fills the box", () => {
     // The right half of a 2:1 picture: the picture is twice the box's width and starts one box to the left.
     expect(pictureCropStyle({ x: 0.5, y: 0, width: 0.5, height: 1 })).toEqual({ width: "200%", height: "100%", left: "-100%", top: "0%" })
   })

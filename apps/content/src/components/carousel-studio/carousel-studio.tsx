@@ -35,7 +35,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CopyIcon,
-  DownloadIcon,
   EyeIcon,
   FilmIcon,
   GripVerticalIcon,
@@ -1632,7 +1631,7 @@ function CarouselStageHeader({
         <IconOnPhone words="Export">
           {(words) => (
             <Button type="button" onClick={onExport}>
-              <DownloadIcon />
+              <UploadIcon />
               {words}
             </Button>
           )}
@@ -2832,13 +2831,13 @@ function ImagePanel({
               onCollectionsChanged={reloadCollections}
               onNewCollection={() => setCreatingCollection(true)}
             />
-            <Hint label="Upload a picture or clip" disabled={uploading}>
+            <Hint label="Upload an image or clip" disabled={uploading}>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 disabled={uploading}
-                aria-label="Upload a picture or clip"
+                aria-label="Upload an image or clip"
                 onClick={() => fileRef.current?.click()}
               >
                 {uploading ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
@@ -4401,7 +4400,7 @@ function getInspectorTitle(selectedItem: CarouselSlideItem | null) {
   if (!selectedItem) return "Slide"
   if (selectedItem.type === "text") return "Text"
   if (selectedItem.type === "slide-number") return "Slide number"
-  if (selectedItem.type === "image") return "Picture"
+  if (selectedItem.type === "image") return "Image"
   if (selectedItem.type === "gradient-shadow") return "Shadow"
   return "Video"
 }
@@ -4470,7 +4469,7 @@ function SlideInspector({
 
         {canPushLayout ? (
           <div className="grid gap-2">
-            <FieldLabel hint="Moves the layers on the slides you pick to where they sit here, with the same sizes, fonts and colours. Their words and pictures stay.">
+            <FieldLabel hint="Moves the layers on the slides you pick to where they sit here, with the same sizes, fonts and colours. Their words and images stay.">
               This slide's layout
             </FieldLabel>
             <Button type="button" variant="outline" onClick={onPushLayout}>
@@ -4585,7 +4584,7 @@ function TextInspector({
     <>
       <InspectorCard
         icon={<TypeIcon />}
-        title="Text"
+        title="Words and look"
         description="The words and how they look on this slide."
       >
         {overflowing ? (
@@ -4928,7 +4927,7 @@ function MediaInspector({
 }) {
   return (
     <>
-      <InspectorCard icon={<ImageIcon />} title={item.type === "video" ? "Video" : "Picture"}>
+      <InspectorCard icon={<ImageIcon />} title={item.type === "video" ? "Video" : "Image"}>
         {/* Preview shows the source at its natural aspect ratio (full panel
           width, height follows it) rather than a fixed cropped box. */}
         <div
@@ -4973,7 +4972,7 @@ function MediaInspector({
         </div>
         {item.fit !== "contain" ? (
           <div className="grid gap-4">
-            <FieldLabel hint="Which part of the picture shows when it is cropped to its box. Double-click the picture on the slide and drag it to move it by hand; Escape ends that.">
+            <FieldLabel hint="Which part of the image shows when it is cropped to its box. Double-click the image on the slide and drag it to move it by hand; Escape ends that.">
               Crop position
             </FieldLabel>
             <SliderField
@@ -5284,13 +5283,11 @@ function ColorField({
             overflow: "hidden",
             display: "grid",
             placeItems: "center",
-            background: known ? "var(--panel2)" : value,
+            background: known ? "conic-gradient(#f87171,#facc15,#4ade80,#38bdf8,#a78bfa,#f87171)" : value,
             border: `2px solid ${known ? "var(--line2)" : "var(--acc2)"}`,
             boxShadow: known ? "none" : "0 0 0 2px var(--acc-soft)",
-            color: known ? "var(--mut)" : "transparent",
           }}
         >
-          <PlusIcon size={14} />
           <input
             type="color"
             value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"}
@@ -5334,7 +5331,7 @@ function PushLayoutDialog({
           <DialogTitle>Align all slides</DialogTitle>
           <DialogDescription>
             Layers on the slides you pick move to where they sit on this slide
-            and take its sizes, fonts and colours. Their words and pictures stay
+            and take its sizes, fonts and colours. Their words and images stay
             as they are.
           </DialogDescription>
         </DialogHeader>
@@ -6222,7 +6219,7 @@ function nudgeStep(key: string, large: boolean, format: CarouselFormat) {
 }
 
 const DROP_PICTURES_ONLY_MESSAGE =
-  "Only pictures and clips can go on a slide: PNG, JPG, WEBP, MP4, MOV or WEBM."
+  "Only images and clips can go on a slide: PNG, JPG, WEBP, MP4, MOV or WEBM."
 const ONE_VIDEO_PER_SLIDE_MESSAGE =
   "A slide can hold one video. Put the next clip on a slide of its own."
 

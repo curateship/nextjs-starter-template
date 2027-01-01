@@ -236,7 +236,7 @@ function trackName(track: EditorTrack, index: number) {
     case "audio":
       return "Audio"
     case "image":
-      return "Pictures"
+      return "Images"
     case "text":
       return "Text"
     case "shape":
@@ -794,7 +794,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
               className="pointer-events-none absolute text-xs text-muted-foreground"
               style={{ top: RULER_H + (subtitleLane ? SUBTITLE_LANE_H : 0) + 12, left: GUTTER + 16 }}
             >
-              Nothing here yet. Drag a file from Media onto a lane.
+              Nothing here yet. Drag a file from Media onto a track.
             </p>
           ) : null}
 

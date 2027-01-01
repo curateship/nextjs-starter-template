@@ -20,7 +20,8 @@ vi.mock("@/lib/api/trade/line-alert-settings", () => ({
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: errors.show }))
 vi.mock("sonner", () => ({ toast: toasts }))
 
-import { LineAlertSettings } from "@/components/trade/line-alert-settings"
+import { LineAlertRow } from "@/components/trade/line-alert-settings"
+import { pickAnswer, settingRow } from "@/components/trade/setting-rows-for-tests"
 
 let host: HTMLDivElement
 let root: Root
@@ -40,59 +41,54 @@ afterEach(async () => {
   vi.clearAllMocks()
 })
 
-function toggle() {
-  return host.querySelector<HTMLButtonElement>('[role="switch"]')
-}
+const reads = () => settingRow("Line alerts").getAttribute("aria-label")
 
 describe("the master switch for line alerts", () => {
-  it("reads on for an account that is not paused, and pauses on one press", async () => {
+  it("reads on for an account that is not paused, and pauses on one pick", async () => {
     api.load.mockResolvedValue(false)
     api.save.mockResolvedValue(true)
-    await act(async () => root.render(<LineAlertSettings />))
-    expect(toggle()?.getAttribute("aria-checked")).toBe("true")
+    await act(async () => root.render(<LineAlertRow />))
+    expect(reads()).toBe("Line alerts, On")
 
-    await act(async () => toggle()!.click())
+    await pickAnswer("Line alerts", "Off")
     expect(api.save).toHaveBeenCalledWith(true)
-    expect(toggle()?.getAttribute("aria-checked")).toBe("false")
-    // The switch is the answer; nothing pops up (Tyler, 10 Nov 2026).
+    expect(reads()).toBe("Line alerts, Off")
+    // The row is the answer; nothing pops up (Tyler, 10 Nov 2026).
     expect(toasts.success).not.toHaveBeenCalled()
   })
 
   it("reads off for a paused account and switches the alerts back on", async () => {
     api.load.mockResolvedValue(true)
     api.save.mockResolvedValue(false)
-    await act(async () => root.render(<LineAlertSettings />))
-    expect(toggle()?.getAttribute("aria-checked")).toBe("false")
+    await act(async () => root.render(<LineAlertRow />))
+    expect(reads()).toBe("Line alerts, Off")
 
-    await act(async () => toggle()!.click())
+    await pickAnswer("Line alerts", "On")
     expect(api.save).toHaveBeenCalledWith(false)
-    expect(toggle()?.getAttribute("aria-checked")).toBe("true")
+    expect(reads()).toBe("Line alerts, On")
     expect(toasts.success).not.toHaveBeenCalled()
   })
 
-  it("puts the switch back and says why when the save is refused", async () => {
+  it("puts the answer back and says why when the save is refused", async () => {
     api.load.mockResolvedValue(false)
     api.save.mockRejectedValue(new Error("nope"))
-    await act(async () => root.render(<LineAlertSettings />))
+    await act(async () => root.render(<LineAlertRow />))
 
-    await act(async () => toggle()!.click())
-    expect(toggle()?.getAttribute("aria-checked")).toBe("true")
+    await pickAnswer("Line alerts", "Off")
+    expect(reads()).toBe("Line alerts, On")
     expect(errors.show).toHaveBeenCalledWith("Could not save")
   })
 
   it("offers another go when the setting cannot be read", async () => {
     api.load.mockRejectedValueOnce(new Error("nope"))
-    await act(async () => root.render(<LineAlertSettings />))
-    expect(toggle()).toBeNull()
-    expect(host.textContent).toContain(
-      "The line alerts setting could not be loaded."
-    )
+    await act(async () => root.render(<LineAlertRow />))
+    expect(reads()).toBe("Line alerts, Try again")
     expect(errors.show).toHaveBeenCalledWith("Could not load")
 
     api.load.mockResolvedValue(true)
     await act(async () => {
-      host.querySelector<HTMLButtonElement>("button")!.click()
+      settingRow("Line alerts").click()
     })
-    expect(toggle()?.getAttribute("aria-checked")).toBe("false")
+    expect(reads()).toBe("Line alerts, Off")
   })
 })

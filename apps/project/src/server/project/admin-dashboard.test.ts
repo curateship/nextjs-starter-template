@@ -9,6 +9,7 @@ import { inTeam } from "@/server/project/access"
 import {
   FINISHED_DAYS,
   loadAdminDashboard,
+  loadTeamNeedsYou,
   setAdminPage,
   setAdminPageCover,
   setAdminPageLock,
@@ -345,5 +346,18 @@ describe("moving to another team from the Project chip", () => {
     await moveTask(actor(tyler), { taskId: id, projectId: logo }, database)
     const [card] = (await loadAdminDashboard(tyler.id, database, NOON)).tasks
     expect([card.title, card.projectName]).toEqual(["Cross over", "Brand · Logo"])
+  })
+})
+
+describe("a team's Needs you tab", () => {
+  it("holds that team's tasks only, and is refused to anyone but the site admin", async () => {
+    await inTeam(acme, () => createTask(actor(tyler), task(website, "Hers to hand out", null, inDays(2)), database))
+    await inTeam(brand, () => createTask(actor(tyler), task(logo, "Another team's", null, inDays(2)), database))
+
+    const needs = JSON.stringify(await inTeam(acme, () => loadTeamNeedsYou(tyler.id, database, new Date())))
+    expect(needs).toContain("Hers to hand out")
+    expect(needs).not.toContain("Another team's")
+    await expect(loadTeamNeedsYou(ben.id, database)).rejects.toThrow()
+    await expect(inTeam(acme, () => loadTeamNeedsYou(carla.id, database))).rejects.toThrow()
   })
 })

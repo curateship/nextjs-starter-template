@@ -5,9 +5,9 @@
  */
 
 export const FRAME_FAILED_MESSAGE =
-  "That moment could not be turned into a picture."
+  "That moment could not be turned into an image."
 export const FRAME_BUSY_MESSAGE =
-  "A picture is already being saved. Try again once it has finished."
+  "An image is already being saved. Try again once it has finished."
 
 /**
  * What a saved frame is called in the library: the project, then the moment,

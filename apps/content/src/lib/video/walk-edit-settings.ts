@@ -29,12 +29,12 @@ export const FINDER_LEVEL_LABELS: Record<FinderLevel, string> = {
 
 /** What each finder is called on screen, and what it looks for. */
 export const FINDERS: Record<FinderId, { label: string; row: string; hint: string }> = {
-  still: { label: "Still", row: "Still", hint: "The picture barely changes, such as waiting at a light." },
-  fumble: { label: "Fumbles", row: "Fumble", hint: "One close, blurry, even thing fills most of the picture, such as a hand or an umbrella." },
+  still: { label: "Still", row: "Still", hint: "The video barely changes, such as waiting at a light." },
+  fumble: { label: "Fumbles", row: "Fumble", hint: "One close, blurry, even thing fills most of the frame, such as a hand or an umbrella." },
   loud: { label: "Loud bursts", row: "Loud", hint: "Much louder than the minute around it, such as a siren, a horn or a gust of wind." },
   dark: { label: "Dark", row: "Dark", hint: "Much darker than the rest of the walk, such as a tunnel or a shop door." },
   bright: { label: "Bright", row: "Bright", hint: "Much brighter than the rest of the walk, such as the sun in the lens." },
-  shaky: { label: "Shaky", row: "Shaky", hint: "The picture jumps about much more than walking does." },
+  shaky: { label: "Shaky", row: "Shaky", hint: "The video jumps about much more than walking does." },
   blurry: { label: "Blurry or wet lens", row: "Blurry", hint: "Much softer than the rest of the walk, such as rain on the lens or lost focus." },
   music: {
     label: "Music",

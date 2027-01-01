@@ -35,7 +35,7 @@ read "2. Make a first fr…" until 19 Dec 2026.
    those two. The
    line above the button says which shape and look it will use and what it
    costs: $0.039 a picture, so two are about $0.08. An actor with more than
-   one picture on its character sheet shows "Pictures of <name> to send":
+   one picture on its character sheet shows "Images of <name> to send":
    the main picture is picked to start with, and others can be added until
    the person board holds 4 pictures with the extras (see `extras.md`). Each
    frame says under its name which pictures and extras it was made from.

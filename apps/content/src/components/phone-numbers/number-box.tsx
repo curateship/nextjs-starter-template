@@ -2,6 +2,8 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { StopRenewingDialog } from "@/components/phone-numbers/stop-renewing-dialog"
@@ -25,7 +27,7 @@ import {
 } from "@/lib/api/phone-numbers"
 import { numbersFailure, type NumbersFailure } from "@/lib/phone-numbers/failure"
 import { countryName } from "@/lib/account-emails/mailbox"
-import { formatDate, formatTimeAgo } from "@/lib/format/format-time"
+import { formatDate } from "@/lib/format/format-time"
 import {
   dollars,
   NUMBER_APP_LABELS,
@@ -267,7 +269,7 @@ function NumberFacts({
             <span className="flex min-w-0 flex-1 flex-col items-end">
               <span className="font-mono text-2xl tracking-widest tabular-nums">{number.lastCode}</span>
               <span className="text-xs text-muted-foreground">
-                {[number.lastCodeAt ? `Came ${formatTimeAgo(new Date(number.lastCodeAt)).toLowerCase()}` : "", typed].filter(Boolean).join(". ")}
+                {[number.lastCodeAt ? `Came ${editedWhen(number.lastCodeAt)}` : "", typed].filter(Boolean).join(". ")}
               </span>
             </span>
             <CopyIconButton
@@ -399,7 +401,7 @@ function BuyForm({
           {NUMBER_SERVICE_NAMES[quote.service]} balance{" "}
           <span className="text-foreground">{quote.balanceCents === null ? "not read" : dollars(quote.balanceCents)}</span>
           {" · "}
-          <a href={NUMBER_TOP_UP_URLS[quote.service]} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">
+          <a href={NUMBER_TOP_UP_URLS[quote.service]} target="_blank" rel="noreferrer" className={textLinkClassName}>
             Top up
           </a>
         </p>
@@ -446,7 +448,7 @@ function BuyForm({
           {refusal.includes("Settings, Numbers") ? (
             <>
               {" "}
-              <Link to="/admin/settings/$tab" params={{ tab: "numbers" }} className="font-medium text-foreground underline underline-offset-2">
+              <Link to="/admin/settings/$tab" params={{ tab: "numbers" }} className={textLinkClassName}>
                 Open Settings, Numbers
               </Link>
             </>

@@ -22,8 +22,9 @@ these alert in the notification tray"); it was a block on the page from 7 Nov
 first tab, it is the tab the list opens on, and it holds the 100 most recent
 lines that already went off (Tyler, 13 Sep 2026). **Alert** is the second tab
 and holds the lines that are still waiting. Fired needs no press to fill: the
-fired list is read when the screen loads and again every two seconds. Each label has the same rounded count badge used by the
-Positions tab. There is no "fired since you last looked" count on the list
+fired list is read when the screen loads and again every two seconds. The two are words over a sliding line,
+each with its count, as the ⋮'s own tabs are (Tyler, 1 Jan 2027: "should use the
+underline tab ui"). There is no "fired since you last looked" count on the list
 any more: the bell's tray tells you when one fires. The fired list is read by
 the dashboard, not by the tab, so opening the tab again shows it at once
 instead of reading it again (Tyler, 8 Nov 2026: "Why does this amount kept
@@ -73,14 +74,14 @@ seconds while the Trade page is visible. The Fired tab also refreshes when
 opened.
 
 The bell and inbox say, for example, "ETH reached $3,600 (was rising)," and the
-notice opens that market. Price alerts have their own sound switch in Settings,
-separate from fills and stops. Sound needs an open Trade tab and the browser's
+notice opens that market. Price alerts have their own sound switch in
+Trade's left ⋮, under Sounds and alerts, separate from fills and stops. Sound needs an open Trade tab and the browser's
 audio permission; the inbox notice does not.
 
 Alerts carried by drawn lines share the same two tabs and counts. Their rows
 say the line's description, or else the word trendline or level, and where the
 line is in dollars, and pressing one picks the line out on its chart. A master
-switch in Settings pauses every one of them at once without switching any of
+switch there pauses every one of them at once without switching any of
 them off. See `charts/smart-tools.md`.
 
 An account may have 100 active alerts. The next one is refused until one fires

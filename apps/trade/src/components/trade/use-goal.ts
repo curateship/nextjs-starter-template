@@ -7,9 +7,8 @@ import type { Goal } from "@/lib/trade/goal"
 const SETTLE_MS = 500
 
 /**
- * The goal as this tab last knew it, one copy for the header's button and
- * Settings → Goals. Both can be on screen at once, and changing it in one has
- * to show in the other.
+ * The goal as this tab last knew it, one copy for the header's button and the
+ * dropdown it opens.
  *
  * Changed at once on screen and written once the typing settles, so a number
  * typed digit by digit is one save rather than four. Saves go one after the

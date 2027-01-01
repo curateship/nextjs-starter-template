@@ -1,12 +1,12 @@
-# The Jobs window
+# Jobs
 
 **Jobs**, an action on the project ⋮'s General tab (a button in the network's
-header until 27 Nov 2026: "Move jobs button here"), opens a window that shows whether the browser program is running, and lists
+header until 27 Nov 2026: "Move jobs button here"), opens a dropdown that shows whether the browser program is running, and lists
 every job it is doing, waiting to do, or did lately, for every project. The
 button shows how many are running or waiting. While the program is stopped,
 Reddit's header has a small amber warning with how many wait, and Medium's,
 X's and LinkedIn's a red line with **See the jobs**; each opens the same
-window.
+list.
 
 Tyler asked for it on 13 Oct 2026: "should there be jobs visible somewhere in
 the settings so I can see what's running?" His searches had sat waiting since
@@ -17,7 +17,7 @@ under projects". The menu link was added by `drizzle/0211_promo_jobs_menu.sql`.
 On 14 Oct 2026 Tyler moved it inside the project: "Jobs can be a button in
 middle header panel that opens up a modal". `drizzle/0216_promo_project_networks.sql`
 took the menu link out. The old `/admin/jobs` is gone since 13 Nov 2026
-([Old addresses](../old-addresses.md)). The list is read when the window opens, then again every five seconds
+([Old addresses](../old-addresses.md)). The list is read when it opens, then again every five seconds
 while it is open.
 
 ## Why there is a program to watch
@@ -90,7 +90,7 @@ deleted post does the same.
 
 ## Where the code is
 
-- `src/components/social/reddit/jobs-window.tsx`: the window, which reads
+- `src/components/social/reddit/jobs-window.tsx`: the dropdown, which reads
   the list as it opens.
 - `src/components/social/jobs/jobs-dashboard.tsx`: the card and the table.
 - `src/server/social/job-list.ts`: the list, Cancel and Try again.

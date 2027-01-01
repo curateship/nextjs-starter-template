@@ -85,7 +85,7 @@ refused by the server whatever the screen shows:
 | | Use Ideas, Write with AI, Check, the rewrite buttons, or Write again on an inbox answer |
 | Write the description from the Description row of the project's ⋮, unless its owner locked it | Rename the project, change its picture, pin it, lock the description, pause, resume or delete it, or make a new one; a guest's ⋮ has the Description row alone, and a guest sees no left panel, no arrow back and no Research |
 | Send posts from the project's own accounts | Add, move or take out an account, or open Manage accounts |
-| See Reddit's Posts and Failed, cut to the project, and Try again on a post | Open the Jobs window, which lists every project's work, or pause anything |
+| See Reddit's Posts and Failed, cut to the project, and Try again on a post | Open the Jobs list, which lists every project's work, or pause anything |
 | Answer and skip Instagram and TikTok comments | Post from the owner's media library, or call a post off |
 | Open the project's Archive, play its items, edit their captions and Write captions, and post them from the project's Instagram and TikTok accounts ([archive.md](archive.md)) | Download an archive file, open the Bin, upload, copy, move, pin or delete one |
 | | Look for self-promotion threads, or block a subreddit |

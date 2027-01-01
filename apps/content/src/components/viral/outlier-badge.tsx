@@ -1,3 +1,4 @@
+import { NoneCell } from "@/components/shared/table-cells"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatCount } from "@/lib/viral/creators"
@@ -10,7 +11,7 @@ import { outlierBadge, type ViralOutlier } from "@/lib/viral/viral"
  */
 export function OutlierBadge({ outlier }: { outlier: ViralOutlier }) {
   const label = outlierBadge(outlier)
-  if (!label) return <span className="text-muted-foreground">-</span>
+  if (!label) return <NoneCell />
   return (
     <Tooltip>
       <TooltipTrigger asChild>

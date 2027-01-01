@@ -3,7 +3,6 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { expect, it, vi } from "vitest"
 import GoalHeader from "@/components/trade/goal-header"
-import GoalSettings from "@/components/trade/goal-settings"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { loadDailyGoal, saveGoalSetting } from "@/lib/api/trade/goal"
 import { DEFAULT_GOAL } from "@/lib/trade/goal"
@@ -15,12 +14,6 @@ vi.mock("@/lib/api/trade/goal", () => ({
   saveGoalSetting: vi.fn(async () => ({ saved: true })),
   getGoalSaveErrorMessage: () => "Not saved",
 }))
-vi.mock("@/components/trade/trade-settings-context", () => ({
-  useTradeSettingsBootstrap: () => ({
-    goal: { on: false, mode: "percent", percent: 0.1, dollars: 25 },
-  }),
-}))
-vi.mock("@/app/page-title", () => ({ useTradePageTitle: () => {} }))
 vi.mock("@/lib/trade/hide-pnl", () => ({ useHiddenPnlClass: () => undefined }))
 
 // A failed refresh keeps the figures it last had rather than blanking the
@@ -67,7 +60,7 @@ it("colours $8/$24 as profit and keeps it when the next read fails", async () =>
   }
 })
 
-it("sets the goal from the button, and Settings, Goals shows the same goal", async () => {
+it("sets the goal from the button", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.stubGlobal(
     "ResizeObserver",
@@ -103,9 +96,6 @@ it("sets the goal from the button, and Settings, Goals shows the same goal", asy
       root.render(
         <TooltipProvider>
           <GoalHeader />
-          <main>
-            <GoalSettings />
-          </main>
         </TooltipProvider>
       )
     )
@@ -125,14 +115,10 @@ it("sets the goal from the button, and Settings, Goals shows the same goal", asy
     )!
     await type(amount, "0")
     await type(amount, "0.2")
-    const settings = host.querySelector("main")!
     expect(
-      settings.querySelector("#goal-on")?.getAttribute("aria-checked")
+      box.querySelector('[role="switch"]')?.getAttribute("aria-checked")
     ).toBe("true")
-    expect(
-      settings.querySelector<HTMLInputElement>('input[inputmode="decimal"]')
-        ?.value
-    ).toBe("0.2")
+    expect(amount.value).toBe("0.2")
 
     // An answer about the goal before the change is not put back over it.
     vi.mocked(loadDailyGoal).mockResolvedValue({

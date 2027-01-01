@@ -76,29 +76,29 @@ const origin: MovingOrigin = {
   quality: "720p",
 }
 
-describe("which lengths a picture can ask for", () => {
-  it("offers 4, 6 or 8 seconds that cover a short picture", () => {
+describe("which lengths an image can ask for", () => {
+  it("offers 4, 6 or 8 seconds that cover a short image", () => {
     expect(stillShotLengths(4000)).toEqual([4, 6, 8])
     expect(stillShotLengths(5200)).toEqual([6, 8])
     expect(stillShotLengths(8000)).toEqual([8])
   })
 
-  it("offers only the shortest run of pieces that covers a longer picture", () => {
+  it("offers only the shortest run of pieces that covers a longer image", () => {
     expect(stillShotLengths(10_000)).toEqual([16])
     expect(stillShotLengths(16_000)).toEqual([16])
     expect(stillShotLengths(30_000)).toEqual([32])
     expect(stillShotLengths(33_000)).toEqual([])
   })
 
-  it("refuses a picture over 32 seconds or smaller than the frame", () => {
+  it("refuses an image over 32 seconds or smaller than the frame", () => {
     expect(stillRefusal(clip({ durationMs: 33_000 }))).toBe(MOVING_STILL_TOO_LONG_MESSAGE)
     expect(stillRefusal(clip({ scale: 0.3 }))).toBe(MOVING_STILL_NOT_FULL_FRAME_MESSAGE)
     expect(stillRefusal(clip({ durationMs: 32_000, scale: 1 }))).toBeNull()
   })
 })
 
-describe("the shape a picture's shot is made in", () => {
-  it("follows the picture, and the project for a square one", () => {
+describe("the shape an image's shot is made in", () => {
+  it("follows the image, and the project for a square one", () => {
     expect(stillShotAspect(1920, 1080, "9:16")).toBe("16:9")
     expect(stillShotAspect(1080, 1920, "16:9")).toBe("9:16")
     expect(stillShotAspect(1000, 1000, "16:9")).toBe("16:9")
@@ -106,14 +106,14 @@ describe("the shape a picture's shot is made in", () => {
   })
 })
 
-describe("a shot that ends on its own first picture", () => {
-  it("takes any length of picture as one 4, 6 or 8 second piece", () => {
+describe("a shot that ends on its own first image", () => {
+  it("takes any length of image as one 4, 6 or 8 second piece", () => {
     expect(stillShotLengths(3 * 3_600_000, true)).toEqual([4, 6, 8])
     expect(stillRefusal(clip({ durationMs: 3 * 3_600_000 }))).toBe(MOVING_STILL_TOO_LONG_MESSAGE)
     expect(stillRefusal(clip({ durationMs: 3 * 3_600_000 }), true)).toBeNull()
   })
 
-  it("lands as one looped clip as long as the picture was", () => {
+  it("lands as one looped clip as long as the image was", () => {
     const tracks = [{ id: "scene", muted: false, clips: [clip({ id: "cafe", durationMs: 1_800_000 })] }]
     const landed = landMovingShot(tracks, {
       clipId: "cafe",
@@ -136,7 +136,7 @@ describe("a shot that ends on its own first picture", () => {
 })
 
 describe("landing a moving shot", () => {
-  it("replaces the picture in the same place and moves nothing else", () => {
+  it("replaces the image in the same place and moves nothing else", () => {
     const tracks = seededTracks()
     const landed = landMovingShot(tracks, {
       clipId: "seven",
@@ -169,7 +169,7 @@ describe("landing a moving shot", () => {
     expect(landed.tracks[1]).toBe(tracks[1])
   })
 
-  it("trims a longer shot back to the picture's length", () => {
+  it("trims a longer shot back to the image's length", () => {
     const landed = landMovingShot(seededTracks({ durationMs: 3200, startMs: 5000 }), {
       clipId: "seven",
       clipMediaId: "still",
@@ -179,7 +179,7 @@ describe("landing a moving shot", () => {
     expect(landed.tracks[0].clips[1]).toMatchObject({ durationMs: 3200, sourceDurationMs: 4000 })
   })
 
-  it("lays a long shot's pieces end to end in the picture's place", () => {
+  it("lays a long shot's pieces end to end in the image's place", () => {
     // A 10 second picture, so the gap after it closes at 15s, where eight starts.
     const tracks = seededTracks({ durationMs: 10_000, startMs: 5000 })
     tracks[0].clips[2] = { ...tracks[0].clips[2], startMs: 15_000 }
@@ -208,7 +208,7 @@ describe("landing a moving shot", () => {
     expect(second.transition).toBeUndefined()
   })
 
-  it("says gone, and changes nothing, when the picture was deleted or replaced", () => {
+  it("says gone, and changes nothing, when the image was deleted or replaced", () => {
     const tracks = seededTracks()
     const deleted = tracks.map((track) => ({
       ...track,

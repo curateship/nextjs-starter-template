@@ -1,3 +1,6 @@
+import { readPageSize } from "@/lib/content-app/page-size"
+import { readPage } from "@/lib/nav/list-search"
+
 /**
  * What Flow keeps in the address (workspace/docs/flow.md), on the Projects
  * dashboard's Flow row and on a project's Flow tab (`flow-place.ts`).
@@ -10,6 +13,7 @@
  * - `step`: the step picked on the steps page.
  * - `project`: Runs' Filter, one project's runs.
  * - `q`: the table's search.
+ * - `page` and `size`: the table's page, and how many rows it has.
  */
 export const FLOW_TABS = ["flows", "runs"] as const
 export type FlowTab = (typeof FLOW_TABS)[number]
@@ -25,6 +29,8 @@ export type FlowSearch = {
   step?: string
   project?: string
   q?: string
+  page?: number
+  size?: number
 }
 
 function text(value: unknown, max: number) {
@@ -42,6 +48,8 @@ export function readFlowSearch(search: Record<string, unknown>): FlowSearch {
     step: tab ? text(search.step, 36) : undefined,
     project: tab ? text(search.project, 36) : undefined,
     q: text(search.q, 120),
+    page: readPage(search.page),
+    size: readPageSize(search.size),
   }
   return Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined)) as FlowSearch
 }

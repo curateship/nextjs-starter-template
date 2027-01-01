@@ -55,7 +55,7 @@ from its most liquid DexScreener pair.
   DexScreener priced 147 of them. A cold start listed 165 markets: those 147
   stocks and 18 coins from the first two pool pages. More coins join as the
   other eight pages arrive over five minutes. The picker then showed 100 coins
-  and 27 stocks, because the daily-volume cutoff in Settings hides thin
+  and 27 stocks, because Minimum volume in Trade's left ⋮ hides thin
   markets, as on every exchange.
 - **What makes a stock token real:** Robinhood's StockFactory contract
   (`0x4783…C046`) made it. Every token the factory makes is a `Deployed` event

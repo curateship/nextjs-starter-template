@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { promoProfiles } from "@/server/browser/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import type { MediumIncoming } from "@/lib/social/medium/options"
 import type { MediumPostingState } from "@/lib/social/medium/wording"
 
 import { readBehaviour } from "../behaviour"
@@ -271,12 +272,12 @@ export type MediumToday = {
   /** Responses under ours and under our articles nobody has answered from Promo yet. */
   toAnswer: Array<{
     under: { responseId: string } | { articleId: string }
-    /** Set by a commenting block that lists every project's rows (`every-project.ts`). */
-    projectId?: string
-    projectName?: string
     title: string
     account: string
-    incoming: { id: string; writer: string; text: string; claps: number; postedAt: string | null }
+    /** The account the answer goes from, and our whole words it answers. */
+    accountId: string
+    mine: string
+    incoming: MediumIncoming
   }>
 }
 
@@ -293,24 +294,24 @@ export async function readMediumToday(
     .slice(0, 10)
   const answered = await answeredIds(userId, db)
   const responses = await db
-    .select({ row: promoMediumResponses, handle: promoAccounts.handle })
+    .select({ row: promoMediumResponses, handle: promoAccounts.handle, accountId: promoAccounts.id })
     .from(promoMediumResponses)
     .innerJoin(promoAccounts, eq(promoAccounts.id, promoMediumResponses.accountId))
     .where(and(eq(promoMediumResponses.userId, userId), eq(promoMediumResponses.projectId, projectId), eq(promoMediumResponses.status, "posted")))
   const articles = await db
-    .select({ row: promoMediumArticles, handle: promoAccounts.handle })
+    .select({ row: promoMediumArticles, handle: promoAccounts.handle, accountId: promoAccounts.id })
     .from(promoMediumArticles)
     .innerJoin(promoAccounts, eq(promoAccounts.id, promoMediumArticles.accountId))
     .where(and(eq(promoMediumArticles.userId, userId), eq(promoMediumArticles.projectId, projectId), eq(promoMediumArticles.status, "published")))
   const toAnswer: MediumToday["toAnswer"] = []
-  for (const { row, handle } of responses) {
+  for (const { row, handle, accountId } of responses) {
     for (const item of row.incoming ?? []) {
-      if (!answered.has(item.id)) toAnswer.push({ under: { responseId: row.id }, title: row.storyTitle, account: handle, incoming: item })
+      if (!answered.has(item.id)) toAnswer.push({ under: { responseId: row.id }, title: row.storyTitle, account: handle, accountId, mine: row.text, incoming: item })
     }
   }
-  for (const { row, handle } of articles) {
+  for (const { row, handle, accountId } of articles) {
     for (const item of row.incoming ?? []) {
-      if (!answered.has(item.id)) toAnswer.push({ under: { articleId: row.id }, title: row.title, account: handle, incoming: item })
+      if (!answered.has(item.id)) toAnswer.push({ under: { articleId: row.id }, title: row.title, account: handle, accountId, mine: row.body.slice(0, 2_000), incoming: item })
     }
   }
   toAnswer.sort((a, b) => (b.incoming.postedAt ?? "").localeCompare(a.incoming.postedAt ?? ""))

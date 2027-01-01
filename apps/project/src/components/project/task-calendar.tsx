@@ -13,7 +13,8 @@ import {
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, FlagIcon } from "lucide-react"
 
 import { DayNumber, MonthGrid } from "@/components/project/month-grid"
-import { TaskNameField, useIsRenaming } from "@/components/project/task-rename"
+import { useIsRenaming } from "@/components/project/rename-area"
+import { TaskNameField } from "@/components/project/task-rename"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -25,6 +26,7 @@ import { addDays, longDayLabel } from "@/lib/project/days"
 import { dayCellClassName } from "@/lib/project/meetings"
 import { TASK_STATUS_LABEL, type TaskStatus } from "@/lib/project/rules"
 import { byPosition } from "@/lib/project/task-order"
+import { useKeptDates } from "@/lib/project/use-kept-dates"
 import { cn } from "@/lib/utils"
 
 const NO_DATE = "no-date"
@@ -59,8 +61,11 @@ export function TaskCalendar({
   readOnly,
   onOpenTask,
   onDueDate,
+  datesKey,
 }: {
   tasks: TaskCard[]
+  /** Which list this is, for the month it reopens on (`shownDatesKey`). */
+  datesKey: string
   /** The project's milestones; My dashboard has none. */
   milestones?: Milestone[]
   /** The task open on the right. */
@@ -71,7 +76,7 @@ export function TaskCalendar({
   onDueDate: (task: TaskCard, dueDate: string | null) => void
 }) {
   const [today] = React.useState(() => todayKey())
-  const [month, setMonth] = React.useState(() => today.slice(0, 7))
+  const [month, setMonth] = useKeptDates(`${datesKey}-calendar`, today, today.slice(0, 7))
   const [held, setHeld] = React.useState<TaskCard | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   // A fixed id, so the drag library's hidden help text matches on the server and in the browser.

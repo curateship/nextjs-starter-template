@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 
+import * as React from "react"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { PhoneRecord, PhonesPage, RackView } from "@/lib/api/phones/phones"
-import type { RackSearch } from "@/lib/phones/rack-search"
 
 const navigation = vi.hoisted(() => ({ navigate: vi.fn(), invalidate: vi.fn(async () => {}) }))
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (component: unknown) => component,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => navigation.navigate,
   useRouter: () => ({ invalidate: navigation.invalidate }),
@@ -19,7 +20,7 @@ vi.mock("@/components/shell/shell-layout", () => {
   const runtime = { config: { dashboardRowsPerPage: 25, styling: { dashboardTabs: "pills" } } }
   return { useShellRuntime: () => runtime, useOptionalShellRuntime: () => runtime }
 })
-vi.mock("@/components/social/guest/guest-mode", () => ({ usePromoSaveStatus: () => () => {}, usePromoGuest: () => null }))
+vi.mock("@/components/social/guest/guest-mode", () => ({ usePromoSaveStatus: () => () => {}, usePromoGuest: () => null, usePromoShell: () => ({ rowsPerPage: 25, reportSaveStatus: () => undefined }) }))
 // The description is the shell's editor, tested where it lives; here it is a plain box.
 vi.mock("@/components/shared/rich-text-editor", () => ({ DocumentEditor: () => <div data-testid="editor" /> }))
 const toasts = vi.hoisted(() => ({ errors: [] as string[] }))
@@ -103,9 +104,47 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 
 import { NewRackDialog } from "./new-rack-dialog"
 import { PhonePanel } from "./phone-panel"
-import { RackPhonesPanel } from "./rack-phones-panel"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+Object.assign(Element.prototype, { scrollTo: () => {}, scrollIntoView: () => {} })
+// A box on the page has a size, as it has in a browser, so a live screen counts as drawn.
+globalThis.ResizeObserver ??= class {
+  private tell: ResizeObserverCallback
+  constructor(tell: ResizeObserverCallback) {
+    this.tell = tell
+  }
+  observe() {
+    this.tell([{ contentRect: { width: 300, height: 600 } } as ResizeObserverEntry], this)
+  }
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
+
+/** The dashboard's frame, drawn plainly: the list, the phone on the right and the windows. */
+const frame: CrmFrame = (panels) => (
+  <>
+    {panels.middle}
+    <div data-panel="right">{panels.right?.content}</div>
+    {panels.windows}
+  </>
+)
+const NO_WINDOWS = { newRack: vi.fn(), settings: vi.fn(), disconnect: vi.fn(), remove: vi.fn() }
+
+/** Phones, with New phone's form held open or shut the way the dashboard holds it. */
+function Phones({ page, search = {}, rackId = "r1", projectPhones = null, windows = NO_WINDOWS }: { page: PhonesPage; search?: Record<string, unknown>; rackId?: string | null; projectPhones?: ReadonlySet<string> | null; windows?: typeof NO_WINDOWS }) {
+  const [creating, setCreating] = React.useState(false)
+  return (
+    <PhonesSection
+      initial={page}
+      search={{ section: "phones", ...(rackId ? { rack: rackId } : {}), ...search }}
+      projectPhones={projectPhones}
+      rackWindows={windows}
+      creating={creating}
+      onCreating={setCreating}
+      frame={frame}
+    />
+  )
+}
 
 function phone(patch: Partial<PhoneRecord>): PhoneRecord {
   return {
@@ -291,37 +330,19 @@ describe("racks", () => {
   }
 
   describe("the phones list", () => {
-    const onSearch = vi.fn()
-    const onOpen = vi.fn()
-    const phones = (page: PhonesPage, search: RackSearch = {}, rackId: string | null = "r1") =>
-      draw(
-        <RackPhonesPanel
-          page={page}
-          rackId={rackId}
-          search={search}
-          views={[]}
-          onSearch={onSearch}
-          onOpen={onOpen}
-          onChanged={async () => {}}
-          // The dashboard's ⋮ draws Select first (Tyler, 27 Nov 2026: "Move all the mass select button to here"); a button stands in for it.
-          menu={(select) =>
-            select ? (
-              <button type="button" aria-label="Mass select" onClick={select.onToggle}>
-                {select.on ? "Hide select" : "Select"}
-              </button>
-            ) : null
-          }
-        />
-      )
+    const phones = (page: PhonesPage, search: Record<string, unknown> = {}, rackId: string | null = "r1", projectPhones: ReadonlySet<string> | null = null) => {
+      api.loadPhonesPage.mockResolvedValue(page)
+      return draw(<Phones page={page} search={search} rackId={rackId} projectPhones={projectPhones} />)
+    }
+    /** The phone the address last moved to. */
+    const opened = () => {
+      const { search } = navigation.navigate.mock.calls.at(-1)![0]
+      return (typeof search === "function" ? search({}) : search).open
+    }
     const rowNames = () =>
       Array.from(container.querySelectorAll("tbody tr"))
-        .map((row) => row.querySelector("td button")?.textContent ?? "")
+        .map((row) => row.querySelector("[data-row-name]")?.textContent ?? "")
         .filter(Boolean)
-
-    beforeEach(() => {
-      onSearch.mockReset()
-      onOpen.mockReset()
-    })
 
     it("lists each phone in shelf-slot order, with its account, status and carrier", async () => {
       await phones(PAGE)
@@ -334,35 +355,33 @@ describe("racks", () => {
       expect(rows[1]).toContain("Reddit: u/quiet_builder")
       expect(rows[1]).toContain("Mint Mobile 555 0100")
       expect(rows[1]).toContain("Reddit 2025.40.0")
-      expect(text()).toContain("Phones2")
+      expect(text()).toContain("2")
     })
 
     it("says which apps banned an account on a phone, and filters to them from the address (Bans task, parts 1 and 4)", async () => {
       const page = { ...PAGE, phones: [PIXEL, { ...GALAXY, bannedOn: { instagram: 2, tiktok: 1 } }] }
       await phones(page)
-      expect(text()).toContain("Banned on: Instagram twice, TikTok once")
+      expect(text()).toContain("Instagram twice, TikTok once")
       await phones(page, { banned: "instagram" })
       expect(rowNames()).toEqual(["Galaxy A15"])
     })
 
-    it("narrows the rows by status, kind, carrier, project, wiping and the search box, from the address", async () => {
-      const shelf = { ...PAGE, phones: [PIXEL, GALAXY, IPHONE], projects: [{ id: "proj1", name: "Running shoes", phoneIds: ["p1"] }] }
+    it("narrows the rows by status, kind, carrier, wiping and the search box, from the address", async () => {
+      const shelf = { ...PAGE, phones: [PIXEL, GALAXY, IPHONE] }
       await phones(shelf, { status: "offline" })
       expect(rowNames()).toEqual(["Galaxy A15"])
-      await phones(shelf, { kind: "iphone" })
+      await phones(shelf, { phoneKind: "iphone" })
       expect(rowNames()).toEqual(["iPhone 15"])
       await phones(shelf, { carrier: "T-Mobile" })
       expect(rowNames()).toEqual(["iPhone 15"])
-      await phones(shelf, { project: "proj1" })
-      expect(rowNames()).toEqual(["Pixel 8a"])
       await phones(shelf, { wipe: "needed" })
       expect(rowNames()).toEqual(["iPhone 15"])
       await phones(shelf, { q: "UDID" })
       expect(rowNames()).toEqual(["iPhone 15"])
       await phones(shelf, { group: "status" })
       // The iPhone is connected, so two phones are and one is not.
-      expect(text()).toContain("Connected · 2")
-      expect(text()).toContain("Offline · 1")
+      expect(text()).toMatch(/Connected\s*·?\s*2/)
+      expect(text()).toMatch(/Offline\s*·?\s*1/)
     })
 
     it("says how to start when the rack has no phones", async () => {
@@ -388,7 +407,7 @@ describe("racks", () => {
       api.changePhones.mockResolvedValue({ done: ["p1"], skipped: [] })
       await phones(PAGE, {}, null)
       await click("Mass select")
-      await click("Select Pixel 8a")
+      await click("Tick Pixel 8a")
       await click("1 selected")
       await click("Put on a rack")
       await click("Tyler's Mac")
@@ -399,10 +418,10 @@ describe("racks", () => {
       api.changePhones.mockResolvedValue({ done: ["p1", "p2"], skipped: [] })
       await phones(PAGE)
       await click("Mass select")
-      for (const name of ["Select Galaxy A15", "Select Pixel 8a"]) await click(name)
+      for (const name of ["Tick Galaxy A15", "Tick Pixel 8a"]) await click(name)
       await click("2 selected")
       await click("Hold")
-      expect(api.changePhones).toHaveBeenCalledWith({ action: "hold", ids: ["p2", "p1"], held: true })
+      expect(api.changePhones).toHaveBeenCalledWith({ action: "hold", ids: expect.arrayContaining(["p1", "p2"]), held: true })
     })
 
     it("shows the rack's own wall every 5 seconds, and opens a phone from a tile", async () => {
@@ -423,7 +442,7 @@ describe("racks", () => {
       await settle(5_000)
       expect(screenApi.loadWall).toHaveBeenCalledTimes(2)
       await click("Open Pixel 8a's screen")
-      expect(onOpen).toHaveBeenCalledWith("p1")
+      expect(opened()).toBe("p1")
     })
 
     it("draws the rack's shelf on the Shelf tab: a phone with no slot listed, a phone opened, one put in an empty slot", async () => {
@@ -433,7 +452,7 @@ describe("racks", () => {
       expect(document.querySelector('[data-slot="7"]')!.textContent).toContain("iPhone 15")
       expect(text()).toContain("Not on the shelf")
       await click("Open Galaxy A15, slot 4, Offline")
-      expect(onOpen).toHaveBeenCalledWith("p2")
+      expect(opened()).toBe("p2")
       await click("Put a phone in slot 3")
       await act(async () => {
         Array.from(document.querySelectorAll<HTMLButtonElement>("[data-slot=popover-content] button")).find((one) => one.textContent === "Pixel 8a")!.click()
@@ -455,7 +474,7 @@ describe("racks", () => {
       expect(document.querySelector("pre")?.textContent).toBe("12:00 started\n12:01 reddit/comment on A1 failed: Could not find the reply box")
       api.askRackLog.mockClear()
       await phones({ ...PAGE, racks: [{ ...RACK, live: false, state: "silent", seenAt: new Date(Date.now() - 600_000) }] }, { list: "log" })
-      expect(text()).toContain("The rack is not checking in, so it cannot send its log.")
+      expect(text()).toContain("The rack is not checking in, so it can't send its log.")
     })
 
     it("lists every job on the rack's phones on the Jobs tab", async () => {
@@ -478,16 +497,12 @@ describe("racks", () => {
       expect(text()).toContain("Another phone already has that serial.")
       await click("Create phone")
       expect(api.addPhone).toHaveBeenCalledWith("r1", expect.objectContaining({ name: "Spare", serial: "A1", kind: "android" }))
-      expect(onOpen).toHaveBeenCalledWith("p9")
+      expect(opened()).toBe("p9")
     })
   })
 
   describe("the right panel: the open phone", () => {
-    const onDeleted = vi.fn()
-    const SECTION_WORDS = { control: "Control", settings: "Settings", setup: "Setup", health: "Health", actions: "Actions", jobs: "Jobs", history: "History" }
-    /** Health, Jobs and History are tabs in the phone's box; the rest open from the ⋮. */
-    const IN_THE_MENU = new Set(["control", "settings", "setup", "actions"])
-    const TABS = new Set(["health", "jobs", "history"])
+    const TABS = { health: "Health", jobs: "Jobs", history: "History" }
     /** Picks a tab the way a pointer does: Radix's tabs change on the press, not the click. */
     const pickTab = async (label: string) => {
       const found = Array.from(document.querySelectorAll("[role=tab]")).find((one) => one.textContent?.trim() === label)
@@ -496,29 +511,25 @@ describe("racks", () => {
         found.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
       })
     }
-    /** Opens one of the ⋮'s sections the way a person does. */
-    const openSection = async (section: keyof typeof SECTION_WORDS, name = "Pixel 8a") => {
-      if (!document.querySelector("[data-slot=popover-content]")) await click(`More for ${name}`)
-      // The ⋮'s tabs: Settings (Control's switch at its head), Setup, Actions.
-      const label = section === "control" ? "Settings" : SECTION_WORDS[section]
-      const found = Array.from(document.querySelectorAll("[data-slot=popover-content] [role=tab]")).find(
-        (one) => one.textContent?.trim() === label
-      )
-      if (!found) throw new Error(`No ${label} tab in the menu`)
-      await act(async () => {
-        found.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
-      })
+    /** The phone by itself, its screen showing unless another tab is picked. */
+    const panel = async (tab?: keyof typeof TABS, open: PhoneRecord | null = PIXEL) => {
+      await draw(<PhonePanel phone={open} page={PAGE} actions={[]} onChanged={async () => {}} />)
+      if (tab) await pickTab(TABS[tab])
     }
-    /**
-     * Draws the phone, its screen always showing, and opens a section: Health
-     * and Jobs are cards in the panel, the rest are in the ⋮ (Tyler, 12 Nov
-     * 2026: "control, setup, actions and history can go back into the 3 dot
-     * dropdown but flatten the data").
-     */
-    const panel = async (section?: keyof typeof SECTION_WORDS, open: PhoneRecord | null = PIXEL) => {
-      await draw(<PhonePanel phone={open} page={PAGE} onChanged={async () => {}} onDeleted={onDeleted} />)
-      if (section && open && IN_THE_MENU.has(section)) await openSection(section, open.name)
-      if (section && open && TABS.has(section)) await pickTab(SECTION_WORDS[section])
+    /** The phone beside its list, with everything its footer offers. */
+    const beside = (page: PhonesPage = PAGE) => {
+      api.loadPhonesPage.mockResolvedValue(page)
+      return draw(<Phones page={page} search={{ open: "p1" }} />)
+    }
+    /** One of the footer's actions, from its ⋮ when it is not a button there. */
+    const fromFooter = async (label: string) => {
+      const right = document.querySelector("[data-panel=right]")!
+      const shown = Array.from(right.querySelectorAll("button")).find((one) => one.textContent?.trim() === label)
+      if (shown) return act(async () => shown.click())
+      await act(async () => (right.querySelector("[aria-label='More for Pixel 8a']") as HTMLElement).click())
+      const row = Array.from(document.querySelectorAll<HTMLElement>("[data-slot=popover-content] button, [data-slot=popover-content] [role=menuitem]")).find((one) => one.textContent?.trim() === label)
+      if (!row) throw new Error(`No ${label} in the footer`)
+      await act(async () => row.click())
     }
 
     beforeEach(() => {
@@ -531,10 +542,12 @@ describe("racks", () => {
       bansApi.loadPhoneTenancies.mockResolvedValue([])
     })
 
-    it("asks the rack to read the system version, and opens a step's picture full size", async () => {
+    it("asks the rack to read the system version, and opens a step's image full size", async () => {
       api.loadPhoneActions.mockResolvedValue([])
       api.runPhoneAction.mockResolvedValue({ id: "act1" })
-      await panel("actions")
+      await beside()
+      await pickTab("History")
+      await settle()
       expect(text()).toContain("Nothing has run on this phone yet.")
       api.loadPhoneActions.mockResolvedValue([
         {
@@ -549,11 +562,11 @@ describe("racks", () => {
           steps: ["Opened About phone", "Read Android 16"],
         },
       ])
-      // Asked from the foot of the ⋮'s Settings, which shuts it; the answer shows in Actions.
-      await openSection("settings")
-      await click("Read the version")
+      // Asked from the footer; the answer shows in History.
+      await fromFooter("Read the version")
       expect(api.runPhoneAction).toHaveBeenCalledWith("p1", "phone/android-version")
-      await openSection("actions")
+      await pickTab("Phone")
+      await pickTab("History")
       await settle()
       expect(text()).toContain("Settings says Android 16, the same as Android itself reports.")
       healthApi.loadStepPictures.mockResolvedValue([
@@ -562,12 +575,12 @@ describe("racks", () => {
       ])
       await click("Show the 2 steps")
       expect(healthApi.loadStepPictures).toHaveBeenCalledWith("act1")
-      expect(text()).toContain("This picture could not be kept.")
+      expect(text()).toContain("This image could not be kept.")
       await click("Open step 1 full size")
       expect(document.querySelector('[role="dialog"] img[alt="Step 1: Opened About phone"]')).not.toBeNull()
     })
 
-    it("shows where a failed action stopped, and clears its pictures", async () => {
+    it("shows where a failed action stopped, and clears its images", async () => {
       api.loadPhoneActions.mockResolvedValue([
         {
           id: "act2",
@@ -582,10 +595,11 @@ describe("racks", () => {
         },
       ])
       healthApi.clearActionPictures.mockResolvedValue(undefined)
-      await panel("actions")
+      await panel("history")
+      await settle()
       expect(text()).toContain("Stopped at: Open the reply box")
       expect(text()).toContain("The app froze, so the rack closed it and opened it again.")
-      await click("Clear the pictures")
+      await click("Clear the images")
       expect(healthApi.clearActionPictures).toHaveBeenCalledWith("act2")
     })
 
@@ -628,14 +642,10 @@ describe("racks", () => {
 
       await click("Back")
       expect(screenApi.sendToScreen).not.toHaveBeenCalled()
-      expect(toasts.errors).toContain("Control is off. Switch it on under the screen first.")
+      expect(toasts.errors).toContain("Control is off. Click Control in the footer first.")
 
       screenApi.setScreenControl.mockResolvedValue({ controlUntil: new Date(Date.now() + 900_000) })
-      // The switch is the ⋮'s Control row; the keys stay in the panel's footer.
-      await openSection("control")
-      await act(async () => {
-        ;(document.getElementById("phone-screen-control-p1") as HTMLButtonElement).click()
-      })
+      await click("Control")
       expect(screenApi.setScreenControl).toHaveBeenCalledWith("p1", true)
       screenApi.sendToScreen.mockResolvedValue(undefined)
       await click("Back")
@@ -655,8 +665,8 @@ describe("racks", () => {
         document.dispatchEvent(new Event("visibilitychange"))
       })
 
-      // A section open in the ⋮ leaves the screen showing beside it, so control stays.
-      await openSection("settings")
+      // The footer's ⋮ leaves the screen showing beside it, so control stays.
+      await click("More for Pixel 8a")
       await settle()
       expect(screenApi.closeScreenWindow).not.toHaveBeenCalled()
       expect(document.querySelector('img[alt="Pixel 8a\'s screen"]')).not.toBeNull()
@@ -676,27 +686,23 @@ describe("racks", () => {
           found.click()
         })
       }
-      await panel("settings")
+      await panel()
       await row("Notes")
-      const notes = document.getElementById("phone-notes-p1") as HTMLTextAreaElement
+      const box = () => document.activeElement as HTMLInputElement
+      const notes = box()
       await type(notes, "Top shelf")
       expect(api.savePhoneFields).not.toHaveBeenCalled()
-      await act(async () => {
-        notes.blur()
-      })
+      await act(async () => notes.blur())
       await settle()
       expect(api.savePhoneFields).toHaveBeenCalledWith("p1", { notes: "Top shelf" })
 
       await row("Name")
-      const name = document.getElementById("phone-name-p1") as HTMLInputElement
+      const name = box()
       await type(name, "")
-      await act(async () => {
-        name.blur()
-      })
+      await act(async () => name.blur())
       await settle()
       expect(api.savePhoneFields).toHaveBeenCalledTimes(1)
       expect(toasts.errors.at(-1)).toContain("A phone needs a name")
-      expect(name.value).toBe("")
     })
 
     it("lists the phone's jobs and cancels one through the Jobs window's own call", async () => {
@@ -711,32 +717,30 @@ describe("racks", () => {
       expect(api.loadPhoneJobs).toHaveBeenCalledTimes(2)
     })
 
-    it("checks the setup, and wipes only after the confirm, from the foot of the ⋮", async () => {
+    it("checks the setup, and wipes only after the question, from the footer", async () => {
       api.runSetupCheck.mockResolvedValue(undefined)
       api.wipePhone.mockRejectedValue(new Error("Sign out of iCloud on its screen first."))
-      await panel()
-      await click("More for Pixel 8a")
-      await click("Check the setup")
+      await beside()
+      await fromFooter("Check the setup")
       expect(api.runSetupCheck).toHaveBeenCalledWith("p1")
 
-      await click("More for Pixel 8a")
-      await click("Wipe the phone")
+      await fromFooter("Wipe the phone")
       expect(api.wipePhone).not.toHaveBeenCalled()
       expect(text()).toContain("factory-resets it")
       const confirm = Array.from(document.querySelectorAll("button")).filter((one) => one.textContent?.trim() === "Wipe the phone").at(-1)!
       await act(async () => confirm.click())
+      await settle()
       expect(api.wipePhone).toHaveBeenCalledWith("p1")
       expect(toasts.errors.at(-1)).toContain("Sign out of iCloud on its screen first")
     })
 
-    it("holds the phone from its header, and makes it the self-test phone from its menu", async () => {
+    it("holds the phone and makes it the self-test phone from its footer", async () => {
       api.changePhones.mockResolvedValue({ done: ["p1"], skipped: [] })
       settingsApi.saveTestPhone.mockResolvedValue(undefined)
-      await panel()
-      await click("Hold Pixel 8a")
+      await beside()
+      await fromFooter("Hold")
       expect(api.changePhones).toHaveBeenCalledWith({ action: "hold", ids: ["p1"], held: true })
-      await click("More for Pixel 8a")
-      await click("Use as the self-test phone")
+      await fromFooter("Use as the self-test phone")
       expect(settingsApi.saveTestPhone).toHaveBeenCalledWith("p1", "android")
     })
 
@@ -846,14 +850,6 @@ describe("racks", () => {
   })
 
   describe("the Anti Detect dashboard's Phones", () => {
-    // The dashboard's frame, drawn plainly: the list, the phone on the right and the windows.
-    const frame: CrmFrame = (panels) => (
-      <>
-        {panels.middle}
-        {panels.right?.content}
-        {panels.windows}
-      </>
-    )
     const windows = { newRack: vi.fn(), settings: vi.fn(), disconnect: vi.fn(), remove: vi.fn() }
     const LOOSE = phone({ id: "p4", name: "Loose One", serial: "Z9", rackId: null, status: "offline", offlineReason: "Never seen by the rack" })
     const ALL: PhonesPage = {
@@ -862,10 +858,10 @@ describe("racks", () => {
       phones: [PIXEL, GALAXY, LOOSE],
     }
     const section = (search: Record<string, unknown> = {}, projectPhones: ReadonlySet<string> | null = null, page: PhonesPage = ALL) =>
-      draw(<PhonesSection initial={page} search={{ section: "phones", ...search }} projectPhones={projectPhones} rackWindows={windows} frame={frame} />)
+      draw(<Phones page={page} search={search} rackId={null} projectPhones={projectPhones} windows={windows} />)
     const names = () =>
       Array.from(container.querySelectorAll("tbody tr"))
-        .map((row) => row.querySelector("td button")?.textContent ?? "")
+        .map((row) => row.querySelector("[data-row-name]")?.textContent ?? "")
         .filter(Boolean)
 
     it("lists every phone on every rack, and one rack's, or the ones on no rack, from the Rack filter", async () => {

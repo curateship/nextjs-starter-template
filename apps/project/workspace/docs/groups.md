@@ -81,7 +81,7 @@ tells everyone what comes first.
   was let go in that column. While it is held, a copy follows the pointer and
   the column it is over makes room for it, so it never shows back in its old
   column. Dropped on Stuck, it waits for the reason, and goes back if the
-  reason window is closed.
+  reason is cancelled.
 - **New tasks go last.**
 - **Only the dragged tasks move.** They swap among the places they already
   held (`placesAfterReorder` in `src/lib/project/task-order.ts`), so

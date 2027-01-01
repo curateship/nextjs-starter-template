@@ -1,50 +1,26 @@
 import * as React from "react"
-import {
-  EraserIcon,
-  FlaskConicalIcon,
-  HeartPulseIcon,
-  LinkIcon,
-  Loader2Icon,
-  MaximizeIcon,
-  PauseIcon,
-  PlayIcon,
-  RefreshCwIcon,
-  SmartphoneIcon,
-  Trash2Icon,
-  ActivityIcon,
-} from "lucide-react"
+import { ActivityIcon, GamepadIcon, SmartphoneIcon, UsersIcon } from "lucide-react"
 
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PhoneActionsPanel } from "@/components/phones/phone-actions-panel"
+import { PhoneDetails } from "@/components/phones/phone-details"
 import { PhoneHealthPanel } from "@/components/phones/phone-health-panel"
 import { PhoneHistoryPanel } from "@/components/phones/phone-history-panel"
 import { PhoneJobsPanel } from "@/components/phones/phone-jobs-panel"
-import { PhoneScreen, PhoneScreenDialog } from "@/components/phones/phone-screen-dialog"
+import { PhoneScreen } from "@/components/phones/phone-screen-dialog"
 import { FlatSections, PhoneSectionCard } from "@/components/phones/phone-section-card"
-import { PhoneStatusText } from "@/components/phones/phone-status"
-import { PhoneSettingsSection } from "@/components/phones/phone-settings-section"
 import { PhoneSetupPanel } from "@/components/phones/phone-setup-panel"
-import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { PhoneStatusText } from "@/components/phones/phone-status"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { Hint } from "@/components/social/hint"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  changePhones,
-  getPhoneErrorMessage,
-  runPhoneAction,
-  runSetupCheck,
-  wipePhone,
-  type PhoneRecord,
-  type PhonesPage,
-} from "@/lib/api/phones/phones"
-import { saveTestPhone } from "@/lib/api/phones/settings"
+import { PanelCard } from "@/components/shared/panel-card"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import type { PhoneRecord, PhonesPage } from "@/lib/api/phones/phones"
 import { bannedOnWords } from "@/lib/bans/options"
 import { signedInWords } from "@/lib/browser/wording"
-import { PHONE_STATUS_WORDS } from "@/lib/phones/options"
-import { showErrorToast } from "@/lib/toast/error-toast"
-import { MenuAction } from "@/components/shared/folding-menu"
-import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { PHONE_KIND_WORDS } from "@/lib/phones/options"
+import { phoneStatus, setupWarning } from "@/lib/phones/wording"
 
 /** The tabs under the phone's header. */
 type PhoneTab = "phone" | "health" | "jobs" | "history"
@@ -59,14 +35,15 @@ const PHONE_TABS: { value: PhoneTab; label: string }[] = [
 /**
  * The open phone, on the right of the Anti Detect dashboard's Phones (Racks
  * dashboard, parts 107 to 117; Tyler, 5 Nov 2026: "phone detail and
- * screen"), in the shell's record frame. Its header is the phone's name and
- * status, Hold or Release, and the ⋮. Under it, the phone's live screen,
- * always, and in its footer the typing with the keys under it. Everything else about the phone is in the ⋮
- * (Tyler, 6 Nov 2026: "All these options should go into the 3 vertical dots
- * dropdown"): Settings, Setup, Health, Actions, Jobs and History fold open
- * inside it, then the bigger screen, Copy link, Use as the self-test phone
- * and Delete. There is no ×: the panel always holds a phone, the first one
- * on arrival.
+ * screen"), in the shared record (`RecordFrame`).
+ *
+ * - **The dot** after its name is its status. It turns orange for a setup that
+ *   needs a hand, a phone that is offline, or a ban on it.
+ * - **The phone's box** comes first, its live screen with the tabs along its
+ *   top. Health holds the setup check, and History the last actions.
+ * - **Under it** are Details, Connection and Accounts.
+ * - **Footer:** the typing and the phone's keys while its screen shows, then
+ *   what its row offers. Control is offered only here, since the screen has it.
  *
  * The phone comes from the page's own list, so the panel follows the list's
  * 10-second read without asking again (part 110).
@@ -74,14 +51,13 @@ const PHONE_TABS: { value: PhoneTab; label: string }[] = [
 export function PhonePanel({
   phone,
   page,
+  actions,
   onChanged,
-  onDeleted,
 }: {
   phone: PhoneRecord | null
   page: PhonesPage
+  actions: RecordAction[]
   onChanged: () => Promise<void>
-  /** The phone went: the page opens the next one (part 117). */
-  onDeleted: (phoneId: string) => void
 }) {
   if (!phone) {
     return (
@@ -93,342 +69,131 @@ export function PhonePanel({
       />
     )
   }
-  return <OpenPhone key={phone.id} phone={phone} page={page} onChanged={onChanged} onDeleted={onDeleted} />
+  return <OpenPhone key={phone.id} phone={phone} page={page} actions={actions} onChanged={onChanged} />
 }
 
 function OpenPhone({
   phone,
   page,
+  actions,
   onChanged,
-  onDeleted,
 }: {
   phone: PhoneRecord
   page: PhonesPage
+  actions: RecordAction[]
   onChanged: () => Promise<void>
-  onDeleted: (phoneId: string) => void
 }) {
-  const [busy, setBusy] = React.useState(false)
-  const [wideScreen, setWideScreen] = React.useState(false)
-  const [deleting, setDeleting] = React.useState(false)
-  const [wiping, setWiping] = React.useState(false)
-  const [wipeBusy, setWipeBusy] = React.useState(false)
-  const [footer, setFooter] = React.useState<HTMLDivElement | null>(null)
-  const [controlSlot, setControlSlot] = React.useState<HTMLDivElement | null>(null)
+  const [typingSlot, setTypingSlot] = React.useState<HTMLDivElement | null>(null)
+  const controlRef = React.useRef<((on: boolean) => void) | null>(null)
   const [control, setControl] = React.useState(false)
   const [tab, setTab] = React.useState<PhoneTab>("phone")
-  // Underlined, 32px apart, as the ⋮'s tab row (Tyler, 12 Nov 2026: "why did you change the tabs spacing?").
-  // A panel too narrow for all four scrolls the row sideways, as every tab row does.
+  // Underlined, and as far apart as the panel has room for, so History is never past its edge.
   const tabs = (
     <DashboardTabs
       style="underline"
-      className="my-0 [&_[role=tablist]]:gap-8"
+      className="my-0 w-full [&_[role=tablist]]:w-full [&_[role=tablist]]:max-w-80 [&_[role=tablist]]:justify-between [&_[role=tablist]]:gap-2"
       value={tab}
       onValueChange={(next) => setTab(next as PhoneTab)}
       tabs={PHONE_TABS}
     />
   )
-  const testPhone = phone.id === page.testPhoneId || phone.id === page.testPhoneIphoneId
-
-  async function hold() {
-    setBusy(true)
-    try {
-      await changePhones({ action: "hold", ids: [phone.id], held: !phone.held })
-      await onChanged()
-    } catch (error) {
-      showErrorToast(getPhoneErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function remove() {
-    setBusy(true)
-    try {
-      await changePhones({ action: "delete", ids: [phone.id] })
-      setDeleting(false)
-      onDeleted(phone.id)
-      await onChanged()
-    } catch (error) {
-      showErrorToast(getPhoneErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function wipe() {
-    setWipeBusy(true)
-    try {
-      await wipePhone(phone!.id)
-      setWiping(false)
-      await onChanged()
-    } catch (error) {
-      showErrorToast(getPhoneErrorMessage(error))
-    } finally {
-      setWipeBusy(false)
-    }
-  }
-
-  return (
-    <>
-      {/* The shell's record frame, as every right panel is: its cards edge to edge, and a footer, where the
-          typing and the keys go (Tyler, 12 Nov 2026: "the right cards are not flushed to the edge", "The icon
-          controls goes into the footer bottom and the phone chat goes a row above it"). */}
-      <RecordFrame
-        avatar={<SmartphoneIcon aria-hidden />}
-        title={phone.name}
-        line={PHONE_STATUS_WORDS[phone.status]}
-        hideLabel="Hide the phone"
-        // Straight into the header, so Hold, the ⋮ and the collapse button sit the header's one gap apart.
-        actions={
-          <>
-            <Hint label={phone.held ? "Release: back in use" : "Hold: take it out of use"}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={busy}
-                aria-label={phone.held ? `Release ${phone.name}` : `Hold ${phone.name}`}
-                onClick={() => void hold()}
-              >
-                {busy ? <Loader2Icon className="animate-spin" /> : phone.held ? <PlayIcon /> : <PauseIcon />}
-              </Button>
-            </Hint>
-            <PhoneMenu
-              phone={phone}
-              page={page}
-              testPhone={testPhone}
-              onBigScreen={() => setWideScreen(true)}
-              onDelete={() => setDeleting(true)}
-              onWipe={() => setWiping(true)}
-              onChanged={onChanged}
-              control={tab === "phone" ? control : null}
-              onControlSlot={setControlSlot}
-            />
-          </>
-        }
-        body={
-          <>
-            {/* Phone, Health and Jobs as tabs under the header (Tyler, 12 Nov 2026: "Add 3 tabs here. first
-                tab Phone, Health, Jobs"), in the site's tab style. Leaving Phone closes the screen, as leaving
-                the panel does, so control goes with it. */}
-            {tab === "phone" ? (
-              <PhoneScreen
-                phone={phone}
-                onChanged={onChanged}
-                footer={footer}
-                controlSlot={controlSlot}
-                onControl={setControl}
-                frame={(screen) => (
-                  <PhoneBox
-                    tabs={tabs}
-                    // The phone's own details at the bottom of the phone (Tyler, 12 Nov 2026: "move these info to the
-                    // bottom of the phone"); the rest of Settings stays in the ⋮.
-                    foot={<PhoneSettingsSection phone={phone} page={page} onSaved={onChanged} part="phone" />}
-                  >
-                    {screen}
-                  </PhoneBox>
-                )}
-              />
-            ) : (
-              <PhoneBox tabs={tabs}>
-                <div className="grid min-w-0 gap-4 bg-card p-3">
-                  {tab === "health" ? (
-                    <FlatSections>
-                      <PhoneHealthPanel phone={phone} />
-                    </FlatSections>
-                  ) : tab === "jobs" ? (
-                    <PhoneJobsPanel phoneId={phone.id} />
-                  ) : (
-                    <FlatSections>
-                      {/* Where it stands, at the head of its history (Tyler, 12 Nov 2026: "this belong in history"). */}
-                      <PhoneSectionCard storageId="promo-phone-history-now" title="Now" icon={<ActivityIcon />}>
-                        <div className="grid gap-1">
-                          <PhoneStatusText phone={phone} />
-                          <p className="text-muted-foreground">
-                            {phone.accounts.length ? `On it: ${phone.accounts.map(signedInWords).join(", ")}.` : "No account runs on it yet."}
-                          </p>
-                          {bannedOnWords(phone.bannedOn) ? <p className="text-destructive">Banned on: {bannedOnWords(phone.bannedOn)}.</p> : null}
-                        </div>
-                      </PhoneSectionCard>
-                      <PhoneHistoryPanel phoneId={phone.id} />
-                    </FlatSections>
-                  )}
-                </div>
-              </PhoneBox>
-            )}
-          </>
-        }
-        // The typing and the keys, only while the screen shows.
-        footer={tab === "phone" ? <div ref={setFooter} className="w-full min-w-0" /> : undefined}
-      />
-
-      <ConfirmDialog
-        open={wiping}
-        onOpenChange={setWiping}
-        title={`Wipe ${phone.name}?`}
-        description={
-          phone.kind === "iphone"
-            ? "The rack walks Settings to Erase All Content and Settings and presses it: every app, account, photo and setting on it is erased. It goes only if the rack read the phone as signed out of iCloud since its last wipe (Check iCloud, under Setup in the ⋮). Afterwards it is held while you set it up by hand (tap Trust this computer, sign in to an Apple ID, put the apps on from the App Store), then release it and run its setup check. It takes an account again once that check passes."
-            : "The rack factory-resets it: every app, account, photo and setting on it is erased, and USB debugging goes off. Afterwards it is held while you set it up by hand (USB debugging, Google, the apps), then release it and run its setup check. It takes an account again once that check passes."
-        }
-        confirmLabel="Wipe the phone"
-        loading={wipeBusy}
-        onConfirm={() => void wipe()}
-      />
-      <PhoneScreenDialog phone={wideScreen ? phone : null} onClose={() => setWideScreen(false)} onChanged={onChanged} />
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={`Delete ${phone.name}?`}
-        description={[
-          "Only the record goes. Nothing on the phone changes, and if it is still plugged in the rack adds it back as a new phone on its next check-in.",
-          phone.accounts.length
-            ? `${phone.accounts.map(signedInWords).join(", ")} will run on nothing until you pick a browser profile or phone for ${phone.accounts.length === 1 ? "it" : "them"} on the Accounts dashboard.`
-            : "No account runs on it.",
-        ].join(" ")}
-        confirmLabel="Delete phone"
-        loading={busy}
-        onConfirm={() => void remove()}
-      />
-    </>
-  )
-}
-
-/**
- * The phone's ⋮, the design's tabbed record menu: **Settings** (Control's
- * switch while the screen shows, the phone's fields as rows, then what can be
- * asked of the phone, and Wipe and Delete in red), **Setup** and **Actions**.
- * A tab's body is drawn only while it shows, so a tab not picked reads
- * nothing.
- */
-function PhoneMenu({
-  phone,
-  page,
-  testPhone,
-  onBigScreen,
-  onDelete,
-  onWipe,
-  onChanged,
-  control,
-  onControlSlot,
-}: {
-  phone: PhoneRecord
-  page: PhonesPage
-  testPhone: boolean
-  onBigScreen: () => void
-  onDelete: () => void
-  /** Opens the wipe's confirm window. */
-  onWipe: () => void
-  onChanged: () => Promise<void>
-  /** Whether control of the screen is on, said on the Control row; null while the screen is not showing. */
-  control: boolean | null
-  /** Where the screen draws its control switch while the Control row is open. */
-  onControlSlot: (slot: HTMLDivElement | null) => void
-}) {
-  const [open, setOpen] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
-
-  /** Shuts the menu, then does the thing, so a window it opens is not behind it. */
-  const then = (action: () => void) => () => {
-    setOpen(false)
-    action()
-  }
-
-  async function copyLink() {
-    // The phone's own address on the Anti Detect dashboard's Phones. It names no rack, so it stays right when the phone moves.
-    const link = `${window.location.origin}/admin/anti-detect?section=phones&open=${encodeURIComponent(phone.id)}`
-    try {
-      await navigator.clipboard.writeText(link)
-    } catch {
-      showErrorToast(`This browser would not copy. The link is ${link}`)
-    }
-  }
-
-  /** Asks the rack for something on the phone; the dashboard reads again, so Busy and Checking show. */
-  async function ask(work: () => Promise<unknown>) {
-    setBusy(true)
-    try {
-      await work()
-      await onChanged()
-    } catch (error) {
-      showErrorToast(getPhoneErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function pickForSelfTest() {
-    setBusy(true)
-    try {
-      await saveTestPhone(phone.id, phone.kind)
-      await onChanged()
-    } catch (error) {
-      showErrorToast(getPhoneErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const { label, tone } = phoneStatus(phone)
+  const warning = setupWarning(phone)
+  const banned = bannedOnWords(phone.bannedOn)
   const flat = (node: React.ReactNode) => (
-    <div className="grid min-w-0 gap-3 p-3">
-      <FlatSections>{node}</FlatSections>
-    </div>
+    <PhoneBox tabs={tabs}>
+      <div className="grid min-w-0 gap-4 bg-card p-3">
+        <FlatSections>{node}</FlatSections>
+      </div>
+    </PhoneBox>
   )
 
   return (
-    // Tabs, as the profile's ⋮ and every record ⋮ in the design (Tyler, 12 Nov 2026: "Instead of toggle, put it
-    // as tabs instead with settings and control as the first tab").
-    <TabbedMenu
-      label={`More for ${phone.name}`}
-      align="end"
-      width="20.4rem"
-      open={open}
-      onOpenChange={setOpen}
-      tabs={[
-        {
-          value: "settings",
-          label: "Settings",
-          content: (
-            <RecordMenuBody>
-              {/* The screen draws Control's switch here while the Phone tab shows, so control is the screen's own. */}
-              {control === null ? null : <div ref={onControlSlot} />}
-              <PhoneSettingsSection phone={phone} page={page} onSaved={onChanged} part="rest" />
-              <RecordMenuActions>
-                <MenuAction icon={<MaximizeIcon />} onClick={then(onBigScreen)}>
-                  Open the bigger screen
-                </MenuAction>
-                {/* Asked of the phone from here (Tyler, 12 Nov 2026: "move these 2 function down here", then
-                    "move these 2 function as well"); the answers land in Actions and Setup. */}
-                <MenuAction icon={<SmartphoneIcon />} disabled={busy} onClick={then(() => void ask(() => runPhoneAction(phone.id, "phone/android-version")))}>
-                  Read the version
-                </MenuAction>
-                <MenuAction icon={<HeartPulseIcon />} disabled={busy} onClick={then(() => void ask(() => runPhoneAction(phone.id, "phone/health")))}>
-                  Health check
-                </MenuAction>
-                <MenuAction icon={<RefreshCwIcon />} disabled={busy || phone.setupChecking} onClick={then(() => void ask(() => runSetupCheck(phone.id)))}>
-                  {phone.setupChecking ? "Checking the setup" : "Check the setup"}
-                </MenuAction>
-                <MenuAction icon={<LinkIcon />} onClick={then(() => void copyLink())}>
-                  Copy link
-                </MenuAction>
-                {testPhone ? null : (
-                  <MenuAction icon={<FlaskConicalIcon />} disabled={busy} onClick={then(() => void pickForSelfTest())}>
-                    Use as the self-test phone
-                  </MenuAction>
-                )}
-                <MenuAction icon={<EraserIcon />} destructive onClick={then(onWipe)}>
-                  Wipe the phone
-                </MenuAction>
-                <MenuAction icon={<Trash2Icon />} destructive onClick={then(onDelete)}>
-                  Delete phone
-                </MenuAction>
-              </RecordMenuActions>
-            </RecordMenuBody>
-          ),
-        },
-        { value: "setup", label: "Setup", content: flat(<PhoneSetupPanel phone={phone} onChanged={onChanged} />) },
-        { value: "actions", label: "Actions", content: flat(<PhoneActionsPanel phone={phone} onChanged={onChanged} />) },
-      ]}
+    <RecordFrame
+      avatar={<SmartphoneIcon aria-hidden />}
+      title={phone.name}
+      line={[phone.model && phone.model !== phone.name ? phone.model : PHONE_KIND_WORDS[phone.kind], phone.shelfSlot.trim() ? `Slot ${phone.shelfSlot.trim()}` : ""]
+        .filter(Boolean)
+        .join(" · ")}
+      status={{ label, dot: STATUS_DOT[tone] }}
+      hideLabel="Hide the phone"
+      body={
+        <>
+          {warning ? <RecordNotice onClick={tab === "health" ? undefined : () => setTab("health")}>{warning}</RecordNotice> : null}
+          {phone.status === "offline" ? <RecordNotice>{`Offline: ${phone.offlineReason || "not seen by the rack"}`}</RecordNotice> : null}
+          {banned ? <RecordNotice>{`Banned on ${banned}.`}</RecordNotice> : null}
+          {/* Leaving the Phone tab closes the screen, as leaving the panel does, so control goes with it. */}
+          {tab === "phone" ? (
+            <PhoneScreen
+              phone={phone}
+              onChanged={onChanged}
+              footer={typingSlot}
+              controlRef={controlRef}
+              onControl={setControl}
+              frame={(screen) => <PhoneBox tabs={tabs}>{screen}</PhoneBox>}
+            />
+          ) : tab === "health" ? (
+            flat(
+              <>
+                <PhoneHealthPanel phone={phone} />
+                <PhoneSetupPanel phone={phone} onChanged={onChanged} />
+              </>
+            )
+          ) : tab === "jobs" ? (
+            flat(<PhoneJobsPanel phoneId={phone.id} />)
+          ) : (
+            flat(
+              <>
+                {/* Where it stands, at the head of its history (Tyler, 12 Nov 2026: "this belong in history"). */}
+                <PhoneSectionCard storageId="promo-phone-history-now" title="Now" icon={<ActivityIcon />}>
+                  <PhoneStatusText phone={phone} />
+                </PhoneSectionCard>
+                <PhoneActionsPanel phone={phone} onChanged={onChanged} />
+                <PhoneHistoryPanel phoneId={phone.id} />
+              </>
+            )
+          )}
+          <PhoneDetails phone={phone} page={page} onSaved={onChanged} />
+          <PanelCard icon={<UsersIcon />} storageId="anti-detect-phone-accounts" title="Accounts" meta={phone.accounts.length}>
+            {phone.accounts.length ? (
+              <ul className="grid gap-2 text-sm">
+                {phone.accounts.map((account) => (
+                  <li key={account.id} className="min-w-0 [overflow-wrap:anywhere]">
+                    {signedInWords(account)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No account runs on it yet. An account picks this phone when it is added.</p>
+            )}
+          </PanelCard>
+        </>
+      }
+      footer={
+        <div className="grid w-full min-w-0 gap-2">
+          {/* The typing, with the keys under it, only while the screen shows. */}
+          {tab === "phone" ? <div ref={setTypingSlot} className="w-full min-w-0 empty:hidden" /> : null}
+          <RecordFooter
+            kind="anti-detect-phone"
+            defaults={["control", "hold"]}
+            label={`More for ${phone.name}`}
+            actions={[
+              ...(tab === "phone"
+                ? [
+                    {
+                      tick: "control",
+                      label: control ? "Stop control" : "Control",
+                      icon: GamepadIcon,
+                      primary: true,
+                      act: () => controlRef.current?.(!control),
+                    },
+                  ]
+                : []),
+              ...actions,
+            ]}
+          />
+        </div>
+      }
     />
   )
 }
@@ -439,15 +204,13 @@ function PhoneMenu({
  * Jobs underlined in a white strip along its top): the tabs, a line, then
  * what the tab picked shows, the screen's picture on Phone.
  */
-function PhoneBox({ tabs, foot, children }: { tabs: React.ReactNode; foot?: React.ReactNode; children: React.ReactNode }) {
+function PhoneBox({ tabs, children }: { tabs: React.ReactNode; children: React.ReactNode }) {
   return (
     // The box is the phone (Tyler's pick, 12 Nov 2026: "The box is the phone"): a phone's rounded corners and
     // outline, its screen under the tabs in a phone's shape on the Phone tab.
     <div className="mt-3.75 mb-3 overflow-hidden rounded-[2rem] border-[3px] border-muted-foreground/30">
       <div className="flex h-12 items-stretch border-b bg-card px-4">{tabs}</div>
       {children}
-      {/* White, as the tab strip above (Tyler, 12 Nov 2026: "put the details bg to white"). */}
-      {foot ? <div className="border-t bg-card">{foot}</div> : null}
     </div>
   )
 }

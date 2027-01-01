@@ -148,7 +148,7 @@ describe("the walk finders", () => {
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0
 
 describe.skipIf(!hasFfmpeg)("scanning a real file", () => {
-  it("finds the black stretch, the held picture and the loud burst in a made-up walk", async () => {
+  it("finds the black stretch, the held image and the loud burst in a made-up walk", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "walk-scan-"))
     try {
       const file = path.join(dir, "walk.mp4")

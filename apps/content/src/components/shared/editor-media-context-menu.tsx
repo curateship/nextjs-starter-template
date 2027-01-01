@@ -187,7 +187,7 @@ export function EditorMediaContextMenu({
           if (!deleting) setConfirming(open)
         }}
         title={`Delete ${mediaName}?`}
-        description={`The file will be erased from storage and will stop loading anywhere it is already used.${clipsUsingWords(clipsUsing, "it")} This cannot be undone.`}
+        description={`The file will be erased from storage and will stop loading anywhere it is already used.${clipsUsingWords(clipsUsing, "it")} This can't be undone.`}
         confirmLabel="Delete media"
         loading={deleting}
         onConfirm={() => void confirmDelete()}

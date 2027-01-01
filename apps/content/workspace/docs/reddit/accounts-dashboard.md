@@ -48,8 +48,8 @@ the Reddit accounts page left the left menu on 14 Oct 2026
 - **One project's accounts** are each network's Accounts choice on that
   project's page; this list shows every project's (the Projects block that
   narrowed it went on 27 Nov 2026).
-- **Windows that stay:** Add account, from New account; Help-only posts, from
-  the account's ⋮; and Retire, which asks why. One window at a time.
+- **No windows** since 1 Jan 2027: New account opens a dropdown under its button, and
+  Help-only posts and Retire open in place of the ⋮'s list, with an arrow back.
 - **Each action speaks its account's network.** Add account asks for the
   network first, Check now takes Reddit's reading or Instagram's and TikTok's
   ([Instagram and TikTok accounts](../instagram/accounts-and-the-daily-reading.md)),
@@ -216,91 +216,54 @@ the middle narrows, the last first.
     one. One already being checked, or retired, is skipped.
   - Set status, or Let the app decide.
   - Pause, and Resume.
-  - Retire, which asks why in its window. On Retired, Bring back.
+  - Retire, which asks why. On Retired, Bring back.
 - **A row's right-click menu** has Mass select, Check now, Pause or Resume,
   and Retire, or Bring back on a retired one.
 
 ## The account on the right
 
-Pressing a row opens the account on the right with `?open=<id>`, which is
+Clicking a row opens the account on the right with `?open=<id>`, which is
 where a phone's Accounts card, a phone's History tab and the Anti Detect dashboard's Bans
-lead. A link to a retired account opens Show: Retired on it. It replaced the
-settings window on 12 Nov 2026.
+lead. A link to a retired account opens Show: Retired on it. Since 1 Jan 2027 it has the
+shared record's shape, and everything that was on the ⋮'s General, Setup and History
+tabs is a line or a card on the panel ([record-menu.md](../record-menu.md)).
 
-- **The header** has its name and platform, its project (or when and why it
-  was retired), Medium's sign-in key on a Medium account, and the ⋮.
-- **The status is said once**, as the badge at the panel's foot beside Check
-  now, with the account's amber line beside it when it has one. The panel's
-  top holds only what the status leaves out, one line each
-  (paused and why, slowed down, important, shadowbanned and the like), and
-  takes no room when there is nothing to say. "Ready" used to show at the
-  top and again at the foot (polish batch 9, 30 Nov 2026). A stopped
-  account's ban is said once too, as the title of the "Stopped by a ban"
-  card; the red line at the top said it again until 5 Dec 2026.
-- **The ⋮'s General tab** has Project, Voice, Runs on, Email and Status as
-  rows that save on a pick, then Check now, Send X's sign-in code (an X account in a
-  browser with its secret saved), Help-only posts (Reddit), Pause or Resume,
-  and Retire in red, or Bring back. Runs on moves the account to another
-  profile or phone, where sign-ins do not move with it; an important account,
-  and an Instagram or TikTok one, is offered phones only, and the test phone of
-  the daily self-test never.
-- **The ⋮'s Setup tab** holds what was in the body until 26 Nov 2026
-  (Tyler: "all these goes into the 3 dot dropdown top right"), as grey
-  grouped rows like General, with no white cards since 1 Dec 2026 (Tyler:
-  "wrong ui"):
-  - **Important or throwaway:** a Kind row. A throwaway on a phone has
-    **Mark important** under it. One on a browser profile has a **Move to a
-    phone** row whose pick starts the move, then **Check sign-in** and
-    **Cancel move** while it moves ([Reddit on phones](reddit-on-phones.md)).
-    A move's progress reads itself again only while the ⋮ is open.
-  - **Password:** a Password row whose box takes the password, saved when it
-    is left or on Enter; once saved, dots, the eye, Copy while it shows, a New
-    password row, and **Remove the password** under it. A YouTube channel
-    shows its Google email's, and Medium has none
-    ([Account passwords](../accounts/passwords.md)).
-  - **Two-factor code:** an Authenticator secret row whose box takes the
-    secret, saved when it is left or on Enter; once saved, a Code row with the
-    seconds left and Copy, and **Remove the secret** under it.
-  - **Where it came from:** Made or bought, picked in one press, and Seller
-    and Price in dollars once it was bought, each saving itself.
-- **Last read's rows** show each label whole, "On the network", "Goes online
-  through", with the value beside it or, under a narrow width, under it from
-  the left and in full. Both were cut at once before: "On ... / Videos not
-  r...".
-- **The ⋮'s History tab** starts with **Last read**: its age or joined date,
-  karma or followers, last comment or post, and how it goes online. Under it,
-  **History** lists what happened to it: added, moved, banned, appealed, let
-  run again, retired and cleaned up, and a password saved or removed (never
-  the password), newest first.
-- **Last read and History left the body on 1 Dec 2026** (Tyler: "all these
-  should be in the 3 dot dropdown", then "last read should merge to
-  history"). Last read's Runs on and Email lines went rather than say twice
-  what General's rows say; they were links to the profile and the email in
-  Anti Detect.
-- **The body** has its status with every line it adds (set by hand, paused
-  and why, half pace, important, moving to a phone, stopped by a ban,
-  shadowbanned or not, X's reach and Paid, LinkedIn's comments look, Premium
-  and the emailed code, and the status's own warning), then its cards, the
-  right panel's folding cards one under the next (On X, On LinkedIn and
-  Profile were white boxes until 1 Dec 2026): a ban's card with its words, picture, appeal, **Let it run again** and
-  **Clean up** ([Bans](../bans.md)); an app's Profile; and X's,
-  LinkedIn's and YouTube's own. **On YouTube** says whether it is signed in,
-  its subscribers and its last upload, and until it is signed in, how to sign
-  it in: a YouTube account that was Ready showed only its header and its
-  footer (polish batch 12). Project, Runs on and the rest stay in the ⋮.
-  An account not signed in yet is named by its network, "YouTube account",
-  where it said "Not signed in" beside "Ready". Every list names it the same
-  way since polish batch 14 (Accounts, Messages, Reddit's lists, Failed),
-  and a picker says "Reddit account, not signed in" (`accountNameWords` in
+- **The dot after its name** has its status's colour, "Working", "Paused · Ready". It turns
+  orange when something needs a look, and a click says what: paused and why, half pace,
+  shadowbanned, X's reach, a missing password, an email's warning. Nothing is said twice.
+- **Details:** Status (with Let the app decide), Project, Voice, Runs on, its kind and, for
+  one that was made, where it came from. Each line saves itself on a pick. Runs on
+  moves the account to another profile or phone, where sign-ins do not move with it; an
+  important account, and an Instagram or TikTok one, is offered phones only, and the
+  test phone of the daily self-test never.
+  - A throwaway on a phone has **Mark important**. One on a browser profile has a
+    **Move to a phone** line whose pick starts the move, then **Check sign-in** and
+    **Cancel move** in the footer while it moves ([Reddit on phones](reddit-on-phones.md)).
+- **A ban's card** comes next: its words, picture, appeal, **Let it run again** and **Clean
+  up** ([Bans](../bans.md)). "Appeals are sent by hand in the app. Content only keeps the
+  record." Then a code the network emailed, while it can still be typed.
+- **Sign-in:** its Email, which saves itself (an empty box takes the account off its email),
+  its password and its authenticator with the code it shows now
+  ([Account passwords](../accounts/passwords.md)).
+- **Where it came from** is a card for a bought account: Made or bought, Seller, and Price in
+  dollars.
+- **Its network's own cards:** the app's Profile, X's, LinkedIn's, YouTube's (signed in or
+  how to, subscribers, last upload) and Reddit's results.
+- **Last read:** its age or joined date, karma or followers, last comment or post,
+  shadowbanned or not, X's reach, LinkedIn's comments look and Premium, and what it goes online
+  through.
+- **History** is last: added, moved, banned, appealed, let run again, retired and cleaned
+  up, and a password saved or removed (never the password), newest first.
+- **The footer** has Check now, or Bring back on a retired one, and a ⋮ with Send X's
+  sign-in code, Paste a sign-in link (Medium), Help-only posts (Reddit), Pause or
+  Resume, Remove the password, Remove the authenticator and Retire.
+- **An account not signed in yet** is named by its network, "YouTube account", in every
+  list, and a picker says "Reddit account, not signed in" (`accountNameWords` in
   `src/lib/social/networks.ts`).
-- **The ban card** says "Appeals are sent by hand in the app. Content only
-  keeps the record."; it named Promo until polish batch 12.
 - **With no account showing,** the right panel says so from the rows the list
   shows: "No accounts in this project yet. Make one with New account." on an
-  empty project, "No account matches that." when Filter or search hides
-  them. It said "Click an account" with nothing to click (polish batch 13).
-- **The footer** has its status and Check now, or Bring back.
-- **Half pace** shows in amber under the status while the account goes at
+  empty project, "No account matches that." when Filter or search hides them.
+- **Half pace** is one of the orange dot's lines while the account goes at
   half its limits: shadowbanned, for 7 days after Let it run again, or for 2
   days after a ban on its phone, proxy or SIM.
 
@@ -312,10 +275,9 @@ and the account `src/components/social/accounts/account-record.tsx`.
 A paused account stays in the list and every picker, and does not post, warm
 up or take a health reading until it is resumed. Its Status column says
 **Paused**, or **Project paused** when its whole project is paused, which is
-resumed from the project's own dashboard instead, or **Network paused**.
+resumed from the project's ⋮ instead, or **Network paused**.
 The account's own status follows it there when it has one, "Paused" then
-"Ready"; one not read yet says "Paused" alone, and its "Not read yet" is at
-the foot of its right panel. "Paused" was a badge beside the name until
+"Ready"; one not read yet says "Paused" alone. "Paused" was a badge beside the name until
 30 Nov 2026, apart from Ready, At risk and Banned (polish batch 9). Post says why it is off.
 A comment pressed before the pause waits and can still be cancelled. Unlike
 retiring, a pause is meant to end. A retired account cannot be paused.
@@ -325,9 +287,9 @@ retiring, a pause is meant to end. A retired account cannot be paused.
 Help-only posts, in a Reddit account's ⋮, opens that account's help-only posts: the newest
 posts in the subreddits it has joined, to answer with help and never a word
 about what you make. Tyler, 12 Oct 2026: it lives here, on the Reddit accounts
-dashboard. The window shows the subreddits the account has joined with **Read
-new posts**, then the posts to help with. Pressing a post opens it in the
-comment box, and **Done** shuts the window. [Behaving like a
+dashboard. It opens in place of the ⋮'s list, and shows the subreddits the account has
+joined with **Read new posts**, then the posts to help with. Clicking a post opens it in
+the comment box, and the arrow goes back. [Behaving like a
 person](../accounts/behaving-like-a-person.md) has why and how.
 
 ## Retiring
@@ -339,7 +301,7 @@ counted against it. A comment already waiting when it was retired is refused
 when its time comes. **Show retired** brings retired accounts back into the
 list, with "Retired", when, and why under the name, and **Bring back** undoes it.
 
-Retire asks why in its window (Bans task, part 15): Banned, Sold, Given up,
+Retire asks why (Bans task, part 15): Banned, Sold, Given up,
 or Other with a short note. Clean up after a ban fills in Banned. Accounts
 retired before 3 Nov 2026 read "Not recorded". With Show retired on, a filter
 splits them by reason. Bringing one back clears the reason.
@@ -351,6 +313,6 @@ splits them by reason. Bringing one back clears the reason.
 `drizzle/0206_promo_projects.sql`. `promo_accounts.paused_at` is the pause,
 added by `drizzle/0208_promo_new_features.sql`, with its rules in
 `src/server/social/pause.ts`. The page is
-`src/components/social/accounts/accounts-dashboard.tsx`, the endpoints
+`src/components/social/projects-dashboard/accounts-section.tsx`, the endpoints
 `src/lib/api/social/reddit-accounts.ts`, and the server
 `src/server/social/account-list.ts`.

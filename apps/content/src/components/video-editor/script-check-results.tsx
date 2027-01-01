@@ -1,5 +1,6 @@
 import { CheckIcon, XIcon } from "lucide-react"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
 import type { AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { plural } from "@/lib/format/plural"
 import { WRITERS } from "@/lib/video/ai-choices"
@@ -60,7 +61,7 @@ export function ScriptFigures({
           with {writer.label}.
         </p>
       ) : available ? (
-        <p>Checking it needs a Gemini, OpenAI or Anthropic key in Settings → AI.</p>
+        <p><SettingsWords words="Checking it needs a Gemini, OpenAI or Anthropic key in Settings → AI." /></p>
       ) : null}
     </div>
   )

@@ -32,7 +32,6 @@ vi.mock("@/components/content-app/use-archive-video", () => ({ useArchiveVideo: 
 vi.mock("@/components/content-app/use-share-link", () => ({ useShareLink: () => ({ dialog: null }) }))
 vi.mock("@/components/content-app/share-link-rows", () => ({ ShareLinkRows: () => null }))
 vi.mock("@/components/video-editor/words-to-avoid-note", () => ({ WordsToAvoidNote: () => null }))
-vi.mock("@/components/content-app/draft-details/move-to-row", () => ({ MoveToRow: () => null }))
 // The ⋮ itself is the design's own; here it is always open.
 vi.mock("@/components/shared/notes/tabbed-menu", () => ({
   TabbedMenu: ({ tabs }: { tabs: { value: string; content: React.ReactNode }[] }) => <div>{tabs.map((tab) => <div key={tab.value}>{tab.content}</div>)}</div>,
@@ -62,7 +61,6 @@ const draw = (toBin: boolean) =>
   act(async () =>
     root.render(
       <DraftMenu
-        kind="video"
         id="v1"
         name="Harbour walk"
         onRenamed={() => {}}

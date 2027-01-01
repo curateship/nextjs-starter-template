@@ -135,8 +135,8 @@ tasks templates feature too").
     open it. New task and quick new task have no task yet, so they
     offer Unsplash and the web address only.
   - A web address has to start with `https://`.
-  - The Unsplash search opens inside the block, not in a window, because a
-    note can sit inside New task's window. A picked photo always shows its
+  - The Unsplash search opens inside the block, because a note can sit
+    inside New task's dropdown. A picked photo always shows its
     credit line, and picking one tells Unsplash it was used. With no
     Unsplash key on the server, the button isn't there.
   - A picture that stops loading shows "This picture no longer loads".
@@ -212,8 +212,8 @@ tasks templates feature too").
 - **Links.** Labelled web addresses, one a line, each opening in a new tab
   (Tyler, 5 Nov 2026: "a links block"). An empty Links block shows "Words to
   show" and "Web address" with Add. A line with no words shows its address
-  without "https://". Pointing at the block shows a cog that opens the same
-  fields with a × on each line, and Done. Addresses start with `https://`; up
+  without "https://". The block's ⋮ opens the same fields, with a × on
+  each line. Addresses start with `https://`; up
   to 30 lines, words up to 80 characters.
 - **Card blocks are the shell's block card** (task "Shell
   look/three-panel-shell-look", Tyler, 9 Nov 2026: "update the app's all 3
@@ -298,7 +298,7 @@ the refusals come first (`src/server/project/page-preview.ts`).
 
 ## Locking
 
-- **A task's notes** lock from the task's ⋮ menu with Lock the notes (Tyler,
+- **A task's notes** lock with Lock the notes, in the task's footer (Tyler,
   5 Nov 2026: "add lock page for task too"). Anyone who can change the task
   can lock or unlock them. While they're locked they read only for everyone:
   links open and folds fold for each reader, but nothing can be typed or

@@ -284,7 +284,7 @@ export function StickerList({
         </ul>
       ) : (
         <p className={EMPTY_NOTE}>
-          No stickers. Add an emoji or a picture with the + at the top.
+          No stickers. Add an emoji or an image with the + at the top.
         </p>
       )}
 
@@ -466,7 +466,7 @@ function StickerPictureDialog({
 
   async function confirm(item: VideoMediaItem | null) {
     if (!item) {
-      showErrorToast("Choose a picture before adding it.")
+      showErrorToast("Choose an image before adding it.")
       return
     }
     setBusy(true)
@@ -484,7 +484,7 @@ function StickerPictureDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent variant="admin">
         <DialogHeader>
-          <DialogTitle>Add a picture sticker</DialogTitle>
+          <DialogTitle>Add an image sticker</DialogTitle>
           <DialogDescription>
             It joins your stickers. Placed, it arrives at 30% of the frame's
             size, ready to drag into place.
@@ -493,23 +493,23 @@ function StickerPictureDialog({
         <DialogBody>
           <Input
             value={search}
-            placeholder="Search pictures"
-            aria-label="Search pictures"
+            placeholder="Search images"
+            aria-label="Search images"
             onChange={(event) => setSearch(event.target.value)}
           />
 
           {loadFailed ? (
             <ErrorRow
-              message="Your pictures could not be loaded."
+              message="Your images could not be loaded."
               onRetry={() => setRefresh((count) => count + 1)}
             />
           ) : items === null ? (
-            <LoadingRow label="Loading pictures" />
+            <LoadingRow label="Loading images" />
           ) : items.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
               {debouncedSearch
-                ? "No pictures match that search."
-                : "No pictures in your library yet. Upload one from the Media panel."}
+                ? "No images match that search."
+                : "No images in your library yet. Upload one from the Media panel."}
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -542,7 +542,7 @@ function StickerPictureDialog({
           {items && total > items.length ? (
             <p className="text-center text-sm text-muted-foreground">
               Showing your newest {STICKER_PICKER_PAGE_SIZE} of {total}{" "}
-              pictures. Search to find an older one.
+              images. Search to find an older one.
             </p>
           ) : null}
         </DialogBody>

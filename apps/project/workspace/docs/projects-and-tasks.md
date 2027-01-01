@@ -47,7 +47,7 @@
   "Employees dont even see the settings cog or page. Only admin see it"):
   the name, colour, due date, Doing limit, client, members,
   lead, "Everyone on the team", status rule and Archive.
-  Employees see no cog, and the server refuses each
+  Employees see no settings, and the server refuses each
   one: "Only the site admin changes a project's settings."
   (`requireProjectSettings` in `src/server/project/access.ts`). A person's
   own "Just me" list keeps its settings in their hands.
@@ -78,21 +78,25 @@
 
 ## Copying, due dates and progress
 
-- **The Projects table's columns** are Project, Team (site admin only),
-  Progress, Status, Lead, Open tasks and Actions. Tyler took off the Stuck
-  and Members columns on 19 Oct 2026.
-- **No Time column.** The task clock was removed on 6 Nov 2026 (Tyler: "remove the steps, timer and tags feature"). The table has no Columns menu since.
-- **A Projects row's actions**, for the site admin: the pin, Copy, Archive
-  (or Bring back), then a cog that opens the project's settings over the
-  table, the same window as the project page's cog (Tyler, 19 Oct 2026:
-  "there should be a cog icon to open up setting"). The open project is kept
-  in the address as `?settings=<id>`, so a save shows at once and Escape or
-  Done takes it away. The cog spins until the window has loaded. An employee
-  sees only the pin, and a "Just me" list has no cog.
+- **The Projects table** is the shell's list since 1 Jan 2027: Project, Team
+  (site admin only), Progress, Status, Lead, Client, Open tasks, Category and
+  Due date. Category and Due date start hidden; the table's own ⋮ shows, hides
+  and moves columns. Tyler took off the Stuck and Members columns on 19 Oct
+  2026.
+  - **Lead, Client, Category and Due date change in the cell**, one click, for
+    the site admin. A name changes with a double-click.
+  - **The search words, the sort and the page are in the address**, so a link
+    opens the same list.
+  - **A row's right-click** has Pin, Settings, Duplicate and Archive (or Bring
+    back). Duplicate and Archive also show on the row. An employee has the pin
+    alone, and a "Just me" list has no Settings.
+  - **Select** archives or brings back the ticked rows, one at a time.
+  - **Settings** opens the project's ⋮ rows over the table, kept in the address
+    as `?settings=<id>`. See [The left ⋮ menus](settings-menus.md).
 
-- **Copy project**, from the copy button on a Projects row (the project
+- **Duplicate** (Copy project until 1 Jan 2027), on a Projects row (the project
   page has none, Tyler's choice, 11 Oct 2026), asks for a new name, starting as "Copy of Website launch", selected,
-  so typing replaces it and Copy project works at once. It makes a project
+  so typing replaces it and Duplicate works at once. It makes a project
   from the old one: its
   page, colour, milestones (with no dates) and every task
   not in the bin, in the same order, with their milestone and priority,
@@ -100,7 +104,7 @@
   nobody assigned and no due date (Tyler's choice, 10 Oct 2026). People,
   chat, files and history stay behind. Only
   the site admin copies, and the copy starts with nobody on it, like a new
-  project; the New project and Copy project windows both say "Nobody is on it
+  project; New project and Duplicate both say "Nobody is on it
   yet. Add people from its settings." The page opens on the copy.
 - **A project's due date** sits in Project settings (the ⋮) and saves the
   moment one is picked (Tyler, 11 Oct 2026: "the due date should be in the
@@ -181,105 +185,8 @@ So every project has one person answerable for it.
 
 So a long project shows whether it's on time well before its end date.
 
-- **A dashboard of their own** (Tyler, 16 Nov 2026: "remove the notes and
-  milestone block and instead create a dashboards for it"). Milestones in
-  the page's Dashboards block (see "The project page's dashboards") puts the
-  milestones in the middle panel, under a header with the flag,
-  "Milestones", a search box and New milestone.
-- **A table** (Tyler, 16 Nov 2026: "add proper table to both notes and
-  milestones"), the shell's `CrmTable` as on the CRM and Admin: each row is
-  its dot (red overdue, amber open, green done, grey with no tasks), the
-  name, Status (Overdue in red, Open, Done or No tasks yet; it sorts most
-  urgent first), Tasks done as a bar with "3 of 5", the date (red once overdue), and
-  a cog and a bin, which asks first. Soonest first and the ones with no date
-  last, until a column heading sorts them. The open row has the sliding bar
-  before its name. Tasks done drops out as the middle narrows. Pressing a row opens it on the right, and the
-  address keeps it (`?milestone=`). They were a block on the page from 9 Nov
-  2026, and a card at the foot of the left panel from 15 Oct 2026 before
-  that.
-- **The open milestone, on the right**, is drawn as the other apps' right
-  panels are, Travel's open activity and Promo's open item (Tyler, 16 Nov
-  2026: "not following ui standard", then "look at the other apps right panel
-  and do it again"). The header is the flag in its square, the name, the ⋮
-  and the button that hides the panel. The name is a box to rename it in,
-  as the open task's title is (Tyler, 16 Nov 2026: "clicking on the title
-  for note and milestone i should able to edit it too like this tasks"):
-  Enter or leaving it saves, and an emptied one goes back with "Give the
-  milestone a name." The ⋮'s Name box follows it, so neither saves an old
-  name over the other. An archived project's name reads only. The ⋮ is the task's own menu look
-  ("there needs to be a 3 dotted dropdown for these options to go in there"):
-  a General tab, a Milestone group with Name (a box that saves as it's left,
-  with Saving… then Saved under the group) and Date (a calendar that saves on
-  a pick), then Delete milestone in red, which asks first. The body is a
-  Tasks card with "0 of 2 done", the bar, its tasks, and Add task. A task's
-  title opens it on the Tasks dashboard, and its status is the List's own
-  status dropdown, so it changes there, Stuck asking why first (Tyler, 16
-  Nov 2026: "this should be a dropdown to change status"). Where the
-  milestone stands is in the table's Status column, not in the panel
-  ("remove ... and put the status on the table instead"). It is never empty: with none picked it
-  shows the first, and a project with none says how to add one. An archived
-  project shows it with no ⋮ and no Add task.
-- **Add task** ("there should be an "Add task" button to add tasks to this
-  milestone or connect an existing task to it") opens a box of two plain
-  parts, with no grey behind them ("remove bg"). New task takes a title and makes the task in the project, counting
-  toward this milestone and handed to me when I'm on the project, as New task
-  does. Connect a task lists the project's other tasks, open ones first,
-  searchable by title; clicking one moves it into this milestone. One in
-  another milestone names it, "In Launch", cut with "…" when long, and leaves
-  it, since a task counts toward one at most.
-- **New milestone** opens a dropdown with the name and the date, and a line
-  saying how tasks get into it: Add task on the milestone, or Milestone in a
-  task's ⋮. The new one opens on the right. Anyone who can change the project can add, change
-  or delete them, up to 30 per project.
-- **Each reads "3 of 5 done, Nov 15"** with a bar, and turns red with
-  "Overdue" once its date has passed with tasks still open. Tasks in the bin
-  don't count, and a milestone with no tasks reads "No tasks yet".
-- **A task shows its milestone** as a row of its own in the task's ⋮,
-  Milestone, under Priority (Tyler, 16 Nov 2026: "theres no connections in
-  tasks from milestone. Shouldnt we have an option in here that shows the
-  milestone it connected to?"), shown once the project has milestones.
-  Picking one there, or No milestone, saves at once. Until then it was a
-  field inside the Plan card, which no longer holds it in the ⋮ and no longer
-  names it in the Plan row. A task belongs to at most one. Moving a task to
-  another project takes it off; Duplicate keeps it; a repeating task's next
-  copy keeps it, unless the milestone's date has already passed (see
-  [Repeating tasks](repeating-tasks.md)).
-- **Right-click a milestone** (Tyler, 16 Nov 2026: "Milestone is missing
-  right click to delete and duplicates as well") for Mass select, Duplicate
-  and Delete. Mass select comes first, as on the task List's right-click
-  (Tyler, 16 Nov 2026: "right clicking does not show mass select"). It
-  turns the tick boxes on with this milestone ticked, and reads "Hide
-  select" while they are on.
-  Duplicate makes "Launch (copy)" on the same date and opens it. Its tasks
-  stay with the first, since a task counts toward one milestone at most.
-  Delete asks first, as the bin does.
-- **Mass select** (Tyler, 16 Nov 2026: "Add mass selection delete fucntion
-  for both milestone and notes"): Select in the header, after the search,
-  shows a tick box on each row and a tick-all box in the heading, as the
-  task List's does. Ticked rows make the "N selected" button left of the
-  search, whose menu has Delete, asking "Delete 3 milestones?" first.
-  Ticks on rows the search hides are left out. Turning Select off clears
-  the ticks.
-- **Deleting a milestone** leaves its tasks where they are, counting toward
-  none.
-- **The Calendar tab marks milestone days** with a flag and the name.
-- **The Team calendar shows them too**, with "Due dates" on, beside the
-  project's own due date (see [Meetings](meetings.md), "Due dates on the
-  calendar"). A milestone whose tasks are all Done leaves it.
-- **"Milestone due tomorrow" reaches the lead** in the bell, at their own
-  check-in time on the work day before ("Milestone due Monday" before a
-  weekend), with "Launch · Website" under it, opening the project. With no
-  lead it goes to the site admin (Tyler, 16 Oct 2026). A milestone
-  whose tasks are all Done, or in an archived project, sends nothing. Moving
-  the date sends a fresh one. Time off and team holidays wait, as for tasks.
-  Each send is claimed in `project_milestone_reminders`
-  (`drizzle/0118_project_features_16_oct.sql`) by `sendMilestoneReminders`
-  in `src/server/project/reminder-jobs.ts`.
-- **Copy project** copies milestones with no date, the same rule
-  as tasks, and keep which tasks belong to each.
-- **Saved** in `project_milestones` and `project_tasks.milestone_id`. Rules
-  in `src/server/project/milestones.ts`; the dashboard's middle and right
-  panels are `project-milestones.tsx`.
+- **Milestones** have a dashboard of their own, opened from the page's
+  Dashboards block. See [Milestones](milestones.md).
 
 ## Clients
 
@@ -460,37 +367,19 @@ show out of the left panel and into that header.
   set in Project settings, and the Projects table shows both. The Status
   card that was here went with the manual status on 19 Oct 2026 (see Project
   status). Pin project in the ⋮ pins the project for me (see Pins below).
-- **Project settings, the ⋮.** It opens to the right of the ⋮ over the board
-  (Tyler, 5 Nov 2026: "Replace the project settings cog with a 3 dot
-  vertical and convert the modal into a dropdown instead", then "dropdown
-  align on right"; it was a cog and a window since 10 Oct 2026). Since 6 Nov
-  2026 it is the tabbed menu My settings is, 326px wide, opening on General
-  each time:
-  - **General** is three grouped lists, as the task's ⋮ is. **Project:** Name,
-    Colour, Client, Category. **Page:** Cover photo and Avatar (below). **Schedule:** Due date, Status,
-    Doing per person, Everyone on the team. Each row names the setting on
-    the left and shows what it holds on the right. Colour lists the colours
-    and Due date opens the calendar at once, so one press picks and saves
-    (Tyler, 6 Nov 2026: "It should be one step to select"). The rest open a
-    small box with their field, which saves when it is left. Under the
-    lists are Pin project (or Unpin project) and Archive project (or Bring
-    back), and Lock blocks is the tab's
-    footer. On an archived project the rows can't be opened and there is no
-    Lock blocks.
-  - **Members**: the members as plain rows, with the crown and the bin at
-    the row's end and "+ Invite" under them.
-  Closing the menu with Escape or a click outside saves the field being
-  typed in. A confirm, such as Everyone on the team's, opens over the menu.
-- **Project settings from the Projects table.** A row's cog opens the same
-  fields as cards in a window (`ProjectSettingsDialog`): Project, Status,
-  Banner and Members. Each card folds shut from its heading,
-  with an arrow that shows on hover, and stays as it was left in this browser
-  (Tyler, 19 Oct 2026). Members' "+ Invite" sits under the list rather than
-  in the heading, since the heading folds the card. The Members card lists
-  each member with their job title and how many open tasks they have, with
-  leave or remove at the row's end. "+ Invite" lists teammates not yet on the
-  project, and for the site admin ends with "Invite someone new to the
-  team", the team's invite window.
+- **Project settings, the ⋮.** Since 1 Jan 2027 it has the shell's two tabs.
+  It was three tabs before that, and a cog with a window until 5 Nov 2026
+  (Tyler: "Replace the project settings cog with a 3 dot vertical").
+  - **Settings:** Name, Colour, Client, Category, Cover photo, Avatar, Due date,
+    Status, Doing per person, Everyone on the team, Pin project, Archive
+    project (or Bring back) and Bin, with Lock blocks at the foot. Status says
+    "Slowing 1 · Behind 3", how many late tasks each one takes.
+  - **Members:** each person, their job title and open tasks, and the crown for
+    the lead, with Invite at the foot.
+  - **On an archived project** only the name, the pin and Bring back show, the
+    name can't be changed, and there is no Lock blocks.
+  - **An employee, and a "Just me" list,** have a ⋮ with Bin alone.
+  - How the rows work is in [The left ⋮ menus](settings-menus.md).
 - **The project's cover.** Project settings' Page group has Cover photo,
   the shell's row of square tiles (since 9 Nov 2026, task "Shell
   look/three-panel-shell-look"): **None**, **Sky** (the drawn sky,
@@ -508,10 +397,8 @@ show out of the left panel and into that header.
     project can't point at an outside address. A picture that stops loading
     is left out rather than drawn broken. A "Just me" list has no cover.
   - Saved in `project_projects.banner_url` ("sky" for the sky; migration
-    0121) and the tiles in `cover_images` (migration 0173). The Projects
-    table's settings window keeps its single Banner picture field; while the
-    cover is the sky it shows no picture and says "The cover is the sky
-    now. A picture picked here takes its place."
+    0121) and the tiles in `cover_images` (migration 0173).
+  - The site admin can put it on every project and team, which asks first.
   - The client is always under its own CLIENT heading beside Lead (Tyler,
     19 Oct 2026: "the client name should be here").
 - **The project's avatar.** An optional picture, SVG or MP4 before the name
@@ -539,9 +426,11 @@ show out of the left panel and into that header.
   - A video can't be uploaded from a local dev site unless the storage
     bucket lists that address (`docs/shell/big-uploads.md`).
   - Saved in `project_projects.avatar_url`, null for none (migration 0184).
-- **Middle: tasks.** List, Board, Calendar and Timeline tabs, then More, which
-  holds Activity, Files, Chat and the Bin. While Activity, Files or Chat
-  shows, More wears its name. The tabs are words with a line under the one
+- **Middle: tasks.** List, Board, Calendar and Timeline tabs, then a ⋮
+  with Activity, Files and Chat (a More tab until 1 Jan 2027, which also held
+  the Bin, now in the left ⋮). The site admin drags the rows in the ⋮ to order
+  the tabs for everyone. "3 new" shows beside the tabs while Chat has messages
+  I haven't read. The tabs are words with a line under the one
   showing, sitting on the header's bottom edge, as Tyler drew them on 14 Oct
   2026. Everywhere else the UI rules' grey pills stay; this header is the one
   exception, by his choice. The Board has one column per status, each
@@ -562,9 +451,10 @@ show out of the left panel and into that header.
   2026). On each row, a status dot
   before the title and the Status, Priority, Assigned to and Due cells each
   open a dropdown that changes that one thing (Tyler, 19 Oct 2026; see
-  Changing tasks). Each row's Actions holds the cog,
-  which opens the task, and a bin that deletes it after asking, the same as
-  the Board card's Delete. The bin shows only on tasks I made, or on every
+  Changing tasks). Since 1 Jan 2027 a row's right-click holds the same
+  actions as the open task's footer, and the table's own ⋮ shows, hides and
+  moves columns. Each row ends with a cog that opens its task and a bin that
+  deletes it after asking, as the CRM's rows do. The bin shows only on tasks I made, or on every
   task for whoever runs the team. The Calendar shows due dates
   and the Timeline start days and due dates (all below). A task with
   messages I haven't read says "3 new" on its card and row, and More and
@@ -676,12 +566,13 @@ show out of the left panel and into that header.
   its title in its `head` (`src/lib/project/page-title.ts`). After a full
   reload the shell renames the tab to the app name alone until the next page
   change; that is the shell's `useShellDocumentTitle`.
-- **Narrow screens.** Below 1280px wide, the page shows one panel at a time
-  with Tasks, Details and Task tabs above it. Opening a task switches to the
-  Task tab, and closing it switches back to Tasks. All three stay loaded and
-  the hidden two can't take the keyboard, so switching tabs keeps each one's
-  own tab, scroll and lists (`three-panels.tsx`, shared with My dashboard and
-  the Team dashboard).
+- **Narrow screens.** From 1000 to 1280px wide the list and the open row stand
+  side by side, and the project's own page is behind the Details pill. Under
+  1000px the page shows one panel at a time. Picking Tasks, Notes or Milestones
+  on the Details pill goes straight to that list. All three stay loaded and the
+  hidden ones can't take the keyboard, so switching keeps each one's own tab,
+  scroll and lists (`three-panels.tsx`, shared with My dashboard and the Team
+  dashboard).
 
 ## The Board grouped by person
 
@@ -795,10 +686,13 @@ older". Each line says how long ago, with the exact time on hover.
 - **Every file in the project, newest first:** on its tasks' Files cards,
   sent in their chats, and sent in the project's own chat. Files on tasks in the bin, and on project-chat messages that were
   deleted, are left out. Up to the newest 500 show.
-- **Each row** has a small picture or a file icon, the name (which
-  downloads it), its size, who added it and when, and where it lives: the
-  task's name, which opens the task, or "In the project's chat", which
-  opens the Chat tab.
+- **A table** since 1 Jan 2027: Name, with a small picture or a file icon, Task,
+  Added by, Size and Date. A heading sorts it, and its × goes back to newest
+  first. Search is in the header.
+- **Clicking a row opens where it lives:** its task, or the Chat tab for one
+  sent in the project's chat.
+- **A row's right-click** has Open its task or Open Chat, Open full size for a
+  picture, and Download, which is also a button on the row.
 - **Each file downloads under its own rules**, through the same address as
   everywhere else, so someone who can't see a task can't fetch its files.
 - **It follows changes live**, the same as the Board.
@@ -844,7 +738,7 @@ goes, so it no longer ends up on whatever task was open.
 ## Finding tasks
 
 - **Search every project.** "Search tasks…" in the header, beside New task,
-  opens a window that looks through titles and notes in every project the
+  opens a dropdown that looks through titles and notes in every project the
   person can see, and their own "Just me" list, every word typed, whatever
   its capitals. It lists up to 20 matches, a title match first, each with
   its project's name and status, and "Archived" for an archived project.
@@ -859,7 +753,7 @@ goes, so it no longer ends up on whatever task was open.
   the Filter popover on the project page (Save view on My tasks), asks for a name (the filters to start with, such as "Stuck ·
   Overdue · Acme") and keeps them. The Views menu lists them, each with what it shows.
   "Delete views…" at its foot turns the rows into delete buttons until the
-  menu closes. The cog at the end of each row opens Edit view (Tyler, 20 Oct
+  menu closes. The button at the end of each row opens Edit view (Tyler, 20 Oct
   2026): its name, then what it shows, with the search, the Filter popover's
   rows, Assigned to and Group on a project, and Client on My tasks. Save
   changes keeps it where it was saved; a view left showing nothing is
@@ -890,13 +784,15 @@ goes, so it no longer ends up on whatever task was open.
   with Status, Priority and Due, which narrow the Board, List,
   Calendar and Timeline at once, then Group (see
   [Groups and the project's order](groups.md#group)), then Clear and Save as
-  view. Filter counts the filters set, "Filter 2", and Clear leaves the
-  header's whose-tasks dropdown alone. Save as view with nothing picked
+  view. Filter counts the filters set, "Filter 2", and Clear clears
+  them all. This browser remembers the filters of each dashboard, not the
+  search words. A link with its own filters always wins. Save as view with nothing picked
   says "Search, pick a filter or choose a group first, then save it as a
   view." A search or filter that finds nothing says so, with a Clear filters
   button under it that empties the search and every filter, whose tasks
   show included.
-- **Whose tasks show** is the dropdown with the members' faces: All members
+- **Whose tasks show** is Filter's Assigned to row since 1 Jan 2027, and a
+  dropdown of faces in the header before that: All members
   with the project's open tasks, each member with their job title and open
   tasks ("Designer · 3 open tasks"), and Unassigned. The button shows the one picked.
   A "Just me" list has none. A link naming someone who has left the project
@@ -970,29 +866,33 @@ window over the page.
   never a spinner. The last 50 tasks opened are kept, in
   `task-body.tsx`. A browser refresh starts that list over.
 
-- **The task panel.** Along the top: the task's name at the left, then one
-  ⋮ button at the right (Tyler, 20 Oct 2026; the status sat there earlier
-  that day, `assets/pasted-image-1792504237260017000.png`). Until 2 Nov 2026
-  there was a three-dot button and a cog, each with its own dropdown; Tyler
-  combined them ("the 3 dot and the cog dropdowns are too redundent, combine
-  them into one"). Along the bottom, pinned while the rest scrolls, with a
-  line above: the status as a pill with its dot, and Completed at the right,
-  which marks the task Done ("Task completed.") through the usual checks,
-  with no question first (`task-footer.tsx`). Completed isn't
-  there on a Done task or for someone who can't change it. The task clock was removed on 6 Nov 2026 (Tyler: "remove the steps, timer and tags feature"). It
-  was Start and Pause in this footer. Neither page has a cross: the task stays open until
-  another is picked (the project page since 20 Oct 2026, My dashboard since
-  23 Oct: "There is no 'x' icon to close the right panel to show an empty
-  panel"). Follow is a bell beside the ⋮ in the header, ringing while
-  followed (Tyler, 6 Nov 2026: "move the bell follow here (just add the icon
-  only)"; it was in the ⋮ menu from 14 Oct 2026).
+- **The task panel** is the shell's record frame since 1 Jan 2027.
+  - **Along the top:** the task's name, a dot for its status, and the button
+    that hides the panel. Clicking the name edits it.
+  - **The dot** is orange while the task needs someone: a hand-over to accept,
+    a review to give, Stuck, Overdue, a request for more time, or a task handed
+    back. Nothing else turns it orange (Tyler, 1 Jan 2027). Otherwise it is the
+    status's own colour. A click on it says the status and the reasons.
+  - **Details** is a group that folds, open to start with: Assigned to, Status,
+    Priority, Start day, Due date, Due by, Remind me, Repeat, Snooze until,
+    Waiting on, Holding up, Milestone, and Video or Promo. Each value changes
+    with a click and saves by itself. It was the ⋮'s General tab before.
+  - **Along the bottom:** the actions as buttons, Completed first. Each person
+    picks which show and in what order from the footer's own ⋮, kept in their
+    browser. What doesn't fit goes in More.
+  - **The same actions everywhere.** A row's or card's right-click and the
+    footer hold one list (`task-actions.tsx`). Move to project, Ask for more
+    time, Mark stuck, Hand over and the rest open a dropdown from the button
+    that was clicked.
+  - **Follow, Lock the notes, Delete the notes and Earlier versions** are
+    actions there too. The header has no ⋮ or bell of its own any more.
+  - **There is no cross.** The task stays open until another is picked. There
+    is no clock: it was removed on 6 Nov 2026.
 - **Nothing sits between the notes and the footer.** The Add to task row
   went on 6 Nov 2026 (Tyler: "Make comments a block", and the Files icon
   with it): comments are a "/" block in the notes, and files come in
   through the File block (see [Notes and blocks](notes-and-blocks.md)).
-  Down the panel: anything that needs an answer (a
-  hand-over to accept, a review, the Stuck reason row, the Move and Remind
-  me cards), then Notes, always there to write in. A task with comments and
+  Down the panel: Details, then Notes, always there to write in. A task with comments and
   no Comments block in its notes shows its comments in the same box under
   the notes, and so does a task whose notes are locked, so there is always
   somewhere to write one. The task's title is in the header, in bold (it was the
@@ -1002,9 +902,6 @@ window over the page.
   empty title is refused and put back. It left the menu's Details tab, so
   the title is edited in one place. An archived project's title can't be
   edited. The open card is outlined on the Board.
-- **The panel's header button has no border or background**, so the ⋮ is
-  plain until pointed at, and so is the status in the
-  footer (Tyler, 14 Oct 2026).
 - **A card's arrow shows only while it is pointed at**, folded or open
   (Tyler, 14 Oct 2026, `assets/pasted-image-1791995305794293000.png`).
   Moving onto a card with the keyboard shows it too, and a screen with no
@@ -1036,65 +933,20 @@ window over the page.
 - **No steps.** Steps were removed on 6 Nov 2026 (Tyler: "remove the steps,
   timer and tags feature"). The Steps card, the Add to task row's Steps,
   saved step lists and "Make it a task" went with them.
-- **The notes' earlier versions** are the ⋮ menu's Versions tab since 6 Nov
-  2026 ("The earlier version of the note moves to the tabs"): newest first,
-  the last 20, each with who saved it and when and Bring back. "Delete the
-  notes" stays a row in General. Delete asks first, then empties the notes for
+- **The notes' earlier versions** are an action in the footer: newest first,
+  the last 20, each with who saved it and when and Bring back. Delete the notes asks first, then empties the notes for
   everyone; the words are kept as an earlier version.
 - **Someone who can't change the task** reads the notes as before, and sees
-  nothing there while there are none. The Team dashboard's window has the
-  same box under a Notes label (`LiveTaskNotes` in
-  `src/components/project/task-notes.tsx`).
+  nothing there while there are none.
 - **A deleted message doesn't count**, so a chat holding only "Message
   deleted" counts 0 and still shows the deleted line.
-- **The ⋮ menu** is drawn as My settings is since 6 Nov 2026 (Tyler: "It
-  needs to copy the Ui of the left panel tabs"), on the same frame
-  (`TabbedMenu` in `my-settings-menu.tsx`): 326px wide, 10% narrower than My
-  settings ("reduce the width of the dropdown by 10%"), underlined tabs from
-  the left, 32px apart, each tab scrolling inside it, and the text the
-  panel's own size. It opens on General every time. Tyler first drew it on 2
-  Nov 2026 (`assets/pasted-image-1793657566602963000.png`), from the cog's
-  dropdown of 13 Oct 2026.
-  - **General** (it was Details: "details should be renamed to "General""),
-    drawn from Tyler's picture of 6 Nov 2026
-    (`assets/pasted-image-1793985847218883000.png`): small muted headings
-    over light grey bordered lists (Tyler, 6 Nov 2026: "The project app
-    settings white bg needs to be change to light gray too"), each row its
-    name on the left and its value on the right with an arrow, with no folds ("All these settings dont need to be in
-    toggles"). An empty value is grey, "None". **One press picks** (Tyler, 6
-    Nov 2026: "It doesnt need 2 steps to select"): a row with choices opens
-    its list straight away, current one ticked, and a row with a day opens the
-    quick days and the month straight away, with a Clear button under them.
-    A pick saves and closes. Only a typed address, the Due by time and the
-    Plan open a small box. Escape closes what opened
-    and leaves the menu open (`PickMenuRow`, `PickDayRow`, `PickRow` in
-    `pick-rows.tsx`; the calendar's insides are `DayChoices` in
-    `due-day-picker.tsx`).
-    - **Person:** Assigned to, with their face and "(you)" for me. Handing it
-      to someone else shows the hand-over note under the list, with Hand over.
-    - **Dates:** Start day, Due date, Due by (only once there's a due date),
-      and Remind me, the day of my own reminder, or "None" ("put reminds me
-      under here"). "Date moved 3 times" and a day-off warning sit under the
-      list. Someone who can't change the task has no Remind me row.
-    - **Details:** Priority, Video or Promo, and Plan (repeat, snooze,
-      waiting on and my reminder). Plan isn't in the drawing; it is kept as Details' last row.
-    - Under them: Needs review as a tick box, Delete the notes, Lock the notes,
-      Ask for more time (when it applies), Duplicate task, Move to project,
-      and Delete task in red under a line of its own. The drawing ends at Details; these rows stay because nothing
-      else reaches them.
-  - **Versions:** the notes' earlier versions (above).
-  - Remind me was a tab for a few hours on 6 Nov 2026, then moved under
-    Dates.
-  - There is no History tab since 6 Nov 2026 ([History](history.md)).
-  Every field saves on its own, and closing the menu saves the field being
-  typed in.
-- **Opening another task** while one is open swaps it in place, with no new
+ - **Opening another task** while one is open swaps it in place, with no new
   step in the browser's history.
 - **The browser's own back button** closes a task opened from the list,
   since opening it added a step to the history.
 - **A link to a task still opens it.** The address is `?task=<id>`, so a
   pasted link or a bell notice opens the task on its project page.
-- **Narrow screens.** Below 1280px both pages switch to their Task tab when
+- **Narrow screens.** Under 1000px both pages switch to their Task tab when
   a task is picked, and back to the task list's tab when it closes.
 - **A task that's gone** shows "That task is gone or you can't see it." with
   Close, which takes `?task` out of the address. There's no Try again and no
@@ -1202,11 +1054,9 @@ window over the page.
   to make them bold, a list or a link, or type "/" for a block, File and the
   Video or Promo card aside ([Notes and the "/" blocks](notes-and-blocks.md)).
   It saves as the task's notes and starts empty. Enter makes a new line
-  there, not the task. When the full window opens instead (for a pasted
-  list), what was written goes with it. Picking Stuck asks why. There is no "More options" (Tyler, 19 Oct 2026: "we dont
+  there, not the task. Picking Stuck asks why. There is no "More options" (Tyler, 19 Oct 2026: "we dont
   need the 'more option' to open up a modal. Just keep it all in the
-  dropdown"). The full New task window, which has the same fields, still
-  opens on its own for pasting several lines. Clicking away keeps the title and Description typed for the
+  dropdown"). Clicking away keeps the title and Description typed for the
   next opening; the rest starts again from where it was opened.
 - **Right-click empty space** on the List, Board, Calendar or Timeline opens
   the same dropdown at the mouse (Tyler, 22 Oct 2026). It starts on what was
@@ -1229,11 +1079,11 @@ window over the page.
   it folds into the header's three-dot menu.
 - **Paste a list.** Pasting more than one line into a new task's title asks
   "Make 8 tasks, one per line?". Yes makes them all in the chosen project,
-  each with the person, due date and priority picked in the window. Blank lines and
+  each with the person, due date and priority picked in the dropdown. Blank lines and
   bullet marks (-, *, •, 1., [ ]) are left out. At most 50 at once; more is
   refused with the reason and nothing is made. "No, make one task" joins the
   lines into one title instead.
-- **Duplicate**, from the task's "More" menu, makes "<title> (copy)" in the
+- **Duplicate**, from a task's right-click or its footer, makes "<title> (copy)" in the
   same project, with its notes and priority, To do and nobody assigned. The
   chat, history and files stay with the original.
   The copy opens straight away.
@@ -1288,11 +1138,10 @@ window over the page.
   would be noise.
 - **The List waits for the last save.** While a reorder or status change is
   saving, rows can't be dragged, so two quick drags save in the order made.
-- **Move to project**, from the "More" menu, opens a card at the top of the
-  task, never a second window, with my other open projects, Move task and
-  Cancel. Escape cancels the card before it closes the task's window. Greyed
-  out, it says "You're not on any other project." If
-  the person assigned isn't on the new one, the card says so and the task
+- **Move to project**, from a task's right-click or its footer, opens a
+  dropdown with my other open projects, Move task and Cancel. With nowhere to
+  move it, the action says "You're not on any other project." If
+  the person assigned isn't on the new one, it says so and the task
   moves with nobody assigned (and their name kept). Chat, files and
   history go with it. Past check-in lines keep the old project, because that's where
   the task was that day. On the old project's page, the page follows the task
@@ -1363,23 +1212,19 @@ Each task has a Plan card with three fields that save the moment they change.
 - **Deleted project notes wait in the same bin**, marked "Note", for the
   same 30 days. Delete doesn't ask for a note, and Bring back is for
   everyone who can see the project. See [Project notes](project-notes.md).
-- **Delete moves a task to its project's bin** for 30 days. Both ways a task opens ask the same question first: "Delete
-  this task? It moves to the project's bin with its chat and files,
-  and can be brought back for 30 days." In a panel that's a confirm window
-  (on the project page, from Delete task in the ⋮ menu); in the
-  task's window it's a line in the footer, so a window never opens over a
-  window. It leaves every list at once, and its history notes who
-  deleted it. When it was the open one, the list's next first task opens.
-- **Bin**, at the foot of the tasks panel's More menu (it sat beside New task
-  until 13 Oct 2026), lists what was deleted,
-  by whom and when, and how long it has left ("12 days left", "1 day left",
-  then "Goes today"), with Bring back. A task comes back whole: chat,
-  files and history.
+- **Delete moves a task to its project's bin** for 30 days. Every way to delete
+  one asks the same question first: "Delete this task? It moves to the
+  project's bin with its chat and files, and can be brought back for 30 days."
+  It leaves every list at once, and its history notes who deleted it. When it
+  was the open one, the list's next first task opens.
+- **Bin** is in the left ⋮ since 1 Jan 2027 (it was at the foot of More). It
+  lists the tasks, notes and milestones deleted, by whom and when, and how long
+  each has left ("12 days left", "1 day left", then "Goes today"), with Bring
+  back. A task comes back whole: chat, files and history.
 - **Who may bring it back:** the same people who may delete it, that is
   whoever made it and the site admin (Tyler's choice, 10 Oct 2026).
-- **Empty bin** is for the site admin, and asks first in the Bin
-  window's own footer: "Empty the bin? This can't be undone." with Keep them
-  and Empty bin. Bring back spins on the row being brought back.
+- **Empty bin** is for the site admin, and asks first: "Empty the bin? This can't
+  be undone." Bring back spins on the row being brought back.
 - **A link to a binned task** says "That task is in the project's bin. Bring
   it back from the Bin to open it." to anyone who can see the project. Anyone
   else is told only that the task is gone or they can't see it.
@@ -1414,7 +1259,7 @@ Each task has a Plan card with three fields that save the moment they change.
   line only, with no greyed days on the calendar). When a task's due date
   falls on its person's time off or on a team holiday, a line in amber under
   the date reads "Leo Hart is away Dec 4." or "Dec 25 is a team holiday,
-  Christmas Day.": in New task's dropdown and window, in the task's Dates,
+  Christmas Day.": in New task's dropdown, in the task's Details,
   and beside the note when handing a task to someone away that day. The
   List's Due cell and the bulk Due date close as soon as a day is picked, so
   they say it in a message once the date has saved. It only warns: the date
@@ -1444,9 +1289,9 @@ Each task has a Plan card with three fields that save the moment they change.
 So a new date is agreed between the two people instead of quietly moved
 (Tyler picked this on 20 Oct 2026).
 
-- **Who asks:** the person doing the task, from "Ask for more time" in the
-  task panel's ⋮ menu and the task window's three-dot menu, on a task that isn't Done and has a due
-  date. A card opens at the top of the task with "New due date", which must
+- **Who asks:** the person doing the task, from "Ask for more time" in a
+  task's right-click or its footer, on a task that isn't Done and has a due
+  date. A dropdown opens with "New due date", which must
   be after the current one, and "Why", one line. Nothing changes yet.
 - **Who answers:** whoever handed the task out. When nobody did, or they
   made it themselves, the site admin answers (Tyler's pick). The site admin
@@ -1614,7 +1459,8 @@ Every task assigned to me, across every project I can see, is in the middle
 of [My dashboard](my-dashboard.md), with Today, Open and Done tabs. The Open
 tab is grouped by when each task is due, with Waiting for my answer first. Ticked rows can be marked Done together. A
 task picked on 3 or more check-ins and still not Done shows "Picked on 4 days"
-(see [History](history.md)).
+(see [History](history.md)). In a narrow list that chip shows its icon and the
+4, and the Waiting chip its icon only, so the task's name keeps its room.
 
 ## The left menu
 
@@ -1705,7 +1551,7 @@ weeks of check-ins.
   "Set up redirects from the old site" is picked on five days in a row and
   ends Stuck, so it shows "Picked on 5 days". Leo is late now and then, drops
   two tasks with reasons, and Priya missed one day. Your own last check-in
-  leaves two tasks unfinished, so your check-in window opens with them.
+  leaves two tasks unfinished, so your check-in opens with them.
 - **Done tasks have finish dates.** "Cookie banner" finished three weeks ago,
   so the Board's Done column shows "Show 1 older".
 - **On a work day** Maya and Leo have already checked in today (Leo late) and

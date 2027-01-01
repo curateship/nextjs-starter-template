@@ -10,6 +10,8 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TradePosition } from "@/lib/trade/paper"
 import type { TradeWallet } from "@/lib/trade/wallets"
 
+// The Active, All and Inactive tabs ask it for the site's tab styling.
+vi.mock("@/components/shell/shell-layout", () => ({ useOptionalShellRuntime: () => null }))
 vi.mock("@/lib/trade/live-market", () => ({ useLiveMarks: () => new Map() }))
 vi.mock("@/lib/api/trade/wallets", () => ({
   createWallet: vi.fn(),

@@ -2,7 +2,7 @@ import * as React from "react"
 import { CheckIcon, CopyIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 
 import { KeyPermissionNotice } from "@/components/trade/key-permission-notice"
-import { DropdownView } from "@/components/trade/dropdown-view"
+import { DropdownView } from "@/components/shared/dropdown-view"
 import { OptionCard } from "@/components/trade/option-card"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"

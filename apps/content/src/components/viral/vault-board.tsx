@@ -13,7 +13,7 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { CoverImage } from "@/components/viral/cover-image"
-import { VaultIdeaIcon } from "@/components/viral/vault-list"
+import { VaultIdeaIcon } from "@/components/viral/vault-idea-icon"
 import type { VaultItem } from "@/lib/api/viral/viral-vault"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"

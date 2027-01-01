@@ -2,7 +2,7 @@ import { z } from "zod"
 
 /**
  * The numbers behind Copy trade's list of traders, all of them editable in
- * Settings, Copy trade. Tyler picked every starting value on 31 Dec 2026.
+ * Copy trade's left ⋮. Tyler picked every starting value on 31 Dec 2026.
  */
 
 /** The periods the Traders table can rank by. */

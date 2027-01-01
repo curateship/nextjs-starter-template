@@ -34,13 +34,13 @@ Settings is kept.
 
 ## The frame
 
-The Projects dashboard's: the shell's `ThreePanels`, `useCrmFrame` and record
-frames, imported and never edited.
+The shell's shared one (`ThreePanelDashboard`), as the Projects dashboard's
+(`docs/shell/three-panel-pieces.md`).
 
 - **Left:** each person's own page of "/" blocks under a cover, stored in
   `promo_anti_detect_pages` (0159). Its header is the collapse button, "Anti
-  Detect" and the ⋮: General (Cover photo, then Lock blocks as an action row) and
-  Widgets. The first block follows Settings → Styling → Panel cards →
+  Detect", a + that adds any kind of record, and the ⋮: Settings (Cover photo, Rack
+  program, then Lock blocks) and Widgets. The first block follows Settings → Styling → Panel cards →
   Opacity.
 - **Middle:** the section's list in one header and table shape, or
   Overview's widgets, which take the right panel's room too.
@@ -50,9 +50,9 @@ frames, imported and never edited.
   names under it, New profile or New proxy, since a phone's header shows "+"
   alone. Every record is drawn as the shell's are (Tyler, 12 Nov 2026:
   "the right panel is mostly not using ui standards. Look at how shell does
-  it"): its body is grey `PanelCard`s of label-and-value rows, each folding
-  and remembering it; what can be changed is in its ⋮ as grouped rows that
-  save themselves, with no Save button; the footer has its main button.
+  it"). Since 1 Jan 2027 every field is a line in the cards, changed there, Details
+  first, and the footer holds the buttons with the ⋮ last
+  ([record-menu.md](record-menu.md)).
 - **The address** holds the section, the project, the filters and the open
   row (`src/lib/anti-detect/search.ts`). A first visit lands on Profiles. The
   bare address goes back to the last section and row, so every link names
@@ -65,7 +65,7 @@ frames, imported and never edited.
   into order, kept per person. It can't be deleted; its ⋮ moves it up or
   down.
 - **The rack blocks**: Racks and Phones ([Phones](#phones)). A rack's
-  program is the ⋮'s third tab, Rack program.
+  program is the Rack program row on the ⋮'s Settings tab.
 - **Projects**: every project, pinned first, with how many of the open
   section's rows its accounts use. Pressing one narrows every section, and
   pressing it again lets it go (`?project=`):
@@ -120,10 +120,8 @@ change their widths (`docs/shell/admin-blocks-and-widgets.md`).
 
 ## On a phone
 
-Under 1280px one panel shows at a time, with a row of three names above it.
-The left panel's name is "Anti Detect", the dashboard's own; it read "Page"
-(polish batch 8, 30 Nov 2026). The middle is named for the section showing
-and the right for its record, such as "Bans" and "Ban".
+Under 1280px one panel shows at a time, with a row of three names above it: the section
+showing, Menu, and the record, such as "Bans", "Menu" and "Ban".
 
 ## Profiles
 
@@ -138,7 +136,7 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
   "Sample CA proxy" used to read "Sample CA ..." beside free room (polish
   batch 8, 30 Nov 2026).
 - **The header:** search, Select, Filter (Folder, Label, Tag, and Email:
-  None for profiles with no mailbox), **New
+  None for profiles with no mailbox), saved views, **New
   profile**; the ⋮ holds **Folders and labels**. Ticked rows move to a
   folder, take a label or a tag, or are deleted. The tag window's Add tag is
   never greyed while its box is empty: pressed then, it says "Type a tag
@@ -146,35 +144,26 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
 - **A row** opens the profile on the right. Its actions column opens the
   browser, or shows it while it runs, then the bin. Its right-click menu adds
   Stop the browser, Duplicate and Make an email.
-- **A profile on the right:** its name and the browser's state. Its ⋮
-  holds Name and Notes, the proxy it goes out through, and its folder, label
-  and tags, each saving itself, then Open or Show, Stop, Duplicate and
-  Delete. The body's cards: Browser (no "· Stopped" after its title, which
-  the narrowest panel cut to "Browser · Sto…" and the header already says;
-  its proxy, last test, the country it
-  last went out from, when it last ran; a warning when the proxy is in
-  another country; Restart for a browser still on its old proxy), Accounts,
+- **A profile on the right:** its name and the browser's state. Its cards: Details (Name,
+  Folder, Label, Tags, Notes), each line saving itself, then Connection (its proxy, last
+  test, the country it last went out from, when it last ran; a warning when the proxy
+  is in another country; Restart for a browser still on its old proxy), Accounts,
   Its machine (it read "This profile's machine", which the narrowest panel
   cut short), Site check (it read "What a site sees", cut the same way),
   Backups and History. The Signed in column and card spell each network its
   own way, "LinkedIn" and "YouTube", from `NETWORK_NAMES`; they read
-  "Linkedin" and "Youtube" until polish batch 14. The footer says how many
-  accounts are signed in and opens the browser, or shows it.
-- **Accounts and the foot's count say different things** (polish batch 16).
-  The card was called Signed in and counted every account on the profile, so
-  "Reddit: needs a person" read as "Signed in · 1" and "1 signed in". The card
-  is now Accounts, every account with its state and their number after the
-  title; the foot counts only the ones signed in for real, with a handle read
-  and nothing in the way (`isSignedIn` in `lib/browser/wording.ts`), else
-  "Nobody signed in".
+  "Linkedin" and "Youtube" until polish batch 14. The footer opens the browser or
+  shows it, and its ⋮ has Stop, whoer.net, browserleaks, Make an email, Duplicate and
+  Delete.
+- **The Accounts card** counts every account on the profile, each with its state
+  (polish batch 16).
 - **The Email card** lists the mailboxes made on the profile or signed in on
   it, with New email at its foot. While the browser shows, a **Newest mail**
   card comes first ([Emails](account-emails.md)).
 - **The live browser** shows in the middle in place of the list, with a back
   arrow (Tyler, 22 Dec 2026; [the browser, inside the
   app](browser/profiles-dashboard.md#the-browser-inside-the-app)). Its header has
-  **Type the code**, and a strip under it while an email is being made. Folders and
-  labels stays a window.
+  **Type the code**, and a strip under it while an email is being made.
 
 ## Proxies
 
@@ -187,24 +176,23 @@ Where the Proxies screen was ([the proxies](browser/proxies-dashboard.md)).
   cut by 145px, and the room it took pushed "Banned on Reddit" over the
   Endpoint column (polish batch 13). A proxy's name keeps room
   for about 12 letters beside its badges, in the open row too: the red
-  "Banned on" badge comes first and stays, and the grey kind badge drops out
+  "Banned" badge comes first and stays, and the grey kind badge drops out
   before the name gives up a letter. "Sample CA proxy" used to show its two
   badges and no name (polish batch 7, 30 Nov 2026; `dropping-badges.tsx` in
   `src/components/content-app/`). Emails' addresses keep their room the
   same way.
 - **The header:** search, Select, Filter (Last test: working, failed or not
-  tested; Kind), **New proxy**; the ⋮ holds **Paste in a list**. Ticked rows
+  checked yet; Kind, Grade, Seller, Country), saved views, **New proxy**; the ⋮ holds
+  **Paste in a list** and **Replace every Bad proxy**. Ticked rows
   are tested or deleted.
 - **A row** opens the proxy on the right, where a dead-proxy notice leads.
   Its actions column tests it, then the bin.
-- **A proxy on the right:** its ⋮ holds its name, kind, protocol, host,
-  port, username and password, a month's cost and the day it renews, each
-  saving itself (the password row says "Stored", and only a typed password
-  is sent), then Full check and Delete. The body's cards: Proxy check (its
-  grade, its outside address, then every check with a tick or a cross; see
-  [A proxy's quality](browser/proxy-quality.md)), Used by, and What it
-  costs. The host, port and seller are in the ⋮, and the country is under
-  its name. The footer has **Full check**. "Full check" is the one name for testing a
+- **A proxy on the right:** a card each for Details (Name, Kind, Protocol, Country in
+  words), Proxy check (its grade, its outside address, then every check with a tick or a
+  cross; see [A proxy's quality](browser/proxy-quality.md)), Used by, Address (Host,
+  Port, Username, Password), Cost (A month, Renews on) and Seller. Each line saves
+  itself. The password says "Stored", and only a typed password is sent. The footer has
+  **Full check**, and a ⋮ with the rest. "Full check" is the one name for testing a
   proxy everywhere: the row's cog, the ⋮ and a ticked selection's "Full check
   ticked" (Tyler, 11 Dec 2026: "Full check"). A save the server
   refuses, such as a host inside the network, says why and changes nothing.
@@ -253,7 +241,7 @@ racks".
   open (it was a lone underlined tab, "Phones 0", polish batch 13), and the
   tabs Phones, Shelf, Wall, Jobs and Log while one rack is picked; Mass select,
   search, Filter, saved views, **New phone**, and a ⋮ with New rack, Pause or
-  Resume every rack (its window is titled the same, since it covers them all), and Self-test and app updates. The buttons sit at the
+  Resume every rack, and Self-test and app updates. The buttons sit at the
   header's right end, as on Profiles, Proxies, Bans and Emails; beside the
   plain "Phones" heading they sat right after it until polish batch 17.
 - **The rack** comes from the Racks block on the left page (`?rack=<id>`, or
@@ -265,7 +253,7 @@ racks".
   Disconnect, Delete in its ⋮), Phones (the counts by status and the jobs
   waiting), showing the rack picked or every rack together. A
   rack's Shelf and Log are tabs of the list, and its program the Rack
-  program tab of the left page's ⋮.
+  program row in the left page's ⋮.
 
 ## Bans
 
@@ -286,7 +274,8 @@ Where the Bans screen was ([bans](bans.md)).
 - **Every column fits.** Each is as wide as its words and comes in at the
   width where it fits beside the account's name: Kind from a 448px middle,
   When from 576px, App from 672px, Appeal from 768px, Phone or profile from
-  896px, Email from 1,152px, Proxy or SIM and Since from 1,280px. At 1440
+  896px, Email from 1,152px, Proxy or SIM and Since from 1,280px. Carrier on Phones does the
+  same: it stays out until all of it fits. At 1440
   the list used to be 170px wider than its panel, with Email cut at the
   edge. What a narrow list leaves out is in the ban's right panel.
 - **On a phone**, where no column shows, each ban has a grey line under its
@@ -318,22 +307,13 @@ and the filters, and every link in Promo names the new address
 
 - **Screens:** `src/components/anti-detect/` (the frame, the left page, the
   overview, one file per section, the profile and proxy records, the rack
-  blocks with their windows, and a rack's settings window). Phones draws the
+  blocks, and a rack's settings). Phones draws the
   phones list and the open phone from `src/components/phones/`, and the phone
   drawing is `phone-graphic.tsx` there.
-- **Shared with the Projects dashboard:** `src/components/dashboard-page/`
-  (the Dashboards and Projects blocks, the page panel, Filter's rows, and
-  the right panels' rows).
-- **The right panels' pieces:** `detail-rows.tsx` (a card's label-and-value
-  rows, Promo's copy of the shell user panel's: a value with no room beside
-  its label goes under it, starting at the label's left edge and showing in
-  full on as many lines as it needs, where it used to sit at the far right
-  and be cut with "…") and `text-pick-row.tsx` (a ⋮
-  row holding one typed field that saves itself) in
-  `src/components/dashboard-page/`. New profile and New proxy are popovers
-  under their buttons, in the shell's `NewRecordDropdown`:
-  `NewProfileDropdown` in `src/components/browser/profile-dialog.tsx` and
-  `new-proxy-dropdown.tsx`.
+- **Shared with every three-panel dashboard:** the shell's
+  `src/components/shared/three-panel/`. New profile and New proxy are its
+  `NewRecordDropdown`: `NewProfileDropdown` in
+  `src/components/browser/profile-dialog.tsx` and `new-proxy-dropdown.tsx`.
 - **The address, the page and the widgets:** `src/lib/anti-detect/`.
 - **The page's records:** `src/server/anti-detect/page.ts`, through
   `src/lib/api/anti-detect.ts`.

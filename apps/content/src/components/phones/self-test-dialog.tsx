@@ -1,17 +1,8 @@
 import * as React from "react"
 import { DownloadIcon, FlaskConicalIcon, Loader2Icon } from "lucide-react"
 
+import { FormDropdown, FormSection, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import {
@@ -64,11 +55,11 @@ function rolloutWords(rollout: Rollout | undefined, testVersion: string | undefi
  * and the iPhone test phone's answers and App Store updates.
  *
  * The self-test walks each action on the spare test phone up to the last
- * button and never presses it; a broken one is listed with the step it
+ * button and never taps it; a broken one is listed with the step it
  * stopped at, and jobs that need it on that kind of phone are refused until
  * it passes. An app update goes onto the test phone first, the self-test
  * runs on it, and only once it passes can the other phones of that kind
- * update. Both buttons stay pressable; the server says why when one cannot
+ * update. Both buttons can always be clicked; the server says why when one cannot
  * go yet.
  */
 export function SelfTestDialog({
@@ -128,89 +119,78 @@ export function SelfTestDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Self-test and app updates</DialogTitle>
-          <DialogDescription>
-            Once a day the rack walks each action on each kind&apos;s spare test phone up to its last
-            button, which it never presses, and looks in the Play Store or the App Store for app
-            updates.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          {error ? (
-            <ErrorRow message={error} onRetry={() => setAttempt((count) => count + 1)} />
-          ) : !page ? (
-            <LoadingRow label="Reading the self-test" className="min-h-48" />
-          ) : (
-            <div className="grid gap-6">
-              {PHONE_KINDS.filter(shown).map((kind) => (
-                <KindSide
-                  key={kind}
-                  kind={kind}
-                  side={page[kind]}
-                  testPhone={page[kind].testPhone ? phones.find((phone) => phone.id === page[kind].testPhone?.id) : undefined}
-                  busy={busy}
-                  onRun={() =>
-                    void act(`run-${kind}`, async () => {
-                      await runSelfTest(kind)
-                      return `The self-test is on its way to the ${PHONE_KIND_WORDS[kind]} test phone. Its answer shows here and on the phone's Actions tab.`
-                    })
+    <FormDropdown
+      open={open}
+      title="Self-test and app updates"
+      tip="Once a day the rack walks each action on each kind's spare test phone up to its last button, which it never taps, and looks in the Play Store or the App Store for app updates."
+      width={WIDE_DROPDOWN}
+      onClose={onClose}
+      footer={
+        <Button type="button" size="sm" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      {error ? (
+        <ErrorRow message={error} onRetry={() => setAttempt((count) => count + 1)} />
+      ) : !page ? (
+        <LoadingRow label="Reading the self-test" className="min-h-48" />
+      ) : (
+        <div className="grid gap-3">
+          {PHONE_KINDS.filter(shown).map((kind) => (
+            <KindSide
+              key={kind}
+              kind={kind}
+              side={page[kind]}
+              testPhone={page[kind].testPhone ? phones.find((phone) => phone.id === page[kind].testPhone?.id) : undefined}
+              busy={busy}
+              onRun={() =>
+                void act(`run-${kind}`, async () => {
+                  await runSelfTest(kind)
+                  return `The self-test is on its way to the ${PHONE_KIND_WORDS[kind]} test phone. Its answer shows here and on the phone's History tab.`
+                })
+              }
+              onUpdate={(app, where) =>
+                void act(`${kind}-${app}-${where}`, async () => {
+                  const { queued, skipped } = await updateApp(app, where, kind)
+                  if (where === "test") {
+                    return `${APP_WORDS[app]} is updating on the ${PHONE_KIND_WORDS[kind]} test phone. The self-test runs on it next.`
                   }
-                  onUpdate={(app, where) =>
-                    void act(`${kind}-${app}-${where}`, async () => {
-                      const { queued, skipped } = await updateApp(app, where, kind)
-                      if (where === "test") {
-                        return `${APP_WORDS[app]} is updating on the ${PHONE_KIND_WORDS[kind]} test phone. The self-test runs on it next.`
-                      }
-                      return [
-                        queued.length
-                          ? `${APP_WORDS[app]} is updating on ${queued.join(", ")}.`
-                          : `Every other ${PHONE_KIND_WORDS[kind]} already has the new ${APP_WORDS[app]}.`,
-                        skipped.length ? `Not reached, offline or held: ${skipped.join(", ")}.` : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ")
-                    })
-                  }
-                />
-              ))}
+                  return [
+                    queued.length
+                      ? `${APP_WORDS[app]} is updating on ${queued.join(", ")}.`
+                      : `Every other ${PHONE_KIND_WORDS[kind]} already has the new ${APP_WORDS[app]}.`,
+                    skipped.length ? `Not reached, offline or held: ${skipped.join(", ")}.` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                })
+              }
+            />
+          ))}
 
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Versions on each phone</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  {phones.length ? (
-                    <ul className="grid divide-y text-sm">
-                      {phones.map((phone) => (
-                        <li key={phone.id} className="grid gap-0.5 px-4 py-2.5">
-                          <span className="font-medium">
-                            {phone.name}
-                            {testPhoneIds.includes(phone.id) ? (
-                              <span className="font-normal text-muted-foreground"> · {PHONE_KIND_WORDS[phone.kind]} test phone</span>
-                            ) : null}
-                          </span>
-                          <span className="text-xs text-muted-foreground">{appVersionWords(phone)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="px-4 py-6 text-center text-sm text-muted-foreground">No phones yet.</p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" onClick={onClose}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <FormSection title="Versions on each phone">
+              {phones.length ? (
+                <ul className="grid divide-y text-sm">
+                  {phones.map((phone) => (
+                    <li key={phone.id} className="grid gap-0.5 py-2">
+                      <span className="font-medium">
+                        {phone.name}
+                        {testPhoneIds.includes(phone.id) ? (
+                          <span className="font-normal text-muted-foreground"> · {PHONE_KIND_WORDS[phone.kind]} test phone</span>
+                        ) : null}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{appVersionWords(phone)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No phones yet.</p>
+              )}
+          </FormSection>
+        </div>
+      )}
+    </FormDropdown>
   )
 }
 
@@ -233,11 +213,7 @@ function KindSide({
   const kindWord = PHONE_KIND_WORDS[kind]
   return (
     <>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>The self-test on {kindWord}</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
+      <FormSection title={`The self-test on ${kindWord}`}>
           <p className="text-sm">
             {side.testPhone
               ? `Runs on ${side.testPhone.name}. ${side.lastAskedAt ? `Last asked for ${formatDateTime(side.lastAskedAt)}.` : "Not run yet."}`
@@ -267,14 +243,9 @@ function KindSide({
               Run it now
             </Button>
           </div>
-        </CardContent>
-      </Card>
+      </FormSection>
 
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>App updates on {kindWord}</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
+      <FormSection title={`App updates on ${kindWord}`}>
           {TRACKED_APPS.map((app) => (
             <AppRow
               key={app}
@@ -291,8 +262,7 @@ function KindSide({
             {kind === "iphone" ? " (Settings, App Store, App Updates)" : ""}, so a new version only
             arrives this way.
           </p>
-        </CardContent>
-      </Card>
+      </FormSection>
     </>
   )
 }

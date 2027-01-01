@@ -234,7 +234,7 @@ describe("the wallet details", () => {
     )
     expect(document.body.textContent).toContain("Free$4,000.00")
     expect(document.body.textContent).toContain("Margin used-")
-    expect(document.body.textContent).toContain("Made or lost+$75.00")
+    expect(document.body.textContent).toContain("Made / lost+$75.00")
 
     const click = (text: string) =>
       act(async () =>

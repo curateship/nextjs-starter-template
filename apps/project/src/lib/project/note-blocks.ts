@@ -37,10 +37,12 @@ export const NOTE_ATOM_TYPES = [
   "noteInbox",
   "noteTeamCheckins",
   "noteTeamWorkload",
-  "noteTeamAttention",
   "noteTeamWeek",
   "noteTeamMembers",
   "noteProjectSections",
+  "noteMyCheckin",
+  "noteMyWeek",
+  "noteMyTimeOff",
 ] as const
 export type NoteAtomType = (typeof NOTE_ATOM_TYPES)[number]
 
@@ -63,12 +65,13 @@ export const DASHBOARD_ATOM_TYPES: ReadonlySet<NoteAtomType> = new Set([
  * Blocks only a team's own page on the Team dashboard may hold (task "Team
  * dashboard/admin-3-panel-design", Tyler, 7 Nov 2026: "checkins, workload and
  * attention becomes blocks for the left panel"), with This week and Members.
+ * Attention became the Needs you tab on 1 Jan 2027, so a page saved with its
+ * block opens without it, as with any block this list doesn't know.
  * Each draws the team's own figures, so every other note drops them.
  */
 export const TEAM_ATOM_TYPES: ReadonlySet<NoteAtomType> = new Set([
   "noteTeamCheckins",
   "noteTeamWorkload",
-  "noteTeamAttention",
   "noteTeamWeek",
   "noteTeamMembers",
 ])
@@ -85,6 +88,22 @@ export const PROJECT_PAGE_ATOM_TYPES: ReadonlySet<NoteAtomType> = new Set(["note
 
 /** The project page's fixed Dashboards block. */
 export const PROJECT_SECTIONS_NODE = "noteProjectSections"
+
+/** The one block an employee's page always keeps: today's check-in. */
+export const MY_CHECKIN_NODE = "noteMyCheckin"
+
+/**
+ * Blocks an employee's own page on My dashboard may hold (Shell look, part 41,
+ * 1 Jan 2027): the cards that were fixed in that panel. Their Daily card and
+ * Inbox are the same two blocks the site admin's page has.
+ */
+export const MY_ATOM_TYPES: ReadonlySet<NoteAtomType> = new Set([
+  "noteHabit",
+  MY_CHECKIN_NODE,
+  "noteMyWeek",
+  "noteMyTimeOff",
+  "noteInbox",
+])
 
 /**
  * The "/" list's advanced blocks, the ones that show something live from the
@@ -103,15 +122,30 @@ export const ADVANCED_ATOM_TYPES: ReadonlySet<string> = new Set<NoteAtomType>([
   ...DASHBOARD_ATOM_TYPES,
   ...TEAM_ATOM_TYPES,
   ...PROJECT_PAGE_ATOM_TYPES,
+  ...MY_ATOM_TYPES,
 ])
 
 /**
  * Where a note is kept: `dashboard` for the site admin's own page, which alone
  * keeps the dashboard blocks, `team` for a team's page, which alone keeps
- * the team blocks, and `projectPage` for a project's own page, which alone
- * keeps its fixed Dashboards block.
+ * the team blocks, `projectPage` for a project's own page, which alone
+ * keeps its fixed Dashboards block, and `me` for an employee's own page, which
+ * keeps its fixed check-in.
  */
-export type NoteRules = { dashboard?: boolean; team?: boolean; projectPage?: boolean }
+export type NoteRules = { dashboard?: boolean; team?: boolean; projectPage?: boolean; me?: boolean }
+
+const ONLY_ON: [keyof NoteRules, ReadonlySet<NoteAtomType>][] = [
+  ["dashboard", DASHBOARD_ATOM_TYPES],
+  ["team", TEAM_ATOM_TYPES],
+  ["projectPage", PROJECT_PAGE_ATOM_TYPES],
+  ["me", MY_ATOM_TYPES],
+]
+
+/** A block some pages alone may hold stays only on one of them; any other block stays everywhere. */
+function allowedHere(type: NoteAtomType, rules: NoteRules) {
+  const pages = ONLY_ON.filter(([, types]) => types.has(type))
+  return pages.length === 0 || pages.some(([page]) => rules[page])
+}
 
 /** Blocks that hold writing: a Callout's words, a Checklist's lines, a Fold section's heading. */
 export const NOTE_HOLDER_TYPES = ["noteCallout", "taskList", "taskItem", "noteFold"] as const
@@ -280,11 +314,14 @@ const ATOM_CLEANERS: Record<NoteAtomType, (attrs: Record<string, unknown>) => Re
   // Each reads the team when drawn, so they hold nothing.
   noteTeamCheckins: () => ({}),
   noteTeamWorkload: () => ({}),
-  noteTeamAttention: () => ({}),
   noteTeamWeek: () => ({}),
   noteTeamMembers: () => ({}),
   // Links to the project's own dashboards: only which rows are hidden and their order.
   noteProjectSections: cleanProjectSections,
+  // Each reads the employee's own day when drawn, so they hold nothing.
+  noteMyCheckin: () => ({}),
+  noteMyWeek: () => ({}),
+  noteMyTimeOff: () => ({}),
 }
 
 function isAtom(type: unknown): type is NoteAtomType {
@@ -351,9 +388,7 @@ function cleanNode(value: unknown, depth: number, rules: NoteRules): NoteNode | 
   if (depth > MAX_DEPTH || !value || typeof value !== "object" || Array.isArray(value)) return null
   const raw = value as { type?: unknown; attrs?: unknown; content?: unknown }
   if (isAtom(raw.type)) {
-    if (DASHBOARD_ATOM_TYPES.has(raw.type) && !rules.dashboard) return null
-    if (TEAM_ATOM_TYPES.has(raw.type) && !rules.team) return null
-    if (PROJECT_PAGE_ATOM_TYPES.has(raw.type) && !rules.projectPage) return null
+    if (!allowedHere(raw.type, rules)) return null
     const kept = ATOM_CLEANERS[raw.type](attrsOf(raw))
     if (!kept) return null
     return Object.keys(kept).length ? { type: raw.type, attrs: kept } : { type: raw.type }
@@ -379,8 +414,10 @@ export function cleanNoteBody(value: unknown, rules: NoteRules = {}): NoteNode {
   const body = isDoc
     ? { type: "doc", content: cleanChildren(value as { content?: unknown }, 0, () => true, rules) }
     : emptyWrittenPageBody()
-  // A project's page always holds its one Dashboards block, at the top of a page saved without it.
-  return rules.projectPage ? withFixedBlock(body, PROJECT_SECTIONS_NODE) : body
+  // A project's page always holds its one Dashboards block, and an employee's
+  // its check-in, at the top of a page saved without it.
+  if (rules.projectPage) return withFixedBlock(body, PROJECT_SECTIONS_NODE)
+  return rules.me ? withFixedBlock(body, MY_CHECKIN_NODE) : body
 }
 
 /** The site admin's own page, cleaned: a note's rules, keeping the dashboard blocks. */
@@ -397,6 +434,14 @@ export function cleanTeamBody(value: unknown): NoteNode {
 export function cleanProjectPageBody(value: unknown): NoteNode {
   return cleanNoteBody(value, { projectPage: true })
 }
+
+/** An employee's own page, cleaned: a note's rules, keeping its blocks and its one check-in. */
+export function cleanMyBody(value: unknown): NoteNode {
+  return cleanNoteBody(value, { me: true })
+}
+
+/** An employee's page until they change it: the cards their left panel always had, in the same order. */
+export const NEW_MY_PAGE = JSON.stringify({ type: "doc", content: [...MY_ATOM_TYPES].map((type) => ({ type })) })
 
 /** A new project's page: its Dashboards block alone, the way to its Tasks, Notes and Milestones. */
 export const NEW_PROJECT_PAGE = JSON.stringify({ type: "doc", content: [{ type: PROJECT_SECTIONS_NODE }] })

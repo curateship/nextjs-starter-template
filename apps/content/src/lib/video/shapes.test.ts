@@ -24,7 +24,7 @@ describe("drawing itself on", () => {
     expect(shapeProgress({ drawOn: true }, SHAPE_DRAW_ON_MS)).toBe(1)
   })
 
-  it("is one picture a frame in the export while it draws, then one still", () => {
+  it("is one image a frame in the export while it draws, then one still", () => {
     const windows = shapeExportWindows({ drawOn: true, durationMs: 3_000 }, 30)
     expect(windows).toHaveLength(16)
     expect(windows.at(-1)).toEqual({ fromMs: 500, toMs: 3_000, progress: 1 })
@@ -68,7 +68,7 @@ describe("a circle", () => {
   })
 })
 
-describe("the export's picture", () => {
+describe("the export's image", () => {
   it("falls back to red when the colour is not one it can trust", () => {
     expect(shapeSvg({ ...arrow, color: '"/><script>' }, FRAME, 1)).toContain('stroke="#ff3b30"')
   })

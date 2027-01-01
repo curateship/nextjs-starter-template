@@ -103,6 +103,12 @@ export function cleanTag(value: string): string {
   return value.trim().replace(/\s+/g, " ").slice(0, VAULT_TAG_MAX)
 }
 
+/** What was typed or pasted as tags: a comma ends one. Each is kept once, whatever its capitals. */
+export function splitTags(text: string): string[] {
+  const tags = text.split(",").map(cleanTag).filter(Boolean)
+  return tags.filter((tag, index) => tags.findIndex((other) => other.toLowerCase() === tag.toLowerCase()) === index)
+}
+
 /** "YouTube", "Reddit", or "Your idea" for one typed in. */
 export function vaultSourceLabel(item: Pick<VaultItem, "platform">): string {
   if (!item.platform) return "Your idea"

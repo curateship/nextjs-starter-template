@@ -166,7 +166,7 @@ describe("the last edit", () => {
     expect(order).toEqual(["save", "export"])
   })
 
-  it("stops the export and says so when it cannot be saved", async () => {
+  it("stops the export and says so when it can't be saved", async () => {
     open([], 10_000, { beforeStart: async () => "Not saved." })
     await act(async () => exportButton().click())
     expect(startExport).not.toHaveBeenCalled()

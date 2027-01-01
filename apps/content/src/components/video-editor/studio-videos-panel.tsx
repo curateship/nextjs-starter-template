@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { FilmIcon, ListVideoIcon, PlusIcon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { Button } from "@/components/ui/button"
 import { PiecesPanel, type PiecesAdapter } from "@/components/video-assets/pieces-panel"
 import { useEditorStandingWords } from "@/components/content-app/draft-details/editor-draft-details"
@@ -24,7 +25,6 @@ import {
   renameProjectVideo,
   type VideoItem,
 } from "@/lib/api/video/project-videos"
-import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { VIDEO_STATUSES } from "@/lib/video/project-videos"
 import { requestNote } from "@/lib/video/request-note"
@@ -126,7 +126,7 @@ export function VideosPanel() {
       thumbnail: video.thumbnail_url,
       lines: [
         videoLength(video.duration_ms),
-        `${video.aspect} · ${formatDate(video.updated_at)}`,
+        `${video.aspect} · ${listTimeText(video.updated_at)}`,
       ],
       status: video.status,
       Icon: FilmIcon,

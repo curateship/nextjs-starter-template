@@ -9,11 +9,9 @@ import { ResearchList } from "@/components/content-app/ig-research/research-list
 import { IgTallyCompare } from "@/components/content-app/ig-tracker/ig-tally-compare"
 import { IgTallyList } from "@/components/content-app/ig-tracker/ig-tally-list"
 import { IgTallyScreen } from "@/components/content-app/ig-tracker/ig-tally-screen"
-import { RightCoverProvider } from "@/components/shared/notes/page-cover"
-import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
+import { ProjectsFrame } from "@/components/content-app/projects-frame"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { comparedIds, isAccountTool, readToolSearch, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
-import { PROJECTS_DASHBOARD_LAYOUT_KEY } from "@/lib/social/panel-keys"
 
 /** Where the tool remembers its place in this browser: the tally open, its tab and its window. */
 const TOOLS_PLACE_KEY = "content-tools-place"
@@ -30,9 +28,6 @@ const TOOLS_PLACE_KEY = "content-tools-place"
  * - **One tally** at `&tally=<id>`, with Videos, Months and Runs, and the
  *   channel's summary on the right.
  * - **Compare** at `&compare=<id>,<id>`, two to four tallies side by side.
- *
- * The widths are the Projects dashboard's own, so the panels do not jump as
- * the Research block's row is picked.
  */
 export function ToolsPage({
   search: given,
@@ -60,7 +55,8 @@ export function ToolsPage({
       : search.tool !== "ig-research" && search.project
         ? `project:${search.project}${search.feed ? ":new" : ""}`
         : "list"
-  const { place, frame, setRightSpot } = useCrmFrame<string>(view)
+  const crm = useCrmFrame<string>(view)
+  const { frame } = crm
   const label = TOOL_LABELS[search.tool]
   const compared = comparedIds(search)
 
@@ -72,7 +68,7 @@ export function ToolsPage({
   ) : isAccountTool(search.tool) ? (
     // IG Account Tracker (`workspace/docs/ig-account-tracker.md`): its list, one tally, or Compare, as YT Channel Tracker's.
     search.compare ? (
-      <IgTallyCompare key={search.compare} ids={compared} search={search} frame={frame} />
+      <IgTallyCompare key={search.compare} ids={compared} search={search} projects={projects} frame={frame} />
     ) : search.tally ? (
       <IgTallyScreen key={search.tally} id={search.tally} search={search} projects={projects} frame={frame} />
     ) : (
@@ -80,41 +76,27 @@ export function ToolsPage({
       <IgTallyList key={search.tool} search={search} projects={projects} frame={frame} />
     )
   ) : search.compare ? (
-    <TallyCompare key={search.compare} ids={compared} search={search} frame={frame} />
+    <TallyCompare key={search.compare} ids={compared} search={search} projects={projects} frame={frame} />
   ) : search.tally ? (
     <TallyScreen key={search.tally} id={search.tally} search={search} projects={projects} frame={frame} />
   ) : (
     <TallyList search={search} projects={projects} frame={frame} />
   )
 
-  const recordLabel = place?.rightLabel ?? (search.tool === "ig-research" ? "Research" : view === "list" ? "Project" : "Tally")
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <RightCoverProvider value={coverUrl}>
-        <VideoPopupProvider place={`${search.tool}|${view}|${search.pane ?? ""}`}>
-          <ThreePanels
-            layoutKey={PROJECTS_DASHBOARD_LAYOUT_KEY}
-            place={{ key: TOOLS_PLACE_KEY, search, ids: place?.ids ?? [], ready: place !== null, section: view }}
-            showMiddleFor={`${view}|${place?.showMiddleFor ?? ""}`}
-            showRightFor={place?.showRightFor}
-            reopenInHeader
-            left={{ label: "Projects", showLabel: "Show the Projects page", content: left }}
-            middle={{
-              label,
-              content: (
-                <div className={`@container flex h-full min-h-0 flex-col overflow-hidden bg-card [&_td[colspan]]:whitespace-normal ${middleGutterClassName}`}>
-                  {middle}
-                </div>
-              ),
-            }}
-            right={{
-              label: recordLabel,
-              showLabel: place?.rightShowLabel ?? `Show the ${recordLabel.toLowerCase()}`,
-              content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
-            }}
-          />
-        </VideoPopupProvider>
-      </RightCoverProvider>
-    </div>
+    <VideoPopupProvider place={`${search.tool}|${view}|${search.pane ?? ""}`}>
+      <ProjectsFrame
+        crm={crm}
+        left={left}
+        coverUrl={coverUrl}
+        placeKey={TOOLS_PLACE_KEY}
+        search={search}
+        section={view}
+        label={label}
+        recordLabel={search.tool === "ig-research" ? "Research" : view === "list" ? "Project" : "Tally"}
+      >
+        {middle}
+      </ProjectsFrame>
+    </VideoPopupProvider>
   )
 }

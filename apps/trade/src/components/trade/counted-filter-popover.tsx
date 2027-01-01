@@ -145,10 +145,10 @@ export function CountedFilterMenu<Item>({
   )
 }
 
-/** A group's small-caps name in a filter, and in a widget's ⋮ beside one. */
+/** A group's name in a filter, and in a widget's ⋮ beside one. */
 export function FilterHeading({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <p className={cn("text-xs font-medium tracking-wide text-muted-foreground uppercase", className)}>{children}</p>
+    <p className={cn("text-xs font-medium text-muted-foreground", className)}>{children}</p>
   )
 }
 

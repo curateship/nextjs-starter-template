@@ -453,7 +453,7 @@ describe("phone farm files 04 and 05", () => {
       const warmUp = await runOneJob("phone-lane", db, "phone")
       const comment = await runOneJob("phone-lane", db, "phone")
       await fake.stop()
-      expect(String((warmUp as { error?: string }).error)).toContain("Phone A1 cannot do the warm-up visit yet")
+      expect(String((warmUp as { error?: string }).error)).toContain("Phone A1 can't do the warm-up visit yet")
       expect(String((comment as { error?: string }).error)).toContain("The daily self-test has not walked Post a Reddit comment")
       // Only the sign-in look after each job reached the phone.
       expect(new Set(fake.seen)).toEqual(new Set(["reddit/quick_state"]))
@@ -475,7 +475,7 @@ describe("phone farm files 04 and 05", () => {
       })
       const { queueCommentChange } = await import("@/server/social/comments")
       await expect(queueCommentChange(userId, commentId, { kind: "delete" }, db)).rejects.toThrow(
-        "u/promo_tester's phone cannot do deleting a sent comment yet"
+        "u/promo_tester's phone can't do deleting a sent comment yet"
       )
       expect(await db.select().from(promoJobs).where(eq(promoJobs.kind, "delete_comment"))).toHaveLength(0)
     })

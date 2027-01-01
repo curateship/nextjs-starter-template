@@ -1,13 +1,7 @@
 import type * as React from "react"
 
-import { DashboardPagePanel, type DashboardPageApi } from "@/components/dashboard-page/dashboard-page-panel"
-import {
-  PROJECTS_APP_BLOCKS,
-  ProjectsBlocksProvider,
-  ProjectsSectionsBlock,
-  type ProjectsBlocks,
-} from "@/components/social/projects-dashboard/projects-blocks"
-import type { TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
+import { DashboardPagePanel, type DashboardPageApi } from "@/components/shared/three-panel/page-panel"
+import { dashboardsBlock } from "@/components/shared/three-panel/dashboards-block"
 import {
   COMMENTING_APP_BLOCK,
   CommentingBlocksProvider,
@@ -23,7 +17,8 @@ import {
   saveProjectsPage,
   setProjectsPageCoverPhoto,
 } from "@/lib/api/social/projects-dashboard"
-import type { StoredPage } from "@/lib/notes/page-body"
+import { WRAP_ROW_NAMES } from "@/lib/content-app/wrap-row-names"
+import { PROJECTS_SECTIONS_NODE } from "@/lib/social/projects-dashboard-page"
 import { cn } from "@/lib/utils"
 
 const API: DashboardPageApi = {
@@ -37,56 +32,52 @@ const API: DashboardPageApi = {
  * Dashboards, then the Editors block (`editors-block.tsx`), the Research block (`tools-block.tsx`) and the
  * Commenting block (`commenting-blocks.tsx`).
  */
-const APP_BLOCKS = [...PROJECTS_APP_BLOCKS, EDITORS_APP_BLOCK, TOOLS_APP_BLOCK, COMMENTING_APP_BLOCK]
+const APP_BLOCKS = [
+  dashboardsBlock({ key: "promoSections", node: PROJECTS_SECTIONS_NODE, kind: "promo-sections" }),
+  EDITORS_APP_BLOCK,
+  TOOLS_APP_BLOCK,
+  COMMENTING_APP_BLOCK,
+]
 
 /**
- * The Projects dashboard's left panel (Tyler, 12 Nov 2026): the shared
- * `DashboardPagePanel` titled Projects, with the Dashboards block, the Editors
- * block (`editors-block.md`), the Research block (`tools.md`), and the Commenting block once a project uses Reddit, X,
- * Medium or LinkedIn (`commenting.md`).
+ * The Projects dashboard's left panel, the shell's `DashboardPagePanel` titled
+ * Projects, with the Dashboards block, the Editors block (`editors-block.md`),
+ * the Research block (`tools.md`), and the Commenting block once a project
+ * uses Reddit, X, Medium or LinkedIn (`commenting.md`).
  */
 export function ProjectsPagePanel({
-  blocks,
   commenting,
   tool,
   editor,
   ...rest
 }: {
-  page: StoredPage | null
-  error: string | null
-  onRetry: () => void
-  blocks: ProjectsBlocks
   commenting: CommentingBlocksValue
   /** The tool of the Research block showing in the middle, whose row is picked. */
   tool: ToolKey | null
   /** The editor of the Editors block showing in the middle, whose row is picked. */
   editor: EditorKey | null
-  widgets: React.ReactNode
-  menuState: TabbedMenuState
-  onPageChange: (page: StoredPage) => void
-}) {
+} & Omit<React.ComponentProps<typeof DashboardPagePanel>, "title" | "api" | "appBlocks" | "blocks">) {
   // The Commenting block shows only inside a project that comments (Tyler, 28 Nov 2026: "it should only
   // appear when inside a project that has commetning enablked"). It stays on the page, in its place, so
   // it comes back there; outside one it is not drawn.
   const hideCommenting = commenting.inUse.length === 0
   return (
     <div className={cn("contents", hideCommenting && "[&_[data-page-block=content-commenting]]:hidden")}>
-    <DashboardPagePanel
-      {...rest}
-      title="Projects"
-      api={API}
-      appBlocks={APP_BLOCKS}
-      blocks={(children) => (
-        <ProjectsBlocksProvider value={blocks}>
+      <DashboardPagePanel
+        {...rest}
+        title="Projects"
+        api={API}
+        appBlocks={APP_BLOCKS}
+        blocks={(children) => (
           <EditorsBlockProvider value={{ showing: editor }}>
             <ToolsBlockProvider value={{ showing: tool }}>
-              <CommentingBlocksProvider value={commenting}>{children}</CommentingBlocksProvider>
+              <CommentingBlocksProvider value={commenting}>
+                <div className={WRAP_ROW_NAMES}>{children}</div>
+              </CommentingBlocksProvider>
             </ToolsBlockProvider>
           </EditorsBlockProvider>
-        </ProjectsBlocksProvider>
-      )}
-      sectionsBlock={<ProjectsSectionsBlock />}
-    />
+        )}
+      />
     </div>
   )
 }

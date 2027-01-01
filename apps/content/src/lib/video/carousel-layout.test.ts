@@ -140,7 +140,7 @@ describe("relayoutSlides", () => {
     expect(pixels(square, "1:1").height).toBeCloseTo(192)
   })
 
-  it("shrinks a picture taller than the new slide evenly", () => {
+  it("shrinks an image taller than the new slide evenly", () => {
     // 432 by 1536 in a story cannot fit a 1080-tall square.
     const tall = image("tall", [0.3, 0.05, 0.4, 0.8])
     const box = pixels(moved(tall, "9:16", "1:1"), "1:1")
@@ -285,7 +285,7 @@ describe("pushSlideLayout", () => {
     })
   })
 
-  it("gives a picture the box and fit but keeps the picture", () => {
+  it("gives an image the box and fit but keeps the image", () => {
     const own = {
       ...image("t-photo", [0.2, 0.2, 0.4, 0.4]),
       mediaId: "media-9",

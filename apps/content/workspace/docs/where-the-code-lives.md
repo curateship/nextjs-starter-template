@@ -38,13 +38,13 @@ an app wide feature, not just a reddit feature."
 | `src/lib/social/networks.ts` | The networks Promo has built, which a project can add ([Networks as modules](network-modules.md)). |
 | `src/components/social/projects-dashboard/` | The Projects dashboard: its frame, left page, blocks, Overview and one file per section. |
 | `src/components/social/projects/` | A project's own dashboard: the page that picks the network (`workspace.tsx`), the three columns any network fills (`project-columns.tsx`) and its project column. |
-| `src/components/social/accounts/` | An account on the Projects dashboard's right panel (`account-record.tsx`) with its cards, the Add account window and the status badge. |
+| `src/components/social/accounts/` | An account on the Projects dashboard's right panel (`account-record.tsx`) with its cards, and the New account form. |
 | `src/lib/api/social/voices.ts` | Voices' endpoints, for Voices in the Assets tab of a project's page. |
 | `src/components/social/account-settings.tsx` | The Reddit account tab in Settings: which profile and which voice the account uses. |
 | `src/components/social/voices/` | A voice on the Projects dashboard's right panel, with Try it (`voice-record.tsx`). |
 | `src/server/social/pause.ts` | Pausing an account, a whole project, one network of it, or only its commenting on one network. |
 | `src/lib/social/sides.ts`, `src/lib/social/project-address.ts` | The two rows of each network's card, Posts and Commenting: which networks comment, the project's address, which row it opens, and where an old address goes. |
-| `src/components/social/keyword-picker.tsx` | Every network's keywords, a dropdown in Commenting's middle header. |
+| `src/components/social/commenting/`, `src/components/content-app/commenting-keywords.tsx` | The lists X, Medium and LinkedIn share in Commenting, and every network's Keywords tab. |
 | `src/server/social/post-counts.ts` | The posts of yours that need you on each network's row, and each project's Posts and Last post on the Projects dashboard. |
 | `src/server/social/notices.ts`, `src/lib/social/notice-words.ts`, `src/lib/social/notices.ts`, `src/lib/api/social/notices.ts` | Promo's bell notices: writing them, their headings, their icons, and where each opens. |
 | `src/server/social/failures.ts` | What did not reach Reddit, read off its job: the Failed lists beside Sent and beside your Reddit posts, and the notice each failure rings, with the address it opens. |

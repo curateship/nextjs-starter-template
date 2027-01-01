@@ -117,18 +117,18 @@ export function BanCard({
           detailError ? (
             <p className="text-sm text-destructive">{detailError}</p>
           ) : !detail ? (
-            <LoadingRow label="Opening the picture" />
+            <LoadingRow label="Opening the image" />
           ) : detail.picture ? (
             <button
               type="button"
               className="w-fit rounded-md border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={() => setWide((open) => !open)}
-              aria-label={wide ? "Show the ban picture small" : "Show the ban picture full size"}
+              aria-label={wide ? "Show the ban image small" : "Show the ban image full size"}
             >
               <img src={detail.picture} alt={`What the app showed ${accountName}`} className={wide ? "max-w-full rounded-md" : "max-h-48 rounded-md"} />
             </button>
           ) : (
-            <p className="text-sm text-muted-foreground">The picture could not be opened.</p>
+            <p className="text-sm text-muted-foreground">The image could not be opened.</p>
           )
         ) : null}
 
@@ -257,7 +257,7 @@ export function BanCard({
             {!detail ? (
               detailError ? <p className="text-sm text-destructive">{detailError}</p> : <LoadingRow label="Reading the actions" />
             ) : !detail.actionsBefore.length ? (
-              <p className="text-sm text-muted-foreground">{phoneId ? "No actions were kept before it." : "It ran in a browser, which keeps no list of actions here. Its jobs are in the Jobs window."}</p>
+              <p className="text-sm text-muted-foreground">{phoneId ? "No actions were kept before it." : "It ran in a browser, which keeps no list of actions here. Its jobs are in Jobs, in the project's ⋮."}</p>
             ) : (
               <div className="divide-y rounded-md border bg-background">
                 {detail.actionsBefore.map((action) => (

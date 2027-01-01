@@ -165,7 +165,7 @@ function PreparationNote({
   return (
     <div role="status" className="mt-1.5 grid gap-1 px-0.5">
       <p className="text-xs leading-tight font-medium text-foreground">
-        Couldn't get it ready. It still plays.
+        Could not get it ready. It still plays.
       </p>
       <Button
         type="button"

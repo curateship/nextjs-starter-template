@@ -94,7 +94,7 @@ export function wordsFoundLine(found: string[]) {
 }
 
 /** Where in a video words to avoid were found, for the Export window. */
-export type WordsFoundPlace = { place: "Name" | "Description" | "Subtitles" | "Text on the picture"; words: string[] }
+export type WordsFoundPlace = { place: "Name" | "Description" | "Subtitles" | "Text on the video"; words: string[] }
 
 /** Every word on the list this video still has, place by place. A place with none is left out. */
 export function wordsFoundInVideo(
@@ -108,7 +108,7 @@ export function wordsFoundInVideo(
     { place: "Description", words: find(video.description) },
     { place: "Subtitles", words: inEach(video.subtitles.map((line) => line.text)) },
     {
-      place: "Text on the picture",
+      place: "Text on the video",
       words: inEach(video.tracks.flatMap((track) => track.clips.flatMap((clip) => (clip.kind === "text" && clip.text ? [clip.text] : [])))),
     },
   ]

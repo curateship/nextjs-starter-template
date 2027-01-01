@@ -248,6 +248,10 @@ export const DAILY_SECTION_LABEL: Record<DailySection, string> = {
   tomorrow: "Tomorrow, at night",
 }
 
+/** What the Daily habits block's ⋮ opens, by its row's words. */
+export const DAILY_SETTINGS = { habits: "Routine habits", layout: "Card layout" } as const
+export type DailySetting = keyof typeof DAILY_SETTINGS
+
 /** A saved order with any unknown name dropped and any section it doesn't name added at the end. */
 export function sectionsInOrder(saved: readonly string[]): DailySection[] {
   const known = saved.filter((name): name is DailySection => (DAILY_SECTIONS as readonly string[]).includes(name))

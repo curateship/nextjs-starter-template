@@ -24,7 +24,7 @@ export const GRID_LINE_STOP_ERRORS = {
   SMART_GRID_LINE_STOP_PAIRED:
     "A grid sharing its position with a DCA ladder needs its normal stop.",
   SMART_GRID_LINE_STOP_PAUSED:
-    "Line alerts are paused in Settings. Switch them on before using a line as the grid stop.",
+    "Line alerts are paused in the left ⋮, Sounds and alerts. Switch them on before using a line as the grid stop.",
   SMART_GRID_LINE_STOP_ENGINE:
     "The trading engine and database need the line-stop update before this option can be used.",
   SMART_GRID_LINE_STOP_MANUAL:

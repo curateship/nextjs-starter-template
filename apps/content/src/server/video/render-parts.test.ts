@@ -33,7 +33,7 @@ describe("the export's frame count", () => {
   })
 })
 
-describe("cutting the picture into parts", () => {
+describe("cutting the image into parts", () => {
   it("keeps a film with few videos in one part", () => {
     expect(planPictureParts(inARow(4, 4, 4), 360, FPS)).toEqual([{ fromFrame: 0, toFrame: 360 }])
   })

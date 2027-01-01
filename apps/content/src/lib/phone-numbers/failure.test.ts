@@ -24,7 +24,7 @@ describe("a Numbers failure", () => {
       "TextVerified would not sign in (it answered 502). Try again in a moment.",
       "TextVerified signed in but sent no token. Try again in a moment.",
       "TextVerified is asking Content to slow down. Try again in a minute.",
-      "SMSPool sent an answer Content cannot read (it answered 502).",
+      "SMSPool sent an answer Content can't read (it answered 502).",
     ]) {
       expect(numbersFailure(new Error(words))).toEqual({ kind: "failed", message: words })
     }

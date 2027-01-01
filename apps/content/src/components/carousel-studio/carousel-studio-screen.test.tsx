@@ -374,7 +374,7 @@ describe("the carousel editor", () => {
     expect(x()?.value).toBe("20")
   })
 
-  it("skips no picture when one is deleted before the next 30 load (Polish/20 Part 43)", async () => {
+  it("skips no image when one is deleted before the next 30 load (Polish/20 Part 43)", async () => {
     let shelf = Array.from({ length: 35 }, (_, index) => ({
       id: `pic-${index + 1}`,
       original_name: `pic-${index + 1}.png`,

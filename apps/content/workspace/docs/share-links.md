@@ -33,7 +33,7 @@ anyone can.
   rendering or failed have no link icon, because there is no file to share. A
   kept carousel always has one, because it is finished the moment it is
   exported.
-- **Also on a video's ⋮**, for its newest finished export: Make a share link,
+- **Also in the editor's ⋮ and on a video's right panel**, for its newest finished export: Make a share link,
   then Copy share link and Turn off share link ([draft-panel.md](draft-panel.md),
   "The ⋮"; Tyler, 20 Dec 2026: "Move this share link card into the 3 dot
   dropdown").
@@ -47,12 +47,12 @@ anyone can.
 
 ## Switching it off
 
-- **Turn off link** in the same window. It asks first, inside that window
-  rather than in a second one on top: anyone who has the link can no longer
+- **Turn off link** in the same place, a window in the editor and the footer's dropdown on
+  a dashboard. It asks first, in that same place: anyone who has the link can no longer
   open it, and a new link is a different address. **Turn it off** goes ahead,
   **Keep it** backs out. The next request for the page or the file is refused, including the next piece of a video that is already
   playing. The player then gives way to the "no longer available" notice.
-- **An expiry** does the same thing on its own when the time passes. The window
+- **An expiry** does the same thing on its own when the time passes. The form
   then says when the last link stopped working.
 - **Deleting the export** deletes its links with it.
 - **Deleting the carousel** a kept carousel came from does not. The export and
@@ -111,4 +111,4 @@ deployment does not have that dev-only step.
   `src/app/open-endpoints.ts`.
 - `src/routes/share.tsx`: the page. `src/routes/api/v1/video/share/$token/file.ts`:
   the file, and one carousel slide when the address ends `?slide=2`.
-- `src/components/video-editor/export-share-dialog.tsx`: the Share window.
+- `src/components/video-editor/export-share-dialog.tsx`: the share form (`ExportShareFields`) and the editor's Share window.

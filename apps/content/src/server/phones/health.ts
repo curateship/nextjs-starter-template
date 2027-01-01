@@ -286,7 +286,7 @@ async function sweepWebDriverAgent(
     kind: "rack_wda",
     targetId: outId,
     message: `WebDriverAgent on the rack has run out; its iPhones are offline until it is re-signed`,
-    detail: `${name}'s WebDriverAgent signature ran out, so the rack cannot tap its iPhones and their jobs fail. ${WDA_RESIGN_WORDS}`,
+    detail: `${name}'s WebDriverAgent signature ran out, so the rack can't tap its iPhones and their jobs fail. ${WDA_RESIGN_WORDS}`,
     href: rackHref(rack.id),
   })
 }
@@ -604,7 +604,7 @@ export async function stopForBanScreen(
         detail: [
           `${appName} showed it ${BAN_KIND_WORDS[kind] ?? "stopped"}: "${words}".`,
           `Content stopped the account${droppedWords}.`,
-          "The picture is in the Anti Detect dashboard's Bans. Appeal it in the app first if you want to, then let it run again or click Clean up there.",
+          "The image is in the Anti Detect dashboard's Bans. Appeal it in the app first if you want to, then let it run again or click Clean up there.",
         ].join(" "),
         href: banHref(banId),
       },

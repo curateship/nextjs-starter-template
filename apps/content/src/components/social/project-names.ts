@@ -13,9 +13,3 @@ export const ProjectNamesProvider = ProjectNamesContext.Provider
 export function useEveryProject() {
   return React.useContext(ProjectNamesContext)
 }
-
-/** "Taskly · " before a row's line while every project's rows are listed, and nothing otherwise. */
-export function useProjectPrefix() {
-  const on = React.useContext(ProjectNamesContext)
-  return React.useCallback((name: string | null | undefined) => (on && name ? `${name} · ` : ""), [on])
-}

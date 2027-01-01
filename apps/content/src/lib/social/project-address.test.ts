@@ -25,6 +25,8 @@ describe("which row of a network's card an address opens", () => {
     // A found post opened with no tab: your own posts always name theirs.
     expect(side("linkedin", { open: "abc" })).toBe("commenting")
     expect(side("x", { tab: "posts", open: "abc" })).toBe("posts")
+    expect(side("x", { tab: "posts", window: "jobs" })).toBe("posts")
+    expect(side("x", { window: "jobs" })).toBe("commenting")
   })
 
   it("keeps Reddit's old Posts list, X's mentions and Medium's articles on Posts", () => {
@@ -148,9 +150,13 @@ describe("which of the project's tabs an address opens", () => {
   })
 
   // Tyler, 28 Nov 2026: "clicking on content once opens up the right panel".
-  it("keeps the draft one click picked on Content", () => {
-    expect(readProjectSearch({ draft: "d1" })).toMatchObject({ draft: "d1" })
+  it("opens the item an old link named as a draft, and reads Content's filters with no key beside them", () => {
+    expect(readProjectSearch({ draft: "d1", archive: "1" })).toMatchObject({ open: "d1", archive: "1" })
     expect(projectTabOf(readProjectSearch({ draft: "d1" }), false)).toBe("content")
-    expect(readProjectSearch({ draft: "not an id!" }).draft).toBeUndefined()
+    expect(readProjectSearch({ draft: "not an id!" }).open).toBeUndefined()
+    // The shared list writes its search alone.
+    expect(readProjectSearch({ q: "bridge", kind: "short", stage: "draft" })).toMatchObject({ q: "bridge", kind: "short", stage: "draft" })
+    // Another tab's `q` and `kind` are its own.
+    expect(readProjectSearch({ pane: "accounts", kind: "short", stage: "draft" })).not.toHaveProperty("stage")
   })
 })

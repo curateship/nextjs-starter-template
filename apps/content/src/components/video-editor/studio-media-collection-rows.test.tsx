@@ -47,7 +47,7 @@ const rows = () => [...document.querySelectorAll("button")]
 describe("the Media panel's collections footer (5 Dec 2026)", () => {
   it("lists All files, Uncollected and each collection with its count, ticks the one showing, and picks another", async () => {
     const calls = await mount()
-    expect(rows().map((row) => row.textContent)).toEqual(["All files8", "Uncollected5", "Rain walk3", "+ New collection"])
+    expect(rows().map((row) => row.textContent)).toEqual(["All files8", "Uncollected5", "Rain walk3", "New collection"])
     expect(rows()[0].getAttribute("aria-pressed")).toBe("true")
     await act(async () => rows()[2].click())
     expect(calls.pick).toHaveBeenCalledWith("c1")

@@ -1,9 +1,9 @@
-# One gap between rungs sets the range, the stop and End Grid
+# One gap between rungs sets the range, the stop and End grid
 
 The Grid window's Range card asks one thing about the range's size: **Gap
 between rungs %**. Tyler's rule, 3 Sep 2026: "we just need to set a % between
 rungs." There is no depth box, no Above % and Below %, no percent on the stop
-and no percent on End Grid. Everything is that one gap.
+and no percent on End grid. Everything is that one gap.
 
 ## The arithmetic, in numbers
 
@@ -47,14 +47,14 @@ Where the rungs land, and what follows them:
   bottom rung's price, so under a $50 rung a 2% stop is $49. A stop may sit at
   most 50% past the range, so a wider gap gives a 50% stop and the line says
   so. The confirmed-base stop and Reverse on stop loss are still there.
-- **End Grid** sits one gap above the range and closes the grid when reached.
+- **End grid** sits one gap above the range and closes the grid when reached.
   One exception, and it is not a choice: when the range hangs below today's
   price, one gap above the top of the range would be below the price, and a
-  grid with End Grid below the price closes the moment it is placed. So End
-  Grid is measured from today's price instead, and the line says so: "Ends
+  grid with End grid below the price closes the moment it is placed. So End
+  grid is measured from today's price instead, and the line says so: "Ends
   past today's price by +2%" rather than "Ends past the range by +2%". It is
   a tick box in Advanced settings, on by default. It shows a percent, never a
-  price (Tyler, 3 Sep 2026: "it should be the same percentage"). End Grid has
+  price (Tyler, 3 Sep 2026: "it should be the same percentage"). End grid has
   no card and no percent box of its own any more.
 
 ## Dragging on the chart
@@ -74,12 +74,12 @@ reads 4.98.
 - **The box is read off the dragged prices**, rounded to two decimals. The
   range stays where it was dragged when Levels or the Rungs card changes, so
   the box changes with them.
-- **The stop and End Grid use the gap in the box**, so they follow it.
+- **The stop and End grid use the gap in the box**, so they follow it.
 - **The "Reaches below your click" line is hidden**, because a dragged range
   no longer hangs off the click.
 - **Typing a gap takes the range back** to the click or today's price.
 
-The stop and End Grid lines can be dragged too: dragging one gives that line
+The stop and End grid lines can be dragged too: dragging one gives that line
 its own distance, say a stop 5% under the range while the rungs stay 2% apart, and its readout
 says so. Typing the gap again takes both lines back to the gap.
 
@@ -94,8 +94,8 @@ says so. Typing the gap again takes both lines back to the gap.
 ## What is saved
 
 The engine never sees the gap. A grid is saved with its depths, its stop
-percent and its End Grid percent exactly as before, all worked out from the
+percent and its End grid percent exactly as before, all worked out from the
 gap, so nothing that trades changed. The window also remembers the gap itself
 so the next grid opens on it. Settings saved before the gap existed open on a
 2% gap. The running grid's settings window still edits the count, the stop and
-End Grid as numbers of their own.
+End grid as numbers of their own.

@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { ChevronDownIcon, InboxIcon, Link2Icon, Loader2Icon, MailSearchIcon, MonitorIcon, RefreshCwIcon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { AddAccountFor, type AddAccountRequest } from "@/components/anti-detect/add-account-for"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { NetworkIcon } from "@/components/social/network-icon"
@@ -12,7 +13,6 @@ import type { EmailView } from "@/lib/api/account-emails"
 import { mailboxErrorMessage, openConfirmLink, readMailNow } from "@/lib/api/mailboxes"
 import { mailboxPlaces } from "@/lib/account-emails/words"
 import { appName } from "@/lib/bans/options"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import { isNetwork } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -89,7 +89,7 @@ export function EmailMailCards({
         {email.webInbox ? (
           <>
             <DetailRows>
-              <DetailRow label="Last read" value={mail.reading ? "Reading it now" : mail.readAt ? formatTimeAgo(mail.readAt) : "Not yet"} />
+              <DetailRow label="Last read" value={mail.reading ? "Reading it now" : mail.readAt ? listTimeText(mail.readAt) : "Not yet"} />
               <DetailRow
                 label="Read in"
                 value={
@@ -141,7 +141,7 @@ export function EmailMailCards({
               <li key={one.id} className="grid gap-1 text-sm">
                 <span className="font-medium [overflow-wrap:anywhere]">{one.words}</span>
                 <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {[isNetwork(one.network) ? appName(one.network) : "", one.sender, formatTimeAgo(one.at)].filter(Boolean).join(" · ")}
+                  {[isNetwork(one.network) ? appName(one.network) : "", one.sender, listTimeText(one.at)].filter(Boolean).join(" · ")}
                 </span>
                 {/* The sites the browser holds it to, as plain words: the link itself is never kept. */}
                 {one.sites.length ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Opens only on {one.sites.join(" or ")}</span> : null}
@@ -171,7 +171,7 @@ export function EmailMailCards({
                 {isNetwork(network) ? <NetworkIcon network={network} /> : null}
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{appName(network)}</span>
-                  <span className="block text-xs text-muted-foreground">Welcome email: {formatTimeAgo(at)}</span>
+                  <span className="block text-xs text-muted-foreground">Welcome email: {listTimeText(at)}</span>
                 </span>
                 {isNetwork(network) ? (
                   <Button
@@ -179,12 +179,12 @@ export function EmailMailCards({
                     variant="outline"
                     size="sm"
                     className="bg-background"
-                    aria-label={`Add account on ${appName(network)}`}
+                    aria-label={`New account on ${appName(network)}`}
                     disabled={adding !== null}
                     onClick={() => setAdding({ network, profileId: profiles[0]?.id ?? null, email: email.address, opened: false })}
                   >
                     {adding?.network === network && !adding.opened ? <Loader2Icon className="animate-spin" /> : null}
-                    Add account
+                    New account
                   </Button>
                 ) : null}
               </li>

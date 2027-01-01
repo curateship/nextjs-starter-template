@@ -44,7 +44,7 @@ export const STICKER_NOT_EMOJI_MESSAGE = "Type one emoji to add it as a sticker.
 export const STICKER_DUPLICATE_MESSAGE = "That sticker is already in your list."
 export const STICKER_LIST_FULL_MESSAGE = `You can keep up to ${MAX_STICKERS} stickers. Remove one to add another.`
 export const STICKER_PICTURE_NOT_FOUND_MESSAGE =
-  "That picture is no longer in your library."
+  "That image is no longer in your library."
 
 // One recommended emoji, including the ones built from several code points:
 // flags, skin tones, keycaps and families joined with zero-width joiners. Built

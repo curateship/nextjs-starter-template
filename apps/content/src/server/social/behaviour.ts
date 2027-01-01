@@ -104,7 +104,7 @@ export async function saveBehaviour(
       .limit(1)
     if (holder) {
       throw new Error(
-        `The profile ${profile.name} holds an account, so it cannot be the reader. A reader is signed in to nobody.`
+        `The profile ${profile.name} holds an account, so it can't be the reader. A reader is signed in to nobody.`
       )
     }
     const [searcher] = await db
@@ -114,7 +114,7 @@ export async function saveBehaviour(
       .limit(1)
     if (searcher) {
       throw new Error(
-        `The profile ${profile.name} is an X search account, signed in to X, so it cannot be the reader. A reader is signed in to nobody.`
+        `The profile ${profile.name} is an X search account, signed in to X, so it can't be the reader. A reader is signed in to nobody.`
       )
     }
     const [linkedinSearcher] = await db
@@ -124,12 +124,12 @@ export async function saveBehaviour(
       .limit(1)
     if (linkedinSearcher) {
       throw new Error(
-        `The profile ${profile.name} is a LinkedIn search account, signed in to LinkedIn, so it cannot be the reader. A reader is signed in to nobody.`
+        `The profile ${profile.name} is a LinkedIn search account, signed in to LinkedIn, so it can't be the reader. A reader is signed in to nobody.`
       )
     }
     if (await profileReadsInstagram(input.readerProfileId, db)) {
       throw new Error(
-        `The profile ${profile.name} is an Instagram reading account, signed in to Instagram, so it cannot be the reader. A reader is signed in to nobody.`
+        `The profile ${profile.name} is an Instagram reading account, signed in to Instagram, so it can't be the reader. A reader is signed in to nobody.`
       )
     }
   }

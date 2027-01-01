@@ -42,9 +42,10 @@ const ATOMS: Partial<Record<BlockKey, string>> = {
   inbox: "noteInbox",
   teamCheckins: "noteTeamCheckins",
   teamWorkload: "noteTeamWorkload",
-  teamAttention: "noteTeamAttention",
   teamWeek: "noteTeamWeek",
   teamMembers: "noteTeamMembers",
+  myWeek: "noteMyWeek",
+  myTimeOff: "noteMyTimeOff",
 }
 
 /** Blocks a note holds once at most. */
@@ -56,9 +57,10 @@ const ONE_PER_NOTE: Partial<Record<BlockKey, string>> = {
   // Each team block shows the whole team, so a second would only repeat it.
   teamCheckins: "noteTeamCheckins",
   teamWorkload: "noteTeamWorkload",
-  teamAttention: "noteTeamAttention",
   teamWeek: "noteTeamWeek",
   teamMembers: "noteTeamMembers",
+  myWeek: "noteMyWeek",
+  myTimeOff: "noteMyTimeOff",
 }
 
 function hasNode(editor: Editor, type: string) {

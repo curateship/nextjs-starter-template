@@ -1,12 +1,9 @@
+import type { StatusTone } from "@/components/shared/status-label"
 import type { FlowRunListItem, FlowRunStep } from "./flows"
 import type { FlowRunStatus } from "./run-shape"
 
-/** The state's colour, from the theme. Failed and waiting on you stand out; the words say the state too. */
-export function runStatusClass(status: FlowRunStatus) {
-  if (status === "failed") return "text-destructive"
-  if (status === "waiting") return "text-primary"
-  return "text-muted-foreground"
-}
+/** A run's colour, in its row and in the dot after its name. */
+export const RUN_TONES: Record<FlowRunStatus, StatusTone> = { running: "coming", waiting: "waiting", done: "live", failed: "wrong", stopped: "quiet" }
 
 /** The blue of a speaker's name and of the Tip's heading in Tyler's picture of the guide, a lighter one on dark. */
 export const GUIDE_BLUE = "text-blue-600 dark:text-blue-400"

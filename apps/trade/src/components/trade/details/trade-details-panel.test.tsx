@@ -5,18 +5,13 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-vi.mock("@/components/bots/bots-record", () => ({
-  OpenRunPanel: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  RecordMenu: () => null,
-}))
 // The money chart over the list draws nothing without a real size.
 vi.mock("@/components/ui/chart", () => ({ ChartContainer: () => null }))
 
 import { TradeDetailsPanel } from "@/components/trade/details/trade-details-panel"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { LiveTrade } from "@/lib/trade/live-trades"
+import type { TradePosition } from "@/lib/trade/paper"
 
 let host: HTMLDivElement
 let root: Root
@@ -59,6 +54,7 @@ async function draw(trades: number) {
             smartOrders: [],
             walletName: () => "Practice",
             busy: false,
+            settled: true,
           }}
           actions={
             {
@@ -93,4 +89,60 @@ it("offers no button when all the earlier trades already show", async () => {
   await draw(50)
   expect(rows()).toBe(50)
   expect(button("Show all 50")).toBeUndefined()
+})
+
+it("turns the dot orange for an open trade with no stop, and never for a coin held outright", async () => {
+  const position = (over: object) =>
+    ({
+      id: "held",
+      walletId: "practice",
+      marketKey: BTC,
+      szi: 1,
+      entryPx: 100,
+      leverage: 1,
+      maxLeverage: 10,
+      targets: [],
+      tpPx: null,
+      slPx: null,
+      feesPaid: 0,
+      updatedAt: 1,
+      ...over,
+    }) as TradePosition
+  const dotOf = async (over: object, settled = true) => {
+    await act(async () =>
+      root.render(
+        <TooltipProvider>
+          <TradeDetailsPanel
+            subject={{ kind: "position", position: position(over) }}
+            data={{
+              markets: new Map(),
+              positions: [],
+              trades: [],
+              fills: [],
+              positionFills: [],
+              smartOrders: [],
+              walletName: () => "Practice",
+              busy: false,
+              settled,
+            }}
+            actions={{} as unknown as React.ComponentProps<typeof TradeDetailsPanel>["actions"]}
+          />
+        </TooltipProvider>
+      )
+    )
+    return host.querySelector('[data-slot="record-status"]')?.getAttribute("aria-label")
+  }
+  expect(await dotOf({})).toBe("Status: Open, needs a look")
+  expect(await dotOf({ slPx: 90 })).toBe("Status: Open")
+  expect(await dotOf({ owned: { entryKnown: true, priced: true } })).toBe("Status: Open")
+  // Half a read has not looked for a stop yet.
+  expect(await dotOf({}, false)).toBe("Status: Open")
+  // Tyler, 11 Nov 2026: "[Close trade] [Close all trades]", and Close trade is the filled one.
+  const footer = [...host.querySelectorAll("[data-record-footer] button[aria-label]")].filter((one) =>
+    one.getAttribute("aria-label")!.startsWith("Close")
+  )
+  expect(footer.map((one) => [one.getAttribute("aria-label"), one.getAttribute("data-variant")])).toEqual([
+    ["Close trade", "default"],
+    ["Close all trades", "outline"],
+  ])
 })

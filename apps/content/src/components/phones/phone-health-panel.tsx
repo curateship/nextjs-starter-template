@@ -2,13 +2,13 @@ import { ActivityIcon, BatteryIcon, LayoutGridIcon } from "lucide-react"
 import * as React from "react"
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { PhoneSectionCard } from "@/components/phones/phone-section-card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getPhoneHealthErrorMessage, loadPhoneReadings, type PhoneReading } from "@/lib/api/phones/health"
 import type { PhoneRecord } from "@/lib/api/phones/phones"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import { APP_WORDS, HOT_C, TRACKED_APPS } from "@/lib/phones/options"
 import { signalWords } from "@/lib/phones/wording"
 
@@ -96,7 +96,7 @@ export function PhoneHealthPanel({ phone }: { phone: PhoneRecord }) {
             </p>
           )}
           {vitals.at ? (
-            <p className="text-xs text-muted-foreground">Read {formatTimeAgo(vitals.at).toLowerCase()}.</p>
+            <p className="text-xs text-muted-foreground">Read {editedWhen(vitals.at)}.</p>
           ) : null}
         </PhoneSectionCard>
 
@@ -205,8 +205,8 @@ export function PhoneHealthPanel({ phone }: { phone: PhoneRecord }) {
             ))}
           </dl>
           <p className="text-sm text-muted-foreground">
-            Read every ten minutes. New versions go onto the self-test phone first, from Self-test on
-            the Racks dashboard.
+            Read every ten minutes. New versions go onto the self-test phone first, from Self-test
+            and app updates in the ⋮ of Phones.
           </p>
         </PhoneSectionCard>
     </div>

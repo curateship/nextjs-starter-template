@@ -11,7 +11,7 @@ function drawingOf(emoji: string) {
   return address ? Buffer.from(address.split(",")[1], "base64").toString() : null
 }
 
-describe("the picture for an emoji", () => {
+describe("the image for an emoji", () => {
   it.each(["🔥", "👍🏽", "👨‍👩‍👧", "1️⃣", "❤️", "✔", "🇨🇦", "🇯🇵", "🇦🇨", "🏴󠁧󠁢󠁳󠁣󠁴󠁿"])("draws %s", (emoji) => {
     const { Resvg } = loadResvg()
     const picture = new Resvg(drawingOf(emoji)!).render()
@@ -19,11 +19,11 @@ describe("the picture for an emoji", () => {
     expect(seen).toBeGreaterThan(1_000)
   })
 
-  it("gives a skin tone its own picture", () => {
+  it("gives a skin tone its own image", () => {
     expect(drawingOf("👍🏽")).not.toBe(drawingOf("👍"))
   })
 
-  it("gives the colour and plain text markers no say in the picture", () => {
+  it("gives the colour and plain text markers no say in the image", () => {
     expect(emojiDrawing("❤️")).toBe(emojiDrawing("❤"))
     expect(emojiDrawing("☕\u{FE0E}")).toBe(emojiDrawing("☕"))
   })

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { GalleryHorizontalIcon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { DraftCard, DraftPlaceProvider, FactRows } from "@/components/content-app/draft-details/draft-card"
 import { useReadAgainWhile, WAITING_RECHECK_MS } from "@/components/content-app/draft-details/draft-place"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
@@ -9,15 +10,14 @@ import { DraftStandingLines, OtherCopiesWentOut } from "@/components/content-app
 import { ErrorRow } from "@/components/ui/error-row"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails } from "@/lib/api/content-app/draft-details"
 import type { CarouselDraftDetails } from "@/lib/content-app/draft-details"
-import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
 import { useLoad } from "@/lib/hooks/use-load"
 
 /**
- * A carousel's cards (Part 23, `workspace/docs/draft-panel.md`): This
- * carousel, its newest exports and where they went out, the same on a
- * project's Content tab and under the carousel editor's Slide card. A
- * carousel's exports go into its project's Content by themselves, so there is
- * no All exports here.
+ * A carousel's cards (`workspace/docs/draft-panel.md`): its newest exports and
+ * where they went out, the same on a project's Content tab and under the
+ * carousel editor's Slide card. What it is comes before them, as Details on a
+ * dashboard and as This carousel in the editor. A carousel's exports go into
+ * its project's Content by themselves, so there is no All exports here.
  */
 export function CarouselDraftCards({
   details,
@@ -31,16 +31,6 @@ export function CarouselDraftCards({
 }) {
   return (
     <>
-      <DraftCard id="this-carousel" title="This carousel" icon={<GalleryHorizontalIcon />}>
-        <FactRows
-          rows={[
-            ["Format", details.format],
-            ["Slides", String(details.slides)],
-            ["Edited", upperFirst(editedWhen(details.updatedAt))],
-            ...(details.isTemplate ? ([["Template", "New carousels can start from it"]] as [string, React.ReactNode][]) : []),
-          ]}
-        />
-      </DraftCard>
       <ExportsCard exports={details.exports} onChanged={onChanged} />
       <OtherCopiesWentOut wentOut={details.wentOut} postedCopyId={postedCopyId} />
     </>
@@ -69,6 +59,16 @@ export function EditorCarouselCards({ carouselId, saveStatus }: { carouselId: st
       {shown ? (
         <>
           <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} />
+          <DraftCard id="this-carousel" title="This carousel" icon={<GalleryHorizontalIcon />}>
+            <FactRows
+              rows={[
+                ["Format", shown.format],
+                ["Slides", String(shown.slides)],
+                ["Edited", listTimeText(shown.updatedAt)],
+                ...(shown.isTemplate ? ([["Template", "New carousels can start from it"]] as [string, React.ReactNode][]) : []),
+              ]}
+            />
+          </DraftCard>
           <CarouselDraftCards details={shown} onChanged={details.retry} />
         </>
       ) : null}

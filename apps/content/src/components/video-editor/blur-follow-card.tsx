@@ -103,7 +103,7 @@ function FollowCard({ clip, which }: { clip: EditorClip; which: "blur" | "item" 
         const found = await followBlur(videoId, clip.id, box, which)
         dismissErrorToast()
         if (found.length < 2) {
-          showErrorToast(`Couldn't find it again in the later frames, so ${name.toLowerCase()} stays put.`)
+          showErrorToast(`Could not find it again in the later frames, so ${name.toLowerCase()} stays put.`)
           return
         }
         dispatch({

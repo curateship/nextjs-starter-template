@@ -167,7 +167,7 @@ function describeView(view: { filters: SavedViewFilters; names: SavedViewNames }
 
 /**
  * Edit view's rows: the search, the same filter and Group rows as the Filter
- * popover, and who the tasks are for, which the header holds.
+ * popover.
  */
 function editFields(here: Here): EditFields {
   return function TaskViewFields({ filters: values, change, names }) {
@@ -190,28 +190,8 @@ function editFields(here: Here): EditFields {
           onChange={(patch) => change(patch as Record<string, string | undefined>)}
           clients={here.clients}
           projects={here.projects}
+          people={here.people && peopleWith(here.people, filters.person, names.person)}
         >
-          {here.people ? (
-            <FilterRow id="edit-view-person" label="Assigned to">
-              <Select
-                value={filters.person ?? ANYONE}
-                onValueChange={(value) => change({ person: value === ANYONE ? undefined : value })}
-              >
-                <SelectTrigger id="edit-view-person" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ANYONE}>Anyone</SelectItem>
-                  <SelectItem value={NOBODY_FILTER}>Nobody assigned</SelectItem>
-                  {peopleWith(here.people, filters.person, names.person).map((person) => (
-                    <SelectItem key={person.id} value={person.id}>
-                      {person.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterRow>
-          ) : null}
           {here.groups ? (
             <FilterRow id="edit-view-group" label="Group">
               <Select value={filters.group ?? "none"} onValueChange={(value) => change({ group: value })}>
@@ -234,7 +214,6 @@ function editFields(here: Here): EditFields {
   }
 }
 
-const ANYONE = "anyone"
 
 /** The project's people, plus the view's own person if they have left, so the choice never reads blank. */
 function peopleWith(people: { id: string; name: string }[], person: string | undefined, savedName: string | undefined) {

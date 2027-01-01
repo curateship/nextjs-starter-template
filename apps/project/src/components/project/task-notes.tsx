@@ -2,7 +2,6 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import type { Editor } from "@tiptap/react"
 import {
-  HistoryIcon,
   ListTodoIcon,
   Loader2Icon,
   NotebookPenIcon,
@@ -12,23 +11,13 @@ import {
 
 import { NoteEditor, NoteView } from "@/components/project/notes/note-editor"
 import { useNotesBoxSetup, type NoteComments } from "@/components/project/notes/note-setup"
-import { PanelCardFooter } from "@/components/project/panel-card"
+import { PanelCardFooter } from "@/components/shared/panel-card"
 import {
   notesTaskLinks,
   type NotesLinkTyping,
 } from "@/components/project/task-link-extension"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -53,7 +42,8 @@ import {
   taskNotesAreEmpty,
 } from "@/lib/project/notes"
 import { taskHref } from "@/lib/project/notices"
-import type { Change } from "@/components/project/task-body"
+import { registerOpenNotes } from "@/lib/project/opened-tasks"
+import type { Change } from "@/lib/project/use-task-change"
 import { TimeAgo } from "@/components/project/time-ago"
 import { cn } from "@/lib/utils"
 import { useTeamId } from "@/lib/project/team-scope"
@@ -73,10 +63,9 @@ const NOTES_GUTTER = "[--panel-gutter:calc(0.9375rem+0.25rem)]"
  * Edits save when the editor is left and when Done is pressed. Notes written
  * before 10 Oct 2026 are plain text and show exactly as typed until edited.
  *
- * On a task (`task`), typing # links another task, a link to a task opens it
- * here, and "Earlier versions" lists the notes as they were before each
- * editing session, with Bring back. A task's notes are written in
- * `LiveTaskNotes` below; this field draws them for someone who can only read.
+ * On a task (`task`), typing # links another task, and a link to a task opens
+ * it here. A task's notes are written in `LiveTaskNotes` below; this field
+ * draws them for someone who can only read.
  *
  * A meeting's notes use the same field, drawn line by line (`reading`) so
  * each line can become a task. They take words only. Every other notes box
@@ -116,7 +105,6 @@ export function TaskNotesField({
   const saved = plain ? readPlainNotes(notes) : readTaskNotes(notes)
   const [editing, setEditing] = React.useState(false)
   const [session, setSession] = React.useState("")
-  const [versionsOpen, setVersionsOpen] = React.useState(false)
   // Null until something is typed, so leaving an untouched editor saves nothing.
   const [draft, setDraft] = React.useState<NoteNode | null>(null)
   const editorBox = React.useRef<HTMLDivElement>(null)
@@ -173,12 +161,6 @@ export function TaskNotesField({
     setEditing(false)
   }
 
-  const versionsButton = (
-    <Button type="button" variant="ghost" size="sm" onClick={() => setVersionsOpen(true)}>
-      <HistoryIcon className="size-4" />
-      Earlier versions
-    </Button>
-  )
   const doneOrEdit = readOnly ? null : editing ? (
     <Button type="button" variant="outline" size="sm" disabled={finishing} onClick={() => void finish()}>
       {finishing ? <Loader2Icon className="size-4 animate-spin" /> : null}
@@ -211,10 +193,7 @@ export function TaskNotesField({
           <Label id={labelId} asChild>
             <span>{label}</span>
           </Label>
-          <div className="flex items-center gap-1">
-            {task && !editing ? versionsButton : null}
-            {doneOrEdit}
-          </div>
+          {doneOrEdit}
         </div>
       )}
       {editing ? (
@@ -280,25 +259,9 @@ export function TaskNotesField({
           )}
         </div>
       )}
-      {/* Edit notes at the left, Earlier versions at the right, and Done
-          while writing (Tyler, 14 Oct 2026). Below the notes, so the
-          formatting bar over the first line never sits on Done. */}
-      {hideLabel ? (
-        // Each button stretches, so together they fill the footer with no gap
-        // between them, wrapping onto a second row in a narrow panel (Tyler, 20 Oct 2026).
-        <PanelCardFooter className={editing ? "justify-end" : "[&>button]:flex-1"}>
-          {doneOrEdit}
-          {task && !editing ? versionsButton : null}
-        </PanelCardFooter>
-      ) : null}
-      {task ? (
-        <NoteVersionsDialog
-          open={versionsOpen}
-          taskId={task.id}
-          readOnly={readOnly}
-          change={task.change}
-          onClose={() => setVersionsOpen(false)}
-        />
+      {/* Below the notes, so the formatting bar over the first line never sits on Done. */}
+      {hideLabel && doneOrEdit ? (
+        <PanelCardFooter className={editing ? "justify-end" : "[&>button]:flex-1"}>{doneOrEdit}</PanelCardFooter>
       ) : null}
     </div>
   )
@@ -307,9 +270,6 @@ export function TaskNotesField({
 /** How long the notes wait after the last key before saving themselves. */
 const LIVE_SAVE_DELAY_MS = 1000
 
-/** What the task panel's ⋮ asks of the notes under it. */
-export type NotesHandle = { askDelete: () => void }
-
 /**
  * A task's own notes, always open to write in, like a note in the Note app
  * (Tyler, 28 Oct 2026, Misc 4: `assets/pasted-image-1793200989332143000.png`).
@@ -317,13 +277,9 @@ export type NotesHandle = { askDelete: () => void }
  * the box is left, with no Edit or Done. Each spell of writing, from clicking
  * in to clicking away, keeps one earlier version however often it saves.
  *
- * In the task panel (`panel`) the notes are the panel's own body, straight
- * under the task's title as a note's words sit under its name, with no card or
- * label. The header's ⋮ reaches Delete through `handle`, and its Versions
- * tab lists the earlier versions (`NoteVersionsList`, Tyler, 6 Nov 2026). It
- * had a text toolbar from the ⋮ until that day ("remove this").
- * In the Team
- * dashboard's window they sit among the fields under a Notes label.
+ * They are the panel's own body, under the task's Details as a note's words sit
+ * under its name, with no card or label. Delete the notes and Earlier versions
+ * are in the panel's footer (`task-actions.tsx`).
  *
  * Saved notes that change while nobody is writing here (another person's
  * edit, Bring back, Delete) are drawn fresh; while someone is writing, their
@@ -336,15 +292,11 @@ export function LiveTaskNotes({
   readOnly,
   onSave,
   task,
-  panel = false,
-  handle,
 }: {
   notes: string
   readOnly: boolean
   onSave: (notes: NoteNode, session: string) => Promise<boolean>
   task: NotesTask
-  panel?: boolean
-  handle?: React.Ref<NotesHandle>
 }) {
   const navigate = useNavigate()
   const linking = useNotesLinking(true)
@@ -352,9 +304,6 @@ export function LiveTaskNotes({
   const [busyBlocks, setBusyBlocks] = React.useState(0)
   const hold = React.useCallback((busy: boolean) => setBusyBlocks((count) => Math.max(0, count + (busy ? 1 : -1))), [])
   const setup = useNotesBoxSetup("task", task, hold)
-  const [versionsOpen, setVersionsOpen] = React.useState(false)
-  const [confirmDelete, setConfirmDelete] = React.useState(false)
-  const [deleting, setDeleting] = React.useState(false)
   // Drawn again from the saved notes whenever this changes.
   const [drawn, setDrawn] = React.useState({ notes, version: 0 })
   // What the editor shows, as it would be saved. The editor reports the notes again when it is
@@ -380,9 +329,6 @@ export function LiveTaskNotes({
   React.useEffect(() => {
     save.current = onSave
   })
-  React.useImperativeHandle(handle, () => ({
-    askDelete: () => setConfirmDelete(true),
-  }))
 
   // Saved notes that arrive while nobody is writing here are drawn: someone else's edit, Bring back,
   // Delete. A late copy of one of this session's own earlier saves is not: drawing it would take
@@ -445,56 +391,30 @@ export function LiveTaskNotes({
   }
 
   // Waits behind any save still on its way, so a late save can't bring the notes back.
-  async function deleteNotes() {
-    setDeleting(true)
+  const emptyNotes = React.useEffectEvent(() => {
     window.clearTimeout(timer.current)
     draft.current = null
     setUnsaved(false)
     sent("")
     const emptied = saving.current.then(() => save.current(emptyWrittenPageBody(), crypto.randomUUID()))
     saving.current = emptied
-    const ok = await emptied
-    setDeleting(false)
-    if (ok) setConfirmDelete(false)
-  }
-
-  const versions = (
-    <NoteVersionsDialog
-      open={versionsOpen}
-      taskId={task.id}
-      readOnly={readOnly}
-      change={task.change}
-      onClose={() => setVersionsOpen(false)}
-    />
-  )
+    return emptied
+  })
+  React.useEffect(() => registerOpenNotes(task.id, () => emptyNotes()), [task.id])
 
   if (readOnly) {
-    if (!panel) return <TaskNotesField notes={notes} readOnly onSave={onSave} task={task} />
     return (
       <div className={cn("px-1", NOTES_GUTTER)}>
         <TaskNotesField notes={notes} readOnly onSave={onSave} task={task} hideLabel />
-        {versions}
       </div>
     )
   }
 
   return (
     <div className="grid gap-2" role="group" aria-labelledby="task-notes-label">
-      {panel ? (
-        <Label id="task-notes-label" asChild className="sr-only">
-          <span>Notes</span>
-        </Label>
-      ) : (
-        <div className="flex min-h-7 items-center justify-between gap-2">
-          <Label id="task-notes-label" asChild>
-            <span>Notes</span>
-          </Label>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setVersionsOpen(true)}>
-            <HistoryIcon className="size-4" />
-            Earlier versions
-          </Button>
-        </div>
-      )}
+      <Label id="task-notes-label" asChild className="sr-only">
+        <span>Notes</span>
+      </Label>
       <div
         ref={editorBox}
         data-notes-editor=""
@@ -505,15 +425,11 @@ export function LiveTaskNotes({
           // The Note app's writing: 15px with room to breathe.
           "[&_.page-rte_.tiptap]:!text-[0.9375rem] [&_.page-rte_.tiptap]:!leading-[1.65]",
           // Two lines tall when empty (Tyler, 28 Oct 2026: "make the default row for the note 2 row").
-          panel
-            ? cn(
-                "[&_.page-rte_.tiptap]:!min-h-[calc(3.3em+1.25rem)] [&_.page-rte_.tiptap]:!px-1 [&_.page-rte_.tiptap]:!pt-1 [&_.page-rte_.tiptap]:!pb-4",
-                // Notes that open with a block put it straight under the panel's header,
-                // as a left page does (Tyler, 12 Nov 2026: "right panel still has the gap").
-                "[&_.page-rte_.tiptap:has(>.react-renderer:first-child)]:!pt-0 [&_.page-rte_.tiptap>.react-renderer:first-child_[data-note-block]]:!mt-0",
-                NOTES_GUTTER
-              )
-            : "[&_.page-rte_.tiptap]:!min-h-[3.3em] [&_.page-rte_.tiptap]:!px-0 [&_.page-rte_.tiptap]:!py-0"
+          "[&_.page-rte_.tiptap]:!min-h-[calc(3.3em+1.25rem)] [&_.page-rte_.tiptap]:!px-1 [&_.page-rte_.tiptap]:!pt-1 [&_.page-rte_.tiptap]:!pb-4",
+          // Notes that open with a block put it straight under the Details card,
+          // as a left page does (Tyler, 12 Nov 2026: "right panel still has the gap").
+          "[&_.page-rte_.tiptap:has(>.react-renderer:first-child)]:!pt-0 [&_.page-rte_.tiptap>.react-renderer:first-child_[data-note-block]]:!mt-0",
+          NOTES_GUTTER
         )}
         onFocus={() => {
           if (writing) return
@@ -546,16 +462,6 @@ export function LiveTaskNotes({
         />
         {linking.list}
       </div>
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title="Delete these notes?"
-        description="The notes are emptied for everyone on the task. They are kept in Earlier versions."
-        confirmLabel="Delete notes"
-        loading={deleting}
-        onConfirm={() => void deleteNotes()}
-      />
-      {versions}
     </div>
   )
 }
@@ -615,7 +521,7 @@ function followNotesLink(
   const projectId = openable[linkId]
   if (!projectId) return
   if (isNoteLink(linkId)) {
-    void navigate({ to: "/projects/$projectId", params: { projectId }, search: { note: linkId.slice(NOTE_LINK.length) } })
+    void navigate({ to: "/projects/$projectId", params: { projectId }, search: { section: "notes", open: linkId.slice(NOTE_LINK.length) } })
   } else {
     void navigate({ to: "/projects/$projectId", params: { projectId }, search: { task: linkId } })
   }
@@ -752,59 +658,17 @@ function useNotesLinking(on: boolean) {
 /**
  * The notes as they were before each editing session, newest first, kept 20
  * deep. Bring back makes one the notes again, and the notes it replaces are
- * kept in turn, so nothing is lost either way.
- */
-function NoteVersionsDialog({
-  open,
-  taskId,
-  readOnly,
-  change,
-  onClose,
-}: {
-  open: boolean
-  taskId: string
-  readOnly: boolean
-  change: Change
-  onClose: () => void
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Earlier versions</DialogTitle>
-          <DialogDescription>
-            The notes as they were before each edit, newest first. The last 20 are kept.
-          </DialogDescription>
-        </DialogHeader>
-        {/* Mounted each time the window opens, so it always shows the versions as they are now. */}
-        <NoteVersionsList taskId={taskId} readOnly={readOnly} change={change} onClose={onClose} />
-        <DialogFooter>
-          <Button type="button" onClick={onClose}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-/**
- * The earlier versions themselves: in their window, or with `bare` straight in
- * the task panel's ⋮ under Versions (Tyler, 6 Nov 2026: "The earlier version
- * of the note moves to the tabs").
+ * kept in turn, so nothing is lost either way. Drawn in the task's Earlier
+ * versions (`task-actions.tsx`).
  */
 export function NoteVersionsList({
   taskId,
   readOnly,
   change,
-  onClose,
-  bare = false,
 }: {
   taskId: string
   readOnly: boolean
   change: Change
-  onClose: () => void
-  bare?: boolean
 }) {
   const [state, setState] = React.useState<
     { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; versions: NoteVersion[] }
@@ -828,13 +692,12 @@ export function NoteVersionsList({
     setBringing(version.id)
     const ok = await change(() => bringBackNoteVersion(version.id))
     setBringing(null)
-    if (ok) onClose()
+    // The notes it took the place of are a version now.
+    if (ok) setTries((n) => n + 1)
   }
 
-  const Frame = bare ? "div" : DialogBody
   return (
-    <Frame className={bare ? "grid gap-2" : undefined}>
-      {bare ? <p className="text-xs text-muted-foreground">The notes as they were before each edit, newest first. The last 20 are kept.</p> : null}
+    <div className="grid gap-2">
       {state.kind === "loading" ? (
         <LoadingRow label="Loading the earlier versions…" />
       ) : state.kind === "error" ? (
@@ -885,6 +748,6 @@ export function NoteVersionsList({
           ))}
         </ol>
       )}
-    </Frame>
+    </div>
   )
 }

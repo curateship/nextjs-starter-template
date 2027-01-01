@@ -1,6 +1,7 @@
 import * as React from "react"
 import { AlertTriangleIcon, Loader2Icon } from "lucide-react"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { Button } from "@/components/ui/button"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
@@ -10,7 +11,7 @@ import {
   loadAccountHealth,
   type AccountHealth,
 } from "@/lib/api/social/account"
-import { formatDate, formatTimeAgo } from "@/lib/format/format-time"
+import { formatDate } from "@/lib/format/format-time"
 import { accountAgeText, profileCheckWords } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -164,7 +165,7 @@ function Reading({
         {value ? <span className="text-sm">{value}</span> : null}
         {children}
         {readAt ? (
-          <span className="text-xs text-muted-foreground">Read {formatTimeAgo(readAt).toLowerCase()}</span>
+          <span className="text-xs text-muted-foreground">Read {editedWhen(readAt)}</span>
         ) : null}
       </dd>
     </div>

@@ -183,7 +183,6 @@ export function EditorDraftMenu({ onAnotherLanguage }: { onAnotherLanguage?: () 
   const isWalk = React.useMemo(() => routeStops(subtitles).length > 0, [subtitles])
   return (
     <DraftMenu
-      kind="video"
       id={videoId}
       name={name}
       onRenamed={setVideoName}

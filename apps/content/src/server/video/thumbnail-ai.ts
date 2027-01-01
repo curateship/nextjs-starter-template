@@ -609,7 +609,7 @@ export async function copyStyle({
     layers.push(layer)
   }
   return insertTemplate(owner, {
-    name: link ? "Copied from a YouTube link" : "Copied from a picture",
+    name: link ? "Copied from a YouTube link" : "Copied from an image",
     shape,
     backgroundColor: answer.background_color,
     layers,

@@ -23,13 +23,11 @@ import {
 } from "@dnd-kit/sortable"
 import {
   ChevronRightIcon,
-  CopyIcon,
-  EllipsisIcon,
+  EllipsisVerticalIcon,
   HourglassIcon,
   MessageSquareIcon,
   PlayIcon,
   PlusIcon,
-  Trash2Icon,
   TriangleAlertIcon,
   UndoIcon,
 } from "lucide-react"
@@ -47,15 +45,9 @@ import {
   WaitingBadge,
   UnreadBadge,
 } from "@/components/project/task-bits"
-import { TaskNameField, useIsRenaming } from "@/components/project/task-rename"
+import { useIsRenaming } from "@/components/project/rename-area"
+import { TaskNameField } from "@/components/project/task-rename"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import type { TaskCard } from "@/lib/api/project/tasks"
 import { plural } from "@/lib/format/plural"
@@ -70,6 +62,7 @@ import {
 import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { dueDayOf, todayKey } from "@/lib/project/dates"
 import type { DoingWarning } from "@/lib/project/doing-limit"
+import { prefetchTask } from "@/lib/project/opened-tasks"
 import { splitRecentDone } from "@/lib/project/task-filters"
 import { byPosition } from "@/lib/project/task-order"
 import { cn } from "@/lib/utils"
@@ -85,13 +78,8 @@ export type BoardLane = {
 export const ALL_LANE = "all"
 export const NOBODY_LANE = "nobody"
 
-/** Duplicate and Delete on a card's "..." menu. */
-export type CardActions = {
-  onDuplicate: (task: TaskCard) => void
-  onDelete: (task: TaskCard) => void
-  /** Whoever made the task, and the team's owners and admins. */
-  canDelete: (task: TaskCard) => boolean
-}
+/** A card's ⋮, which opens the task's own menu under it. */
+export type OnCardMenu = (taskId: string, at: { x: number; y: number }) => void
 
 /**
  * A column's "+": the screen wraps `button` in its New task dropdown, keyed so
@@ -139,7 +127,7 @@ export function TaskBoard({
   lanes,
   doingWarnings = [],
   addTask,
-  cardActions,
+  onMenu,
   statusOrder = TASK_STATUSES,
   onStatusOrder,
   cardOrder = "project",
@@ -161,7 +149,7 @@ export function TaskBoard({
   /** Dropped in another person's row: hand it to them (null for nobody), into this column. */
   onHandOver?: (task: TaskCard, personId: string | null, status: TaskStatus, taskIds: string[]) => void
   addTask?: AddTask
-  cardActions?: CardActions
+  onMenu?: OnCardMenu
   /** The columns, left to right. */
   statusOrder?: readonly TaskStatus[]
   /** A column dropped in a new place: the new order. Left out, columns don't drag. */
@@ -353,7 +341,7 @@ export function TaskBoard({
                 })()
               : null
           }
-          cardActions={cardActions}
+          onMenu={onMenu}
         />
       )
       })}
@@ -516,7 +504,7 @@ function BoardColumn({
   showProject,
   columnDrag,
   addButton,
-  cardActions,
+  onMenu,
 }: {
   /** The column's drop id: its row and status. */
   id: string
@@ -538,7 +526,7 @@ function BoardColumn({
   columnDrag: string | null
   /** The "+" with its New task dropdown, at the heading's right. */
   addButton?: React.ReactNode
-  cardActions?: CardActions
+  onMenu?: OnCardMenu
 }) {
   const { setNodeRef, isOver } = useDroppable({ id, disabled: readOnly })
   const sortable = useSortable({ id: columnDrag ?? `${id}-fixed`, disabled: !columnDrag })
@@ -604,7 +592,7 @@ function BoardColumn({
                 open={task.id === openTaskId}
                 readOnly={readOnly}
                 onOpen={() => onOpenTask(task.id)}
-                actions={cardActions}
+                onMenu={onMenu}
                 showProject={showProject}
               />
             ))}
@@ -631,7 +619,7 @@ function BoardCard({
   open,
   readOnly,
   onOpen,
-  actions,
+  onMenu,
   showProject,
 }: {
   task: TaskCard
@@ -639,10 +627,9 @@ function BoardCard({
   open: boolean
   readOnly: boolean
   onOpen: () => void
-  actions?: CardActions
+  onMenu?: OnCardMenu
   showProject: boolean
 }) {
-  const [menuOpen, setMenuOpen] = React.useState(false)
   const renaming = useIsRenaming(task.id)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -654,7 +641,14 @@ function BoardCard({
 
   return (
     // The card stays in the column as a faint placeholder while its copy follows the pointer.
-    <li ref={setNodeRef} style={style} data-task-id={task.id} className={cn("group/card relative", isDragging && "opacity-40")}>
+    <li
+      ref={setNodeRef}
+      style={style}
+      data-task-id={task.id}
+      className={cn("group/card relative", isDragging && "opacity-40")}
+      // Its task starts loading before the click, as a table's row does.
+      onPointerEnter={() => prefetchTask(task.id)}
+    >
       {renaming ? (
         // A button can't hold a field, so the card is a plain box while its name is typed over.
         <div className={cn(CARD_CLASS, open && OPEN_CARD_CLASS)}>
@@ -677,42 +671,28 @@ function BoardCard({
             open && OPEN_CARD_CLASS
           )}
         >
-          <CardContent task={task} roomForMenu={Boolean(actions)} showProject={showProject} />
+          <CardContent task={task} roomForMenu={Boolean(onMenu)} showProject={showProject} />
         </button>
       )}
-      {actions && !renaming ? (
+      {onMenu && !renaming ? (
         // Beside the card's button rather than in it: a button can't hold another.
-        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`More for "${task.title}"`}
-              className={cn(
-                "absolute top-2 right-2 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
-                (menuOpen || isDragging) && "opacity-100"
-              )}
-            >
-              <EllipsisIcon className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onSelect={() => actions.onDuplicate(task)}>
-              <CopyIcon className="size-4" />
-              Duplicate
-            </DropdownMenuItem>
-            {actions.canDelete(task) ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => actions.onDelete(task)}>
-                  <Trash2Icon className="size-4" />
-                  Delete
-                </DropdownMenuItem>
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`More for "${task.title}"`}
+          aria-haspopup="menu"
+          className={cn(
+            "absolute top-2 right-2 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+            isDragging && "opacity-100"
+          )}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect()
+            onMenu(task.id, { x: box.left, y: box.bottom })
+          }}
+        >
+          <EllipsisVerticalIcon className="size-4" />
+        </Button>
       ) : null}
     </li>
   )
@@ -744,7 +724,7 @@ function CardContent({
           className={cn(
             "font-medium break-words",
             task.priority === "low" && "text-muted-foreground",
-            // Clear of the "..." in the card's corner.
+            // Clear of the ⋮ in the card's corner.
             roomForMenu && "pr-6"
           )}
         >

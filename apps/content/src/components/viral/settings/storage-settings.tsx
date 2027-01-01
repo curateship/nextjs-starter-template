@@ -2,9 +2,9 @@ import * as React from "react"
 import { Loader2Icon, Trash2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
 import { CardGroup } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
@@ -106,7 +106,7 @@ function StorageSettings() {
           </div>
         )}
       </CollapsibleSettingsCard>
-      <ConfirmDialog
+      <QuestionDropdown
         open={asking}
         onOpenChange={setAsking}
         title="Delete copies nobody opened?"

@@ -156,7 +156,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
         <InspectorCard
           icon={<UserRoundIcon />}
           title="Who it's from"
-          description="Starts as your own name and profile picture."
+          description="Starts as your own name and profile image."
         >
           <div className="grid gap-2.5">
             <FieldLabel htmlFor="social-name">Name</FieldLabel>
@@ -169,9 +169,9 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
           </div>
           {guest ? null : (
             <ImageUpload
-              label="Picture"
+              label="Image"
               aspect="square"
-              emptyLabel="Add a picture"
+              emptyLabel="Add an image"
               hint="Without one, the sticker shows the name's first letter."
               className="max-w-24"
               value={clip.pictureUrl ?? ""}

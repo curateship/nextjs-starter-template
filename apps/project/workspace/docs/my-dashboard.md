@@ -31,17 +31,21 @@ check-in. It is described in
   ⋮ beside it opens My settings (below). A hidden panel comes back from the
   button at the start of the middle's header, as on every three-panel
   screen in the shell's design.
-- **The Daily card comes first**, above every other card, on an employee's My
-  dashboard. The site admin's is a block on their own page instead (below).
-  How it works is in [The Daily card](daily-card.md).
-- **Under it, the cards that fold** (Today's check-in, My week, Time off,
-  Inbox), each remembered open or shut in this browser. Since 9 Nov 2026
-  they are drawn as the shell's blocks (Tyler: "Restyle the cards only"):
-  the frosted grey box, a 57px heading with the card's icon whose name
-  folds it, the muted note and badge at the heading's right, and what the
-  card holds on one white tile (`src/components/project/panel-card.tsx`
-  around the shell's `BlockCard`). They are not "/" blocks, so there is no
-  Delete block and no page to write on.
+- **Under it is a page of my own** since 1 Jan 2027. It starts with the cards
+  that were fixed there before, each a "/" block now: Daily card, Check-in, My
+  week, Time off and Inbox. I can write round them, move them, delete them and
+  put them back with "/".
+  - **The check-in can't be deleted**, because it is the reason Project exists.
+    A page saved without it gets it back at the top.
+  - **Only I can read or change my page.** Nobody else can, the site admin
+    included (`src/server/project/my-page.ts`,
+    `drizzle/0195_project_my_pages.sql`).
+  - **Its cover** lies behind the header: the sky, a picture I uploaded, or
+    none. The sky shows my weather.
+  - **Lock blocks** in the ⋮ stops changes. See
+    [A locked page](notes-and-blocks.md#a-locked-page).
+- **The Daily card** is in [The Daily card](daily-card.md).
+- **Each block folds** from its heading, remembered in this browser.
 - **Today's check-in.** A badge in its heading: Late or On time once I've
   checked in; before that, Late once my check-in time has passed, or Away,
   Holiday or Day off. Then three rows: "Checked in 1:12 PM · due 9:00 AM"
@@ -50,7 +54,7 @@ check-in. It is described in
   or time off, or after my time has passed, the old sentence says so under
   the rows. Under them, full-width buttons: Check in (or "Change today's
   picks"), and once checked in, Check out (or "Change check-out"). Both open
-  their windows (see [The morning check-in](morning-check-in.md) and
+  a dropdown under the button (see [The morning check-in](morning-check-in.md) and
   [The evening check-out](morning-check-in.md#the-evening-check-out)).
   Nothing reminds me to check out and nobody else sees it.
 - **My check-in record** is the On time row: "18 of the last 20 work days",
@@ -60,7 +64,7 @@ check-in. It is described in
   checked in. **Only I and the site admin read it**: no teammate can, and it
   never shows on the Team dashboard. The site admin sees it on my page. It's there to keep my
   own streak going, not to watch anyone.
-- **My week · Oct 12 to 13**: "Checked in on 4 of 5 work days" with the
+- **My week**, with the week's dates, "Oct 12 to 13", beside its arrows: "Checked in on 4 of 5 work days" with the
   arrows beside it and a bar filling the same share, then Finished, Carried
   over and Dropped as rows with a count or "None", each task listed under its
   row (a drop with its reason). Arrows step back a week at a time, up to 12
@@ -78,39 +82,18 @@ check-in. It is described in
   load with the page, so folding the card and opening it again shows them at
   once instead of flashing "Loading time off…" (Tyler, 14 Oct 2026). See Time
   off in [The morning check-in](morning-check-in.md#time-off).
-- **My settings** opens from the ⋮ in the header (Tyler, 6 Nov 2026: "it needs
-  to be replaced with a 3 vertical icon ... It uses tabs"). It is a dropdown
-  20.4rem wide at most, as the shell's left panel ⋮ is, with underlined tabs
-  from the left, 32px apart, and each tab scrolling inside it. It opens on
-  General every time. There is no email line ("Remove email and dividers").
-  The frame is the shell's `TabbedMenu` (`shared/notes/tabbed-menu.tsx`),
-  through `my-settings-menu.tsx`, shared with the site admin's.
-  - **Every list in it is light grey,** with a row going a shade darker while
-    it is pointed at (Tyler, 6 Nov 2026: "The project app settings white bg
-    needs to be change to light gray too"). That is General's rows, each
-    Notifications group, and the Daily card's Card layout and habits, where
-    a habit's icon sits on a white tile so it still stands out.
-  - **General** is grouped rows, as the task's ⋮ is (Tyler, 6 Nov 2026:
-    "general should have the same grouping ui design too"): a grey heading
-    over a bordered list, each row its name and value. **You:** Job title and
-    Check-in time. **Daily card:** City for the weather and Your hours (when
-    morning, afternoon and night start), which the Daily card's pencil window
-    held until that day. Each opens a small box with its field, since each is
-    typed. The pencil is gone.
-  - **Notifications:** the bell notices (below).
-- **My check-in time** (in My settings → General): my own time and time zone, saved on change.
-- **My notices** (in My settings → Notifications): a switch for each kind of
-  bell notice, under small headings, each group in one bordered list: Tasks,
-  Time requests, Dates and The team (Tyler's drawing of the tab, 6 Nov 2026). A switch saves the moment it flips, and a
-  refused save flips it back. A kind switched off is never sent to me, and
-  everyone else still gets theirs. "Time to check in", my own reminders and
-  tags always arrive, so they aren't listed. **Only I see or change mine.**
-  The rules are in
+- **My settings** is the ⋮, with two tabs since 1 Jan 2027. **Settings** has
+  Cover photo, Job title, Check-in time, City and Your hours (when morning,
+  afternoon and night start), with Lock blocks at the foot. Each row drops a small box under itself and saves by
+  itself. How the menu works is in [The left ⋮ menus](settings-menus.md).
+- **Check-in time** is my own time and time zone, or the team's.
+- **Notifications**, the second tab, has a switch for each kind, under small headings: Tasks,
+  Time requests, Dates and The team. A kind switched off is never sent to me,
+  and everyone else still gets theirs. "Time to check in", my own reminders and
+  tags always arrive, so they aren't listed: the "i" at the top says so. **Only I see or change mine.** The
+  rules are in
   [Projects and tasks](projects-and-tasks.md#switching-a-kind-off)
   (`my-notice-switches.tsx`).
-- **Job title**, **My check-in time** and **My notices** each say Saving…,
-  then Saved or Not saved, beside the field. See
-  [Fields that save themselves](fields-that-save-themselves.md).
 
 ## Middle: my tasks
 
@@ -263,20 +246,20 @@ my own order (below), then any I haven't placed, soonest first.
     tasks assigned to me.
 - **Catch up** sits at the end of a red line, "9 tasks are overdue.", above
   every view, while anything is overdue and no search or filter is on. It opens a
-  window listing those tasks, the same ones as the Overdue group, all
+  dropdown listing those tasks, the same ones as the Overdue group, all
   ticked. Untick any to keep, then pick one new due date and press "Move 7
   tasks", or press "Leave with no date". Today and Tomorrow sit on the
   date picker's line and pick in one click (Tyler, 25 Oct 2026); the picked
   one is shaded, and Move then moves to it. There is no No date button
   beside them, because "Leave with no date" in the footer does that. Tomorrow skips the team's days off. The site admin, on no
   team, gets their own time zone from My settings and Monday to Friday
-  (`loadMyDays` in `src/server/project/task-reminders.ts`). Closing the window
-  after unticking a task or picking a day asks first. It is the bulk bar's due date
+  (`loadMyDays` in `src/server/project/task-reminders.ts`). Clicking beside it
+  after unticking a task or picking a day asks first; Cancel doesn't. It is the bulk bar's due date
   change (`changeManyTasks`), so each task is checked on its own, a refused
   one is named in the error, and every move counts toward "Date moved 3
   times" (Tyler's choice, 13 Oct 2026, so slipped work stays visible). A
   moved task loses its "Due by" time, the same as any new date
-  (`src/components/project/catch-up-dialog.tsx`).
+  (`src/components/project/catch-up.tsx`).
 - **Done**: my finished tasks.
 
 A task whose chat has messages I haven't read says "3 new" beside its title,
@@ -372,9 +355,9 @@ button to load more"); a tab starts again at 6. Clicking
 one goes where the bell would take it and marks it read. If marking it read
 fails, the unread dot and the count come back and an error says so, the
 same as in the bell. Mark all read marks every notice read, the bell's own
-button, and says "Everything here is read." when there's nothing to mark. A
+button, and shows only while something is unread. A
 task's notice opens the task on its project page, in the right panel. The
-check-in reminder opens this page with the check-in window open
+check-in reminder opens this page with the check-in open under its button
 (`/dashboard?checkin=true`).
 
 ## The site admin's My dashboard
@@ -391,12 +374,12 @@ again (a menu pass marked `:admin-my-dashboard`). His answers are in
 - **Three panels, the same frame.** Left: the site admin and their page,
   with no footer. The Inbox is a block on that page, and Look back is the
   Daily habits block's History tab.
-  Middle: their tasks, with the Need your attention tab. Right: the open task,
+  Middle: their tasks, with the Needs you tab. Right: the open task,
   with no cross. Below 1280px wide one panel at a time, with Me, My tasks and
   Task tabs. Pressing a Projects block switches to My tasks.
 - **Their page, under its cover.** The page's cover lies behind the header
   and the top of the panel: the drawn sky unless changed, a picture, or none,
-  picked in My settings → General → Page → **Cover photo**, the shell's row,
+  picked in the ⋮ → **Cover photo**, the shell's row,
   as a team's and a project's page have it (Tyler, 11 Nov 2026: "this is
   not using standard", then "Shell row exactly"). The pictures picked stay
   as tiles to pick again. It replaced the Daily card's Sky row, and with it
@@ -410,12 +393,12 @@ again (a menu pass marked `:admin-my-dashboard`). His answers are in
   It is kept on `project_site_admin_prefs.notes`
   (`drizzle/0149_project_admin_page.sql`), checked by the same rule as a
   project's page, and only a site admin can save it (`setAdminPage`). An
-  employee's My dashboard has none. It writes at the panel's 14px, hint and
+  employee has a page of their own too, since 1 Jan 2027 (above). It writes at the panel's 14px, hint and
   words alike, where a project's page writes at 15px (Tyler, 6 Nov 2026: "this
   label font is too big. should be the same size as the actual text"). The
   editor is `AdminPageNotes` in `project-page-notes.tsx`.
-- **Their page's own blocks.** Typing "/" on their page offers four blocks no
-  other note has: **Projects**, **Daily card**, **Rating calendar** and **Rating
+- **Their page's own blocks.** Typing "/" on their page offers blocks no
+  project or team page has: **Projects**, **Daily card**, **Rating calendar** and **Rating
   trend** (Tyler, 6 Nov 2026: "I want to create a few new blocks for left
   panel"; he picked "Your My dashboard page only"). They are described in
   [Their page's blocks](#their-pages-blocks) below. The task is
@@ -442,40 +425,26 @@ again (a menu pass marked `:admin-my-dashboard`). His answers are in
   the Daily habits block's History tab. The "/" menu no longer offers it, a saved one is dropped when the
   page is read, and `0181_project_admin_page_look_back_to_history_tab.sql`
   deletes it from every saved page.
-- **The header** shows their photo, name and "Site admin", then the ⋮ for
-  My settings. There is no cog and no pencil since 6
-  Nov 2026. My settings is the employee's frame with three tabs:
-  - **General:** grouped rows. **Page:** Cover photo, the shell's row of
-    tiles (None, Sky, the page's pictures and +). **Location:** Time zone,
-    which opens straight onto the zones with a search box over them, and
-    City for the weather. Under the
-    groups, in the tab's footer under a line, **Lock blocks** (Unlock blocks
-    while locked), the shell's `LockRow`, as on the shell's left page ⋮
-    (Tyler, 6 Nov 2026: "lock the notes option is missing"; since 11 Nov 2026
-    drawn as the shell's). It says "Notes locked.
-    Nobody can change them until they're unlocked." Locked, their page reads
-    only: no "/", no bins, and the server refuses any save until
-    it is unlocked, as a project's locked page does. Its blocks still show
-    and still work: the Daily card's ticks, Start day and Rate your day, a
-    Projects block's filter, + and arrow, and the rating blocks' arrows. It
-    is kept on `project_site_admin_prefs.notes_locked`
-    (`drizzle/0155_project_admin_page_lock.sql`, `setAdminPageLock`).
-  - **Notifications:** the bell notice groups, plus the two only the site
-    admin gets (who checked in this morning, joins through a team's link) and
-    a Daily card group: "Daily routine" ("dont need these lenghty text. Just
-    put "Daily routine""). Under that switch, a pill for Morning, Afternoon
-    and Night. A pill that is on is solid,
-    an off one dashed, and pressing one opens its own switch and time.
-  - **Daily card:** Card layout and Routine habits, drawn from Tyler's picture
-    of the tab. See [The Daily card](daily-card.md#in-my-settings-for-the-site-admin).
+- **The header** shows their photo, name and "Site admin", then the ⋮, My
+  settings. It has two tabs since 1 Jan 2027: **Settings**, with Cover photo,
+  Time zone and City, then **Lock blocks** at the foot, and **Notifications**.
+  The Daily card's own settings are in its block's ⋮ (see
+  [The Daily card](daily-card.md#in-the-blocks--for-the-site-admin)).
+  Notifications holds the kinds an
+  employee has, the two only the site admin gets (who checked in this morning,
+  and joins through a team's link), and "Daily routine" with a pill for
+  Morning, Afternoon and Night. How the menu works is in
+  [The left ⋮ menus](settings-menus.md).
 - **Their time zone.** Today, Due this week and a Projects block's days left
   count in it. Before one is saved, the first visit saves the browser's zone
   (until then the page counts in UTC). It lives on
   `project_site_admin_prefs`, beside their Board's column order, since the
   site admin has no team row to keep either on.
+- **Calendar and Timeline** come back to the month or weeks last shown there
+  for the rest of the day. The next day they start at today (`use-kept-dates.ts`).
 - **The middle** is the same My tasks as an employee's (List, Board, Calendar,
-  Timeline, the search box, Select, Filter, Views and New task), plus a fifth tab, **Need your attention**
-  ([below](#the-need-your-attention-tab)), with every open task handed to
+  Timeline, the search box, Select, Filter, Views and New task), plus a fifth tab, **Needs you**
+  ([below](#the-needs-you-tab)), with every open task handed to
   them in any team's projects mixed with their own list. **The List is the
   project page's table** (Tyler, 23 Oct 2026: "The tasks table have to look
   like the project's tasks table"), grouped under Overdue, Today, This week,
@@ -539,49 +508,43 @@ again (a menu pass marked `:admin-my-dashboard`). His answers are in
   (`watchEveryTeam` in `src/server/project/my-live.ts`). Before 29 Oct 2026
   their page only loaded with the page.
 
-### The Need your attention tab
+### The Needs you tab
 
-The fifth tab in My tasks' header, after Timeline, on the site admin's My
-dashboard only (Tyler, 6 Nov 2026: "The "Need my attention" cards needs
-rework. I think it should be a tab here ... and show a real table",
-`assets/pasted-image-1794005413220854000.png`). It reads "Need your
-attention" with how many tasks are in it. An employee has no such tab, and
-one whose browser last had it open lands on the List. It replaced the Need
-your attention card in the left panel's footer the same day.
+The fifth tab, after Timeline, on the site admin's My dashboard, with how many
+tasks are in it. It was "Need your attention" from 6 Nov 2026 until 1 Jan 2027.
+An employee has no such tab, and one whose browser last had it open lands on
+the List.
 
-- **A real table:** the site admin's List table (the project page's), with
-  the same columns: Task, Project, Status, Priority, Due and Actions. Every
-  cell changes its task as on the List, a row opens the task on the right,
-  and a right-click has Duplicate and Delete. Search and Filter narrow it as
-  they narrow the List, and Select is after the search box, as on the List,
-  with the "3 selected" button before the search. It has no "+" on its headings and rows don't drag,
-  since a heading here is a reason, not a date.
+- **The same table as the List.** Every cell changes its task, a row opens the
+  task on the right, and its right-click, Select, search and Filter work as
+  there. It has no "+" on its headings and rows don't drag, since a heading
+  here is a reason, not a date.
 - **Every task that needs them, across every team** (Tyler picked "Every task
-  that needs you"), under six headings, top to bottom:
+  that needs you"), under these headings:
+  - **Handed to you:** tasks handed to them that they haven't accepted, with
+    **Accept all**.
   - **Waiting on you:** asks for more time that fall to them: nobody else
     handed the task out, they handed it out themselves, or whoever did can no
     longer see it. The oldest ask first.
   - **No one on it:** open tasks with nobody on them, soonest due first.
   - **Stuck**, **Overdue** and **Untouched:** worked out exactly as each
-    team's own Attention tab works them out
-    ([Needs attention](needs-attention.md)), the longest first. These were
-    the Urgent card's counts per team; here they are the tasks themselves.
+    team's own Attention does ([Needs attention](needs-attention.md)), the
+    longest first. Their own "Just me" tasks past due are under Overdue, whose
+    heading has **Catch up**.
   - **Due this week:** open tasks due today to six days on, soonest first,
     then High before Normal before Low.
-- **Each task shows once**, under the first heading it fits: a Stuck task due
-  on Wednesday is under Stuck, not Due this week. Empty headings are hidden.
-  This browser remembers which headings are folded, apart from the List's.
-- **Actions keep the cards' buttons.** A Waiting on you row has "Asks for Mar
-  6" (who asked, the old date and their reason on hover), then **Yes** and
-  **No**. Yes moves the date; No opens a box for an optional reason. Both are
-  the task's own answer, with its history line and its notice. A No one on
-  it row has **Hand to**, offering the project's people and the site admin,
-  each with how many open tasks they have and any time off,
-  the same hand-over as the task's own. One save spins only its own row.
+- **Each task shows once**, under the first heading it fits. Empty headings are
+  hidden. This browser remembers which are folded.
+- **The Why column** says what the row waits on and answers it. Waiting on you
+  has the day asked for, then **Yes** and **No**; No opens a dropdown for an
+  optional reason. No one on it has **Hand to**, with each person's open tasks
+  and time off. The rest say how long: "3 days".
 - **Empty,** it says "Nothing needs you right now."
-- **Where it lives:** the rows are read by `attentionTasks` in
-  `src/server/project/admin-dashboard.ts`; the tab is in `my-tasks-panel.tsx`,
-  its buttons in `attention-actions.tsx`.
+- **A team has one too**, on the site admin's Team dashboard, with that team's
+  tasks and the extra headings Attention has.
+- **Where it lives:** `attentionTasks` and `loadTeamNeedsYou` in
+  `src/server/project/admin-dashboard.ts`; the tabs in `my-tasks-panel.tsx` and
+  `team-dashboard.tsx`.
 
 ### Their page's blocks
 
@@ -723,9 +686,9 @@ already loaded, so they follow its live reloads (`dashboard-blocks.tsx`).
 - **Reader:** `src/server/project/my-dashboard.ts`, and
   `src/server/project/admin-dashboard.ts` for the site admin's.
 - **Screen:** `src/components/project/my-dashboard.tsx`, and
-  `admin-dashboard.tsx` with `attention-actions.tsx`,
-  `notes/dashboard-blocks.tsx`, `admin-project-cards.tsx` and
-  `fold-heading.tsx` for the site admin's. Both
+  `admin-dashboard.tsx` with `notes/dashboard-blocks.tsx` and
+  `admin-project-cards.tsx` for the site admin's. The ⋮ of both is
+  `my-settings.tsx`, and an employee's blocks are `notes/my-blocks.tsx`. Both
   share My tasks (`my-tasks-panel.tsx`) and the Inbox card (`inbox-card.tsx`),
   laid out by
   `src/components/project/three-panels.tsx`, which the project page and the

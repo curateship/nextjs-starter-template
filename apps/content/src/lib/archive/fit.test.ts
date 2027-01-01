@@ -18,7 +18,7 @@ describe("the post writers' fit warnings", () => {
     expect(fitWarnings("instagram", { ...long, durationMs: 60_000, fileSize: 1 })).toEqual([])
   })
 
-  it("leaves pictures and carousels alone", () => {
+  it("leaves images and carousels alone", () => {
     expect(fitWarnings("tiktok", { kind: "picture", aspect: "16:9", durationMs: null, fileSize: 1 })).toEqual([])
   })
 })

@@ -7,14 +7,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 // Reached through the panel's cards, and both look for files beside the server.
 vi.mock("@/server/video/stock-sound-files", () => ({ STOCK_SOUND_MISSING_MESSAGE: "", requireStockSoundFile: () => "" }))
 vi.mock("@/server/video/text-font-files", () => ({ FONT_MISSING_MESSAGE: "", requireTextFontFiles: () => ({}) }))
-const archive = vi.hoisted(() => ({ ask: vi.fn(), undo: vi.fn(), busy: false, dialog: null }))
-vi.mock("@/components/content-app/use-archive-video", () => ({ useArchiveVideo: () => archive }))
 vi.mock("@/lib/api/content-app/draft-details", () => ({ loadVideoDraftDetails: () => new Promise(() => {}), getDraftDetailsErrorMessage: () => "failed" }))
-vi.mock("@/components/content-app/draft-details/draft-panel-frame", () => ({ DraftPanelFrame: ({ top }: { top: React.ReactNode }) => <div>{top}</div> }))
 
 import { ArchivedVideoPanel } from "@/components/content-app/archived-video-panel"
+import { TooltipProvider } from "@/components/ui/tooltip"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 
 let container: HTMLDivElement
 let root: ReturnType<typeof createRoot>
@@ -27,22 +30,32 @@ afterEach(() => {
   container.remove()
 })
 
+const undo = vi.fn()
 const draw = (archivedFiles: object) =>
   act(async () =>
-    root.render(<ArchivedVideoPanel projectId="p1" draft={{ kind: "video", id: "v1", name: "Walk", archivedFiles } as never} onChanged={() => {}} onLeft={() => {}} />)
+    root.render(
+      <TooltipProvider>
+        <ArchivedVideoPanel
+          projectId="p1"
+          draft={{ kind: "video", id: "v1", name: "Walk", status: "archived", archivedFiles } as never}
+          actions={{ actionsFor: () => [{ tick: "archive", label: "Undo Archived", icon: () => null, act: undo }] } as never}
+        />
+      </TooltipProvider>
+    )
   )
-const click = (words: string) => act(async () => Array.from(container.querySelectorAll("button")).find((one) => one.textContent?.trim() === words)!.click())
+const dot = () => document.querySelector<HTMLElement>('[data-slot="record-status"]')!
 
-// Polish/19 Part 39: each line names its button, and used to send you to the ⋮ for it.
-it("has Undo Archived under the line that says when the files go", async () => {
-  await draw({ goAt: new Date(Date.now() + 3_600_000), unfinished: false })
-  expect(container.textContent).not.toContain("⋮")
-  await click("Undo Archived")
-  expect(archive.undo).toHaveBeenCalledWith("v1")
+it("says when its files go behind its dot, and has Undo Archived in the footer", async () => {
+  await draw({ goAt: new Date(Date.now() + 3_600_000).toISOString(), unfinished: false })
+  expect(dot().getAttribute("aria-label")).toBe("Status: Archived, needs a look")
+  await act(async () => dot().click())
+  expect(document.body.textContent).toContain("Undo Archived works until then.")
+  const button = [...container.querySelectorAll("button")].find((each) => each.textContent?.trim() === "Undo Archived")!
+  await act(async () => button.click())
+  expect(undo).toHaveBeenCalled()
 })
 
-it("has Delete the rest of its files under the line about the ones left", async () => {
-  await draw({ goAt: null, unfinished: true })
-  await click("Delete the rest of its files")
-  expect(archive.ask).toHaveBeenCalledWith(["v1"])
+it("has nothing to look at once its files are gone", async () => {
+  await draw({ goAt: null, unfinished: false })
+  expect(dot().getAttribute("aria-label")).toBe("Status: Archived")
 })

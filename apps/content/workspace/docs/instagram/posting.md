@@ -179,8 +179,9 @@ Tyler picked this on 18 Nov 2026 (part 8 of
   `src/lib/api/social/phone-apps.ts`. Post goes through `sendAppPosts` in
   `src/lib/api/archive/posting.ts`, the same one the Archive posts with, for
   one account or several.
-- The screen: `src/components/social/phone-apps/post-composer.tsx` and the
-  Posts table in `app-tables.tsx`.
+- On screen: `src/components/social/phone-apps/post-composer.tsx` and
+  `app-module.tsx`, with the Posts list every network shares in
+  `src/components/social/own-posts/`.
 - The rack: `action_app_post`, `download_media`, `put_in_gallery` and
   `read_post_link` in `rack/promo_rack.py`; a carousel is
   `action_app_carousel`, `put_slides_in_gallery` and `pick_carousel_pictures`.

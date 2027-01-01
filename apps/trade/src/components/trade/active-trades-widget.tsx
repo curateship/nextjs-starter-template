@@ -31,11 +31,11 @@ import { cn } from "@/lib/utils"
 export type ActiveTradeColumn = "market" | "type" | "order" | "value" | "profit"
 
 const ACTIVE_TRADE_COLUMNS = [
-  { key: "market", label: "Ticker" },
+  { key: "market", label: "Market" },
   { key: "type", label: "Type" },
   { key: "order", label: "Order" },
   { key: "value", label: "Value" },
-  { key: "profit", label: "P/L" },
+  { key: "profit", label: "Making / losing" },
 ] as const satisfies readonly ColumnSpec<ActiveTradeColumn>[]
 
 function defaultDirection(column: ActiveTradeColumn) {
@@ -114,7 +114,7 @@ export function ActiveTradesWidget({
           icon={<ListChecksIcon />}
           title={
             <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate">Active Trades</span>
+              <span className="truncate">Active trades</span>
               <Badge variant="secondary">
                 {filtered.length.toLocaleString()}
               </Badge>
@@ -139,6 +139,7 @@ export function ActiveTradesTable({
   emptyWords,
   onTradeOpen,
   hidden = NONE_HIDDEN,
+  columnsMenu,
 }: {
   trades: readonly TradingOverviewActiveTrade[]
   emptyWords: string
@@ -148,6 +149,8 @@ export function ActiveTradesTable({
    * drop the same ones, so a total never sits under the wrong heading.
    */
   hidden?: readonly ActiveTradeColumn[]
+  /** The ⋮ that hides them, after the last heading. */
+  columnsMenu?: React.ReactNode
 }) {
   const columns = React.useMemo(
     () => ACTIVE_TRADE_COLUMNS.filter((column) => !hidden.includes(column.key)),
@@ -202,6 +205,7 @@ export function ActiveTradesTable({
   return (
     <TradeTableContent
       columns={columns}
+      trailingHeader={columnsMenu}
       rows={trades}
       loading={false}
       failed={false}
@@ -218,6 +222,7 @@ export function ActiveTradesTable({
           key={trade.id}
           trade={trade}
           shows={shows}
+          trailing={columnsMenu !== undefined}
           onOpen={() => {
             onTradeOpen?.()
             const href = marketChartHref(trade.marketKey)
@@ -226,7 +231,7 @@ export function ActiveTradesTable({
         />
       )}
       footer={
-        trades.length ? <ActiveTradesFooter summary={summary} shows={shows} /> : null
+        trades.length ? <ActiveTradesFooter summary={summary} shows={shows} trailing={columnsMenu !== undefined} /> : null
       }
     />
   )
@@ -235,9 +240,11 @@ export function ActiveTradesTable({
 function ActiveTradesFooter({
   summary,
   shows,
+  trailing,
 }: {
   summary: ReturnType<typeof summarizeActiveTrades>
   shows: (column: ActiveTradeColumn) => boolean
+  trailing: boolean
 }) {
   return (
     <tfoot className="sticky bottom-0 z-10">
@@ -263,6 +270,7 @@ function ActiveTradesFooter({
             <SummaryProfit value={summary.totalProfit} />
           </TableCell>
         ) : null}
+        {trailing ? <TableCell column="meta" aria-hidden /> : null}
       </TableRow>
     </tfoot>
   )
@@ -288,10 +296,12 @@ function SummaryProfit({ value }: { value: number | null }) {
 function ActiveTradeRow({
   trade,
   shows,
+  trailing,
   onOpen,
 }: {
   trade: TradingOverviewActiveTrade
   shows: (column: ActiveTradeColumn) => boolean
+  trailing: boolean
   onOpen: () => void
 }) {
   const chartHref = marketChartHref(trade.marketKey)
@@ -363,6 +373,7 @@ function ActiveTradeRow({
           )}
         </TableCell>
       ) : null}
+      {trailing ? <TableCell column="meta" aria-hidden /> : null}
     </TableRow>
   )
 }
@@ -403,7 +414,7 @@ function ActiveTradeFilters({
       items={trades}
       groups={[
         {
-          label: "Exchange",
+          label: "Protocol",
           value: protocols,
           valueOf: (trade) => trade.protocol,
           onChange: onProtocolsChange,

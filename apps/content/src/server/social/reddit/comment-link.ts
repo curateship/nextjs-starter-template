@@ -52,7 +52,7 @@ export async function findCommentLink(
     .limit(1)
   if (!row) throw new Refusal("That comment is no longer saved.")
   if (row.comment.commentUrl) return row.comment.commentUrl
-  if (!row.handle) throw new Refusal("The account that sent it has no name read yet, so its comment cannot be told apart.")
+  if (!row.handle) throw new Refusal("The account that sent it has no name read yet, so its comment can't be told apart.")
 
   const answer = await redditThread(target, { permalink: row.permalink, replyLimit: NEWEST_REPLIES, sort: "new" })
   const handle = row.handle.toLowerCase()

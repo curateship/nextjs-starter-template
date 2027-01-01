@@ -9,57 +9,25 @@ import {
   CopyIcon,
   GripVerticalIcon,
   PlusIcon,
-  ShieldCheckIcon,
   Trash2Icon,
 } from "lucide-react"
 
-import { useTradePageTitle } from "@/app/page-title"
-import { DashboardTable } from "@/components/shared/dashboard-table"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import {
-  SelectAllTableHead,
-  SortableTableHeader,
-  type SortableColumn,
-} from "@/components/shared/sortable-table-header"
-import { PageCardFolds } from "@/components/trade/card-folds"
-import { DropdownNameView } from "@/components/trade/dropdown-name-view"
-import {
-  DropdownViews,
-  DropdownViewsContent,
-} from "@/components/trade/dropdown-view"
+import { DropdownView, QuestionView } from "@/components/shared/dropdown-view"
+import { NewRuleBox } from "@/components/trade/new-rule-box"
 import { OptionCard } from "@/components/trade/option-card"
-import {
-  EmptyTableWords,
-  ScreenWideTable,
-} from "@/components/trade/screen-wide-table"
-import { useTradeSettingsBootstrap } from "@/components/trade/trade-settings-context"
 import { TradingRuleBuilder } from "@/components/trade/trading-rule-builder"
 import { useTradingRules } from "@/components/trade/use-trading-rules"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   createShellId,
   useNavSensors,
   useSortableRow,
 } from "@/components/settings/nav-editor-shared"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -68,18 +36,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { TableCell, TableHead, TableRow } from "@/components/ui/table"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import {
-  getTradingRulesLoadErrorMessage,
-  loadTradingRulesSettings,
-} from "@/lib/api/trade/trading-rules"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { dropdownAction, dropdownRow } from "@/lib/layout/dropdown-look"
+import { focusRingInset } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   describeRuleCard,
@@ -98,6 +61,7 @@ import {
   type TradingRule,
   type TradingRules,
 } from "@/lib/trade/trading-rules"
+import { cn } from "@/lib/utils"
 
 const SIDE_LABELS: Record<RuleSide, string> = {
   both: "Longs and shorts",
@@ -114,28 +78,6 @@ const PLACE_LABELS: Record<RulePlace, string> = {
 const END_LABELS: Record<RuleEnd, string> = {
   warn: "Warn me, and let me confirm",
   block: "Block the trade",
-}
-
-type RuleSortColumn = "name" | "covers" | "then" | "on"
-
-const RULE_COLUMNS: SortableColumn<RuleSortColumn>[] = [
-  { key: "name", label: "Rule", column: "main", className: "min-w-0 md:min-w-80" },
-  { key: "covers", label: "Covers", column: "preview" },
-  { key: "then", label: "Then", column: "preview" },
-  { key: "on", label: "On", column: "preview" },
-]
-
-function compareRules(a: TradingRule, b: TradingRule, column: RuleSortColumn) {
-  switch (column) {
-    case "covers":
-      return describeRuleCovers(a).localeCompare(describeRuleCovers(b))
-    case "then":
-      return a.then.localeCompare(b.then)
-    case "on":
-      return Number(b.on) - Number(a.on)
-    default:
-      return a.name.localeCompare(b.name)
-  }
 }
 
 /**
@@ -162,71 +104,29 @@ function describeConditions(rule: TradingRule): string {
 }
 
 /**
- * The Trading rules tab: a table of the rules a person built for themselves,
- * each with a switch. A rule opens in a window where its conditions are
- * stacked one card at a time. Everything saves as it changes.
+ * Trading rules, in Trade's left ⋮ (Tyler, 1 Jan 2027: "Inside the ⋮ box"): the
+ * rules a person built for themselves, each with its switch. A rule and
+ * "Delete?" each take the list's place in the same box, with a back arrow to
+ * the list. A new rule's name is typed in a small box off its button. Everything saves as it changes, and every change is
+ * handed back, so the Rules block and the check before an entry follow at once.
+ *
+ * `startAt` opens it on one rule: the cog on the Rules block, or Edit rule on
+ * the card over the chart.
  */
-export default function TradingRulesSettings() {
-  useTradePageTitle("Settings")
-  const bootstrap = useTradeSettingsBootstrap()
-  const initial = bootstrap?.tradingRules
-  const [loaded, setLoaded] = React.useState<TradingRules | null>(
-    initial ?? null
-  )
-  const [loadFailed, setLoadFailed] = React.useState(false)
-
-  const load = React.useCallback(() => {
-    loadTradingRulesSettings()
-      .then(({ rules }) => {
-        setLoaded(rules)
-        setLoadFailed(false)
-      })
-      .catch((error: unknown) => {
-        setLoadFailed(true)
-        showErrorToast(getTradingRulesLoadErrorMessage(error))
-      })
-  }, [])
-
-  React.useEffect(() => {
-    if (initial === undefined) load()
-  }, [initial, load])
-
-  if (loaded === null) {
-    return (
-      <Card>
-        <CardContent className="flex items-center justify-between gap-3">
-          {loadFailed ? (
-            <p className="text-sm text-muted-foreground">
-              Your trading rules could not be loaded.
-            </p>
-          ) : (
-            <LoadingRow label="Reading your trading rules" />
-          )}
-          {loadFailed ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setLoadFailed(false)
-                load()
-              }}
-            >
-              Try again
-            </Button>
-          ) : null}
-        </CardContent>
-      </Card>
-    )
-  }
-
-  return (
-    <PageCardFolds>
-      <TradingRulesTable initial={loaded} />
-    </PageCardFolds>
-  )
-}
-
-function TradingRulesTable({ initial }: { initial: TradingRules }) {
+export function TradingRulesView({
+  rules: initial,
+  startAt = null,
+  startNaming = false,
+  onRulesChange,
+  onLeave,
+}: {
+  rules: TradingRules
+  startAt?: string | null
+  /** Opens it on naming a new rule: New rule on a Rules block with none. */
+  startNaming?: boolean
+  onRulesChange: (rules: TradingRules) => void
+  onLeave: () => void
+}) {
   const {
     rules,
     updateRule,
@@ -235,304 +135,135 @@ function TradingRulesTable({ initial }: { initial: TradingRules }) {
     removeRules,
     setChartCard,
   } = useTradingRules(initial)
-  const { sort, direction, toggleSort } = useTableSort<RuleSortColumn>("name")
-  const selection = useSelection()
-  const [openId, setOpenId] = React.useState<string | null>(null)
-  const [deleteIds, setDeleteIds] = React.useState<string[]>([])
-
-  const sorted = React.useMemo(() => {
-    const factor = direction === "asc" ? 1 : -1
-    return [...rules.list].sort((a, b) => factor * compareRules(a, b, sort))
-  }, [rules.list, sort, direction])
-  const visibleIds = sorted.map((rule) => rule.id)
-  const selectedIds = visibleIds.filter((id) => selection.selected.has(id))
-  const open = rules.list.find((rule) => rule.id === openId) ?? null
-  const full = rules.list.length >= MAX_TRADING_RULES
-  const deleting = rules.list.filter((rule) => deleteIds.includes(rule.id))
-
-  return (
-    <>
-      <ScreenWideTable>
-        <DashboardTable
-          title="Trading rules"
-          icon={<ShieldCheckIcon />}
-          count={rules.list.length}
-          selectedCount={selectedIds.length}
-          onClearSelection={selection.clear}
-          controls={
-            <>
-              {/* Tyler, 31 Oct 2026: the card over the chart when the left
-                  panel is shut is "an option to show or not". */}
-              <div className="flex h-8 items-center gap-2 px-1">
-                <Switch
-                  id="rules-chart-card"
-                  checked={showsRulesChartCard(rules)}
-                  onCheckedChange={setChartCard}
-                />
-                <Label htmlFor="rules-chart-card" className="text-sm font-normal">
-                  Card on chart
-                </Label>
-              </div>
-              {selectedIds.length > 0 ? (
-                <DashboardToolbarButton
-                  type="button"
-                  variant="destructive"
-                  onClick={() => setDeleteIds(selectedIds)}
-                >
-                  <Trash2Icon className="size-4" />
-                  Delete ({selectedIds.length})
-                </DashboardToolbarButton>
-              ) : null}
-              <NewRule
-                full={full}
-                onCreate={(name) => {
-                  const rule = addRule(name)
-                  if (rule) setOpenId(rule.id)
-                }}
-              />
-            </>
-          }
-          header={
-            <SortableTableHeader
-              columns={RULE_COLUMNS}
-              sort={sort}
-              direction={direction}
-              onSort={toggleSort}
-              leading={
-                <SelectAllTableHead
-                  noun="rules"
-                  checked={selection.selectAllState(visibleIds)}
-                  onCheckedChange={() => selection.toggleVisible(visibleIds)}
-                />
-              }
-              trailing={<TableHead column="meta">Actions</TableHead>}
-            />
-          }
-          isEmpty={rules.list.length === 0}
-          emptyText={
-            <EmptyTableWords>
-              No rules yet. A rule checks your real-money entries before they go
-              out, and warns or blocks when its conditions are not met.
-            </EmptyTableWords>
-          }
-          emptyColSpan={6}
-          footer={{ type: "summary", count: rules.list.length, label: "rules" }}
-        >
-          {sorted.map((rule) => (
-            <TableRow
-              key={rule.id}
-              className="group"
-              rowAction={() => setOpenId(rule.id)}
-            >
-              <TableCell column="select">
-                <Checkbox
-                  checked={selection.selected.has(rule.id)}
-                  onCheckedChange={() => selection.toggle(rule.id)}
-                  aria-label={`Select ${rule.name}`}
-                />
-              </TableCell>
-              <TableCell column="main" className="min-w-0 md:min-w-80">
-                <button
-                  type="button"
-                  className="block max-w-36 truncate text-left text-sm font-medium group-hover:underline sm:max-w-none"
-                  onClick={() => setOpenId(rule.id)}
-                >
-                  {rule.name}
-                </button>
-                <span className="line-clamp-2 max-w-36 text-xs whitespace-normal text-muted-foreground sm:max-w-none">
-                  {describeConditions(rule)}
-                </span>
-              </TableCell>
-              <TableCell column="preview">{describeRuleCovers(rule)}</TableCell>
-              <TableCell column="preview">
-                <Badge variant={rule.then === "block" ? "destructive" : "outline"}>
-                  {rule.then === "block" ? "Blocks" : "Warns"}
-                </Badge>
-              </TableCell>
-              <TableCell column="preview">
-                <Switch
-                  checked={rule.on}
-                  aria-label={`${rule.name} is ${rule.on ? "on" : "off"}`}
-                  onCheckedChange={(on) =>
-                    updateRule(rule.id, (current) => ({ ...current, on }))
-                  }
-                />
-              </TableCell>
-              <TableCell column="actions">
-                <RowButton
-                  label={`Copy ${rule.name}`}
-                  tip="Make a copy"
-                  disabled={full}
-                  onClick={() => {
-                    const copy = duplicateRule(rule.id)
-                    if (copy) setOpenId(copy.id)
-                  }}
-                >
-                  <CopyIcon className="size-4" />
-                </RowButton>
-                <RowButton
-                  label={`Delete ${rule.name}`}
-                  tip="Delete rule"
-                  onClick={() => setDeleteIds([rule.id])}
-                >
-                  <Trash2Icon className="size-4" />
-                </RowButton>
-              </TableCell>
-            </TableRow>
-          ))}
-        </DashboardTable>
-      </ScreenWideTable>
-
-      <TradingRuleDialog
-        key={openId ?? "closed"}
-        rule={open}
-        onChange={(update) => {
-          if (open) updateRule(open.id, update)
-        }}
-        onDelete={() => {
-          if (open) setDeleteIds([open.id])
-        }}
-        onClose={() => setOpenId(null)}
-      />
-
-      <ConfirmDialog
-        open={deleting.length > 0}
-        onOpenChange={(next) => {
-          if (!next) setDeleteIds([])
-        }}
-        title={
-          deleting.length === 1
-            ? `Delete ${deleting[0].name}?`
-            : `Delete ${deleting.length} rules?`
-        }
-        description="It stops checking your entries at once. Trades already placed are not touched, and Journal notes that name it stay as they are."
-        confirmLabel={deleting.length === 1 ? "Delete rule" : "Delete rules"}
-        onConfirm={() => {
-          const ids = new Set(deleteIds)
-          removeRules(ids)
-          selection.setSelected(
-            new Set([...selection.selected].filter((id) => !ids.has(id)))
-          )
-          if (openId && ids.has(openId)) setOpenId(null)
-          setDeleteIds([])
-        }}
-      />
-    </>
-  )
-}
-
-/**
- * One rule's settings window, opened from the cog on the dashboard's Rules
- * box (Tyler, 15 Oct 2026). The same window as the table's, saving the same
- * way, and it hands every change back so the box and the entry check use the
- * new rule at once.
- *
- * Mounted only while it is open: the save state it reports goes to the page
- * header, and the edit still settling is sent when it closes.
- */
-export function TradingRuleEditor({
-  rules: initial,
-  ruleId,
-  onRulesChange,
-  onClose,
-}: {
-  rules: TradingRules
-  ruleId: string
-  onRulesChange: (rules: TradingRules) => void
-  onClose: () => void
-}) {
-  const { rules, updateRule, removeRules } = useTradingRules(initial)
-  const [confirmDelete, setConfirmDelete] = React.useState(false)
-  const rule = rules.list.find((one) => one.id === ruleId) ?? null
+  const [openId, setOpenId] = React.useState(startAt)
+  const [deleting, setDeleting] = React.useState(false)
+  const chartCardId = React.useId()
 
   React.useEffect(() => {
     onRulesChange(rules)
   }, [rules, onRulesChange])
 
-  return (
-    <>
-      <TradingRuleDialog
-        rule={confirmDelete ? null : rule}
-        onChange={(update) => updateRule(ruleId, update)}
-        onDelete={() => setConfirmDelete(true)}
-        onClose={onClose}
-      />
-      <ConfirmDialog
-        open={confirmDelete && rule !== null}
-        onOpenChange={(next) => {
-          if (!next) setConfirmDelete(false)
-        }}
-        title={`Delete ${rule?.name ?? "this rule"}?`}
+  const sorted = React.useMemo(
+    () => [...rules.list].sort((a, b) => a.name.localeCompare(b.name)),
+    [rules.list]
+  )
+  const open = rules.list.find((rule) => rule.id === openId) ?? null
+  const full = rules.list.length >= MAX_TRADING_RULES
+  const fullReason = `You can keep up to ${MAX_TRADING_RULES} rules.`
+
+  if (open && deleting) {
+    return (
+      <QuestionView
+        title={`Delete ${open.name}?`}
         description="It stops checking your entries at once. Trades already placed are not touched, and Journal notes that name it stay as they are."
         confirmLabel="Delete rule"
+        onLeave={() => setDeleting(false)}
         onConfirm={() => {
-          removeRules(new Set([ruleId]))
-          setConfirmDelete(false)
-          onClose()
+          removeRules(new Set([open.id]))
+          setDeleting(false)
+          setOpenId(null)
         }}
       />
-    </>
+    )
+  }
+  if (open) {
+    return (
+      <TradingRuleView
+        key={open.id}
+        rule={open}
+        copyRefusal={full ? fullReason : null}
+        onChange={(update) => updateRule(open.id, update)}
+        onCopy={() => {
+          const copy = duplicateRule(open.id)
+          if (copy) setOpenId(copy.id)
+        }}
+        onDelete={() => setDeleting(true)}
+        onLeave={() => setOpenId(null)}
+      />
+    )
+  }
+  return (
+    <DropdownView
+      title="Trading rules"
+      tip="A rule checks your real-money entries before they go out, and warns or blocks when its conditions are not met."
+      flush
+      onLeave={onLeave}
+      footer={
+        full ? (
+          <DisabledReason disabled reason={fullReason}>
+            <Button type="button" variant="ghost" className={dropdownAction} disabled>
+              <PlusIcon />
+              New rule
+            </Button>
+          </DisabledReason>
+        ) : (
+          <NewRuleBox
+            startOpen={startNaming}
+            onCreate={(name) => {
+              if (!ruleNameSchema.safeParse(name).success) return BAD_RULE_NAME
+              const rule = addRule(name)
+              if (rule) setOpenId(rule.id)
+              return null
+            }}
+          />
+        )
+      }
+    >
+      {sorted.length === 0 ? (
+        <p className="p-3 text-sm text-muted-foreground">
+          No rules yet. A rule checks your real-money entries before they go
+          out, and warns or blocks when its conditions are not met.
+        </p>
+      ) : (
+        <ul aria-label="Trading rules" className="grid gap-1 p-1.5">
+          {sorted.map((rule) => (
+            <li key={rule.id} className="flex items-start gap-2">
+              <button
+                type="button"
+                aria-label={rule.name}
+                className={cn(dropdownRow, focusRingInset, "min-w-0 flex-1 flex-col items-stretch gap-0.5")}
+                onClick={() => setOpenId(rule.id)}
+              >
+                <span className="flex items-baseline gap-3">
+                  <span className="min-w-0 flex-1 truncate">{rule.name}</span>
+                  <span className="shrink-0 text-muted-foreground">
+                    {rule.then === "block" ? "Blocks" : "Warns"}
+                  </span>
+                </span>
+                <span className="line-clamp-2 text-xs text-muted-foreground">
+                  {describeRuleCovers(rule)}. {describeConditions(rule)}
+                </span>
+              </button>
+              <Switch
+                className="mt-1.5 mr-1.5"
+                checked={rule.on}
+                aria-label={`${rule.name} is ${rule.on ? "on" : "off"}`}
+                onCheckedChange={(on) =>
+                  updateRule(rule.id, (current) => ({ ...current, on }))
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* Tyler, 31 Oct 2026: the card over the chart when the left panel is
+          shut is "an option to show or not". */}
+      <div className="flex items-center justify-between gap-3 border-t p-3">
+        <Label htmlFor={chartCardId} className="font-normal">
+          Card on chart
+        </Label>
+        <Switch
+          id={chartCardId}
+          checked={showsRulesChartCard(rules)}
+          onCheckedChange={setChartCard}
+        />
+      </div>
+    </DropdownView>
   )
 }
 
 const BAD_RULE_NAME =
   "A rule name needs 1 to 40 letters, with no comma or full stop."
-
-/** Asks for the name first, so nothing is saved for a rule thought better of. */
-function NewRule({
-  full,
-  onCreate,
-}: {
-  full: boolean
-  onCreate: (name: string) => void
-}) {
-  const [open, setOpen] = React.useState(false)
-  /** The rule's window takes the keyboard, so the button must not. */
-  const createdRef = React.useRef(false)
-  return (
-    <DropdownViews
-      open={open}
-      onOpenChange={(next) => {
-        createdRef.current = false
-        setOpen(next)
-      }}
-    >
-      <DisabledReason
-        disabled={full}
-        reason={`You can keep up to ${MAX_TRADING_RULES} rules.`}
-      >
-        <PopoverTrigger asChild>
-          <DashboardToolbarButton type="button" disabled={full}>
-            <PlusIcon className="size-4" />
-            New rule
-          </DashboardToolbarButton>
-        </PopoverTrigger>
-      </DisabledReason>
-      <DropdownViewsContent
-        align="end"
-        aria-label="New rule"
-        onCloseAutoFocus={(event) => {
-          if (createdRef.current) event.preventDefault()
-        }}
-      >
-        <DropdownNameView
-          title="New rule"
-          label="Rule name"
-          submitLabel="Create rule"
-          back={false}
-          onLeave={() => setOpen(false)}
-          onSave={(name) => {
-            if (!ruleNameSchema.safeParse(name).success) return BAD_RULE_NAME
-            createdRef.current = true
-            setOpen(false)
-            onCreate(name)
-            return null
-          }}
-        />
-      </DropdownViewsContent>
-    </DropdownViews>
-  )
-}
 
 function RowButton({
   label,
@@ -566,40 +297,55 @@ function RowButton({
   )
 }
 
-/**
- * One rule, edited in place. Every change saves as it is made, so the window
- * ends with Done rather than Save.
- */
-function TradingRuleDialog({
+/** One rule, edited in place. Every change saves as it is made, so there is no Save. */
+function TradingRuleView({
   rule,
+  copyRefusal,
   onChange,
+  onCopy,
   onDelete,
-  onClose,
+  onLeave,
 }: {
-  rule: TradingRule | null
+  rule: TradingRule
+  /** Why the rule can't be copied, when it can't. */
+  copyRefusal: string | null
   onChange: (update: (rule: TradingRule) => TradingRule) => void
+  onCopy: () => void
   onDelete: () => void
-  onClose: () => void
+  onLeave: () => void
 }) {
   /** The box holds a name the rule can't have, so its card can't be folded. */
   const [badName, setBadName] = React.useState(false)
   return (
-    <Dialog
-      open={rule !== null}
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
+    <DropdownView
+      title={rule.name}
+      label={`Back from ${rule.name}`}
+      tip="Checked when you place a real-money entry. Practice wallets, exits, recipes and bots are never checked."
+      onLeave={onLeave}
+      footer={
+        <>
+          <DisabledReason
+            disabled={copyRefusal !== null}
+            reason={copyRefusal ?? ""}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={copyRefusal !== null}
+              onClick={onCopy}
+            >
+              <CopyIcon />
+              Make a copy
+            </Button>
+          </DisabledReason>
+          <Button type="button" variant="destructive" size="sm" onClick={onDelete}>
+            <Trash2Icon />
+            Delete rule
+          </Button>
+        </>
+      }
     >
-      {rule ? (
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>{rule.name}</DialogTitle>
-            <DialogDescription>
-              Checked when you place a real-money entry. Practice wallets,
-              exits, recipes and bots are never checked.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
             <OptionCard
               id="rule-itself"
               title="This rule"
@@ -675,7 +421,7 @@ function TradingRuleDialog({
                       }))
                     }
                   >
-                    <SelectTrigger id="rule-sides" className="w-full sm:w-fit">
+                    <SelectTrigger id="rule-sides" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -700,7 +446,7 @@ function TradingRuleDialog({
                       onChange((current) => ({ ...current, then: then as RuleEnd }))
                     }
                   >
-                    <SelectTrigger id="rule-then" className="w-full sm:w-fit">
+                    <SelectTrigger id="rule-then" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -728,23 +474,7 @@ function TradingRuleDialog({
               notes={rule.notes}
               onChange={(notes) => onChange((current) => ({ ...current, notes }))}
             />
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="destructive"
-              className="sm:mr-auto"
-              onClick={onDelete}
-            >
-              Delete
-            </Button>
-            <Button type="button" onClick={onClose}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      ) : null}
-    </Dialog>
+    </DropdownView>
   )
 }
 

@@ -72,7 +72,7 @@ export function DailyHeader({
         <p className="text-sm leading-tight font-semibold break-words">{hello}</p>
         {/* The weather in words under it (Tyler, 12 Nov 2026: "Add a sub greeting here
             that discribe the weather like "23°C with clear blue sky""). Nothing without
-            a city in My settings → General. */}
+            a city in My settings. */}
         {weather ? (
           <p className="text-xs text-muted-foreground">
             {weather.temperature}°C with {SKY_WORDS[weather.kind](part === "night" || afterMidnight)}
@@ -137,7 +137,7 @@ export function DailyHabits({ daily }: { daily: DailyCard }) {
   return (
     <DailySection>
       {admin.habits.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Add your morning, afternoon and night habits in My settings → Daily card.</p>
+        <p className="text-sm text-muted-foreground">Add your morning, afternoon and night habits under Routine habits in this block's ⋮.</p>
       ) : habits.length === 0 ? (
         <p className="text-sm text-muted-foreground">No habits set for today.</p>
       ) : (

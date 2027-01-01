@@ -104,20 +104,7 @@ export async function ensureCandleCoverage(
     return { firstBar: null, lastBar: null, barCount: 0, gaps: [] }
   }
 
-  const covered = await database
-    .select()
-    .from(tradeCandleCoverage)
-    .where(
-      and(
-        eq(tradeCandleCoverage.marketKey, marketKey),
-        eq(tradeCandleCoverage.interval, interval)
-      )
-    )
-    .orderBy(asc(tradeCandleCoverage.fromTime))
-
-  // Coverage is kept as separate pieces. Joining two distant windows into one
-  // span would claim the untouched middle had already been fetched.
-  const missing = missingCoverage(from, to, covered)
+  const missing = await unreadRanges(marketKey, interval, from, to, database)
 
   for (const range of missing) {
     await fetchMissingRange(
@@ -139,6 +126,43 @@ export async function ensureCandleCoverage(
   )
   await recordGaps(marketKey, interval, report.gaps, database)
   return report
+}
+
+/**
+ * The parts of a span never asked for. Coverage is kept as separate pieces:
+ * joining two distant windows into one span would claim the untouched middle
+ * had already been fetched.
+ */
+async function unreadRanges(
+  marketKey: MarketKey,
+  interval: CandleInterval,
+  from: number,
+  to: number,
+  database: CustomShellDb
+) {
+  const covered = await database
+    .select()
+    .from(tradeCandleCoverage)
+    .where(
+      and(
+        eq(tradeCandleCoverage.marketKey, marketKey),
+        eq(tradeCandleCoverage.interval, interval)
+      )
+    )
+    .orderBy(asc(tradeCandleCoverage.fromTime))
+  return missingCoverage(from, to, covered)
+}
+
+/** Whether a span needs nothing from its exchange: every part of it was read before. */
+export async function hasCandleCoverage(
+  marketKey: MarketKey,
+  interval: CandleInterval,
+  from: number,
+  to: number
+): Promise<boolean> {
+  const through = Math.min(to, fetchableThrough(marketKey, interval, Date.now()))
+  if (!(through > from)) return true
+  return (await unreadRanges(marketKey, interval, from, through, db)).length === 0
 }
 
 /**

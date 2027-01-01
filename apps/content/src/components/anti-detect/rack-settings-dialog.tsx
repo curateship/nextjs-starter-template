@@ -3,8 +3,8 @@ import * as React from "react"
 import { RackNotes } from "@/components/phones/rack-notes"
 import { usePromoSaveStatus } from "@/components/social/guest/guest-mode"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
+import { FormDropdown, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getPhoneErrorMessage, saveRack, type RackView } from "@/lib/api/phones/phones"
@@ -31,37 +31,26 @@ export function RackSettingsDialog({
   onChanged: () => Promise<void>
 }) {
   return (
-    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>{rack.name}</DialogTitle>
-          <DialogDescription>Each field saves as it is written.</DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <div className="grid gap-6">
-            <div className="grid gap-2">
-              <Label htmlFor="rack-name">Name</Label>
-              <RackNameField rack={rack} onSaved={onChanged} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Description</Label>
-              <RackDescription rackId={rack.id} description={rack.description} onSaved={onChanged} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Notes</Label>
-              <div className="min-h-48 rounded-md border">
-                <RackNotes rackId={rack.id} stored={rack.notes} />
-              </div>
-            </div>
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" onClick={onClose}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDropdown open title={rack.name} tip="Each field saves as it is written." width={WIDE_DROPDOWN} onClose={onClose} footer={
+        <Button type="button" size="sm" onClick={onClose}>
+          Done
+        </Button>
+      }>
+      <div className="grid gap-2">
+        <Label htmlFor="rack-name">Name</Label>
+        <RackNameField rack={rack} onSaved={onChanged} />
+      </div>
+      <div className="grid gap-2">
+        <Label>Description</Label>
+        <RackDescription rackId={rack.id} description={rack.description} onSaved={onChanged} />
+      </div>
+      <div className="grid gap-2">
+        <Label>Notes</Label>
+        <div className="min-h-48 rounded-md border">
+          <RackNotes rackId={rack.id} stored={rack.notes} />
+        </div>
+      </div>
+    </FormDropdown>
   )
 }
 
@@ -162,7 +151,7 @@ function RackDescription({
       })
   }, [rackId, setSaveStatus])
 
-  // Closing the window saves what was typed.
+  // Closing it saves what was typed.
   React.useEffect(() => flush, [flush])
 
   return (

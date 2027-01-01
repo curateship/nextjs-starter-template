@@ -32,6 +32,10 @@ export type CopyListRow = CopyScore & {
   status: CopyStatus
   /** Why it paused, or null. */
   why: string | null
+  /** Paused by Trade, such as at its loss limit, and not by Tyler. */
+  pausedItself: boolean
+  /** Why the trader is out of Winners now, or null while they pass its rules. */
+  traderLeft: string | null
   walletLabel: string
   money: CopyMoney
   settings: CopySettings
@@ -53,6 +57,11 @@ export type CopiedTrade = {
   trader: number | null
   laterMs: number | null
   priceAway: number | null
+  /** The average price it got in at, and out at once it is closed. */
+  entryPx: number
+  exitPx: number | null
+  /** What the copy bought and sold, oldest first, beside the trader's own price and time. */
+  orders: Pick<CopyFill, "side" | "px" | "sz" | "at" | "traderAt" | "traderPx">[]
 }
 
 export type SkippedTrade = { id: string; marketId: string; at: number; why: string }
@@ -151,6 +160,9 @@ export function coinsOfCopy(
   return { coins: Math.max(0, Math.min(ours, Math.abs(szi) - theirs)), settled }
 }
 
+const averagePrice = (orders: readonly { px: number; sz: number }[]) =>
+  orders.reduce((sum, { px, sz }) => sum + px * sz, 0) / orders.reduce((sum, { sz }) => sum + sz, 0)
+
 type Trip = {
   trade: CopiedTrade
   mine: Money
@@ -198,6 +210,9 @@ export function scoreCopy(
           trader: null,
           laterMs: null,
           priceAway: null,
+          entryPx: 0,
+          exitPx: null,
+          orders: [],
         },
         mine: new Money(),
         theirs: new Money(),
@@ -220,6 +235,8 @@ export function scoreCopy(
       trip.later += Math.max(0, fill.at - fill.traderAt) * fill.sz
       trip.away += worseBy(fill, fill.traderPx) * fill.sz
     }
+    const { side, px, sz, at, traderAt, traderPx } = fill
+    trip.trade.orders.push({ side, px, sz, at, traderAt, traderPx })
     if (trip.mine.held === 0) {
       trip.trade.closedAt = fill.at
       open.delete(fill.marketId)
@@ -235,6 +252,9 @@ export function scoreCopy(
       trade.yours = mine.putIn > 0 ? ((mine.made - fees) / mine.putIn) * 100 : null
       trade.trader = theirs.putIn > 0 ? ((theirs.made - fees) / theirs.putIn) * 100 : null
     }
+    const opens = trade.direction === "long" ? "buy" : "sell"
+    trade.entryPx = averagePrice(trade.orders.filter((order) => order.side === opens))
+    if (trade.closedAt !== null) trade.exitPx = averagePrice(trade.orders.filter((order) => order.side !== opens))
     if (weight > 0) {
       trade.laterMs = later / weight
       trade.priceAway = away / weight

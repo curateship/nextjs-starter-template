@@ -112,5 +112,5 @@ written over by a read.
 ## Where the code is
 
 `articles.ts`, `cover.ts`, `publications.ts`, `lists.ts` and `drafts.ts` in
-`src/server/social/medium/`, and `medium-articles.tsx` and
-`medium-publications.tsx` in `src/components/social/medium/`.
+`src/server/social/medium/`, and on screen `src/components/social/own-posts/`, with the
+publications in its `places-list.tsx`.

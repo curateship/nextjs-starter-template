@@ -92,7 +92,7 @@ export function pomodoroFlowGraph(): AutomationGraph {
   const scene = createFlowNode("ai-picture", { id: "scene", x: 0, y: 0 })
   scene.settings = storedFlowSettings({
     ...readFlowNodeSettings(scene.settings),
-    title: "Scene picture",
+    title: "Scene image",
     suggestPrompt: true,
     prompt:
       "A wide 16:9 photograph, photoreal: a calm, cosy place to study, the scene this video's prompt describes. Calm and quiet. No people, no words, no logos. Keep the middle of the frame calm and darkish so a white timer reads well over it. Put in a few small things that could move gently in a loop, such as rain, snow, steam, a flame, leaves or distant lights.",
@@ -117,7 +117,7 @@ export function pomodoroFlowGraph(): AutomationGraph {
     heading: "The moving scene",
     line: "This video's scene, moving on a loop",
     explanation:
-      "The Prompt card says what moves in this video's scene. Pick a picture of your own in Your scene to make that move instead. Click the button to see the price; nothing is paid for until you click OK.",
+      "The Prompt card says what moves in this video's scene. Pick an image of your own in Your scene to make that move instead. Click the button to see the price; nothing is paid for until you click OK.",
     tip: "Making a clip takes a few minutes. This page looks again by itself, and the bell rings if you leave.",
     button: "Make the clip",
   })

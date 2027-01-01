@@ -1,8 +1,8 @@
 # Sounds for fills, stops, targets and price alerts
 
-Settings → Sounds and alerts has separate switches for fills and stops, and
-for price alerts. Both belong to the account and start off. The same tab holds
-one switch that is not about sound at all, **Line alerts**, the master switch
+Sounds and alerts, a toggle in Trade's left ⋮, has a row for Fills and stops and one
+for Price alerts, each On or Off. Both belong to the account and start off. The same
+place holds one row that is not about sound at all, **Line alerts**, the master switch
 for alerts carried by drawn lines. It is written up in `charts/smart-tools.md`,
 and it sits here because a sound and an alert are the two things this app can
 do to interrupt somebody. System volume controls how loud they are.
@@ -12,8 +12,8 @@ loading the same row again.
 
 The saved choices are in the database, and only the browser remembers them
 between screens. The server draws every account's pages from one shared memory,
-so it must never remember a choice there. It sends the Sounds tab saying
-"Reading sound settings", and the browser fills in the account's own switches.
+so it must never remember a choice there. It sends each row saying
+"Reading…", and the browser fills in the account's own answers.
 
 Turning the fills-and-stops switch on plays the fill sound during that click.
 The preview makes the setting testable without placing an order and gives the

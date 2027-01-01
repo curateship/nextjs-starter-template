@@ -2,7 +2,7 @@ import { and, asc, count, eq, inArray, isNull, notInArray, sql, type SQL } from 
 
 import { localNow } from "@/lib/project/days"
 import { PROJECT_ERRORS } from "@/lib/project/errors"
-import { storedNotesForCopy } from "@/lib/project/notes"
+import { onlyMovesBlocks, storedNotesForCopy } from "@/lib/project/notes"
 import { CLOSED_TASK_STATUSES, DEFAULT_CHECKIN_TIME, DEFAULT_WORK_DAYS, runsTheTeam, type TeamRole } from "@/lib/project/rules"
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
@@ -340,20 +340,12 @@ export async function updateTeam(
 }
 
 /**
- * The team photo, the wide cover at the top of the Team dashboard, which the
- * site admin changes (Tyler's choice, 11 Oct 2026). A new photo must be one the person uploaded to the media library
- * themselves, so nobody can point the team at someone else's file or at an
- * address outside the library. "" takes the photo away.
- */
-export async function setTeamPhoto(userId: string, photoUrl: string, database = db) {
-  await setTeamCover(userId, { photoUrl }, database)
-}
-
-/**
  * The team page's cover as its Cover photo row saves it (the shell's look,
  * 9 Nov 2026): the pick, "" for none, "sky" for the drawn sky or a picture,
  * and the pictures kept as tiles. A picture new to the team must be one the
- * site admin uploaded, as the photo always had to be.
+ * site admin uploaded to the media library themselves, so nobody can point the
+ * team at someone else's file or at an address outside the library (Tyler's
+ * choice, 11 Oct 2026).
  */
 export async function setTeamCover(
   userId: string,
@@ -399,13 +391,15 @@ export async function setTeamPageLock(userId: string, locked: boolean, database 
 export async function setTeamPage(userId: string, notes: string, database = db) {
   const membership = await requireTeamRunner(userId, database)
   const [team] = await database
-    .select({ locked: projectTeams.notesLocked })
+    .select({ locked: projectTeams.notesLocked, notes: projectTeams.notes })
     .from(projectTeams)
     .where(eq(projectTeams.id, membership.teamId))
-  if (team?.locked) throw new Error(PROJECT_ERRORS.teamPageLocked)
+  const kept = storedNotesForCopy(notes, { noTask: true, team: true })
+  // A locked page takes its blocks in another order and nothing else.
+  if (team?.locked && !onlyMovesBlocks(team.notes, kept, { team: true })) throw new Error(PROJECT_ERRORS.teamPageLocked)
   await database
     .update(projectTeams)
-    .set({ notes: storedNotesForCopy(notes, { noTask: true, team: true }), updatedAt: now() })
+    .set({ notes: kept, updatedAt: now() })
     .where(eq(projectTeams.id, membership.teamId))
 }
 

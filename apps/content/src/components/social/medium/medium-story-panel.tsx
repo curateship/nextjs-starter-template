@@ -1,28 +1,37 @@
 import * as React from "react"
 import {
   AlertTriangleIcon,
-  ArrowLeftIcon,
   BookmarkPlusIcon,
+  BookOpenIcon,
+  CalendarIcon,
   ClockIcon,
-  ExternalLinkIcon,
+  FolderIcon,
   HandIcon,
   Loader2Icon,
-  LockIcon,
+  MessageCircleReplyIcon,
+  SearchIcon,
   ShieldCheckIcon,
   SparklesIcon,
   Undo2Icon,
+  UserIcon,
+  UsersIcon,
   XIcon,
 } from "lucide-react"
 
-import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
+import { CharsOf } from "@/components/content-app/chars-of"
+import { PropertyDate, PropertyFact } from "@/components/shared/property-rows"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { type PostPanelProps, sentStatus } from "@/components/social/commenting/commenting-types"
+import { PostChips } from "@/components/social/commenting/post-chips"
 import { Hint } from "@/components/social/hint"
+import { POST_STATUS, PostRecord } from "@/components/social/post-record"
 import { Button } from "@/components/ui/button"
-import { DisabledReason } from "@/components/ui/disabled-reason"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { getProjectErrorMessage, putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   addToMediumList,
@@ -38,12 +47,12 @@ import {
   type RulesVerdict,
 } from "@/lib/api/social/medium"
 import { MAX_RESPONSE_CHARS, RESPONSE_REWRITE_WORDS, RESPONSE_REWRITES } from "@/lib/social/medium/options"
-import { followersText, mediumPaceLine, mediumPaceWarning, mediumPostingRefusal, mediumWaitingText } from "@/lib/social/medium/wording"
-import { postedDateText } from "@/lib/social/wording"
+import { mediumPaceLine, mediumPaceWarning, mediumPostingRefusal, mediumWaitingText } from "@/lib/social/medium/wording"
+import { shortCount } from "@/lib/social/x/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-type Account = MediumModuleView["accounts"][number]
+import { MediumAccountPicker } from "./medium-account-picker"
 
 /**
  * One Medium story in the right column, and the response to it (parts 15 to
@@ -54,25 +63,20 @@ type Account = MediumModuleView["accounts"][number]
  */
 export function MediumStoryPanel({
   projectId,
-  find,
+  view,
+  openId,
+  row,
+  post: find,
   loading,
-  account,
-  accountPicker,
-  onBack,
-  onSkip,
+  projectName,
+  speaker,
+  onSpeaker,
+  actions,
   onChanged,
-}: {
-  projectId: string
-  find: MediumFindDetail | null
-  loading: boolean
-  account: Account | null
-  /** The Respond as dropdown, drawn on its own row above the box. */
-  accountPicker: React.ReactNode
-  /** Only on a narrow screen, where the story covers the list. */
-  onBack?: () => void
-  onSkip: (findId: string) => Promise<void>
-  onChanged: () => Promise<void>
-}) {
+  onAccounts,
+  onRetry,
+}: PostPanelProps<MediumModuleView, MediumFindDetail>) {
+  const account = view?.accounts.find((each) => each.id === speaker?.accountId) ?? null
   // A half-typed response is kept per story, with the line it answers, until it is sent or the story is skipped
   // (coming-back.md).
   const owner = useKeptOwner()
@@ -80,12 +84,12 @@ export function MediumStoryPanel({
   const [line, setLine, forgetLine] = useKept(find ? keptKey("medium-response-line", owner, find.id) : null, "", isString)
   const [fromDraft, setFromDraft] = React.useState<string | null>(null)
   const [helpOnly, setHelpOnly] = React.useState(false)
-  const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "skip" | "read" | "list" | "rewrite">(null)
+  const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "read" | "list" | "rewrite">(null)
   const [verdict, setVerdict] = React.useState<{ text: string; result: RulesVerdict } | null>(null)
   const [undo, setUndo] = React.useState<{ responseId: string; text: string; until: number } | null>(null)
   const [clock, setClock] = React.useState(() => Date.now())
 
-  // The countdown on Undo, ticking only while one shows.
+  // The countdown on Take it back, ticking only while one shows.
   React.useEffect(() => {
     if (!undo) return
     const timer = setInterval(() => {
@@ -96,20 +100,12 @@ export function MediumStoryPanel({
     return () => clearInterval(timer)
   }, [undo])
 
-  if (loading && !find) {
-    return (
-      <PanelFrame title="Story" onBack={onBack}>
-        <LoadingRow label="Reading the story" />
-      </PanelFrame>
-    )
-  }
+  const title = row?.title ?? find?.title ?? "Story"
   if (!find) {
     return (
-      <PanelFrame title="Story" onBack={onBack}>
-        <p className="p-4 text-sm text-muted-foreground">
-          Pick a story from the list and it opens here, with its top responses and the response you would send.
-        </p>
-      </PanelFrame>
+      <PostRecord network="medium" openId={openId} title={title} status={row ? POST_STATUS[row.status === "shortlisted" ? "new" : row.status] : null} details={null} loading={loading ? "Reading the story" : null} box={null} actions={actions}>
+        <ErrorRow message="The story could not be read." onRetry={onRetry} />
+      </PostRecord>
     )
   }
 
@@ -117,7 +113,7 @@ export function MediumStoryPanel({
   const postReason = !account
     ? "Pick an account under Comment as."
     : !account.handle
-      ? "This account is not signed in to Medium yet."
+      ? "This account is not signed in to Medium yet. Sign it in, then click Check now on the Accounts dashboard."
       : refusal
   const paceWarning = account ? mediumPaceWarning(account.posting) : null
   const held = account?.held.find((item) => find.sentHere.some((row) => row.id === item.responseId)) ?? null
@@ -136,142 +132,46 @@ export function MediumStoryPanel({
     }
   }
 
-  const header = (
-    <>
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-        {story.publication?.name || story.writer.name || (story.writer.handle ? `@${story.writer.handle}` : "A Medium story")}
-      </span>
-      {story.status !== "commented" ? (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy === "skip"}
-          onClick={() =>
-            void run("skip", async () => {
-              await onSkip(story.id)
-              forgetText()
-              forgetLine()
-            })
-          }
-        >
-          {busy === "skip" ? <Loader2Icon className="animate-spin" /> : null}
-          Skip
-        </Button>
-      ) : null}
-      {account?.handle ? (
-        <Hint label={`Put this story on @${account.handle}'s Medium list`}>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            aria-label={`Put this story on @${account.handle}'s Medium list`}
-            disabled={busy === "list"}
-            onClick={() =>
-              void run("list", async () => {
-                await addToMediumList({ accountId: account.id, findId: story.id })
-              })
-            }
-          >
-            {busy === "list" ? <Loader2Icon className="animate-spin" /> : <BookmarkPlusIcon />}
-          </Button>
-        </Hint>
-      ) : null}
-      <Hint label="Open this story on Medium">
-        <Button type="button" size="icon" variant="ghost" asChild>
-          <a href={story.url} target="_blank" rel="noreferrer" aria-label="Open this story on Medium">
-            <ExternalLinkIcon />
-          </a>
-        </Button>
-      </Hint>
-    </>
-  )
+  // The actions its row has, and putting it on the picked account's Medium list.
+  const offered: RecordAction[] = account?.handle
+    ? [
+        ...actions.filter((action) => !action.destructive),
+        {
+          tick: "list",
+          label: `Put it on @${account.handle}'s Medium list`,
+          short: "List",
+          icon: BookmarkPlusIcon,
+          act: () =>
+            void run("list", async () => {
+              await addToMediumList({ accountId: account.id, findId: story.id })
+            }),
+        },
+        ...actions.filter((action) => action.destructive),
+      ]
+    : actions
+  const by = story.writer.name || (story.writer.handle ? `@${story.writer.handle}` : "Unknown")
 
   return (
-    <PanelFrame header={header} onBack={onBack}>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-4 p-4">
-          <div className="grid gap-2">
-            <h3 className="text-xl leading-snug font-semibold">{story.title}</h3>
-            {/* Medium often makes the subtitle from the story's first line; then it is said once, in the story. */}
-            {story.subtitle && !story.text.startsWith(story.subtitle.replace(/…$/, "")) ? (
-              <p className="text-sm text-muted-foreground">{story.subtitle}</p>
-            ) : null}
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              {story.writer.handle ? <span>@{story.writer.handle}</span> : null}
-              <span>{followersText(story.writer.followers)}</span>
-              {story.postedAt ? <span>{postedDateText(story.postedAt)}</span> : null}
-              <span className="inline-flex items-center gap-0.5">
-                <HandIcon className="size-3" aria-hidden="true" />
-                {story.claps}
-              </span>
-              <span>
-                {story.responseCount} {story.responseCount === 1 ? "response" : "responses"}
-              </span>
-              {story.membersOnly ? (
-                <span className="inline-flex items-center gap-0.5">
-                  <LockIcon className="size-3" aria-hidden="true" />
-                  Members-only
-                </span>
-              ) : null}
-            </p>
-          </div>
-
-          {story.text ? (
-            <div className="grid gap-3 text-sm leading-relaxed">
-              {story.text.split(/\n\n+/).map((paragraph, index) => (
-                <p key={index} className="whitespace-pre-wrap">
-                  {paragraph}
-                </p>
-              ))}
-              {story.membersOnly ? (
-                <p className="text-xs text-muted-foreground">A members-only story: a stranger reads only this much of it.</p>
-              ) : null}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Medium gave none of this story&apos;s words.</p>
-          )}
-
-          <TopResponses
-            find={story}
-            reading={story.reading || busy === "read"}
-            onRead={() =>
-              void run("read", async () => {
-                await readMediumStoryNow(story.id)
-                await onChanged()
-              })
-            }
-          />
-
-          {story.past.length ? (
-            <div className="grid gap-2 border-t pt-4">
-              <p className="text-xs font-medium text-muted-foreground">What you said before on stories like this</p>
-              {story.past.map((past) => (
-                <div key={past.id} className="grid gap-1 rounded-lg bg-muted/50 p-3">
-                  <p className="truncate text-xs text-muted-foreground">On &quot;{past.storyTitle}&quot;{past.claps !== null ? ` · ${past.claps} claps` : ""}</p>
-                  <p className="text-sm whitespace-pre-wrap">{past.text}</p>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {story.sentHere.length ? (
-            <div className="grid gap-2 border-t pt-4">
-              <p className="text-xs font-medium text-muted-foreground">Sent on this story</p>
-              {story.sentHere.map((row) => (
-                <div key={row.id} className="grid gap-1 rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">
-                    {row.account ? `@${row.account.handle}` : "An account"} ·{" "}
-                    {row.status === "posted" ? "On Medium" : row.status === "waiting" ? "Waiting to go" : "Did not go out"}
-                  </p>
-                  <p className="text-sm whitespace-pre-wrap">{row.text}</p>
-                  {row.status === "failed" ? <p className="text-xs text-destructive">{row.lastError}</p> : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </ScrollArea>
-
+    <PostRecord
+      network="medium"
+      openId={openId}
+      title={title}
+      status={POST_STATUS[story.status === "shortlisted" ? "new" : story.status]}
+      loading={null}
+      actions={offered}
+      details={
+        <>
+          {projectName ? <PropertyFact icon={<FolderIcon />} label="Project" value={projectName} /> : null}
+          <PropertyFact icon={<UserIcon />} label="By" value={by} tip={story.writer.handle ? `@${story.writer.handle}` : undefined} />
+          <PropertyFact icon={<UsersIcon />} label="Followers" value={story.writer.followers === null ? "Not read yet" : shortCount(story.writer.followers)} tone={story.writer.followers === null ? "empty" : "plain"} />
+          {story.publication ? <PropertyFact icon={<BookOpenIcon />} label="Publication" value={story.publication.name} /> : null}
+          <PropertyFact icon={<CalendarIcon />} label="Posted" value={story.postedAt ? <PropertyDate value={story.postedAt} time /> : "Unknown"} tone={story.postedAt ? "plain" : "empty"} />
+          <PropertyFact icon={<HandIcon />} label="Claps" value={shortCount(story.claps)} />
+          <PropertyFact icon={<MessageCircleReplyIcon />} label="Responses" value={shortCount(story.responseCount)} />
+          {story.keywords.length ? <PropertyFact icon={<SearchIcon />} label="Found by" value={story.keywords.join(", ")} tip={story.keywords.join(", ")} /> : null}
+        </>
+      }
+      box={
       <div className="grid grid-cols-1 gap-3 border-t p-4">
         {story.drafts.length ? (
           <div className="grid grid-cols-2 gap-2">
@@ -381,7 +281,7 @@ export function MediumStoryPanel({
               }
             >
               <Undo2Icon />
-              Undo
+              Take it back
             </Button>
           </div>
         ) : null}
@@ -402,7 +302,7 @@ export function MediumStoryPanel({
                 })
               }
             >
-              Cancel response
+              Cancel it
             </Button>
           </div>
         ) : null}
@@ -419,7 +319,31 @@ export function MediumStoryPanel({
           <Hint label={account ? mediumPaceLine(account.posting) : null}>
             <span className="justify-self-start text-xs text-muted-foreground">Comment as</span>
           </Hint>
-          {accountPicker}
+          <MediumAccountPicker
+            accounts={view?.accounts ?? []}
+            freeAccounts={view?.freeAccounts ?? []}
+            selectedId={account?.id ?? null}
+            label="Comment as"
+            onSelect={(accountId) => onSpeaker({ accountId, pageId: "" })}
+            onAdd={async (added) => {
+              try {
+                await putAccountInProject(projectId, added)
+                await onAccounts()
+              } catch (failure) {
+                showErrorToast(getProjectErrorMessage(failure))
+              }
+            }}
+            onRemove={async (removed) => {
+              try {
+                await takeAccountOutOfProject(removed)
+                if (removed === speaker?.accountId) onSpeaker(null)
+                await onAccounts()
+              } catch (failure) {
+                showErrorToast(getProjectErrorMessage(failure))
+              }
+            }}
+            onSignInQueued={() => void onChanged()}
+          />
         </div>
 
         <div className="@container/box grid grid-cols-1 rounded-lg border bg-background focus-within:ring-2 focus-within:ring-ring/50">
@@ -477,78 +401,115 @@ export function MediumStoryPanel({
               </Hint>
             ) : null}
             <span className={cn("flex-1 text-right text-xs tabular-nums", text.length > MAX_RESPONSE_CHARS ? "text-destructive" : "text-muted-foreground")}>
-              {text.length}/{MAX_RESPONSE_CHARS}
+              <CharsOf used={text.length} max={MAX_RESPONSE_CHARS} />
             </span>
-            <DisabledReason reason={postReason ?? "Sending now."} disabled={Boolean(postReason) || busy === "post"}>
-              <Button
-                type="button"
-                size="sm"
-                disabled={Boolean(postReason) || busy === "post"}
-                onClick={() => {
-                  const words = text.trim()
-                  if (!words) {
-                    showErrorToast("Write the response first, or click Write with AI.")
-                    return
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy === "post"}
+              onClick={() => {
+                const words = text.trim()
+                if (!words) {
+                  showErrorToast("Write the response first, or click Write with AI.")
+                  return
+                }
+                if (!account || postReason) {
+                  if (postReason) showErrorToast(postReason)
+                  return
+                }
+                if (words.length > MAX_RESPONSE_CHARS) {
+                  showErrorToast(`The response is ${words.length} characters. Medium takes ${MAX_RESPONSE_CHARS}.`)
+                  return
+                }
+                void run("post", async () => {
+                  const sent = await sendMediumResponse({ findId: story.id, accountId: account.id, text: words, line, helpOnly, draftId: fromDraft })
+                  if (sent.undoUntil) {
+                    setUndo({ responseId: sent.responseId, text: words, until: new Date(sent.undoUntil).getTime() })
+                    setClock(Date.now())
                   }
-                  if (!account) return
-                  void run("post", async () => {
-                    const sent = await sendMediumResponse({ findId: story.id, accountId: account.id, text: words, line, helpOnly, draftId: fromDraft })
-                    if (sent.undoUntil) {
-                      setUndo({ responseId: sent.responseId, text: words, until: new Date(sent.undoUntil).getTime() })
-                      setClock(Date.now())
-                    }
-                    forgetText()
-                    forgetLine()
-                    setFromDraft(null)
-                    setVerdict(null)
-                    await onChanged()
-                  })
-                }}
-              >
-                {busy === "post" ? <Loader2Icon className="animate-spin" /> : null}
-                Post
-              </Button>
-            </DisabledReason>
+                  forgetText()
+                  forgetLine()
+                  setFromDraft(null)
+                  setVerdict(null)
+                  await onChanged()
+                })
+              }}
+            >
+              {busy === "post" ? <Loader2Icon className="animate-spin" /> : null}
+              Post
+            </Button>
           </div>
         </div>
+        {postReason && account ? <p className="text-xs text-muted-foreground">{postReason}</p> : null}
       </div>
-    </PanelFrame>
-  )
-}
+      }
+    >
+      {row?.chips.length ? (
+        <p className="flex flex-wrap gap-1.5">
+          <PostChips chips={row.chips} />
+        </p>
+      ) : null}
+      {/* Medium often makes the subtitle from the story's first line; then it is said once, in the story. */}
+      {story.subtitle && !story.text.startsWith(story.subtitle.replace(/…$/, "")) ? <p className="text-sm text-muted-foreground">{story.subtitle}</p> : null}
+      {story.text ? (
+        <div className="grid gap-3 text-sm leading-relaxed">
+          {story.text.split(/\n\n+/).map((paragraph, index) => (
+            <p key={index} className="whitespace-pre-wrap">
+              {paragraph}
+            </p>
+          ))}
+          {story.membersOnly ? <p className="text-xs text-muted-foreground">A members-only story: a stranger reads only this much of it.</p> : null}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Medium gave none of this story&apos;s words.</p>
+      )}
 
-/** The right column's frame: its header, with the way back on a narrow screen. */
-function PanelFrame({
-  title,
-  header,
-  onBack,
-  children,
-}: {
-  title?: string
-  header?: React.ReactNode
-  onBack?: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <DashboardCardHeader className="gap-2">
-        {onBack ? (
-          <Button type="button" size="icon" variant="ghost" aria-label="Back to the list" onClick={onBack}>
-            <ArrowLeftIcon />
-          </Button>
-        ) : null}
-        {header ?? <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{title}</span>}
-      </DashboardCardHeader>
-      {children}
-    </div>
+          <TopResponses
+            find={story}
+            reading={story.reading || busy === "read"}
+            onRead={() =>
+              void run("read", async () => {
+                await readMediumStoryNow(story.id)
+                await onChanged()
+              })
+            }
+          />
+
+          {story.past.length ? (
+            <div className="grid gap-2 border-t pt-4">
+              <p className="text-xs font-medium text-muted-foreground">What you said before on stories like this</p>
+              {story.past.map((past) => (
+                <div key={past.id} className="grid gap-1 rounded-lg bg-muted/50 p-3">
+                  <p className="truncate text-xs text-muted-foreground">On &quot;{past.storyTitle}&quot;{past.claps !== null ? ` · ${past.claps} claps` : ""}</p>
+                  <p className="text-sm whitespace-pre-wrap">{past.text}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {story.sentHere.length ? (
+            <div className="grid gap-2 border-t pt-4">
+              <p className="text-xs font-medium text-muted-foreground">Sent on this story</p>
+              {story.sentHere.map((sent) => (
+                <div key={sent.id} className="grid gap-1 rounded-lg border p-3">
+                  <p className="text-xs text-muted-foreground">
+                    {sent.account ? `@${sent.account.handle}` : "An account"} ·{" "}
+                    {sentStatus(sent, "Medium").label}
+                  </p>
+                  <p className="text-sm whitespace-pre-wrap">{sent.text}</p>
+                  {sent.status === "failed" ? <p className="text-xs text-destructive">{sent.lastError}</p> : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+    </PostRecord>
   )
 }
 
 /** The story's top responses, or a press to read them (part 19). */
 function TopResponses({ find, reading, onRead }: { find: MediumFindDetail; reading: boolean; onRead: () => void }) {
   if (!find.responses && reading) {
-    return (
-      <p role="status" className="border-t pt-4 text-sm text-muted-foreground">Reading the responses…</p>
-    )
+    return <LoadingRow label="Reading the responses" />
   }
   if (!find.responses) {
     return (

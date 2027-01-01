@@ -34,13 +34,13 @@ export const getEmailsErrorMessage = passReaderWritten(
     {
       "not there any more": "That email is not there any more. Refresh the list.",
       "recovery email is not an email address": "The recovery email is not an email address. Type it as name@example.com.",
-      "its own recovery email": "An email cannot be its own recovery email.",
+      "its own recovery email": "An email can't be its own recovery email.",
       "recovery phone needs": "A recovery phone needs at least 6 digits.",
       "not an authenticator secret": "That is not an authenticator secret. Paste the letters the site showed, or the otpauth:// link from its QR code.",
       "kind of code Content does not make": "That link asks for a kind of code Content does not make. Paste the secret letters instead.",
       "There is already a": "There is already one with that name. Pick another name.",
       "Give the": "Give it a name first.",
-      ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a password or a secret cannot be kept.",
+      ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a password or a secret can't be kept.",
     },
     "Something went wrong with the email. Check your connection and try again."
   )

@@ -178,7 +178,7 @@ type FlowContextFeed = FlowFeed & { kind: ReturnType<typeof flowKindOf> }
 
 /** What the reason a step failed says, cut at its last whole sentence. */
 function failureText(error: unknown) {
-  const message = error instanceof Error && error.message.trim() ? error.message.trim() : "The step couldn't be made this time."
+  const message = error instanceof Error && error.message.trim() ? error.message.trim() : "The step could not be made this time."
   if (message.length <= ERROR_MAX) return message
   const cut = message.slice(0, ERROR_MAX)
   const end = cut.lastIndexOf(". ")

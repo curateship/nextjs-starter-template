@@ -1,18 +1,22 @@
 import * as React from "react"
 
-import { CommentingKeywordsList, type CommentingKeyword } from "@/components/content-app/commenting-keywords"
-import { JobsWindow } from "@/components/social/reddit/jobs-window"
-import { getNetworkErrorMessage, pauseProjectCommenting } from "@/lib/api/social/projects"
+import { CommentingKeywordsList, type CommentingKeyword, type CommentingKeywordChanges } from "@/components/content-app/commenting-keywords"
+import { type KeywordForm, NewModuleKeyword, type NewKeywordOpen } from "@/components/content-app/new-keyword"
+import type { CrmFrame } from "@/components/crm/crm-frame"
+import { JobsDropdown } from "@/components/social/reddit/jobs-window"
+import { pauseProjectCommenting } from "@/lib/api/social/projects"
 import type { ScopeProject } from "@/lib/content-app/every-project"
+import { useOpenRecord } from "@/lib/nav/list-search"
 import type { CommentingNetwork } from "@/lib/social/sides"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * The Keywords row of X's, Medium's and LinkedIn's blocks (Part 24): each
+ * The Keywords tab of X's, Medium's and LinkedIn's lists (Part 24): each
  * project's keywords read with its module (`loadXModule` and the like), side
  * by side, through the list every commenting block shares
  * (`commenting-keywords.tsx`). Each network hands in how to read, word and
- * change its keywords, and its own add form.
+ * change its keywords, and what its New keyword asks
+ * (`commenting-keyword-networks.ts`).
  */
 
 /** What one network's keywords need, read and changed through its own endpoints. */
@@ -24,16 +28,47 @@ export type ModuleKeywords<Keyword extends { id: string }> = {
   read: (projectId: string) => Promise<{ keywords: Keyword[]; programRunning: boolean }>
   /** A keyword as the shared list shows it, without its project, which the list adds. */
   row: (keyword: Keyword) => Omit<CommentingKeyword, "projectId" | "projectName">
-  change: {
-    run: (id: string) => Promise<unknown>
-    switch: (id: string, enabled: boolean) => Promise<unknown>
-    mark: (id: string, mark: string) => Promise<unknown>
-    bell: (id: string, on: boolean) => Promise<unknown>
-    remove: (id: string) => Promise<unknown>
-  }
+  change: Omit<CommentingKeywordChanges, "pause">
   message: (error: unknown) => string
-  /** The network's add form: asks the project first while `projects` is given; saved, it calls `added` with the keyword's id. */
-  addForm: (projects: ScopeProject[] | null, projectId: string | null, added: (id: string) => Promise<void>, close: () => void) => React.ReactNode
+  form: KeywordForm
+  /** Saves a new one. `refused`: why it is saved but not searched yet. */
+  save: (input: { projectId: string; kind: string; value: string; mark: string }) => Promise<{ id: string; refused: string | null }>
+}
+
+/** New keyword for one network, on its Keywords and on its To look at. */
+export function NewKeywordOf({
+  keywords: network,
+  projects,
+  projectId,
+  onAdded,
+  ...dropdown
+}: NewKeywordOpen & {
+  keywords: Pick<ModuleKeywords<{ id: string }>, "form" | "save" | "message">
+  projects: readonly { id: string; name: string }[]
+  /** Filter's project, which the keyword goes in; null asks for one. */
+  projectId: string | null
+  onAdded: (id: string) => Promise<unknown>
+}) {
+  return (
+    <NewModuleKeyword
+      {...dropdown}
+      form={network.form}
+      projects={projectId ? null : projects}
+      onAdd={async ({ projectId: picked, ...input }) => {
+        const into = projectId ?? picked
+        if (!into) return false
+        try {
+          const saved = await network.save({ projectId: into, ...input })
+          await onAdded(saved.id)
+          if (saved.refused) showErrorToast(`Saved, but not searched yet. ${saved.refused}`)
+          return true
+        } catch (error) {
+          showErrorToast(network.message(error))
+          return false
+        }
+      }}
+    />
+  )
 }
 
 export function ModuleKeywordsList<Keyword extends { id: string }>({
@@ -42,10 +77,10 @@ export function ModuleKeywordsList<Keyword extends { id: string }>({
   projectId,
   pausedFor,
   onProjectsChanged,
-  left,
-  header,
-  openId,
-  onOpen,
+  frame,
+  tabs,
+  filter,
+  search,
   onShowPosts,
   jobsOpen,
   onCloseJobs,
@@ -57,10 +92,10 @@ export function ModuleKeywordsList<Keyword extends { id: string }>({
   projectId: string | null
   pausedFor: (projectId: string) => boolean
   onProjectsChanged: () => Promise<void>
-  left: React.ReactNode
-  header: { tabs: React.ReactNode; filter: React.ReactNode }
-  openId: string | null
-  onOpen: (id: string | null) => void
+  frame: CrmFrame
+  tabs: React.ReactNode
+  filter: React.ReactNode
+  search: { q?: string; open?: string; page?: number; size?: number }
   onShowPosts: (keywordId: string, projectId: string) => void
   jobsOpen: boolean
   onCloseJobs: () => void
@@ -68,6 +103,7 @@ export function ModuleKeywordsList<Keyword extends { id: string }>({
   const scope = React.useMemo(() => (projectId ? projects.filter((project) => project.id === projectId) : projects), [projectId, projects])
   const scopeKey = scope.map((project) => project.id).join(",")
   const [read, setRead] = React.useState<{ key: string; rows: CommentingKeyword[]; programRunning: boolean } | null>(null)
+  const open = useOpenRecord()
   const { read: readOne, row, message } = network
   const refresh = React.useCallback(
     (): Promise<void> =>
@@ -88,60 +124,49 @@ export function ModuleKeywordsList<Keyword extends { id: string }>({
     void refresh()
   }, [refresh])
 
-  const act = async (run: () => Promise<unknown>) => {
-    try {
-      await run()
-      await refresh()
-    } catch (error) {
-      showErrorToast(message(error))
-    }
-  }
   const current = read?.key === scopeKey ? read : null
   return (
     <CommentingKeywordsList
       network={network.name}
-      left={left}
-      header={header}
+      frame={frame}
+      tabs={tabs}
+      filter={filter}
+      search={search}
       keywords={current?.rows ?? []}
       loading={!current}
       stalled={current ? !current.programRunning : false}
-      addForm={(close) =>
-        network.addForm(projectId ? null : projects, projectId, async (id) => {
-          close()
-          await refresh()
-          onOpen(id)
-        }, close)
-      }
-      openId={openId}
-      onOpen={onOpen}
-      actions={{
-        onShowPosts: (keyword) => onShowPosts(keyword.id, keyword.projectId),
-        onRun: (id) => act(() => network.change.run(id)),
-        onSwitch: (id, enabled) => act(() => network.change.switch(id, enabled)),
-        onMark: (id, mark) => act(() => network.change.mark(id, mark)),
-        onBell: (id, on) => act(() => network.change.bell(id, on)),
-        onDelete: async (id) => {
-          await act(() => network.change.remove(id))
-          if (openId === id) onOpen(null)
-        },
-        pausedFor,
-        onPauseProject: async (id, paused) => {
-          try {
-            await pauseProjectCommenting(id, network.network, paused)
-            await onProjectsChanged()
-          } catch (error) {
-            showErrorToast(getNetworkErrorMessage(error))
-          }
+      newKeyword={(dropdown) => (
+        <NewKeywordOf
+          {...dropdown}
+          keywords={network}
+          projects={projects}
+          projectId={projectId}
+          onAdded={async (id) => {
+            await refresh()
+            open(id)
+          }}
+        />
+      )}
+      onShowPosts={(keyword) => onShowPosts(keyword.id, keyword.projectId)}
+      pausedFor={pausedFor}
+      changes={{
+        ...network.change,
+        pause: async (id, paused) => {
+          await pauseProjectCommenting(id, network.network, paused)
+          await onProjectsChanged()
         },
       }}
-    >
-      <JobsWindow
-        open={jobsOpen}
-        onClose={() => {
-          onCloseJobs()
-          void refresh()
-        }}
-      />
-    </CommentingKeywordsList>
+      refresh={refresh}
+      describeError={message}
+      windows={
+        <JobsDropdown
+          open={jobsOpen}
+          onClose={() => {
+            onCloseJobs()
+            void refresh()
+          }}
+        />
+      }
+    />
   )
 }

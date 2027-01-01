@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { now, uuid } from "@/server/auth/security"
 import { adoptLooseParts, readProjectParts, researchTopic } from "@/server/content-app/projects"
+import { projectDeleteImpact } from "@/server/content-app/project-delete"
 import { ensureSampleContentProject } from "@/server/content-app/sample"
 import { readDrafts } from "@/server/content-app/widgets"
 import { promoFinds, promoKeywords, promoProjects } from "@/server/social/schema"
@@ -87,6 +88,26 @@ describe("one project across Promo's, Viral's and Video's tables", () => {
     await deleteProject(user.id, id, db)
     expect(await db.select().from(videoCarouselProjects).where(eq(videoCarouselProjects.id, id))).toHaveLength(0)
     expect(await db.select().from(videoCarousels).where(eq(videoCarousels.carouselProjectId, id))).toHaveLength(0)
+  })
+
+  it("counts what goes with a project before it is deleted, and why one can't be", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const full = await createProject(user.id, "Desk plants", db)
+    const empty = await createProject(user.id, "Empty", db)
+    const busy = await createProject(user.id, "Busy", db)
+    const at = now()
+    await db.insert(videoCarousels).values({ id: uuid(), userId: user.id, name: "Five plants", format: "4:5", slides: [], carouselProjectId: full, createdAt: at, updatedAt: at })
+    await db.insert(promoKeywords).values({ id: uuid(), userId: user.id, projectId: busy, term: "plants", subreddits: [] })
+
+    expect(await projectDeleteImpact(user.id, [full], db)).toMatchObject({ projects: 1, carousels: 1, videos: 0, refusals: [] })
+    expect(await projectDeleteImpact(user.id, [empty], db)).toMatchObject({ projects: 1, carousels: 0, videos: 0, research: 0 })
+    const refused = await projectDeleteImpact(user.id, [full, busy], db)
+    expect(refused).toMatchObject({ projects: 1, carousels: 1 })
+    expect(refused.refusals).toEqual([expect.stringContaining("Busy still holds 1 keyword")])
+
+    // Another person's projects count for nothing.
+    const stranger = await insertUser(db, { role: "admin" })
+    expect(await projectDeleteImpact(stranger.id, [full, busy], db)).toMatchObject({ projects: 0, refusals: [], carousels: 0 })
   })
 
   it("gives a duplicate the first one's carousel look and caption footer, and no carousels", async () => {

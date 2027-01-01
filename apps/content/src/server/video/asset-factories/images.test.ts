@@ -31,8 +31,8 @@ afterEach(() => {
   usage.units = []
 })
 
-describe("picture size", () => {
-  it("asks Nano Banana 2 for 2K and counts it as one and a half 1K pictures", async () => {
+describe("image size", () => {
+  it("asks Nano Banana 2 for 2K and counts it as one and a half 1K images", async () => {
     const bodies = fakeGoogle()
     await generateImage({ userId: "u", model: "gemini-3.1-flash-image", prompt: "a café", aspectRatio: "16:9", references: [], size: "2K" })
     expect(bodies[0].generationConfig.imageConfig).toEqual({ aspectRatio: "16:9", imageSize: "2K" })

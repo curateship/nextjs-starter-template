@@ -249,7 +249,7 @@ describe("what the project gives a new carousel", () => {
     expect(await ids(null)).toEqual([there.carousel, here.carousel])
   })
 
-  it("shares one picture shelf across the project's carousels", async () => {
+  it("shares one image shelf across the project's carousels", async () => {
     const made = await newProject()
     const other = await createOwnedCarousel(user.id, made.project.id, "Other", "4:5", database)
     const elsewhere = await newProject("Elsewhere")

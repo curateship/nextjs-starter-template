@@ -500,7 +500,7 @@ describe("a phone's screen window", () => {
     await client.close()
   })
 
-  it("asks the rack for a watched phone only, and hands the picture to the window", async () => {
+  it("asks the rack for a watched phone only, and hands the image to the window", async () => {
     expect(await exchangeScreens(rack, { frames: [], texts: [] }, db)).toEqual({ wanted: [], inputs: {}, wall: [], control: [] })
     watchScreen(phoneId)
     expect((await exchangeScreens(rack, { frames: [], texts: [] }, db)).wanted).toEqual(["A1"])

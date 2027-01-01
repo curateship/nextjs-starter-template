@@ -279,7 +279,7 @@ describe("words looks in the export", () => {
   })
 })
 
-describe("a slide picture", () => {
+describe("a slide image", () => {
   it("turns a phone photo stored on its side, as the browser does", async () => {
     // 200 wide and 100 tall as stored, with the note "turn a quarter right".
     const sideways = await sharp({
@@ -299,7 +299,7 @@ describe("a slide picture", () => {
     })
   })
 
-  it("keeps an upright picture's own bytes", async () => {
+  it("keeps an upright image's own bytes", async () => {
     const upright = await sharp({
       create: { width: 20, height: 10, channels: 3, background: "#00ff00" },
     })
@@ -311,7 +311,7 @@ describe("a slide picture", () => {
   })
 })
 
-describe("where a cropped picture is drawn", () => {
+describe("where a cropped image is drawn", () => {
   const box = { x: 0, y: 0, width: 1000, height: 1000 }
   const wide = { width: 2000, height: 1000 }
 
@@ -332,7 +332,7 @@ describe("where a cropped picture is drawn", () => {
     expect(pictureRect({ fit: "fill", focusX: 1 }, box, wide).x).toBe(-1000)
   })
 
-  it("fits the whole picture inside with Fit, ignoring the focus", () => {
+  it("fits the whole image inside with Fit, ignoring the focus", () => {
     expect(pictureRect({ fit: "contain", focusX: 0 }, box, wide)).toEqual({
       x: 0,
       y: 250,
@@ -342,7 +342,7 @@ describe("where a cropped picture is drawn", () => {
   })
 })
 
-describe("pictures a slide may show", () => {
+describe("images a slide may show", () => {
   let client: PGlite
   let database: CustomShellDb
   let ownerId: string
@@ -387,14 +387,14 @@ describe("pictures a slide may show", () => {
     return row
   }
 
-  it("shows a person's own picture", async () => {
+  it("shows a person's own image", async () => {
     const own = await insertPicture(ownerId)
     expect((await findSlidePicture(ownerId, own.id, database))?.id).toBe(
       own.id
     )
   })
 
-  it("refuses somebody else's picture", async () => {
+  it("refuses somebody else's image", async () => {
     const theirs = await insertPicture(strangerId)
     expect(await findSlidePicture(ownerId, theirs.id, database)).toBeNull()
   })

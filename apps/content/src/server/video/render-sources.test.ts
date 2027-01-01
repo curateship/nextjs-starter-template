@@ -61,12 +61,12 @@ const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0
 describe("a frame for a thumbnail", () => {
   const on = (kind: string, id = kind) => ({ clip: { kind, id } })
 
-  it("keeps the video and drops the text, shapes and pictures over it", () => {
+  it("keeps the video and drops the text, shapes and images over it", () => {
     const kept = footageOnly([on("video", "walk"), on("text"), on("shape"), on("image", "logo"), on("video", "inset")])
     expect(kept.map(({ clip }) => clip.id)).toEqual(["walk", "inset"])
   })
 
-  it("keeps the pictures where no video is on screen, so the frame is never black", () => {
+  it("keeps the images where no video is on screen, so the frame is never black", () => {
     expect(footageOnly([on("image", "photo"), on("text")]).map(({ clip }) => clip.id)).toEqual(["photo"])
   })
 })
@@ -239,7 +239,7 @@ describe.skipIf(!hasFfmpeg)("how much of a video an export fetches", () => {
     expect(served).toBeLessThan(8 * 1024 * 1024)
   }, 120_000)
 
-  it("fails the export rather than drop a clip's sound when storage cannot be read", async () => {
+  it("fails the export rather than drop a clip's sound when storage can't be read", async () => {
     const working = stand.media
     stand.media = [{ ...working[0], storagePath: "owner/broken.mp4" }]
     try {

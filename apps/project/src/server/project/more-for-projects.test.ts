@@ -8,10 +8,12 @@ import { inTeam } from "@/server/project/access"
 import {
   createMilestone,
   deleteMilestone,
+  restoreMilestone,
   listMilestones,
   setTaskMilestone,
   updateMilestone,
 } from "@/server/project/milestones"
+import { emptyProjectBin, loadProjectBin } from "@/server/project/planning"
 import {
   addProjectMember,
   copyProject,
@@ -25,10 +27,10 @@ import {
   updateProject,
 } from "@/server/project/projects"
 import { customShellNotifications } from "@/server/schema"
-import { projectNoticeLinks } from "@/server/project/schema"
+import { projectNoticeLinks, projectTasks } from "@/server/project/schema"
 import { followTask } from "@/server/project/task-followers"
 import { moveTask } from "@/server/project/task-changes"
-import { createTask, loadTaskDetail, setTaskStatus } from "@/server/project/tasks"
+import { createTask, listTaskCards, loadTaskDetail, setTaskStatus } from "@/server/project/tasks"
 import { removeTeamMember } from "@/server/project/teams"
 import { insertEmployee, joinTeam, projectFor, startTeam } from "@/server/project/test-people"
 import type { CustomShellUser } from "@/server/schema"
@@ -225,11 +227,40 @@ describe("milestones", () => {
     await expect(deleteMilestone(ben.id, moveIn.id, database)).rejects.toThrow(PROJECT_ERRORS.milestoneNotFound)
   })
 
-  it("frees its tasks when deleted", async () => {
+  it("waits in the Bin, skipped by everything that reads milestones, and comes back with its tasks", async () => {
     const design = await createMilestone(ben.id, { projectId: website, name: "Design", dueDate: null }, database)
     const logo = await task("Logo")
     await setTaskMilestone(ben.id, { taskId: logo, milestoneId: design.id }, database)
     await deleteMilestone(ben.id, design.id, database)
+    const [card] = await listTaskCards(eq(projectTasks.projectId, website), database)
+    expect(card).toMatchObject({ id: logo, milestoneId: null })
+    expect(await loadTaskDetail(ben.id, logo, database)).toMatchObject({ milestoneId: null, milestones: [] })
+    expect(await listMilestones(website, database)).toEqual([])
+    await expect(
+      updateMilestone(ben.id, { milestoneId: design.id, name: "Design 2", dueDate: null }, database)
+    ).rejects.toThrow(PROJECT_ERRORS.milestoneNotFound)
+    await expect(setTaskMilestone(ben.id, { taskId: logo, milestoneId: design.id }, database)).rejects.toThrow(
+      PROJECT_ERRORS.milestoneNotFound
+    )
+    const copy = await copyProject(admin.id, { projectId: website, name: "Copy of Website" }, database)
+    expect(await listMilestones(copy.id, database)).toEqual([])
+    expect((await loadProjectBin(ben.id, website, database)).entries).toMatchObject([
+      { kind: "milestone", id: design.id, title: "Design", deletedByName: ben.name, canRestore: true },
+    ])
+
+    await restoreMilestone(ben.id, design.id, database)
+    expect(await listMilestones(website, database)).toMatchObject([{ name: "Design", done: 0, total: 1 }])
+    expect((await loadTaskDetail(ben.id, logo, database)).milestoneId).toBe(design.id)
+  })
+
+  it("is gone for good once its Bin is emptied, and its tasks stay", async () => {
+    const design = await createMilestone(ben.id, { projectId: website, name: "Design", dueDate: null }, database)
+    const logo = await task("Logo")
+    await setTaskMilestone(ben.id, { taskId: logo, milestoneId: design.id }, database)
+    await deleteMilestone(ben.id, design.id, database)
+    await emptyProjectBin(admin.id, website, database)
+    expect((await loadProjectBin(ben.id, website, database)).entries).toEqual([])
+    await expect(restoreMilestone(ben.id, design.id, database)).rejects.toThrow(PROJECT_ERRORS.milestoneNotFound)
     expect((await loadTaskDetail(ben.id, logo, database)).milestoneId).toBeNull()
   })
 

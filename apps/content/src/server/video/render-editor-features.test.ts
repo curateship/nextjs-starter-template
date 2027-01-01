@@ -282,7 +282,7 @@ describe.skipIf(!hasFfmpeg)("exports of the editor features", () => {
     expect(Math.abs(levels[0] - levels[1])).toBeLessThan(1)
   }, 60_000)
 
-  it("moves a small picture with the thing it follows", async () => {
+  it("moves a small image with the thing it follows", async () => {
     // A white box a fifth of the frame wide over grey, following a thing that
     // moves from the left third to the right third over the clip.
     const out = await render(dir, "follow", {

@@ -39,7 +39,7 @@ export function CommentingFilter({
         id={`${network}-commenting-project`}
         label="Project"
         value={project}
-        any="Every project"
+        any="All projects"
         options={projects.map((each): [string, string] => [each.id, each.name])}
         // A keyword is its project's, so another project lets it go.
         onChange={(next) => onChange({ project: next, keyword: undefined })}
@@ -49,7 +49,7 @@ export function CommentingFilter({
         id={`${network}-commenting-keyword`}
         label="Keyword"
         value={keyword}
-        any="Every keyword"
+        any="All keywords"
         options={keywords.map((each): [string, string] => [each.id, project ? each.label : `${each.label} · ${each.projectName}`])}
         onChange={(next) => onChange({ keyword: next })}
       />
@@ -59,7 +59,7 @@ export function CommentingFilter({
           id={`${network}-commenting-account`}
           label="Account"
           value={account}
-          any="Every account"
+          any="All accounts"
           options={accounts.map((each): [string, string] => [each.id, each.label])}
           onChange={(next) => onChange({ account: next })}
         />

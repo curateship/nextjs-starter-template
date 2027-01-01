@@ -22,7 +22,7 @@ Settled on 19 Dec 2026, in the plan he read and started:
   ([content-status.md](content-status.md)). It wins over Exported and Posted.
 - **The files go after 24 hours.** Undo works until then. After that the app
   can't bring them back.
-- **AI clips go too**, and the window says that making them again costs money.
+- **AI clips go too**, and the question says that making them again costs money.
 - **It is the one way to save space on a finished video.** "Yes, remove free
   up space and add Archived to mass select" ([free-up-space.md](free-up-space.md)).
 - **An Archived video does not open in the video editor.** Copying its
@@ -35,10 +35,10 @@ Settled on 19 Dec 2026, in the plan he read and started:
 ## Where it is
 
 - **Right-click a video** on a project's Content.
-- **A finished video's ⋮**, on its right panel and in the editor. In the
+- **A finished video's right panel**, in its footer's ⋮, and the editor's ⋮. In the
   editor the last edit is saved first, and the page goes to the video on
   Content, since there is nothing left to edit.
-- **Ticked videos**: Mass select, tick them, and the "N selected" menu has
+- **Ticked videos**: Select, tick them, and the "N selected" menu has
   "Archived · 4 videos". It counts the ticked videos that are Exported or
   Posted. Select goes off once they are Archived, so their new status shows.
   Up to 200 at once.
@@ -50,7 +50,7 @@ scheduled one included, since that post needs the file. It says which.
 **Biggest first**, in the Content list's Filter → Sort, puts the videos that
 would free the most at the top, each measured on its own.
 
-## The window
+## The question
 
 It says what goes and how much that frees, that nothing goes for a day, that
 the video can't be edited, exported or posted from here any more, how many
@@ -89,14 +89,14 @@ file's times are read through them.
 - **At once:** the status, the panel and the share links. A share link stops
   working the moment it is pressed, and works again after Undo.
 - **For a day:** the panel says when the files go, with Undo Archived under it.
-  Undo is on the right-click and the panel's ⋮ too. Videos archived together are undone one by
+  Undo is on the right-click and in the panel's footer too. Videos archived together are undone one by
   one, and footage an undone one uses stays. The bell says it once for all of
   them.
 - **After the day:** the worker checks again what is used elsewhere, deletes
   the files, and the bell says what went, what stayed and why.
 - **When storage refuses a file,** it keeps its row and the bell names it.
   "Delete the rest of its files" is then under the line on the panel, on the
-  right-click and on the ⋮, and deletes it with no second wait.
+  right-click and in the footer, and deletes it with no second wait.
 - **Deleting the video for good inside the day** stops the wait. Its footage
   then stays in Media.
 
@@ -118,8 +118,8 @@ are cards here, since there is no Video card to hold them.
   the video again shows them again.
 - **Status** lists the posts of all its posting copies, or says "Archived, not
   posted from this app."
-- **The ⋮** has Name, Move to, Undo Archived while the day lasts, and Delete,
-  which goes to the Bin, and a Route tab when the subtitles have a 📍 line.
+- **The name** is renamed in the header. **The footer** has Undo Archived while the day lasts,
+  and Delete, which goes to the Bin. Subtitles with a 📍 line add a Route card.
 
 A thumbnail can still be made and edited. A frame from the video, and ideas
 from it, are refused, as they read its footage.
@@ -138,9 +138,8 @@ panel. A video in No project shows it on the Editors block's list.
   of an Archived video.
 - `src/server/video/space-press.ts`: how a press stands. A press is a row of
   `video_space_frees` of the kind "archive", and one runs per video at a time.
-- `src/components/content-app/use-archive-video.tsx`: the window and Undo.
-- `src/components/content-app/archived-video-panel.tsx`: the right panel and
-  its ⋮.
+- `src/components/content-app/use-archive-video.tsx`: the question and Undo.
+- `src/components/content-app/archived-video-panel.tsx`: the right panel.
 - `drizzle/0315_content_archived_videos.sql`: `marked_archived_at`,
   `youtube_url` and `cloud_drive_url` on the video. `archived_at` is the older
   column behind Hide.

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, SearchIcon } from "lucide-react"
 
@@ -154,7 +155,7 @@ export function StockPhotoSearch({
               href="https://www.pexels.com"
               target="_blank"
               rel="noreferrer"
-              className="underline"
+              className={textLinkClassName}
             >
               Pexels
             </a>

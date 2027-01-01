@@ -5,7 +5,7 @@ account is the one thing in this app that cannot be rebuilt, and before backups
 one deleted volume lost it. A backup is a copy of that whole volume, kept in
 Cloudflare R2, that can be put back on this machine or another one.
 
-It is on the **Backups** tab of a profile's window on the Browser profiles
+It is the **Backups** card of a profile on the right of the Browser profiles
 dashboard.
 
 ## What is in one

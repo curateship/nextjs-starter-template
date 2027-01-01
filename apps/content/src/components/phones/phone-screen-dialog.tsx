@@ -12,6 +12,8 @@ import {
   KeyRoundIcon,
 } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { PhoneGraphic, PhoneLogo } from "@/components/phones/phone-graphic"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -40,12 +42,10 @@ import {
   type ScreenView,
 } from "@/lib/api/phones/screen"
 import type { PhoneRecord } from "@/lib/api/phones/phones"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import type { PhoneKind } from "@/lib/phones/options"
 import { useOnScreen } from "@/lib/phones/use-on-screen"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
-import { PickGroup } from "@/components/shared/notes/pick-rows"
 
 /**
  * How often the window asks for a newer picture. The rack sends about three a
@@ -78,7 +78,7 @@ function keysFor(kind: PhoneKind): Array<{ key: Extract<ScreenInput, { kind: "ke
 
 /**
  * A phone's live screen, inside Promo, as the bigger window opened from the
- * phone's ⋮ (Racks dashboard, part 108). The window and the right panel draw
+ * phone's footer (Racks dashboard, part 108). The window and the right panel draw
  * the same `PhoneScreen`; this one is for tapping through a sign-in with room.
  */
 export function PhoneScreenDialog({
@@ -98,7 +98,7 @@ export function PhoneScreenDialog({
         <DialogHeader>
           <DialogTitle>{phone?.name ?? "Phone"} screen</DialogTitle>
           <DialogDescription>
-            The phone&apos;s screen, a few pictures a second. Switch control on to tap and type;
+            The phone&apos;s screen, a few images a second. Switch control on to tap and type;
             its jobs wait until you switch it off, close this window, or leave it for 15 minutes.
           </DialogDescription>
         </DialogHeader>
@@ -137,7 +137,7 @@ export function PhoneScreen({
   onChanged,
   wide = false,
   footer = null,
-  controlSlot = null,
+  controlRef,
   onControl,
   frame: frameScreen,
 }: {
@@ -151,14 +151,9 @@ export function PhoneScreen({
    * goes into the footer bottom and the phone chat goes a row above it").
    */
   footer?: HTMLElement | null
-  /**
-   * On the right panel, where the control switch goes: the Control row of the
-   * phone's ⋮, drawn flat (Tyler, 12 Nov 2026: "control, setup, actions and
-   * history can go back into the 3 dot dropdown but flatten the data"). Null
-   * while the ⋮ is shut; control stays as it was.
-   */
-  controlSlot?: HTMLElement | null
-  /** Told whether control is on, for the ⋮'s Control row. */
+  /** On the right panel, what the record's Control action calls: the screen owns the switch. */
+  controlRef?: React.RefObject<((on: boolean) => void) | null>
+  /** Told whether control is on, for that action's name. */
   onControl?: (on: boolean) => void
   /** On the right panel, the phone box the picture is drawn in, under the panel's tabs. */
   frame?: (screen: React.ReactNode) => React.ReactNode
@@ -235,10 +230,18 @@ export function PhoneScreen({
     }
   }
 
+  React.useEffect(() => {
+    if (!controlRef) return
+    controlRef.current = (on) => void switchControl(on)
+    return () => {
+      controlRef.current = null
+    }
+  })
+
   /** Sends a tap, a key or typing. True only when it went, so the typing box knows whether to empty. */
   async function send(input: ScreenInput): Promise<boolean> {
     if (!control) {
-      showErrorToast("Control is off. Switch it on under the screen first.")
+      showErrorToast(footer ? "Control is off. Click Control in the footer first." : "Control is off. Switch it on first.")
       return false
     }
     try {
@@ -262,12 +265,12 @@ export function PhoneScreen({
 
   const waitingWords =
     phone.status === "offline"
-      ? `${phone.name} is offline: ${phone.offlineReason || "not seen by the rack"}. The picture comes back once it is plugged in.`
-      : "Waiting for the first picture. The rack starts sending within a few seconds when the phone is plugged in and the rack is connected."
+      ? `${phone.name} is offline: ${phone.offlineReason || "not seen by the rack"}. The image comes back once it is plugged in.`
+      : "Waiting for the first image. The rack starts sending within a few seconds when the phone is plugged in and the rack is connected."
 
   // The keys and the typing: in the Control card in the window; on the right panel, the typing in the
   // footer with the keys under it.
-  // The switch and what it means: in the window's Control card, or the ⋮'s Control row on the right panel.
+  // The switch and what it means, in the window's Control card. On the right panel it is an action of the footer.
   const controlRow = (
     <>
       <div className="flex items-center gap-2">
@@ -285,7 +288,7 @@ export function PhoneScreen({
         {control
           ? "Taps and typing reach the phone, and its jobs wait."
           : "Looking only. Nothing reaches the phone."}
-        {frame ? ` Picture from ${formatTimeAgo(frame.at).toLowerCase()}.` : ""}
+        {frame ? ` Image from ${editedWhen(frame.at)}.` : ""}
       </p>
     </>
   )
@@ -416,38 +419,7 @@ export function PhoneScreen({
       {frameScreen ? frameScreen(picture) : picture}
 
       <div className={wide ? "grid content-start gap-6" : "grid content-start"}>
-        {footer ? (
-          controlSlot
-            ? createPortal(
-                // The ⋮'s settings look: one row, the switch on its right (Tyler, 12 Nov 2026: "all toggles").
-                <PickGroup
-                  title="Screen"
-                  after={
-                    <p className="px-0.5 text-xs text-muted-foreground">
-                      {control
-                        ? "Taps and typing reach the phone, and its jobs wait."
-                        : "Looking only. Nothing reaches the phone."}
-                      {frame ? ` Picture from ${formatTimeAgo(frame.at).toLowerCase()}.` : ""}
-                    </p>
-                  }
-                >
-                  <div className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
-                    <Label htmlFor={`phone-screen-control-${phoneId}`} className="flex-1 font-normal text-muted-foreground">
-                      Control
-                    </Label>
-                    <span>{control ? "On" : "Off"}</span>
-                    <Switch
-                      id={`phone-screen-control-${phoneId}`}
-                      checked={control}
-                      disabled={switching}
-                      onCheckedChange={(on) => void switchControl(on)}
-                    />
-                  </div>
-                </PickGroup>,
-                controlSlot
-              )
-            : null
-        ) : (
+        {footer ? null : (
           <ScreenCard wide={wide} storageId="promo-phone-screen-control" title="Control" icon={<GamepadIcon />}>
             {controlRow}
             {keysRow}
@@ -471,7 +443,7 @@ export function PhoneScreen({
               {view.texted ? (
                 <CodeRow
                   label={`Texted${view.texted.from ? ` by ${view.texted.from}` : ""}`}
-                  detail={formatTimeAgo(view.texted.at)}
+                  detail={listTimeText(view.texted.at)}
                   code={view.texted.code}
                 />
               ) : null}

@@ -43,7 +43,7 @@ export async function pictureSize(bytes: Uint8Array) {
     failOn: "error",
     limitInputPixels: MAX_INPUT_PIXELS,
   }).metadata()
-  if (!width || !height) throw new Error("The picture could not be read")
+  if (!width || !height) throw new Error("The image could not be read")
   return orientation && orientation >= 5
     ? { width: height, height: width }
     : { width, height }
@@ -56,7 +56,7 @@ export async function pictureSize(bytes: Uint8Array) {
  */
 export async function stitchBoard(pictures: Uint8Array[]) {
   if (pictures.length < 2 || pictures.length > BOARD_TILES) {
-    throw new Error(`A board holds 2 to ${BOARD_TILES} pictures`)
+    throw new Error(`A board holds 2 to ${BOARD_TILES} images`)
   }
   const columns = 2
   const rows = Math.ceil(pictures.length / columns)

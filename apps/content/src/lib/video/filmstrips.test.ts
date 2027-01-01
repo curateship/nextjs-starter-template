@@ -196,7 +196,7 @@ describe("frames along a long video", () => {
     expect(frames).toHaveLength(24)
   })
 
-  it("reads a strip made before sheets as one picture", async () => {
+  it("reads a strip made before sheets as one image", async () => {
     fetchMock.mockResolvedValueOnce(ready())
     const frames = await getVideoFilmstrip(
       nextMediaId(),

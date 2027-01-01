@@ -212,7 +212,7 @@ export async function downloadViralVideo(
     const extension = filename.split(".").pop()?.toLowerCase() ?? ""
     const mimeType = EXTENSION_MIME_TYPES[extension]
     if (!mimeType) {
-      throw new Error("The video came back in a format the library cannot hold.")
+      throw new Error("The video came back in a format the library can't hold.")
     }
 
     const bytes = new Uint8Array(await readFile(path.join(dir, filename)))

@@ -5,7 +5,8 @@ import { useNavigate } from "@tanstack/react-router"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
 import { WidgetSettings } from "@/components/shared/widgets/widget-menus"
-import type { ProjectsBlocks } from "@/components/social/projects-dashboard/projects-blocks"
+import { NewOnProjectsMenu } from "@/components/content-app/new-on-projects"
+import { projectsRows } from "@/components/social/projects-dashboard/projects-blocks"
 import { ProjectsPagePanel } from "@/components/social/projects-dashboard/projects-page-panel"
 import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
 import type { CommentingBlocksValue } from "@/components/content-app/commenting-blocks"
@@ -28,6 +29,9 @@ import { loadRedditAccounts } from "@/lib/api/social/reddit-accounts"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { StoredPage } from "@/lib/notes/page-body"
 import { PROJECTS_WIDGET_OFFER } from "@/lib/social/projects-dashboard-page"
+import { carryPanelWidths } from "@/lib/content-app/carry-panel-widths"
+import { PROJECTS_DASHBOARD_LAYOUT_KEY, PROJECTS_OVERVIEW_LAYOUT_KEY } from "@/lib/social/panel-keys"
+import { startNew } from "@/lib/content-app/start-new"
 import { sectionSearch, type ProjectsSection } from "@/lib/social/projects-dashboard-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -72,7 +76,7 @@ async function readCounts(): Promise<ProjectsLeftCounts> {
  * dont want the left panel to change").
  *
  * It holds the person's left page with its Dashboards block, the
- * ⋮ with General and Widgets, and Overview's widget layout, which the ⋮'s
+ * ⋮ with Settings and Widgets, the + that makes something new, and Overview's widget layout, which the ⋮'s
  * Widgets tab sets. `section` is the Dashboards row picked: a project's page
  * passes Projects, since the project was opened from that list.
  *
@@ -111,9 +115,10 @@ export function useProjectsLeft({
   project?: { id: string; commenting: readonly CommentingNetwork[] } | null
 }) {
   const navigate = useNavigate()
+  React.useState(() => carryPanelWidths({ three: PROJECTS_DASHBOARD_LAYOUT_KEY, overview: PROJECTS_OVERVIEW_LAYOUT_KEY }))
   const pageRead = useLoad(loadProjectsPage, getProjectsDashboardErrorMessage, { remember: PAGE_READ })
   const page = pageRead.data?.page ?? null
-  const setPage = (next: StoredPage) => pageRead.setData((current) => (current ? { ...current, page: next } : current))
+  const setPage = (change: Partial<StoredPage>) => pageRead.setData((current) => (current ? { ...current, page: { ...current.page, ...change } } : current))
 
   // Hidden and dragged sections show at once and save behind; a refused save puts them back.
   const sections: ProjectsSections = pageRead.data?.sections ?? { hidden: [], order: [] }
@@ -173,17 +178,19 @@ export function useProjectsLeft({
 
   const rowPlace = useRowPlace()
   const forgetProjectPage = useForgetProjectPage()
-  const blocks: ProjectsBlocks = {
+  const openSection = (next: ProjectsSection) => {
+    if (onPickSection) onPickSection(next)
+    // From a project's page, the row reopens where it was left (coming-back.md).
+    else void navigate({ to: "/admin/projects", search: rowPlace(sectionSearch(next)) })
+  }
+  const nowhere = commenting !== null || tool !== null || editor !== null
+  const dashboards = projectsRows({
     section,
-    noSection: commenting !== null || tool !== null || editor !== null,
-    onPickSection: (next) => {
-      if (onPickSection) onPickSection(next)
-      // From a project's page, the row reopens where it was left (coming-back.md).
-      else void navigate({ to: "/admin/projects", search: rowPlace(sectionSearch(next)) })
-    },
+    noSection: nowhere,
+    onPick: openSection,
     // Inside a project its picked row is Projects, and pressing it goes back to the list of projects (Tyler,
     // 28 Nov 2026: "clicking on project should link back to projects page"). On the dashboard it does nothing.
-    onRepickSection: onPickSection
+    onRepick: onPickSection
       ? undefined
       : (next) => {
           // Leaving through the list: the Projects row opens the list next, not this project again. The list
@@ -191,43 +198,53 @@ export function useProjectsLeft({
           forgetProjectPage()
           void navigate({ to: "/admin/projects", search: next === "projects" && projectId ? { open: projectId } : sectionSearch(next) })
         },
-    hiddenSections: sections.hidden,
-    sectionOrder: sections.order,
-    onSectionsChange: changeSections,
+    sections,
+    onSections: pageRead.data ? changeSections : undefined,
+    // Assets, Flow and Viral's lists are read when they show, so their rows carry no count.
     counts: {
       overview: overviewCount,
       projects: shown?.projects ?? null,
       accounts: shown?.accounts ?? null,
       messages: shown?.messages ?? null,
-      // Assets, Flow and Research's lists are read when they show, so their rows carry no count.
-      assets: null,
-      flow: null,
-      vault: null,
-      hooks: null,
-      formats: null,
     },
-  }
+  })
 
   const left = (
     <ProjectsPagePanel
       page={page}
       error={pageRead.error}
       onRetry={pageRead.retry}
-      blocks={blocks}
+      dashboards={dashboards}
       commenting={commentingBlocks}
       tool={tool}
       editor={editor}
       menuState={menu}
       onPageChange={setPage}
-      widgets={
-        <WidgetSettings
-          offer={PROJECTS_WIDGET_OFFER}
-          layout={widgets.layout}
-          error={widgets.error}
-          onRetry={widgets.retry}
-          onChange={widgets.change}
+      addLabel="New"
+      add={
+        <NewOnProjectsMenu
+          onPick={(list) => {
+            startNew(list)
+            if (!onPickSection || nowhere || section !== list) void navigate({ to: "/admin/projects", search: sectionSearch(list) })
+          }}
         />
       }
+      tabs={[
+        {
+          value: "widgets",
+          label: "Widgets",
+          content: (
+            <WidgetSettings
+              flat
+              offer={PROJECTS_WIDGET_OFFER}
+              layout={widgets.layout}
+              error={widgets.error}
+              onRetry={widgets.retry}
+              onChange={widgets.change}
+            />
+          ),
+        },
+      ]}
     />
   )
 

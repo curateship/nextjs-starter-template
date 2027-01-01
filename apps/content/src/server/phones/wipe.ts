@@ -21,7 +21,7 @@ import { promoPhoneActions, promoPhones } from "./schema"
  * Apple ID and useless to the rack (part 54). So an iPhone's wipe is refused
  * until a person has signed out of iCloud through the screen window (the
  * Apple ID password is typed by that person, never saved) and the rack has
- * read the phone as signed out, with Check iCloud on its Setup tab.
+ * read the phone as signed out, with Check iCloud on its Health tab.
  */
 
 /** How long the rack has to walk Settings to the last button and press it. */
@@ -148,7 +148,7 @@ export async function queueWipe(
 
 /**
  * Asks the rack to read whether an Apple ID is signed in on an iPhone, from
- * Check iCloud on its Setup tab. The answer is `{ signedOut, appleId }`,
+ * Check iCloud on its Health tab. The answer is `{ signedOut, appleId }`,
  * kept on the action row, which is what the wipe and the tab read.
  */
 export async function queueIcloudCheck(

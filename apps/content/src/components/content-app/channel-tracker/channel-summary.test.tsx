@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest"
 
 import { ChannelSummary, NOT_READ_YET } from "@/components/content-app/channel-tracker/tally-panes"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TallyView } from "@/lib/api/content-app/channel-tracker"
 import { moneyByVideo, type TallyVideo } from "@/lib/content-app/channel-tracker/tally"
 
@@ -35,9 +36,9 @@ const video = (id: string, over: Partial<TallyVideo> = {}): TallyVideo => ({
 })
 const CPM = { longCpm: 4, shortsCpm: 0.05, watchedOutOf100: 5 }
 
-function show(videos: TallyVideo[], { money = CPM, ...over }: Partial<TallyView> = {}, onList = false) {
+function show(videos: TallyVideo[], { money = CPM, ...over }: Partial<TallyView> = {}) {
   const tally = { runs: [{}], reading: false, readError: null, isSample: false, videos, ...over } as TallyView
-  act(() => root.render(<ChannelSummary tally={tally} videos={videos} moneyMap={moneyByVideo(videos, money)} money={money} onList={onList} />))
+  act(() => root.render(<TooltipProvider><ChannelSummary tally={tally} videos={videos} moneyMap={moneyByVideo(videos, money)} money={money} /></TooltipProvider>))
 }
 /** Each group as its name and figure. */
 const groups = () => [...host.querySelectorAll("section")].map((each) => [each.querySelector("h3")?.textContent, each.querySelector("h3 + span")?.textContent])
@@ -52,18 +53,17 @@ it("lists earned, then each side, in that order, with live streams only when the
 
 it("says why a figure is missing: no CPM, nothing posted, or never read", () => {
   show([video("a")], { money: { longCpm: null, shortsCpm: null, watchedOutOf100: 5 } })
-  expect(groups()[0]).toEqual(["Earned", "-"])
+  expect(groups()[0]).toEqual(["Earned", "None"])
   expect(host.textContent).toContain("Type a CPM")
-  show([])
+  show([], { videos: [video("a")] })
   expect(host.textContent).toContain("The channel posted nothing in this time.")
   show([], { runs: [] })
   expect(groups()).toEqual([])
   expect(host.textContent).toBe(NOT_READ_YET)
 })
 
-it("beside the saved list, never points at the tally's own time dropdown or Money menu", () => {
-  show([], { money: { longCpm: null, shortsCpm: null, watchedOutOf100: 5 } }, true)
+it("never points at the time dropdown for a channel with no videos at all", () => {
+  show([])
   expect(host.textContent).toContain("The channel has no videos.")
-  expect(host.textContent).toContain("Open the tally and type a CPM")
   expect(host.textContent).not.toContain("time dropdown")
 })

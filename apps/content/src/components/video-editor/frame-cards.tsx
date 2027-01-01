@@ -197,7 +197,7 @@ function FitCard({ clip }: { clip: EditorClip }) {
       </div>
       {fit === "cover" ? (
         // The crop slider went (Part 4): the picture drags in the player instead (editor-preview.tsx).
-        <p className="text-sm text-muted-foreground">Drag the picture in the player to choose what shows.</p>
+        <p className="text-sm text-muted-foreground">Drag it in the player to choose what shows.</p>
       ) : null}
     </InspectorCard>
   )

@@ -76,7 +76,7 @@ const seeded: ProjectTimeline = {
 }
 
 describe("aiPartsOfTimeline", () => {
-  it("lists the script, the voice, the pictures and the clip of a seeded brief", () => {
+  it("lists the script, the voice, the images and the clip of a seeded brief", () => {
     expect(aiPartsOfTimeline(seeded)).toEqual([
       { kind: "script", tool: "brief" },
       { kind: "voice", speaker: "elevenlabs", atSeconds: [0] },
@@ -110,7 +110,7 @@ describe("aiPartsOfTimeline", () => {
     expect(aiPartsOfTimeline(timeline)).toEqual([])
   })
 
-  it("keeps a picture on a muted lane, because muting only stops the sound", () => {
+  it("keeps an image on a muted lane, because muting only stops the sound", () => {
     const timeline: ProjectTimeline = {
       aspect: "9:16",
       tracks: [lane([clip({ origin: picture() })], true)],
@@ -170,14 +170,14 @@ describe("aiPartsParagraph", () => {
     const parts = aiPartsOfTimeline(seeded)
     const paragraph = aiPartsParagraph(parts, true)
     expect(paragraph).toBe(
-      "Script written with AI and edited by hand. Voice read by AI (ElevenLabs). 8 pictures from 0:00 to 0:28 made by AI (Nano Banana 2) and edited by hand. Video clip at 0:12 made by AI (Omni Flash)."
+      "Script written with AI and edited by hand. Voice read by AI (ElevenLabs). 8 images from 0:00 to 0:28 made by AI (Nano Banana 2) and edited by hand. Video clip at 0:12 made by AI (Omni Flash)."
     )
     expect(paragraph).not.toMatch(/gemini|eleven_|veo-/)
   })
 
   it("drops the hand edits when the tick is off", () => {
     expect(aiPartsParagraph(aiPartsOfTimeline(seeded), false)).toBe(
-      "Script written with AI. Voice read by AI (ElevenLabs). 8 pictures from 0:00 to 0:28 made by AI (Nano Banana 2). Video clip at 0:12 made by AI (Omni Flash)."
+      "Script written with AI. Voice read by AI (ElevenLabs). 8 images from 0:00 to 0:28 made by AI (Nano Banana 2). Video clip at 0:12 made by AI (Omni Flash)."
     )
   })
 
@@ -187,7 +187,7 @@ describe("aiPartsParagraph", () => {
         [{ kind: "picture", model: "gemini-2.5-flash-image", atSeconds: [0, 64, 125] }],
         false
       )
-    ).toEqual(["Pictures at 0:00, 1:04 and 2:05 made by AI (Nano Banana)"])
+    ).toEqual(["Images at 0:00, 1:04 and 2:05 made by AI (Nano Banana)"])
   })
 
   it("puts both voice companies on one line, and the translation on its own", () => {
@@ -212,7 +212,7 @@ describe("aiPartsParagraph", () => {
 })
 
 describe("aiPartsTakeHandEdits", () => {
-  it("is only true when there is a script or a picture line", () => {
+  it("is only true when there is a script or an image line", () => {
     expect(aiPartsTakeHandEdits(aiPartsOfTimeline(seeded))).toBe(true)
     expect(
       aiPartsTakeHandEdits([{ kind: "voice", speaker: "openai", atSeconds: [0] }])

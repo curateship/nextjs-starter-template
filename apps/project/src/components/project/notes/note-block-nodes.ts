@@ -5,9 +5,9 @@ import { TaskItem, TaskList } from "@tiptap/extension-list"
 import { ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react"
 import {
   CalendarDaysIcon,
+  CalendarRangeIcon,
   ActivityIcon,
   ChartLineIcon,
-  CircleAlertIcon,
   ClipboardCheckIcon,
   ChevronsDownUpIcon,
   ClapperboardIcon,
@@ -25,6 +25,7 @@ import {
   UsersIcon,
   WeightIcon,
   MinusIcon,
+  PlaneIcon,
   PlayIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -49,15 +50,15 @@ import {
   InboxBlockView,
 } from "@/components/project/notes/dashboard-blocks"
 import {
-  AttentionBlockView,
   CheckinsBlockView,
   MembersBlockView,
   WeekBlockView,
   WorkloadBlockView,
 } from "@/components/project/notes/team-blocks"
+import { MyCheckinBlockView, MyTimeOffBlockView, MyWeekBlockView } from "@/components/project/notes/my-blocks"
 import { ProjectSectionsBlockView } from "@/components/project/notes/project-page-blocks"
 import { keepOnPage } from "@/components/shared/notes/note-block-nodes"
-import { PROJECT_SECTIONS_NODE } from "@/lib/project/note-blocks"
+import { MY_CHECKIN_NODE, PROJECT_SECTIONS_NODE } from "@/lib/project/note-blocks"
 import { NoteFolds } from "@/components/project/notes/note-folds"
 import type { NoteWhere } from "@/components/project/notes/note-setup"
 
@@ -90,9 +91,10 @@ export type BlockKey =
   | "inbox"
   | "teamCheckins"
   | "teamWorkload"
-  | "teamAttention"
   | "teamWeek"
   | "teamMembers"
+  | "myWeek"
+  | "myTimeOff"
 
 /**
  * The "/" list's two groups (Tyler, 6 Nov 2026: "divider the blocks into basic
@@ -134,20 +136,25 @@ const BLOCKS: BlockChoice[] = [
   // A team's own page only (task "Team dashboard/admin-3-panel-design", 7 Nov 2026).
   { key: "teamCheckins", label: "Check-ins", icon: ClipboardCheckIcon, group: "advanced" },
   { key: "teamWorkload", label: "Workload", icon: WeightIcon, group: "advanced" },
-  { key: "teamAttention", label: "Attention", icon: CircleAlertIcon, group: "advanced" },
   { key: "teamWeek", label: "This week", icon: ActivityIcon, group: "advanced" },
   { key: "teamMembers", label: "Members", icon: UsersIcon, group: "advanced" },
+  // An employee's own page only. Its check-in is always there, so it is never in this list.
+  { key: "myWeek", label: "My week", icon: CalendarRangeIcon, group: "advanced" },
+  { key: "myTimeOff", label: "Time off", icon: PlaneIcon, group: "advanced" },
 ]
 
 /** Blocks only the site admin's own page on My dashboard offers. */
 const DASHBOARD_BLOCKS = new Set<BlockKey>(["project", "habit", "ratingMonth", "ratingTrend", "inbox"])
+
+/** Blocks an employee's own page offers: two of its own, and two it shares with the site admin's. */
+const MY_BLOCKS = new Set<BlockKey>(["habit", "myWeek", "myTimeOff", "inbox"])
 
 /**
  * Blocks only a team's own page on the Team dashboard offers (Tyler, 7 Nov
  * 2026: "checkins, workload and attention becomes blocks for the left panel"),
  * with This week and Members, the cards that were in that panel.
  */
-const TEAM_BLOCKS = new Set<BlockKey>(["teamCheckins", "teamWorkload", "teamAttention", "teamWeek", "teamMembers"])
+const TEAM_BLOCKS = new Set<BlockKey>(["teamCheckins", "teamWorkload", "teamWeek", "teamMembers"])
 
 /**
  * The blocks a notes box offers. A File block and the Video or Promo card
@@ -159,7 +166,9 @@ const TEAM_BLOCKS = new Set<BlockKey>(["teamCheckins", "teamWorkload", "teamAtte
  */
 export function blocksFor(where: NoteWhere, hasRecord: boolean): BlockChoice[] {
   return BLOCKS.filter((block) => {
+    if (where === "me" && MY_BLOCKS.has(block.key)) return true
     if (DASHBOARD_BLOCKS.has(block.key)) return where === "dashboard"
+    if (MY_BLOCKS.has(block.key)) return false
     if (TEAM_BLOCKS.has(block.key)) return where === "team"
     if (block.key === "file" || block.key === "comments") return where === "task"
     if (block.key === "record") return where === "task" && hasRecord
@@ -313,13 +322,16 @@ export const BLOCK_NODES: Extensions = [
   atomNode("noteInbox", {}, InboxBlockView),
   atomNode("noteTeamCheckins", {}, CheckinsBlockView),
   atomNode("noteTeamWorkload", {}, WorkloadBlockView),
-  atomNode("noteTeamAttention", {}, AttentionBlockView),
   atomNode("noteTeamWeek", {}, WeekBlockView),
   atomNode("noteTeamMembers", {}, MembersBlockView),
   // A project's page only, and always on it: the editor refuses to take it off or make
   // a second (the shell's `keepOnPage`), and it is never in the "/" list. Its rows keep
   // their own clicks, so a press picks a dashboard rather than selecting the block.
   keepOnPage(atomNode(PROJECT_SECTIONS_NODE, { hidden: [], order: [] }, ProjectSectionsBlockView, true)),
+  // An employee's check-in, kept on their page the same way.
+  keepOnPage(atomNode(MY_CHECKIN_NODE, {}, MyCheckinBlockView)),
+  atomNode("noteMyWeek", {}, MyWeekBlockView),
+  atomNode("noteMyTimeOff", {}, MyTimeOffBlockView),
   Callout,
   Fold,
   TaskList,

@@ -2,63 +2,67 @@
 
 ## Trading engine settings
 
-Settings → Trading engine uses five full-width cards. Trading engine comes
-first, then Safety, Orders, Engine uptime over the last 30 days, and Errors.
+Trading engine, in Trade's left ⋮, is for admins. Three rows come first: Status,
+Engine and Trading. Under them are three toggles drawn as the ⋮'s own: Safety, Orders
+and Details. Restart is at the foot.
 
-The route arrives with the engine, liquidation warning, Aster margin, and plain
-order style already read. The page never replaces itself with "Asking the
-server" or draws empty setting rows while four browser requests finish. Aster
-checks its saved margin against the exchange after the page is visible.
+It was a page of cards, a badge and a red box until 1 Jan 2027, when Tyler asked:
+"Revamp the ui", "The toggle should look like the standard", "This needs better
+placement" of the badge and the red box, and "All these should be in tooltips" of the
+paragraphs.
 
-The Trading engine card keeps its figures and price feeds in a Details card that
-starts folded (Tyler picked it on 30 Dec 2026). The folded heading says when the
-engine was last heard from, or that a restart was asked for. When a price feed
-is not live, it says so in amber instead. Price feeds
-sit beneath the figures as one chip per exchange, or one chip saying Not
-reported when no feed has reported yet. Running or not, an error, the offline
-notice and the three switches always show. An error appears above Details
-and can be dismissed with a small ghost button. Dismiss hides that occurrence
-for the current page visit. A later failure with the same words appears again.
-The engine sends the error time with its heartbeat; refreshing the heartbeat
-does not change that time. A stuck wallet or coin hunt uses the start of that
-unfinished work, so the same ongoing delay does not reappear on every refresh.
-The engine start time also distinguishes errors across restarts. The web app
-and engine both need the matching code for new failure times to reach the UI;
-no database migration is needed.
+- **Status** is one coloured dot and a word. Green is running, grey is waiting or
+  switched off, orange is paused, and red is not running. While the engine runs with
+  something wrong, the dot is orange and the row says "needs a look".
+- **A click on Status** says what the state means, such as "No rung will buy and no
+  stop will fire until the engine starts". It names any price feed that is not live,
+  and shows the last error with Dismiss.
+- **Engine and Trading** are On or Off, picked on the row. With the engine off,
+  Trading says Off and can't be changed.
+- **Safety** has Real money and Liquidation warning
+  (`../wallets/liquidation-warning.md`). When the server has locked real money off,
+  the row says "Locked off" and offers no answer.
+- **Orders** has how a plain order waits, and the margin of each Aster wallet. With
+  more than one wallet, each row names its own.
+- **Details** has what the engine is doing, since when, on which build, and each
+  exchange's prices. "Not reported" means no feed has reported yet.
 
-Engine, Trading, and Restart stay together in the card's
-footer.
+Each explanation is behind the "i" on its row.
 
-Three switch moves ask "are you sure" before they happen, because one slip of
-the mouse would otherwise stop live trading or start spending real money:
-Engine off, Trading off, and Real money on. The question says what will
-happen. With the engine off or trading paused, running grids and ladders place
-no orders and price alerts do not fire. Stops drawn as lines on the chart still
-close their positions. The switch keeps showing its old position while the
-question is open, and Cancel or Escape leaves everything as it was. The safe
-direction of each switch, Engine on, Trading on and Real money off, still
-takes one click. Restart has always asked first. The title row has no subheader and a divider separates it from the
-status below. The title row uses the compact spacing left after the subheader
-was removed. The page does not print a separate "Read just now" line because
-Last heard from already gives the useful time.
+The box arrives with the engine, liquidation warning, Aster margin and plain order
+style already read. Aster then checks its saved margin against the exchange. The
+engine's state is read again every five seconds while the box is open.
 
-The Safety card has two rows. Real money comes first, with its switch and the
-word On or Off at the end of the row. When the server has locked real money off,
-that sentence stands where the switch would be. The liquidation warning is the
-row under it, and its two distances save themselves with no Save button
-(`../wallets/liquidation-warning.md`). The Orders card holds Aster margin and the
-choice between resting and watched plain orders in the same row style. Each row
-puts its control on the right when there is room and beneath the words on a
-narrow screen. The wallet, dollar-distance, and out-of-100 controls keep their
-own visible labels in both layouts.
+Dismiss hides one occurrence of an error while the box is open. A later failure with
+the same words shows again. The engine sends the error's time with its heartbeat, and
+refreshing the heartbeat does not change that time. A stuck wallet or coin hunt uses
+the start of that unfinished work, so one ongoing delay does not come back on every
+refresh. The engine's start time tells errors apart across restarts.
 
-## The Errors card
+Three answers ask "are you sure" first, because one slip of the mouse would
+otherwise stop live trading or start spending real money: Engine off, Trading off and
+Real money on. The question says what will happen. With the engine off or trading
+paused, running grids and ladders place no orders and price alerts do not fire.
+Stops drawn as lines on the chart still close their positions. Cancel and Escape
+leave everything as it was. Engine on, Trading on and Real money off ask nothing.
+Restart always asks first.
 
-The Errors card is a history of what the engine got wrong, newest first. It
-sits at the bottom of the tab, under the uptime history, because it is a record to go
-looking through rather than a setting to change. The Trading engine card at the
-top says what the engine is doing now and carries one error, the last one,
-because that is the only one the heartbeat can hold. That was never enough. Two failures at 3am and one at 4am left the screen showing the 4am one
+## The two logs are Overview widgets
+
+Tyler, 1 Jan 2027, of Last 30 days and Errors: "Convert these 2 log into widgets".
+They are **Engine downtime** and **Engine errors** on Trade's Overview.
+
+- **Only an admin is offered them,** and the server answers only an admin.
+- **They start off Overview.** Nobody's saved layout was changed. Add one from the
+  Widgets tab of Trade's left ⋮.
+- **Each reads for itself,** as it opens and once a minute while the browser tab is in
+  view. They are not in Overview's own read, which runs every 15 seconds.
+
+## Engine errors
+
+Engine errors is a history of what the engine got wrong, newest first. Status in the
+Trading engine box says how the engine stands now and carries one error, the last
+one, because that is the only one the heartbeat can hold. That was never enough. Two failures at 3am and one at 4am left the screen showing the 4am one
 alone, and a fault that repeated every hour looked like one bad moment.
 
 Every place in the engine that used to print an error to the container log now
@@ -73,7 +77,8 @@ Each row says when, where and what happened.
   three rows all reading 10:57 AM would leave no way to tell which came first.
 - **Where** is the part of the engine that reported it, named after its file:
   `ladder-worker`, `live-fills`, `live-smart-orders`, `candles`, and so on.
-- **What happened** is the sentence that was printed. A warning is marked
+- **What happened** is the sentence that was printed, two lines of it. A click on the
+  row shows the rest. A warning is marked
   "Warning" in words rather than by its colour.
 
 Repeats fold. The same sentence from the same place, inside one minute,
@@ -84,7 +89,7 @@ because four sites failing in the same instant used to leave four identical
 rows: each of them looked the table up before any of them had inserted
 anything.
 
-On a phone the table slides sideways inside its own card, and the page stays as
+On a phone the table slides sideways inside its own widget, and the page stays as
 wide as the screen.
 
 The last 500 rows are kept. The oldest go on the insert that passes the mark,
@@ -93,24 +98,23 @@ through the same scrubber the live journal uses, so nothing key-shaped is ever
 stored, and each message stops at 300 characters. An empty table says "No
 errors recorded. The last 500 are kept."
 
-The list is read with the page and does not refresh on its own. Reading the
-history is the whole feature: there is no alert, no bell notice and no push
-behind it. Reload the page to see anything newer.
+Reading the history is the whole feature: there is no alert, no bell notice and no
+push behind it.
 
 Recording an error never becomes one. A write that fails is swallowed, because
 the line has already been printed by then, and a database that has gone away
 must not turn one failed pass into two. During an outage the queue stops
 accepting after fifty are waiting, for the same reason.
 
-## Engine uptime over the last 30 days
+## Engine downtime
 
-The uptime card keeps a history of detected downtime after the engine recovers.
+Engine downtime keeps a history of detected downtime after the engine recovers, for
+the last 30 days.
 
-- **Rows:** Each outage shows its start, end and duration in minutes. The newest start appears first.
-- **Ongoing outages:** An open outage says "Ongoing" and shows its duration when the page loaded.
-- **Total:** The summary counts outages overlapping the last 30 days and adds only downtime inside that window.
+- **Rows:** Each outage shows when it went down, when it came back and how long it was down, in minutes, hours or days. The newest start appears first.
+- **Ongoing outages:** An open outage says "Still down" and shows its length when it was last read.
+- **Total:** The line under the table adds only the downtime inside the last 30 days.
 - **Long outages:** A row shows its full duration even when its start falls before the 30-day window.
-- **Refresh:** Reload the page to update the list and total. The card shows when the history was read.
 - **Empty history:** "No outages recorded" means there are no saved records for that window. History cannot reconstruct earlier outages.
 - **Recovery:** A later heartbeat closes the outage. A new engine instance closes the outage at its recorded start time.
 - **Intentional shutdown:** Switching the engine off saves the outage end in the same transaction. Later pause, restart or scan requests cannot change that end. No all-clear notice is added.

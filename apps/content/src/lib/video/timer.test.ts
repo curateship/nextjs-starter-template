@@ -33,7 +33,7 @@ describe("the timer", () => {
     expect(timerRingShare({ ...focus, timerUp: true }, 750)).toBe(0.5)
   })
 
-  it("has one export picture per whole second, the last cut short", () => {
+  it("has one export image per whole second, the last cut short", () => {
     const windows = timerExportWindows({ durationMs: 2_500 })
     expect(windows).toEqual([
       { fromMs: 0, toMs: 1000, second: 0 },

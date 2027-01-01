@@ -87,7 +87,7 @@ Instagram twice".
 
 ## On the phone (parts 1 to 5)
 
-- **Banned on.** The phone's window, on the Settings tab under "On it", and
+- **Banned on.** The phone's right panel, and
   its row in the Anti Detect dashboard's Phones say "Banned on: Instagram twice, TikTok
   once". Nothing shows when there are none. A wipe never clears it, because
   a wipe doesn't clear the app's mark.
@@ -136,7 +136,7 @@ Instagram twice".
 ## At a ban (parts 6 to 11)
 
 - **Clean up** is on the ban card of the account's right panel, and in
-  the ban's window in the Anti Detect dashboard's Bans. It asks once in the card, then
+  the ban in the Anti Detect dashboard's Bans. It asks once in the card, then
   retires the account as Banned, takes it off its phone or browser profile,
   closes its row on the phone as banned, and queues the phone's wipe. A
   browser profile's saved sign-in is forgotten instead, and the profile
@@ -213,16 +213,16 @@ Instagram twice".
 - **The brake, the screens Promo asks about and the sellers** were cards
   above the list until 12 Nov 2026. They are Overview's Waiting on you and
   Bans in 30 days now (Tyler: "Overview widgets").
-- **Each account's own history** is the History tab of its right panel's ⋮:
+- **Each account's own history** is the History card of its right panel:
   added, moved, banned, appealed, the appeal's answer, let run again,
   retired with its reason, and cleaned up, newest first. Lines start from
   this task; nothing older was recorded.
-- **Why it was retired.** Retire asks in its window: Banned, Sold, Given up,
+- **Why it was retired.** Retire asks: Banned, Sold, Given up,
   or Other with a short note. Clean up fills in Banned. A retired row says
   "Retired 2 days ago · Sold", accounts retired before read "Not recorded",
   and with Show retired on, a filter splits them by reason.
 - **Where it came from.** Made or bought, the seller and the price in
-  dollars, in the add-account window and on the account's right panel,
+  dollars, in the New account form and on the account's right panel,
   saved as they change. The Anti Detect dashboard's Bans groups bans by seller: "Seller A:
   4 bans out of 10 bought, $120 lost". A seller counts the accounts a counted
   ban hit, and the dollars are what those accounts cost.
@@ -313,7 +313,7 @@ Instagram twice".
   `dashboard.ts`, `upkeep.ts` (on the ticker as `promo-bans`), `schema.ts`.
 - **Words and numbers:** `src/lib/bans/options.ts`.
 - **Screens:** the Anti Detect dashboard's Bans, `src/components/anti-detect/bans-section.tsx`,
-  `src/components/social/accounts/ban-card.tsx`, `retire-dialog.tsx`,
+  `src/components/social/accounts/ban-card.tsx`, `retire-form.tsx`,
   `account-source.tsx`, `account-history-panel.tsx`, all shown in the
   account's right panel on the Projects dashboard (`account-record.tsx`); the
   status counts are Overview's Accounts by status widget.

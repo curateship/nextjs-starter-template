@@ -64,6 +64,12 @@ const MIDDLE_TABLES = "[&_td[data-column=main]]:w-full [&_td[data-column=main]]:
  * right one, and closing it goes back to the middle. A post that opened by
  * itself waits behind its name.
  */
+/** "Show the post" names the record "Post", for the tab that opens it below 1280px (Polish/22 Part 54). */
+function recordName(showLabel: string) {
+  const name = showLabel.replace(/^Show (the|this) /, "")
+  return name ? name[0].toUpperCase() + name.slice(1) : "Open"
+}
+
 const NARROW_VIEWS = oneOf(["left", "middle", "right"] as const)
 
 export function ProjectColumns({
@@ -92,7 +98,7 @@ export function ProjectColumns({
    * open does (`useRightPanelOpens`).
    */
   rightId?: string | null
-  /** The tab that brings the right column back once it is shut. */
+  /** The tab that brings the right column back once it is shut: "Show the post". A phone's tab is its last words. */
   rightLabel: string
   /**
    * Below 1280px, called when the right column is left by its name in the
@@ -188,8 +194,8 @@ export function ProjectColumns({
         >
           <TabsList>
             <TabsTrigger value="middle">{pick.label}</TabsTrigger>
-            {hasLeft ? <TabsTrigger value="left">Projects</TabsTrigger> : null}
-            {hasRight ? <TabsTrigger value="right">Open</TabsTrigger> : null}
+            {hasLeft ? <TabsTrigger value="left">Menu</TabsTrigger> : null}
+            {hasRight ? <TabsTrigger value="right">{recordName(rightLabel)}</TabsTrigger> : null}
           </TabsList>
         </Tabs>
         {(["middle", ...(hasLeft ? ["left" as const] : []), ...(hasRight ? ["right" as const] : [])] as const).map((column) => (
@@ -244,7 +250,7 @@ export function ProjectColumns({
               {/* Each list comes back scrolled where it was left (coming-back.md). */}
               <KeptScroll>{middle}</KeptScroll>
               {hasLeft && leftState.collapsed && !reopenInHeader ? (
-                <PanelReopenTab side="left" label="Show the Projects page" onClick={toggleLeft} />
+                <PanelReopenTab side="left" label="Show the menu" onClick={toggleLeft} />
               ) : null}
               {hasRight && rightState.collapsed && !reopenInHeader ? <PanelReopenTab side="right" label={rightLabel} onClick={toggleRight} /> : null}
             </WorkspacePanel>

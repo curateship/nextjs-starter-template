@@ -165,7 +165,7 @@ describe("reading a mailbox", () => {
       expect((await view()).mail.error).toContain("could not make out any messages")
     })
 
-    it("says so when it cannot read when any email came, because nothing is acted on then", async () => {
+    it("says so when it can't read when any email came, because nothing is acted on then", async () => {
       await read(mail("noreply@reddit.com", BANNED, "", 5, { receivedAt: null }))
       expect((await view()).mail.error).toContain("could not read when these emails came")
     })
@@ -243,7 +243,7 @@ describe("reading a mailbox", () => {
     expect((await mailboxInbox(userId, emailId, db)).error).toBe("")
   })
 
-  it("asks for a mailbox however many before it cannot be read", async () => {
+  it("asks for a mailbox however many before it can't be read", async () => {
     // An account on it, so the waking hours set above count and not the time of day the test runs.
     await account("reddit")
     for (let index = 0; index < 50; index += 1) {

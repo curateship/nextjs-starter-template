@@ -116,7 +116,7 @@ it.
 
 ## Rules
 
-The VWAP condition in Settings, Trading rules reads the same line with the
+The VWAP condition in a trading rule reads the same line with the
 chart's settings, even while VWAP is off. See
 `../orders/rules-before-an-entry.md`.
 

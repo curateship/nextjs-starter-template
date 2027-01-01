@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Loader2Icon, SparklesIcon } from "lucide-react"
 
+import { CharsOf } from "@/components/content-app/chars-of"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 import { NewPostFooter } from "@/components/social/new-post-popover"
 import { PostIdeasButton } from "@/components/social/post-ideas-button"
@@ -185,7 +186,7 @@ export function RedditNewPostForm({
       : !title.trim()
         ? "Give the post a title."
         : kind === "picture" && !imageUrl
-          ? "Pick the picture the post shows."
+          ? "Pick the image the post shows."
           : kind === "link" && !linkUrl.trim()
             ? "Paste the link the post points to."
             : null
@@ -337,7 +338,7 @@ export function RedditNewPostForm({
           onChange={(event) => change({ title: event.target.value })}
         />
         <p className="text-xs text-muted-foreground">
-          {title.length} of {MAX_POST_TITLE_CHARS} characters
+          <CharsOf used={title.length} max={MAX_POST_TITLE_CHARS} />
         </p>
       </div>
       <div className="grid gap-2">
@@ -348,7 +349,7 @@ export function RedditNewPostForm({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="text">Words</SelectItem>
-            {guest ? null : <SelectItem value="picture">A picture</SelectItem>}
+            {guest ? null : <SelectItem value="picture">An image</SelectItem>}
             <SelectItem value="link">A link</SelectItem>
           </SelectContent>
         </Select>
@@ -366,7 +367,7 @@ export function RedditNewPostForm({
         </div>
       ) : kind === "picture" ? (
         <ImageUpload
-          label="Picture"
+          label="Image"
           value={imageUrl}
           onChange={(value) => change({ imageUrl: value })}
           invalid={(tried && !imageUrl) || undefined}

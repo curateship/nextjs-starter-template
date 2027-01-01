@@ -21,6 +21,7 @@ import {
 } from "@/lib/trade/market-search"
 import { typingTarget } from "@/lib/trade/typing-target"
 import { cn } from "@/lib/utils"
+import { WithTip } from "@/components/trade/tip"
 
 /** How long after the last keystroke the exchanges are asked. */
 const SETTLE_MS = 250
@@ -262,45 +263,44 @@ function MarketSearchHeaderContent({ role }: { role: string }) {
         >
           {hits.map((hit, index) => (
             <li key={`${hit.protocol}:${hit.key}`} role="presentation">
-              <a
-                role="option"
-                aria-selected={index === highlighted}
-                href={hit.href ?? undefined}
-                className={cn(
-                  "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm",
-                  index === highlighted ? "bg-accent" : "",
-                  hit.href ? "hover:bg-accent" : "cursor-default opacity-70"
-                )}
-                title={
-                  hit.href ? undefined : "This exchange has no chart page yet."
-                }
-                onMouseEnter={() => setHighlighted(index)}
-                onClick={(event) => {
-                  // A cmd-, ctrl-, shift- or alt-click is somebody asking for
-                  // another tab or window, so the browser is left to do it.
-                  if (
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  ) {
-                    if (hit.href) setOpen(false)
-                    return
-                  }
-                  event.preventDefault()
-                  openMarket(hit.href)
-                }}
-              >
-                <span className="truncate font-semibold">
-                  {hit.subExchange && !hit.symbol.includes(":")
-                    ? `${hit.subExchange}:`
-                    : ""}
-                  {hit.symbol}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {hit.protocolLabel}
-                </span>
-              </a>
+              <WithTip tip={hit.href ? undefined : "This protocol has no chart page yet."}>
+                <a
+                  role="option"
+                  aria-selected={index === highlighted}
+                  href={hit.href ?? undefined}
+                  className={cn(
+                    "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm",
+                    index === highlighted ? "bg-accent" : "",
+                    hit.href ? "hover:bg-accent" : "cursor-default opacity-70"
+                  )}
+                  onMouseEnter={() => setHighlighted(index)}
+                  onClick={(event) => {
+                    // A cmd-, ctrl-, shift- or alt-click is somebody asking for
+                    // another tab or window, so the browser is left to do it.
+                    if (
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    ) {
+                      if (hit.href) setOpen(false)
+                      return
+                    }
+                    event.preventDefault()
+                    openMarket(hit.href)
+                  }}
+                >
+                  <span className="truncate font-semibold">
+                    {hit.subExchange && !hit.symbol.includes(":")
+                      ? `${hit.subExchange}:`
+                      : ""}
+                    {hit.symbol}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {hit.protocolLabel}
+                  </span>
+                </a>
+              </WithTip>
             </li>
           ))}
         </ul>

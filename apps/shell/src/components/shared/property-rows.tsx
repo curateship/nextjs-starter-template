@@ -31,8 +31,12 @@ import { cn } from "@/lib/utils"
  * edge with shorter dates, then no icons. The name is read whole, and what
  * doesn't fit of the value is cut with "…" (Tyler's polish pick, 1 Jan 2027).
  * A record's own name is the one value that goes onto a second line (`wraps`).
+ * Under 9.25rem a name and a value can't both fit, and values ran past the
+ * card, which Tyler asked to have fixed on 1 Jan 2027. The icon standing in for
+ * the name there is how, not his words. Pointing at the icon says the name.
  */
-const PROPERTY_ROW = "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm @[16rem]/details:gap-3"
+const PROPERTY_ROW =
+  "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm @max-[9.25rem]/details:gap-1.5 @max-[9.25rem]/details:pr-0 @[16rem]/details:gap-3"
 
 /** A line that goes somewhere: its icon and its words, for a `Link`'s class. */
 export const PROPERTY_LINK = cn(
@@ -64,8 +68,12 @@ export function PropertyRows({ children }: { children: React.ReactNode }) {
   return <div data-slot="property-rows" className="@container/details -mx-2 grid grid-cols-[minmax(0,1fr)]">{children}</div>
 }
 
-/** Words on one line, or two with `wraps`, which say the whole of themselves when they are cut and pointed at. */
-function OneLine({ full, wraps = false, children }: { full: string; wraps?: boolean; children: React.ReactNode }) {
+/**
+ * Words on one line, or two with `wraps`, which say the whole of themselves
+ * when they are cut and pointed at. `icon` stands before them, and for them
+ * where they are hidden.
+ */
+function OneLine({ full, icon, wraps = false, children }: { full: string; icon?: React.ReactNode; wraps?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false)
   const ref = React.useRef<HTMLSpanElement>(null)
   const cut = () => {
@@ -76,9 +84,18 @@ function OneLine({ full, wraps = false, children }: { full: string; wraps?: bool
   return (
     <Tooltip open={open} onOpenChange={(next) => setOpen(next && cut())}>
       <TooltipTrigger asChild>
-        <span ref={ref} className={wraps ? "line-clamp-2 wrap-anywhere" : "truncate"}>
-          {children}
-        </span>
+        {icon ? (
+          <span className="flex min-w-0 items-center gap-2">
+            {icon}
+            <span ref={ref} className={NAME_WORDS}>
+              {children}
+            </span>
+          </span>
+        ) : (
+          <span ref={ref} className={wraps ? "line-clamp-2 wrap-anywhere" : "truncate"}>
+            {children}
+          </span>
+        )}
       </TooltipTrigger>
       <TooltipContent>{full}</TooltipContent>
     </Tooltip>
@@ -110,17 +127,23 @@ export function PropertyDate({ value, time = false }: { value: string | Date; ti
 
 /** The left of a line: its icon, its name and its "i". Whole, unless it would take the value's room. */
 const NAME =
-  "flex max-w-[65%] shrink-0 items-center gap-2 text-muted-foreground @[14.75rem]/details:min-w-29 @[16rem]/details:min-w-34 [&_svg]:size-4 [&_svg]:shrink-0 @max-[11rem]/details:[&>svg]:hidden"
+  "flex max-w-[65%] shrink-0 items-center gap-2 text-muted-foreground @[14.75rem]/details:min-w-29 @[16rem]/details:min-w-34 [&_svg]:size-4 [&_svg]:shrink-0"
+
+/** The icon and the name take turns: both, then the name alone, then the icon alone. */
+const NAME_ICON = "contents @min-[9.25rem]/details:@max-[11rem]/details:hidden"
+const NAME_WORDS = "truncate @max-[9.25rem]/details:sr-only"
 
 /** The right of a line. */
-const VALUE = "flex min-w-0 flex-1 items-center justify-end gap-2 @[14.75rem]/details:justify-start [&>a]:min-w-0 [&>a]:truncate"
+const VALUE =
+  "flex min-w-0 flex-1 items-center justify-end gap-2 @max-[9.25rem]/details:justify-start @[14.75rem]/details:justify-start [&>a]:min-w-0 [&>a]:truncate"
 
 function NameAndValue({ icon, label, value, tone = "plain", wraps = false, after }: PropertyLook & { after?: React.ReactNode }) {
   return (
     <>
       <span className={NAME}>
-        {icon}
-        <OneLine full={label}>{label}</OneLine>
+        <OneLine full={label} icon={<span className={NAME_ICON}>{icon}</span>}>
+          {label}
+        </OneLine>
         {after}
       </span>
       <span className={cn(VALUE, TONES[tone])}>
@@ -191,7 +214,7 @@ export function PropertyLong({
       )}
     >
       <span className={NAME}>
-        {icon}
+        <span className={NAME_ICON}>{icon}</span>
         <span className="truncate">{label}</span>
         {tip ? <InfoTip about={label} tip={tip} /> : null}
       </span>
@@ -296,8 +319,12 @@ function TipOver({ look: { label, value }, tip, children }: { look: PropertyLook
       {/* The line's own shape again, value and all, so the "i" lands after the name at every width. */}
       <div className={cn(PROPERTY_ROW, "pointer-events-none absolute inset-0")}>
         <span className={NAME}>
-          <span aria-hidden className="size-4 shrink-0 @max-[11rem]/details:hidden" />
-          <span aria-hidden data-name={label} className="invisible truncate before:content-[attr(data-name)]" />
+          <span className="flex min-w-0 items-center gap-2">
+            <span aria-hidden className={NAME_ICON}>
+              <span className="size-4 shrink-0" />
+            </span>
+            <span aria-hidden data-name={label} className={cn(NAME_WORDS, "invisible before:content-[attr(data-name)]")} />
+          </span>
           <InfoTip about={label} tip={tip} className="pointer-events-auto" />
         </span>
         {typeof value === "string" ? (

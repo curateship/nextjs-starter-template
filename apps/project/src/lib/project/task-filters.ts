@@ -51,13 +51,13 @@ export type TaskFilters = {
 
 /**
  * Every filter Filter sets, and the search, emptied: what Filter's Clear and
- * the "No tasks match" message's Clear filters send. The person filter is a
- * dropdown of its own, so neither touches it.
+ * the "No tasks match" message's Clear filters send.
  */
 export const NO_TASK_FILTERS: Partial<TaskFilters> = {
   q: undefined,
   status: undefined,
   priority: undefined,
+  person: undefined,
   due: undefined,
   client: undefined,
   project: undefined,

@@ -33,7 +33,7 @@ Daily card", and that file wins wherever the two disagree.
 - **Each section with a heading folds**: pressing the heading, or the arrow
   that shows while it is pointed at, folds it down to its heading, and this
   browser remembers it ("Add collapsible to the cards in my daily card").
-  In My settings only Retired habits folds (Tyler, 6 Nov 2026: "we don't
+  In the block's settings only Retired habits folds (Tyler, 6 Nov 2026: "we don't
   need toggles if its not required").
 - **Each part sits on its own light gray box with a border**, drawn like the
   panel's other cards, such as the next meeting, the routine and
@@ -41,13 +41,15 @@ Daily card", and that file wins wherever the two disagree.
   up. try putting them in light gray bg", then "the daily section cards is
   missing border"). The buttons sit on the panel itself
   (`daily-section.tsx`).
-- **There is no pencil** since 6 Nov 2026. Everything it held is in My
-  settings, behind the ⋮ in the panel's header. **The fold arrow** sits beside the greeting and
+- **There is no pencil** since 6 Nov 2026. Routine habits and Card layout are
+  in the site admin's block's own ⋮ (below), and the city in My settings.
+  **The fold arrow** sits beside the greeting and
   shows only while the greeting is pointed at ("the good morning toggle icon
   shoukld only appear on hover over"), or on a phone, always.
 - **The parts of the day follow each person's own hours.** Morning starts at
-  5 AM, afternoon at 12 PM and night at 6 PM until the person changes them
-  in My settings. Night runs past midnight until morning starts,
+  5 AM, afternoon at 12 PM and night at 6 PM until the person changes them:
+  the site admin beside each part's name in Routine habits, an employee under
+  Your hours in My settings. Night runs past midnight until morning starts,
   in the person's own zone. Morning has to start before afternoon, and
   afternoon before night.
 - **The card's day.** Before morning starts it is still last night on the
@@ -63,7 +65,7 @@ Daily card", and that file wins wherever the two disagree.
   blue sky, gold for the last 90 minutes of the afternoon, a sunset for the
   first hour of the night, then stars (`daily-sky.tsx`). It is drawn faint,
   so the header and greeting read in their usual colours over it.
-- **The weather.** A City field in My settings → General, behind the ⋮
+- **The weather.** A City field in My settings, behind the ⋮
   beside the name. The card's sky then shows that city's weather, such as clouds, rain,
   snow or fog, and "12°, rain in Toronto" under the greeting. The browser
   never asks where the person is. The weather comes from Open-Meteo, which
@@ -77,7 +79,7 @@ Daily card", and that file wins wherever the two disagree.
   team's. A meeting someone said Not going to is left out.
 - **Check-in nudge.** Before an employee has checked in today, morning and
   afternoon, the card says "Check in to plan your day", which opens the
-  check-in window.
+  check-in.
 - **Check-out.** At night, an employee who checked in and hasn't checked
   out sees "Check out and plan tomorrow".
 - **Taken out on 3 Nov 2026.** Tyler: "remove the "today I want to", line
@@ -122,7 +124,7 @@ follows, the picture wins:
   blue sky" (Tyler, 12 Nov 2026: "Add a sub greeting here that discribe the
   weather"): "clear night sky" at night, then "a few clouds", "cloudy
   skies", "fog", "light drizzle", "rain", "snow" or "thunderstorms". It needs
-  a city in My settings → General → City for the weather, and shows nothing
+  a city in My settings → City, and shows nothing
   until one is set or while the weather service doesn't answer.
 - **Each part** of the day is named in small capitals, "MORNING", with the
   hour it starts in Your hours on the right, "5:00 AM". Every part has its
@@ -166,7 +168,7 @@ follows, the picture wins:
   some spacing here"). The site admin sets those hours in Routine habits,
   at the right of each part's name with a clock ("put the hours selection
   beside the label"). An employee, with no habits, sets them under Your hours
-  in My settings → General.
+  in My settings.
 - **Habits you count.** A habit can have a number, such as 8 glasses of
   water. + counts up, − counts down, and the habit is done at its number.
   Until 12 Nov 2026 it had a tick box that filled or emptied the count and no
@@ -179,7 +181,7 @@ follows, the picture wins:
 - **Only today can be ticked.** There is no going back to yesterday ("remove
   the going back to yesterday to check off habit feature"); the server
   refuses a tick for any other day.
-- **Setting them up** is in My settings → Daily card → Routine habits (below).
+- **Setting them up** is under Routine habits in the block's ⋮ (below).
   A routine holds at most 12 habits. A habit's form has Habit on its own row,
   then Part of the day and At a time, then How many a day and the days beside
   it; no day picked is every day. Every field saves itself, with no Save or
@@ -250,14 +252,14 @@ follows, the picture wins:
   the win of the day, and Rate day at the
   foot, with a star, where Going to bed was ("rename this button to "Rate
   day" and change the icon"). Rate day needs a rating first ("Pick how your
-  day went, from 1 to 10, first."). Then it closes the window, sets off the
+  day went, from 1 to 10, first."). Then it shuts, sets off the
   confetti, says "Day rated. Good night.", and the card's button turns plain
-  and reads "Day rated 8 of 10", still opening the window to change it
+  and reads "Day rated 8 of 10", still opening it to change it
   ("Clicking on rate my date also should have some action, it just does
   nothing but save it"). There is no chart of the last 30 days' ratings in
-  the window (Tyler, 30 Oct 2026: "remove"). The time it was pressed is kept in `bed_at`, the
+  it (Tyler, 30 Oct 2026: "remove"). The time it was pressed is kept in `bed_at`, the
   column Going to bed used, and isn't shown anywhere. A box still being
-  typed in when the window closes is saved too. The window lines up with
+  typed in when it shuts is saved too. It lines up with
   the button's left edge and grows rightwards. Grown leftwards, it ran
   under Project's left menu, which Personal's frame slides out of sight,
   and was cut off (Tyler, 15 Nov 2026: "any dropdown for the iframe gets
@@ -323,13 +325,19 @@ blocks show parts of it there (task "My dashboard/left-panel-blocks"; see
   Month tab and shaded as its Year tab. It only shows them.
 - **Rating trend:** the last 30 days' ratings as a line.
 
-### In My settings, for the site admin
+### In the block's ⋮, for the site admin
 
-The Daily card tab holds Card layout, then Routine habits, drawn from Tyler's
-picture of the tab (6 Nov 2026). City for the weather is in General. The reminder times are in Notifications. It all lived behind a pencil
-in a window until that day (`daily-settings.tsx`).
+The Daily habits block's ⋮ has **Routine habits** and **Card layout** above
+Move up, Move down and Delete block (Tyler, 1 Jan 2027: "Daily card settings
+should move to its own block dropdown"). Each opens in a dropdown hung from the
+⋮ (`DailySettingsDropdown` in `daily-settings.tsx`). Until then they were a
+Daily card toggle in My settings. City is still a row in My settings, and the
+reminder times are in its Notifications tab. With the block deleted, they come
+back when it is added again from the "/" menu, with nothing lost.
 
-- **Card layout**, a grey heading as every list in these menus has, lists Next meeting (Work days), Routine (All day) and Tomorrow, at night
+- **Escape** in a new habit's name box closes that box only. Shutting the
+  dropdown while an hour or a name is being typed saves it.
+- **Card layout** lists Next meeting (Work days), Routine (All day) and Tomorrow, at night
   (Night only) in one bordered list. Dragging a row by its handle sets the
   order the card shows them in, saved in the site admin's account so every
   computer and phone shows the same order ("whats the point of dragging the
@@ -354,7 +362,7 @@ in a window until that day (`daily-settings.tsx`).
   - **Retired habits 1** folds at the foot, closed until opened, with Bring
     back on each.
 - **Everything saves itself**, habits included; only a new habit's name has
-  an Add button. An employee's hours are in My settings → General.
+  an Add button. An employee's hours are in My settings.
 
 - **There is no sky choice** since 11 Nov 2026. The site admin's page has
   the shell's Cover photo row instead (see

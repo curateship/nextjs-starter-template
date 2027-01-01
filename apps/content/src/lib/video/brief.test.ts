@@ -198,7 +198,7 @@ describe("laying scenes on the timeline", () => {
 describe("prices and lengths", () => {
   const voice = { speaker: "elevenlabs" as const, modelId: "eleven_multilingual_v2" as const }
 
-  it("prices a picture and a reading per scene, and only what a scene still lacks", () => {
+  it("prices an image and a reading per scene, and only what a scene still lacks", () => {
     const scenes = [{ words: "a".repeat(100) }, { words: "b".repeat(50) }]
     const total = storyboardCents(scenes, voice, "gemini-3.1-flash-image")
     expect(total).toBeGreaterThan(0)

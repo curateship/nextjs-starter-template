@@ -153,7 +153,7 @@ export async function queueRulesRead(
 
 /** What a refused read says, from Reddit's own status. */
 export function refusalWords(subreddit: string, status: number): string {
-  if (status === 403) return `Reddit says r/${subreddit} is private, so its rules cannot be read.`
+  if (status === 403) return `Reddit says r/${subreddit} is private, so its rules can't be read.`
   if (status === 404) return `Reddit says r/${subreddit} does not exist, or has been banned.`
   if (status === 0) return `Reddit gave no answer for r/${subreddit}'s rules.`
   return `Reddit refused to show r/${subreddit}'s rules (status ${status}).`

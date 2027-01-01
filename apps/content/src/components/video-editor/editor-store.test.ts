@@ -586,7 +586,7 @@ describe("colour on a clip", () => {
     sourceDurationMs: 10_000,
   }
 
-  it("keeps the colour when the footage is swapped for a picture", () => {
+  it("keeps the colour when the footage is swapped for an image", () => {
     const after = editorReducer(coloured(), {
       type: "REPLACE_CLIP_MEDIA",
       clipId: "clip-1",
@@ -1229,7 +1229,7 @@ describe("adding words or a sticker", () => {
   })
 })
 
-describe("swapping a small picture for footage", () => {
+describe("swapping a small image for footage", () => {
   it("puts the clip back to the full frame", () => {
     const picture = createInitialEditorState({
       aspect: "9:16",
@@ -1357,7 +1357,7 @@ describe("restoring a version from History", () => {
   })
 })
 
-describe("a moving shot landing on its picture", () => {
+describe("a moving shot landing on its image", () => {
   const still = createInitialEditorState({
     aspect: "9:16",
     tracks: [
@@ -1402,13 +1402,13 @@ describe("a moving shot landing on its picture", () => {
     ],
   }
 
-  it("swaps the picture in one step, and one Undo brings it back", () => {
+  it("swaps the image in one step, and one Undo brings it back", () => {
     const landed = editorReducer(still, land)
     expect(landed.tracks[0].clips[0]).toMatchObject({ id: "seven", kind: "video", mediaId: "shot" })
     expect(editorReducer(landed, { type: "UNDO" }).tracks).toEqual(still.tracks)
   })
 
-  it("changes nothing when the picture has gone", () => {
+  it("changes nothing when the image has gone", () => {
     const gone = editorReducer(still, { type: "DELETE_CLIP", clipId: "seven" })
     expect(editorReducer(gone, land)).toBe(gone)
   })
@@ -1463,7 +1463,7 @@ describe("making a clip again", () => {
     expect(editorReducer(remade, { type: "UNDO" }).tracks).toEqual(spoken.tracks)
   })
 
-  it("forgets the recipe when a voice line is cut, but not when a picture is", () => {
+  it("forgets the recipe when a voice line is cut, but not when an image is", () => {
     const cut = editorReducer(spoken, { type: "SPLIT_CLIP", clipId: "line", atMs: 2_000 })
     expect(cut.tracks[1].clips.map((clip) => clip.origin)).toEqual([undefined, undefined])
 

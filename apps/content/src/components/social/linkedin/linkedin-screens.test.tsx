@@ -2,15 +2,29 @@
 
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { LinkedinFindDetail, LinkedinModuleView, LinkedinPeople } from "@/lib/api/social/linkedin"
 
-vi.mock("@tanstack/react-router", () => ({
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  useNavigate: () => vi.fn(),
   // Nobody signed in, so what is typed is kept under "guest".
   useRouter: () => null,
+  useRouterState: () => undefined,
+  useMatch: () => undefined,
 }))
+vi.mock("@/lib/nav/list-search", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/nav/list-search")>()),
+  useListSearchNavigate: () => vi.fn(),
+  useOpenRecord: () => vi.fn(),
+}))
+vi.mock("@/components/social/guest/guest-mode", () => ({
+  usePromoGuest: () => null,
+  usePromoShell: () => ({ rowsPerPage: 25, reportSaveStatus: () => undefined }),
+}))
+vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => true }))
 const toasts = vi.hoisted(() => ({ errors: [] as string[] }))
 vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: (message: string) => toasts.errors.push(message),
@@ -21,6 +35,7 @@ const api = vi.hoisted(() => ({
   checkLinkedinWords: vi.fn(),
   draftLinkedinComments: vi.fn(),
   draftLinkedinConnectNote: vi.fn(),
+  loadLinkedinPeople: vi.fn(),
   readLinkedinPeopleNow: vi.fn(),
   readLinkedinPostNow: vi.fn(),
   rewriteLinkedinWords: vi.fn(),
@@ -37,8 +52,10 @@ vi.mock("@/lib/api/social/linkedin", async (importOriginal) => ({
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 
+import type { FoundPost } from "@/components/social/commenting/commenting-types"
+
 import { LinkedinFindPanel } from "./linkedin-find-panel"
-import { LinkedinPeopleTab } from "./linkedin-people"
+import { LinkedinPeopleList } from "./linkedin-people"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -106,6 +123,15 @@ const find: LinkedinFindDetail = {
   sentHere: [],
 }
 
+beforeAll(() => {
+  Object.assign(Element.prototype, { scrollTo: () => undefined, scrollIntoView: () => undefined })
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+})
+
 let container: HTMLDivElement
 let root: Root
 
@@ -141,14 +167,18 @@ async function renderPanel() {
       <TooltipProvider>
         <LinkedinFindPanel
           projectId="project-1"
-          find={find}
+          view={{ accounts: [account], freeAccounts: [] } as unknown as LinkedinModuleView}
+          openId="find-1"
+          row={{ id: "find-1", chips: [{ words: "Sells to: founder", kind: "buyer" }], keywords: [] } as unknown as FoundPost}
+          post={find}
           loading={false}
-          account={account}
-          asPageId=""
-          accountPicker={null}
-          onSkip={async () => {}}
-          onRepost={() => {}}
+          projectName={null}
+          speaker={{ accountId: "account-1", pageId: "" }}
+          onSpeaker={() => {}}
+          actions={[]}
           onChanged={async () => {}}
+          onAccounts={async () => {}}
+          onRetry={() => {}}
         />
       </TooltipProvider>
     )
@@ -225,22 +255,38 @@ describe("the People tab", () => {
     connectsPerWeek: 20,
   }
 
-  it("lists the people the project sells to first, and accepts only what is ticked", async () => {
+  it("lists the people the project sells to first, and accepts only the one clicked", async () => {
     api.acceptLinkedinRequests.mockResolvedValueOnce({ completed: ["invite-founder"], skipped: [] })
+    api.loadLinkedinPeople.mockResolvedValue(people)
     await act(async () => {
       root.render(
         <TooltipProvider>
-          <LinkedinPeopleTab projectId="project-1" data={people} loading={false} error={null} onRetry={() => {}} onChanged={async () => {}} />
+          <LinkedinPeopleList
+            frame={(panels) => (
+              <>
+                <main>{panels.middle}</main>
+                <aside>{panels.right?.content}</aside>
+              </>
+            )}
+            tabs={null}
+            filter={null}
+            view={null}
+            windows={null}
+            search={{}}
+            scope={[{ id: "project-1", name: "Taskly" }]}
+            onChanged={async () => {}}
+          />
         </TooltipProvider>
       )
     })
-    const text = container.textContent ?? ""
+    const text = container.querySelector("main")?.textContent ?? ""
     expect(text.indexOf("Founder B")).toBeLessThan(text.indexOf("Student A"))
+    expect(text).toContain("in/sam-lee 3 of 20")
     expect(api.acceptLinkedinRequests).not.toHaveBeenCalled()
-    await act(async () => buttonNamed("Mass select").click())
-    const tick = container.querySelector('[aria-label="Select Founder B"]') as HTMLElement
-    await act(async () => tick.click())
-    await act(async () => buttonNamed("Accept 1 selected").click())
+    const row = [...container.querySelectorAll("main tr")].find((each) => each.textContent?.includes("Founder B"))
+    await act(async () => void row?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })))
+    const accept = [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menu"] button, [data-slot="dropdown-menu-content"] button')].find((each) => each.textContent?.trim() === "Accept")
+    await act(async () => accept?.click())
     expect(api.acceptLinkedinRequests).toHaveBeenCalledWith(["invite-founder"])
   })
 })

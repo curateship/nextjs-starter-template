@@ -163,10 +163,9 @@ it("sends nothing while real money is off and says why", async () => {
   vi.mocked(loadDustSweepPreview).mockResolvedValue({ ...preview, realMoneyOn: false })
   await open()
   expect(document.body.textContent).toContain("Real-money trading is switched off")
-  expect(
-    document.querySelector('a[href="/admin/settings/trading-engine"]')
-      ?.textContent
-  ).toBe("Settings, Trading engine")
+  expect(document.body.textContent).toContain(
+    "Turn it on in the left ⋮, Trading engine, to sweep."
+  )
   await act(async () => sweepButton()?.click())
   expect(sweepDustCoinApi).not.toHaveBeenCalled()
   expect(showErrorToast).toHaveBeenCalledWith(

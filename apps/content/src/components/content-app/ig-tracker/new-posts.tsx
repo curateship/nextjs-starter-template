@@ -1,21 +1,16 @@
 import { useNavigate } from "@tanstack/react-router"
 import { ImageIcon } from "lucide-react"
 
-import { NewestHeader, useNewest } from "@/components/content-app/channel-tracker/newest-list"
+import { When } from "@/components/content-app/when"
+import { NewestList } from "@/components/content-app/channel-tracker/newest-list"
 import type { ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
-import { ChannelAvatar } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar, CountCell } from "@/components/content-app/channel-tracker/tally-parts"
 import { NewChip } from "@/components/content-app/channel-tracker/video-card"
-import { useContentLayout } from "@/components/content-app/content-layout"
 import { IgPostRecord } from "@/components/content-app/ig-tracker/ig-post-record"
-import { PostCard, PostRowPicture, SQUARE_GRID, UPRIGHT_GRID } from "@/components/content-app/ig-tracker/post-card"
+import { PostCard, postCardWidth, PostRowPicture } from "@/components/content-app/ig-tracker/post-card"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord } from "@/components/crm/record-frame"
-import { ErrorRow } from "@/components/ui/error-row"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { TableCell } from "@/components/ui/table"
+import { useListLayout } from "@/components/shared/three-panel/list-cards"
 import { getIgTrackerErrorMessage, loadIgPostTimes, loadNewPosts, type NewPost } from "@/lib/api/content-app/ig-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { newAtLastRead } from "@/lib/content-app/channel-tracker/new-videos"
@@ -27,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 
 type Column = "title" | "views" | "likes" | "posted"
+type Row = NewPost & { id: string }
 
 /** Two accounts followed can both have a post they put up together, so a code alone is not one card's. */
 const idOf = (post: NewPost) => `${post.account.tallyId}:${post.code}`
@@ -65,130 +61,76 @@ export function NewPosts({
 }) {
   const navigate = useNavigate()
   const network = networkOfTool(search.tool as AccountTool)
-  const { posts: noun, kinds } = TRACKER_WORDS[network]
-  const [layout, setLayout] = useContentLayout(network === "tiktok" ? "content-new-tiktok-videos-layout" : "content-new-posts-layout")
-  const { items: posts, openItem: openPost, error, retry, pick, empty, foot, panels, opening } = useNewest({
-    search,
-    load: async (page) => {
-      const { posts: items, total } = await loadNewPosts(network, projectId, page)
-      return { items, total }
-    },
-    idOf,
-    errorMessage: getIgTrackerErrorMessage,
-    keys: [network, projectId, version],
-    searched: "captions",
-  })
+  const tiktok = network === "tiktok"
+  const [layout, setLayout] = useListLayout(tiktok ? "content-new-tiktok-videos-layout" : "content-new-posts-layout", "grid")
   const daily = Boolean(reads.state?.daily)
   const isNew = (post: NewPost) => newAtLastRead(post.postedAt, post.account, daily)
-  const upright = network === "tiktok"
 
-  const middle = (
-    <>
-      <NewestHeader
-        search={search}
-        reads={reads}
-        newTally={newTally}
-        layout={layout}
-        onLayout={setLayout}
-        showLabel="Show the post"
-        searchBox={{ name: "new-posts-search", label: `Search new ${noun} by caption`, placeholder: "Search captions" }}
-      />
-      {error ? <ErrorRow message={error} onRetry={retry} className="p-4" /> : null}
-      {!posts ? (
-        error ? null : (
-          <LoadingRow label={`Finding the newest ${noun}`} />
-        )
-      ) : layout === "grid" ? (
-        <ScrollArea className="min-h-0 flex-1">
-          {posts.length ? (
-            // Every kind in one grid, so every picture is square, a reel's too.
-            <div className={cn("grid items-start gap-3 p-3 pl-5", upright ? UPRIGHT_GRID : SQUARE_GRID)}>
-              {posts.map((post) => {
-                const id = idOf(post)
-                return (
-                  <PostCard key={id} post={post} upright={upright} open={id === search.open} isNew={isNew(post)} onOpen={() => pick(id)}>
-                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      <ChannelAvatar url={post.account.avatarUrl} className="size-4 shrink-0" />
-                      <span className="truncate">{accountLine(post, network)}</span>
-                    </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {formatCount(measureOf(post))} {MEASURE_WORD[post.kind]} · {formatDate(post.postedAt)}
-                    </span>
-                  </PostCard>
-                )
-              })}
-            </div>
-          ) : (
-            <p className="p-4 pl-6 text-sm text-muted-foreground">{empty}</p>
-          )}
-          {foot}
-        </ScrollArea>
-      ) : (
-        <>
-          <CrmTable<Column>
-            columns={[
-              { key: "title", label: network === "tiktok" ? kinds.reel.slice(0, -1) : "Post", column: "main", className: "min-w-40", sortable: false },
-              { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN, sortable: false },
-              { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell"), sortable: false },
-              { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell"), sortable: false },
-            ]}
-            sort="posted"
-            direction="desc"
-            onSort={() => undefined}
-            empty={posts.length ? null : empty}
-          >
-            {posts.map((post) => {
-              const id = idOf(post)
-              return (
-                <CrmTableRow key={id} open={id === search.open} label={post.title} onOpen={() => pick(id)} cog={false}>
-                  <MainCell name={post.title} line={accountLine(post, network)} lead={<PostRowPicture post={post} />}>
-                    {isNew(post) ? <NewChip /> : null}
-                  </MainCell>
-                  <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
-                    {formatCount(post.plays)}
-                  </TableCell>
-                  <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
-                    {formatCount(post.likes)}
-                  </TableCell>
-                  <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden whitespace-nowrap md:hidden @lg:table-cell")}>
-                    {formatDate(post.postedAt)}
-                  </TableCell>
-                </CrmTableRow>
-              )
-            })}
-          </CrmTable>
-          {foot}
-        </>
-      )}
-    </>
-  )
-
-  return frame({
-    ...panels,
-    middle,
-    right: {
-      label: "Post",
-      showLabel: "Show the post",
-      content: openPost ? (
+  return (
+    <NewestList<Row, Column>
+      name={tiktok ? "content-new-tiktok-videos" : "content-new-posts"}
+      one={tiktok ? "video" : "post"}
+      icon={ImageIcon}
+      search={search}
+      frame={frame}
+      reads={reads}
+      newTally={newTally}
+      load={async (page) => {
+        const { posts, total } = await loadNewPosts(network, projectId, page)
+        return { items: posts.map((post) => ({ ...post, id: idOf(post) })), total }
+      }}
+      nameOf={(post) => post.title}
+      errorMessage={getIgTrackerErrorMessage}
+      keys={[network, projectId, version]}
+      searched="caption"
+      grid={{
+        layout,
+        onLayout: setLayout,
+        // Every kind in one grid, so every picture is square, a reel's too.
+        columns: postCardWidth(tiktok),
+        card: (post) => (
+          <PostCard post={post} upright={tiktok} isNew={isNew(post)}>
+            <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <ChannelAvatar url={post.account.avatarUrl} className="size-4 shrink-0" />
+              <span className="truncate">{accountLine(post, network)}</span>
+            </span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {measureOf(post) === null ? `${MEASURE_WORD[post.kind]} hidden` : `${formatCount(measureOf(post))} ${MEASURE_WORD[post.kind]}`} · {formatDate(post.postedAt)}
+            </span>
+          </PostCard>
+        ),
+      }}
+      main={{
+        key: "title",
+        label: tiktok ? "Video" : "Post",
+        sortable: false,
+        cell: (post) => ({
+          name: post.title,
+          line: accountLine(post, network),
+          lead: <PostRowPicture post={post} />,
+          children: isNew(post) ? <NewChip /> : null,
+        }),
+      }}
+      columns={[
+        { key: "views", label: "Views", sortable: false, className: TIGHT_COLUMN, cellClassName: "tabular-nums", cell: (post) => <CountCell value={post.plays} /> },
+        { key: "likes", label: "Likes", sortable: false, className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell"), cellClassName: "tabular-nums", cell: (post) => <CountCell value={post.likes} /> },
+        { key: "posted", label: "Posted", sortable: false, className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell"), cellClassName: "whitespace-nowrap", cell: (post) => <When at={post.postedAt} /> },
+      ]}
+      sort="posted"
+      direction="desc"
+      onSort={() => undefined}
+      renderRecord={(post) => (
         <NewPostRecord
-          key={idOf(openPost)}
-          post={openPost}
+          key={post.id}
+          post={post}
           network={network}
           projects={projects}
-          onOpenTally={() => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: openPost.account.tallyId } })}
+          onOpenTally={() => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: post.account.tallyId } })}
           onFiled={onFiled}
         />
-      ) : (
-        <EmptyRecord
-          title="Post"
-          icon={<ImageIcon aria-hidden />}
-          line={posts?.length ? "Click a post to see it here." : `New ${noun} show here.`}
-          loading={opening}
-          hideLabel="Hide the post"
-        />
-      ),
-    },
-  })
+      )}
+    />
+  )
 }
 
 /** One new post on the right, as its account's Posts tab shows it, with Open tally in place of the way back. */

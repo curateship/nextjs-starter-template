@@ -135,13 +135,6 @@ export type LinkedinCommentStatus = (typeof LINKEDIN_COMMENT_STATUSES)[number]
 export const LINKEDIN_POST_STATUSES = ["draft", "waiting", "posted", "failed"] as const
 export type LinkedinPostStatus = (typeof LINKEDIN_POST_STATUSES)[number]
 
-export const LINKEDIN_POST_STATUS_WORDS: Record<LinkedinPostStatus, string> = {
-  draft: "Draft",
-  waiting: "Waiting to post",
-  posted: "Posted",
-  failed: "Did not post",
-}
-
 /**
  * What one of your own posts is: a post (words, a picture or a video, a
  * poll), a repost with your thoughts on top (part 33), or an issue of the

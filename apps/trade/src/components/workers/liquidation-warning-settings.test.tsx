@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react"
+import { act, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -12,9 +12,7 @@ vi.mock("@/components/shell/shell-layout", () => ({
   useShellRuntime: () => ({ reportSaveStatus: status }),
 }))
 vi.mock("@/lib/api/trade/liquidation-warning-settings", () => ({
-  getLiquidationWarningLoadErrorMessage: vi.fn(() => "Could not load"),
   getLiquidationWarningSaveErrorMessage: vi.fn(() => "Could not save"),
-  loadLiquidationWarningSettings: vi.fn(),
   saveLiquidationWarningSettings: vi.fn(),
 }))
 vi.mock("@/lib/toast/error-toast", () => ({
@@ -22,12 +20,11 @@ vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: vi.fn(),
 }))
 
-import { LiquidationWarningSettings } from "@/components/workers/liquidation-warning-settings"
+import { settingRow } from "@/components/trade/setting-rows-for-tests"
+import { LiquidationWarningRow } from "@/components/workers/liquidation-warning-settings"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import {
-  loadLiquidationWarningSettings,
-  saveLiquidationWarningSettings,
-} from "@/lib/api/trade/liquidation-warning-settings"
+import { saveLiquidationWarningSettings } from "@/lib/api/trade/liquidation-warning-settings"
+import type { LiquidationWarning } from "@/lib/trade/liquidation-warning"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 let host: HTMLDivElement
@@ -65,85 +62,68 @@ afterEach(async () => {
   vi.clearAllMocks()
 })
 
-describe("liquidation warning settings", () => {
-  it("draws route data without another loading request", async () => {
-    await act(async () => {
-      root.render(
-        <TooltipProvider>
-          <LiquidationWarningSettings initialValue={{ usd: 12, pct: null }} />
-        </TooltipProvider>
-      )
-    })
+/** The row with its small box open, keeping what it saves as the page does. */
+async function open(start: LiquidationWarning) {
+  function Page() {
+    const [saved, setSaved] = useState(start)
+    return <LiquidationWarningRow saved={saved} onSaved={setSaved} />
+  }
+  await act(async () =>
+    root.render(
+      <TooltipProvider>
+        <Page />
+      </TooltipProvider>
+    )
+  )
+  await act(async () => settingRow("Liquidation warning").click())
+}
+const box = (name: string) => document.querySelector<HTMLInputElement>(`#liquidation-warning-${name}`)!
+const reads = () => settingRow("Liquidation warning").getAttribute("aria-label")
 
-    expect(host.textContent).not.toContain("Reading the liquidation warning")
-    expect(
-      host.querySelector<HTMLInputElement>("#liquidation-warning-usd")?.value
-    ).toBe("12")
-    expect(loadLiquidationWarningSettings).not.toHaveBeenCalled()
+describe("the liquidation warning", () => {
+  it("draws blank as off, saves either distance and says them on its row", async () => {
+    vi.mocked(saveLiquidationWarningSettings).mockResolvedValue({ usd: 5.1, pct: null })
+    await open({ usd: null, pct: 50 })
+    expect(reads()).toBe("Liquidation warning, 50 of 100")
+    expect(box("usd").value).toBe("")
+    expect(box("pct").value).toBe("50")
+    expect(host.textContent).toContain("Leave both blank to switch it off")
+
+    await act(async () => enter(box("usd"), "5.1"))
+    await act(async () => enter(box("pct"), ""))
+    await pressEnter(box("pct"))
+    expect(saveLiquidationWarningSettings).toHaveBeenCalledExactlyOnceWith({ usd: 5.1, pct: null })
+    expect(reads()).toBe("Liquidation warning, $5.1")
   })
 
-  it("draws blank as off and saves either distance", async () => {
-    vi.mocked(loadLiquidationWarningSettings).mockResolvedValue({
-      usd: null,
-      pct: 50,
-    })
-    vi.mocked(saveLiquidationWarningSettings).mockResolvedValue({
-      usd: 5.1,
-      pct: null,
-    })
-
-    await act(async () => {
-      root.render(
-        <TooltipProvider>
-          <LiquidationWarningSettings />
-        </TooltipProvider>
-      )
-    })
-
-    const usd = host.querySelector<HTMLInputElement>("#liquidation-warning-usd")
-    const pct = host.querySelector<HTMLInputElement>("#liquidation-warning-pct")
-    expect(usd?.value).toBe("")
-    expect(pct?.value).toBe("50")
-    expect(host.textContent).toContain(
-      "Leave both blank to switch off the account default"
-    )
-
-    expect(host.querySelector("button")).toBeNull()
-    await act(async () => enter(usd!, "5.1"))
-    await act(async () => enter(pct!, ""))
-    await pressEnter(pct!)
-
-    expect(saveLiquidationWarningSettings).toHaveBeenCalledExactlyOnceWith({
-      usd: 5.1,
-      pct: null,
-    })
+  it("says both distances, or Off", async () => {
+    await open({ usd: 1_000, pct: 5 })
+    expect(reads()).toBe("Liquidation warning, $1,000 or 5 of 100")
+    await act(async () => root.unmount())
+    root = createRoot(host)
+    await open({ usd: null, pct: null })
+    expect(reads()).toBe("Liquidation warning, Off")
   })
 
   it("refuses more than 100 out of 100", async () => {
-    vi.mocked(loadLiquidationWarningSettings).mockResolvedValue({
-      usd: null,
-      pct: null,
-    })
-    await act(async () => {
-      root.render(
-        <TooltipProvider>
-          <LiquidationWarningSettings />
-        </TooltipProvider>
-      )
-    })
-    const pct = host.querySelector<HTMLInputElement>(
-      "#liquidation-warning-pct"
-    )!
-    await act(async () => enter(pct, "101"))
-    expect(pct.getAttribute("aria-invalid")).toBe("true")
+    await open({ usd: null, pct: null })
+    await act(async () => enter(box("pct"), "101"))
+    expect(box("pct").getAttribute("aria-invalid")).toBe("true")
     expect(showErrorToast).not.toHaveBeenCalled()
-    await pressEnter(pct)
-
+    await pressEnter(box("pct"))
     expect(saveLiquidationWarningSettings).not.toHaveBeenCalled()
-    expect(showErrorToast).toHaveBeenCalledWith(
-      "Enter positive amounts. Out of 100 cannot be above 100."
-    )
-    expect(pct.value).toBe("101")
+    expect(showErrorToast).toHaveBeenCalledWith("Enter positive amounts. Out of 100 cannot be above 100.")
+    expect(box("pct").value).toBe("101")
+  })
+
+  it("saves what was typed when the box is closed", async () => {
+    vi.mocked(saveLiquidationWarningSettings).mockResolvedValue({ usd: 30, pct: null })
+    await open({ usd: null, pct: null })
+    await act(async () => box("usd").focus())
+    await act(async () => enter(box("usd"), "30"))
+    await act(async () => settingRow("Liquidation warning").click())
+    expect(saveLiquidationWarningSettings).toHaveBeenCalledExactlyOnceWith({ usd: 30, pct: null })
+    expect(reads()).toBe("Liquidation warning, $30")
   })
 
   it("saves a good distance beside a wrong one, which keeps its last saved number", async () => {
@@ -151,15 +131,7 @@ describe("liquidation warning settings", () => {
       usd: 20,
       pct: 50,
     })
-    await act(async () => {
-      root.render(
-        <TooltipProvider>
-          <LiquidationWarningSettings initialValue={{ usd: 12, pct: 50 }} />
-        </TooltipProvider>
-      )
-    })
-    const box = (name: string) =>
-      host.querySelector<HTMLInputElement>(`#liquidation-warning-${name}`)!
+    await open({ usd: 12, pct: 50 })
     await act(async () => enter(box("pct"), "500"))
     await act(async () => enter(box("usd"), "20"))
     await act(async () => {
@@ -178,33 +150,5 @@ describe("liquidation warning settings", () => {
     await pressEnter(box("pct"))
     expect(box("pct").getAttribute("aria-invalid")).toBeNull()
     expect(saveLiquidationWarningSettings).toHaveBeenCalledOnce()
-  })
-
-  it("offers to try the load again after a failure", async () => {
-    vi.mocked(loadLiquidationWarningSettings)
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValueOnce({ usd: 12, pct: null })
-
-    await act(async () => {
-      root.render(
-        <TooltipProvider>
-          <LiquidationWarningSettings />
-        </TooltipProvider>
-      )
-    })
-
-    expect(host.textContent).toContain(
-      "The liquidation warning could not be loaded."
-    )
-    expect(showErrorToast).toHaveBeenCalledWith("Could not load")
-
-    await act(async () => {
-      host.querySelector<HTMLButtonElement>("button")!.click()
-    })
-
-    expect(loadLiquidationWarningSettings).toHaveBeenCalledTimes(2)
-    expect(
-      host.querySelector<HTMLInputElement>("#liquidation-warning-usd")?.value
-    ).toBe("12")
   })
 })

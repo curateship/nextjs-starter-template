@@ -603,7 +603,7 @@ async function refuseAccountCannotAnswer(
     return
   }
   if (!account.phoneId) {
-    throw new Error(`${name} is not on a phone any more, so it cannot answer here. Pick a phone for it on the Accounts dashboard.`)
+    throw new Error(`${name} is not on a phone any more, so it can't answer here. Pick a phone for it on the Accounts dashboard.`)
   }
   if (account.retiredAt) throw new Error(`${name} is retired, so it does not answer. Bring it back on the Accounts dashboard first.`)
   if (account.banScreenAt) {

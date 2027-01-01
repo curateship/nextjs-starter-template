@@ -16,7 +16,6 @@ const toasts = vi.hoisted(() => ({
   warning: vi.fn(),
 }))
 
-vi.mock("@/app/page-title", () => ({ useTradePageTitle: vi.fn() }))
 vi.mock("@/components/trade/trade-sounds", () => ({
   useRememberedTradeSoundSetting: () => ({
     fillsAndStops: false,
@@ -29,6 +28,7 @@ vi.mock("@/lib/api/trade/trade-sound-settings", () => ({
   loadTradeSoundSettings: vi.fn(),
   saveTradeSoundSettings: api.save,
 }))
+vi.mock("@/components/trade/line-alert-settings", () => ({ LineAlertRow: () => null }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn() }))
 vi.mock("@/lib/trade/trade-sounds", () => ({
   ensureTradeSoundSetting: vi.fn(() =>
@@ -42,7 +42,8 @@ vi.mock("@/lib/trade/trade-sounds", () => ({
 }))
 vi.mock("sonner", () => ({ toast: toasts }))
 
-import TradeSoundSettings from "@/components/trade/trade-sound-settings"
+import { pickAnswer } from "@/components/trade/setting-rows-for-tests"
+import { SoundsToggle } from "@/components/trade/trade-sound-settings"
 
 let host: HTMLDivElement
 let root: Root
@@ -63,13 +64,11 @@ afterEach(async () => {
 })
 
 describe("trade sound settings", () => {
-  it("starts the fill preview inside the switch click", async () => {
+  it("starts the fill preview inside the click that picks On", async () => {
     api.save.mockResolvedValue({ fillsAndStops: true, alerts: false })
-    await act(async () => root.render(<TradeSoundSettings />))
+    await act(async () => root.render(<SoundsToggle />))
 
-    await act(async () => {
-      host.querySelector<HTMLButtonElement>('[role="switch"]')!.click()
-    })
+    await pickAnswer("Fills and stops", "On")
 
     expect(sounds.prime).toHaveBeenCalledOnce()
     expect(api.save).toHaveBeenCalledWith({
@@ -83,11 +82,9 @@ describe("trade sound settings", () => {
   it("explains when the browser refuses the preview", async () => {
     sounds.prime.mockResolvedValueOnce(false)
     api.save.mockResolvedValue({ fillsAndStops: true, alerts: false })
-    await act(async () => root.render(<TradeSoundSettings />))
+    await act(async () => root.render(<SoundsToggle />))
 
-    await act(async () => {
-      host.querySelector<HTMLButtonElement>('[role="switch"]')!.click()
-    })
+    await pickAnswer("Fills and stops", "On")
 
     expect(toasts.warning).toHaveBeenCalledWith(
       "Trade sounds are on, but the test sound could not play. Allow sound for this site, then switch sounds off and on again."
@@ -96,11 +93,9 @@ describe("trade sound settings", () => {
 
   it("previews and saves price alert sounds independently", async () => {
     api.save.mockResolvedValue({ fillsAndStops: false, alerts: true })
-    await act(async () => root.render(<TradeSoundSettings />))
+    await act(async () => root.render(<SoundsToggle />))
 
-    await act(async () => {
-      host.querySelector<HTMLButtonElement>("#price-alert-sounds")!.click()
-    })
+    await pickAnswer("Price alerts", "On")
 
     expect(sounds.alert).toHaveBeenCalledOnce()
     expect(sounds.prime).not.toHaveBeenCalled()

@@ -29,7 +29,7 @@ import { createTask, deleteTask, setTaskStatus } from "@/server/project/tasks"
 import { loadTeamFigures } from "@/server/project/team-figures"
 import { loadTeamDay, loadTeamMonth } from "@/server/project/team-days"
 import { loadTeamTasks } from "@/server/project/team-tasks"
-import { loadTeamDashboard, setTeamCover, setTeamPage, setTeamPageLock, setTeamPhoto } from "@/server/project/teams"
+import { loadTeamDashboard, setTeamCover, setTeamPage, setTeamPageLock } from "@/server/project/teams"
 import { insertEmployee, projectFor, startTeam } from "@/server/project/test-people"
 import { customShellNotifications, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase } from "@/server/test-support"
@@ -412,16 +412,16 @@ describe("check-in notes", () => {
   })
 })
 
-describe("the team photo", () => {
+describe("the team's cover", () => {
   it("is changed by the site admin only, and only to their own upload", async () => {
     await inTeam(teamId, async () => {
       for (const person of [anna, ben]) {
-        await expect(setTeamPhoto(person.id, "", database)).rejects.toThrow(PROJECT_ERRORS.notRunningTeam)
+        await expect(setTeamCover(person.id, { photoUrl: "" }, database)).rejects.toThrow(PROJECT_ERRORS.notRunningTeam)
       }
-      await expect(setTeamPhoto(admin.id, "https://example.com/cat.png", database)).rejects.toThrow(
+      await expect(setTeamCover(admin.id, { photoUrl: "https://example.com/cat.png" }, database)).rejects.toThrow(
         PROJECT_ERRORS.photoNotYours
       )
-      await setTeamPhoto(admin.id, "", database)
+      await setTeamCover(admin.id, { photoUrl: "" }, database)
       expect((await loadTeamDashboard(admin.id, database))?.team.photoUrl).toBeNull()
     })
   })
@@ -436,7 +436,7 @@ describe("the team photo", () => {
       await expect(setTeamCover(anna.id, { photoUrl: "sky", coverImages: [] }, database)).rejects.toThrow(
         PROJECT_ERRORS.notRunningTeam
       )
-      await setTeamPhoto(admin.id, "", database)
+      await setTeamCover(admin.id, { photoUrl: "" }, database)
     })
   })
 })
@@ -469,6 +469,12 @@ describe("the team's page", () => {
       await setTeamPageLock(admin.id, false, database)
       await setTeamPage(admin.id, page, database)
       expect((await loadTeamDashboard(admin.id, database))!.page).not.toBe("")
+      // Locked again, its blocks may still change places (Shell look, part 65).
+      await setTeamPageLock(admin.id, true, database)
+      const saved = JSON.parse((await loadTeamDashboard(admin.id, database))!.page)
+      await setTeamPage(admin.id, JSON.stringify({ ...saved, content: saved.content.toReversed() }), database)
+      const moved = JSON.parse((await loadTeamDashboard(admin.id, database))!.page)
+      expect(moved.content.map((node: { type: string }) => node.type)).toEqual(["noteTeamCheckins", "paragraph"])
     })
   })
 

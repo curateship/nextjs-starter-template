@@ -13,6 +13,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/video-assets/hint"
@@ -179,9 +180,11 @@ function SecondsStepper({ seconds, onEnter }: { seconds: ReturnType<typeof useSe
         !seconds.valid && "border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40"
       )}
     >
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Half a second shorter" onClick={() => step(-0.5)}>
-        <MinusIcon />
-      </Button>
+      <Hint label="Half a second shorter">
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Half a second shorter" onClick={() => step(-0.5)}>
+          <MinusIcon />
+        </Button>
+      </Hint>
       <label className="flex items-center gap-1 text-sm tabular-nums">
         <input
           id="clip-preview-seconds"
@@ -200,9 +203,11 @@ function SecondsStepper({ seconds, onEnter }: { seconds: ReturnType<typeof useSe
         />
         <span className="text-muted-foreground">s</span>
       </label>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Half a second longer" onClick={() => step(0.5)}>
-        <PlusIcon />
-      </Button>
+      <Hint label="Half a second longer">
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Half a second longer" onClick={() => step(0.5)}>
+          <PlusIcon />
+        </Button>
+      </Hint>
     </div>
   )
 }
@@ -360,7 +365,7 @@ function RecipeSection({
     <OutlinedCard
       title="Recipe"
       description="The same for every video"
-      foot="Lives in Settings → YouTube"
+      foot={<SettingsWords words="Lives in Settings → YouTube" />}
       side={
         <Button asChild variant="secondary" size="sm">
           <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} aria-label="Change the recipe">

@@ -326,7 +326,7 @@ not turn the account's master switch back on.
 
 While it is paused, a line's alert window starts with that switch, "Line alerts,
 every line", and says that no line alert on the account fires. Switching it on
-there turns every line's alert back on, the same as in Settings.
+there turns every line's alert back on, the same as in the left ⋮.
 
 Deleting, clearing or moving a newly drawn line waits for its initial alert
 save to finish. A late save must not bring back a deleted line or enable an
@@ -458,17 +458,17 @@ A line alert can switch itself off after a number of days or at a trendline's se
 7. Run the focused drawing-alert tests to advance the clock to the exact deadline. Expect Alert off with the drawing retained and no notice.
 8. Check a grid-linked alert. Adding expiry must fail; an expiring alert must be absent from grid-stop choices.
 
-## The master switch in Settings
+## The master switch
 
-Settings → Sounds and alerts holds one switch, **Line alerts**, that belongs
-to the account. Off pauses every line alert on it. Going away for a week
+Sounds and alerts, in Trade's left ⋮, holds one On or Off row, **Line alerts**, that
+belongs to the account. Off pauses every line alert on it. Going away for a week
 should not mean switching off twenty lines and remembering which ones to
 switch back.
 
 - **Every line keeps its armed state.** The switch pauses the engine, not the
   lines, and the line's own window still switches its alert on and off.
-- **The line's window says "Paused in Settings"** above its own switch, so the
-  reason a line is not firing is on the line rather than only in Settings.
+- **The line's window starts with the master switch** while it is off, so the
+  reason a line is not firing is on the line too.
 - **A cross that happens while paused fires nothing, and does not fire later
   either.** The engine turns that line to face the price again, the same rule
   a dragged line follows, so the line then waits for the price to come back
@@ -527,7 +527,9 @@ alert direction and Break buffer. Moving the line changes its alert through
 the same rules used by an ordinary drawing.
 
 A linked alert cannot be disabled, deleted, turned into a fib or paused through
-Settings. Clear drawings and the Alerts menu's Clear all follow the same rule.
+the left ⋮. Clear drawings and the Alerts menu's Clear all follow the same rule.
+Drawings in Trade's left ⋮ clears every market, and the open chart drops what
+went at once.
 Replace the grid's stop or close the grid first. Once the alert fires, its
 closing instruction survives changes to the saved grid and engine restarts.
 See `orders/grid-orders.md` for closure, reversal and rollout requirements.

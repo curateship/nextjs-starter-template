@@ -42,9 +42,9 @@ the same for every phone on the rack.
 - **What it lists:** the jobs waiting for, running on and finished on the
   phone, or on the rack's phones, newest first, at most 100 finished ones. Each row says what the job does, the
   account it works as, the phone, and the project it is for.
-- **Cancel and Try again are the Jobs window's own.** Cancelling here
-  cancels the same job the Jobs window shows
-  ([the Jobs window](../browser/jobs-dashboard.md)). Try again is offered
+- **Cancel and Try again are the Jobs list's own.** Cancelling here
+  cancels the same job the Jobs list shows
+  ([Jobs](../browser/jobs-dashboard.md)). Try again is offered
   only for jobs that read; a comment that failed is tried again from the
   Sent tab on the network's Commenting row.
 - **It reads again every 10 seconds** while the tab is open, so a job queued
@@ -149,8 +149,8 @@ file.
   `exchangeScreens`) and the frame's `lane` in `src/routes/api/rack/screen.ts`.
 - The Jobs tabs: `src/components/phones/phone-jobs-panel.tsx`, `loadPhoneJobs`
   and `loadRackJobs` in `src/lib/api/phones/phones.ts`, and `listLaneJobs` in
-  `src/server/social/job-list.ts`, which the Jobs window's list shares.
-- The filters: `src/components/phones/rack-phones-panel.tsx`, read off the
+  `src/server/social/job-list.ts`, which the Jobs list's list shares.
+- The filters: `src/components/anti-detect/phones-section.tsx`, read off the
   address by `src/lib/phones/rack-search.ts` and applied by
   `src/lib/phones/rack-rows.ts`; the projects come from
   `src/server/phones/phone-projects.ts`, the views from

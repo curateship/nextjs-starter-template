@@ -93,8 +93,8 @@ export const appOptions: AppOptions = {
       {
         /**
          * How today is going against the daily goal. Everybody's own figure
-         * off their own wallets, so a member gets it as well as an admin, and
-         * it draws nothing at all until a goal is set in Settings → Goals.
+         * off their own wallets, so a member gets it as well as an admin. The
+         * goal itself is set from the same button.
          */
         id: "goal",
         label: "Goal",
@@ -113,63 +113,6 @@ export const appOptions: AppOptions = {
       {
         id: "hide-pnl",
         component: () => import("@/components/trade/hide-pnl-setting"),
-      },
-    ],
-  },
-  settings: {
-    /**
-     * The trading engine runs as its own program on the server, so "is it
-     * running, and pause it" is a real question with a real answer — and
-     * Settings is where somebody goes to change how the app behaves.
-     */
-    tabs: [
-      {
-        id: "trading-engine",
-        label: "Trading engine",
-        // A pointer, never the component: this file is read on the server, and
-        // the panel reads the engine's state through `@/lib/api/*`.
-        panel: () => import("@/components/workers/workers-settings"),
-      },
-      {
-        id: "markets",
-        label: "Markets",
-        panel: () => import("@/components/trade/market-settings"),
-      },
-      {
-        // The tab holds the two sound switches and the master switch for
-        // alerts on drawn lines. A switch nobody can find is a switch that
-        // is not there, so the label names both.
-        id: "sounds",
-        label: "Sounds and alerts",
-        panel: () => import("@/components/trade/trade-sound-settings"),
-      },
-      {
-        // Clearing trendlines, fibs or price alerts from every market at once.
-        // The chart's own bin only clears the market it is showing.
-        id: "drawings",
-        label: "Drawings",
-        panel: () => import("@/components/trade/drawing-settings"),
-      },
-      {
-        // The rules a person builds for their real-money entries, each a stack
-        // of conditions that warns or blocks.
-        id: "trading-rules",
-        label: "Trading rules",
-        panel: () => import("@/components/trade/trading-rules-settings"),
-      },
-      {
-        // How much this account is trying to make in a day, and the button in
-        // the top right that says how today is going against it.
-        id: "goals",
-        label: "Goals",
-        panel: () => import("@/components/trade/goal-settings"),
-      },
-      {
-        // Who Copy trade ranks, what a new copy starts with, and the two
-        // switches copying waits on.
-        id: "copy-trade",
-        label: "Copy trade",
-        panel: () => import("@/components/copy-trade/copy-trade-settings"),
       },
     ],
   },

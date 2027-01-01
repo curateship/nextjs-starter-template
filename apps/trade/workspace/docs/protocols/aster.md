@@ -326,5 +326,5 @@ the app assumes will stay fixed.
 - The private account stream pushes order, position and fill changes. A recovery
   read runs when the stream opens again after a disconnect.
 - Mainnet orders still require `TRADE_ENABLE_MAINNET=true` and the Real-money
-  trading switch in Settings. Those two switches protect live money; testnet
+  trading switch in Trade's left ⋮, Trading engine. Those two switches protect live money; testnet
   does not decide whether they can be turned on.

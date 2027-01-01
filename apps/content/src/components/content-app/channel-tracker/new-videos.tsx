@@ -1,23 +1,18 @@
 import { useNavigate } from "@tanstack/react-router"
 import { FilmIcon } from "lucide-react"
 
-import { NewestHeader, useNewest } from "@/components/content-app/channel-tracker/newest-list"
+import { NewestList } from "@/components/content-app/channel-tracker/newest-list"
 import type { ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
 import { ChannelAvatar, postedWords } from "@/components/content-app/channel-tracker/tally-parts"
-import { NewChip, VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
-import { useWatchVideo, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
+import { NewChip, VideoCard, videoCardWidth, VideoRowPicture, videoShape } from "@/components/content-app/channel-tracker/video-card"
+import { useWatchVideo, watchAction } from "@/components/content-app/channel-tracker/video-player"
 import { VideoRecord } from "@/components/content-app/channel-tracker/video-record"
-import { useContentLayout } from "@/components/content-app/content-layout"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterPick } from "@/components/dashboard-page/filter-pick"
 import { FilterPopover } from "@/components/shared/filter-popover"
-import { ErrorRow } from "@/components/ui/error-row"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { TableCell } from "@/components/ui/table"
+import { NoneCell } from "@/components/shared/table-cells"
+import { useListLayout } from "@/components/shared/three-panel/list-cards"
 import { getTrackerErrorMessage, loadNewVideoFigures, loadNewVideos, type NewVideo } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { NEW_VIDEO_COLUMNS, newAtLastRead, NEW_VIDEO_SORT_LABELS, NEWEST_FIRST, sortKeyOf, sortOfKey, type NewVideoColumn, type NewVideoFilters, type NewVideoSort } from "@/lib/content-app/channel-tracker/new-videos"
@@ -60,150 +55,105 @@ export function NewVideos({
   newTally: React.ReactNode
 }) {
   const navigate = useNavigate()
-  const [layout, setLayout] = useContentLayout("content-new-videos-layout")
+  const [layout, setLayout] = useListLayout("content-new-videos-layout", "grid")
   const setListSearch = useListSearchNavigate()
   const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<NewVideoColumn>("content-new-videos", NEW_VIDEO_COLUMNS, NEWEST_FIRST, sortStartsOn)
   const order = layout === "grid" ? NEWEST_FIRST : { sort, direction }
   const filters: NewVideoFilters = { channel: search.channel, kind: search.vkind, since: search.since }
-  const clearFilters = { channel: undefined, vkind: undefined, since: undefined }
-  const { items: videos, openItem: openVideo, error, retry, pick, empty, foot, panels, opening } = useNewest({
-    search,
-    load: async (page) => {
-      const { videos: items, total } = await loadNewVideos(projectId, { ...page, order, filters })
-      return { items, total }
-    },
-    idOf: (video) => video.id,
-    errorMessage: getTrackerErrorMessage,
-    keys: [projectId, version],
-    searched: "titles",
-    narrowed: {
-      key: [order.sort, order.direction, filters.channel, filters.kind, filters.since].join("|"),
-      filtered: countSet(filters) > 0,
-      sorted: order.sort !== NEWEST_FIRST.sort || order.direction !== NEWEST_FIRST.direction,
-      onClear: () => setListSearch({ ...clearFilters, q: undefined }),
-    },
-  })
+  const clearFilters = { channel: undefined, vkind: undefined, since: undefined, page: undefined }
   const watch = useWatchVideo(false)
   const daily = Boolean(reads.state?.daily)
   const isNew = (video: NewVideo) => newAtLastRead(video.postedAt, video.channel, daily)
 
-  const middle = (
-    <>
-      <NewestHeader
-        search={search}
-        reads={reads}
-        newTally={newTally}
-        layout={layout}
-        onLayout={setLayout}
-        showLabel="Show the video"
-        searchBox={{ name: "new-videos-search", label: "Search new videos by title", placeholder: "Search titles" }}
-        filter={
-          <NewVideosFilter
-            filters={filters}
-            channels={channels}
-            onChange={setListSearch}
-            onClear={() => setListSearch(clearFilters)}
-            order={layout === "list" ? { value: order, onPick: (next) => pickSort(next.sort, next.direction) } : null}
-          />
-        }
-      />
-      {error ? <ErrorRow message={error} onRetry={retry} className="p-4" /> : null}
-      {!videos ? (
-        error ? null : (
-          <LoadingRow label="Finding the newest videos" />
-        )
-      ) : layout === "grid" ? (
-        <ScrollArea className="min-h-0 flex-1">
-          {videos.length ? (
-            // Every kind in one grid, so every picture is wide, a Short's too.
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(18.2rem,1fr))] items-start gap-3 p-3 pl-5">
-              {videos.map((video) => (
-                <VideoCard key={video.id} video={video} open={video.id === search.open} isNew={isNew(video)} onOpen={() => pick(video.id)} onWatch={() => watch(video)}>
-                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                    <ChannelAvatar url={video.channel.avatarUrl} className="size-4 shrink-0" />
-                    <span className="truncate">{video.channel.title}</span>
-                  </span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatCount(video.views)} views · {postedWords(video)}
-                  </span>
-                </VideoCard>
-              ))}
-            </div>
-          ) : (
-            <p className="p-4 pl-6 text-sm text-muted-foreground">{empty}</p>
-          )}
-          {foot}
-        </ScrollArea>
-      ) : (
-        <>
-          <CrmTable<NewVideoColumn>
-            columns={[
-              { key: "title", label: "Video", column: "main", className: "min-w-40" },
-              { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
-              { key: "length", label: "Length", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
-              { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
-            ]}
-            sort={sort}
-            direction={direction}
-            onSort={toggleSort}
-            empty={videos.length ? null : empty}
-          >
-            {videos.map((video) => (
-              <CrmTableRow
-                key={video.id}
-                open={video.id === search.open}
-                label={video.title}
-                onOpen={() => pick(video.id)}
-                cog={false}
-                buttons={[watchRowButton(video.title, () => watch(video))]}
-              >
-                <MainCell name={video.title} line={video.channel.title} lead={<VideoRowPicture url={video.thumbnailUrl} />}>
-                  {isNew(video) ? <NewChip /> : null}
-                </MainCell>
-                <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
-                  {formatCount(video.views)}
-                </TableCell>
-                <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
-                  {video.durationSeconds > 0 ? formatDuration(video.durationSeconds) : "-"}
-                </TableCell>
-                <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")}>
-                  {postedWords(video)}
-                </TableCell>
-              </CrmTableRow>
-            ))}
-          </CrmTable>
-          {foot}
-        </>
-      )}
-    </>
-  )
-
-  return frame({
-    ...panels,
-    middle,
-    right: {
-      label: "Video",
-      showLabel: "Show the video",
-      content: openVideo ? (
+  return (
+    <NewestList<NewVideo, NewVideoColumn>
+      name="content-new-videos"
+      one="video"
+      icon={FilmIcon}
+      search={search}
+      frame={frame}
+      reads={reads}
+      newTally={newTally}
+      load={async (page) => {
+        const { videos: items, total } = await loadNewVideos(projectId, { ...page, order, filters })
+        return { items, total }
+      }}
+      nameOf={(video) => video.title}
+      errorMessage={getTrackerErrorMessage}
+      keys={[projectId, version]}
+      searched="title"
+      narrowed={{
+        key: [order.sort, order.direction, filters.channel, filters.kind, filters.since].join("|"),
+        filtered: countSet(filters) > 0,
+        sorted: order.sort !== NEWEST_FIRST.sort || order.direction !== NEWEST_FIRST.direction,
+        onClear: () => setListSearch({ ...clearFilters, q: undefined }),
+      }}
+      filter={
+        <NewVideosFilter
+          filters={filters}
+          channels={channels}
+          onChange={(patch) => setListSearch({ ...patch, page: undefined })}
+          onClear={() => setListSearch(clearFilters)}
+          order={layout === "list" ? { value: order, onPick: (next) => pickSort(next.sort, next.direction) } : null}
+        />
+      }
+      grid={{
+        layout,
+        onLayout: setLayout,
+        // Every kind in one grid, so every picture is wide, a Short's too.
+        columns: videoCardWidth(false),
+        picture: (video) => ({ label: `Watch ${video.title}`, shape: videoShape(false), onPress: () => watch(video) }),
+        card: (video) => (
+          <VideoCard video={video} isNew={isNew(video)}>
+            <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <ChannelAvatar url={video.channel.avatarUrl} className="size-4 shrink-0" />
+              <span className="truncate">{video.channel.title}</span>
+            </span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {formatCount(video.views)} views · {postedWords(video)}
+            </span>
+          </VideoCard>
+        ),
+      }}
+      main={{
+        key: "title",
+        label: "Video",
+        cell: (video) => ({
+          name: video.title,
+          line: video.channel.title,
+          lead: <VideoRowPicture url={video.thumbnailUrl} />,
+          children: isNew(video) ? <NewChip /> : null,
+        }),
+      }}
+      columns={[
+        { key: "views", label: "Views", className: TIGHT_COLUMN, cellClassName: "tabular-nums", cell: (video) => formatCount(video.views) },
+        {
+          key: "length",
+          label: "Length",
+          className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell"),
+          cellClassName: "tabular-nums",
+          cell: (video) => (video.durationSeconds > 0 ? formatDuration(video.durationSeconds) : <NoneCell />),
+        },
+        { key: "posted", label: "Posted", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell"), cell: (video) => postedWords(video) },
+      ]}
+      sort={sort}
+      direction={direction}
+      onSort={toggleSort}
+      onSortReset={() => pickSort(NEWEST_FIRST.sort, NEWEST_FIRST.direction)}
+      actions={(video) => [watchAction(() => watch(video))]}
+      rowIcons={["watch"]}
+      renderRecord={(video) => (
         <NewVideoRecord
-          key={openVideo.id}
-          video={openVideo}
+          key={video.id}
+          video={video}
           projectId={projectId}
           projects={projects}
           version={version}
-          onOpenTally={() => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: openVideo.channel.tallyId } })}
+          onOpenTally={() => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: video.channel.tallyId } })}
         />
-      ) : (
-        <EmptyRecord
-          title="Video"
-          icon={<FilmIcon aria-hidden />}
-          line={videos?.length ? "Click a video to see it here." : "New videos show here."}
-          loading={opening}
-          hideLabel="Hide the video"
-        />
-      ),
-    },
-  })
+      )}
+    />
+  )
 }
 
 /** One new video on the right, as its channel's tally shows it, with Open tally in place of the way back. */
@@ -246,7 +196,7 @@ function NewVideosFilter({
         id="new-videos-channel"
         label="Channel"
         value={filters.channel}
-        any="Every channel"
+        any="All channels"
         options={[
           ...channels.map((each): [string, string] => [each.id, each.title]).sort((a, b) => a[1].localeCompare(b[1])),
           // An old link can name a channel deleted or moved since.
@@ -258,7 +208,7 @@ function NewVideosFilter({
         id="new-videos-kind"
         label="Kind"
         value={filters.kind}
-        any="Every kind"
+        any="All kinds"
         options={VIDEO_KINDS.map((each): [string, string] => [each, VIDEO_KIND_LABELS[each]])}
         onChange={(vkind) => onChange({ vkind })}
       />

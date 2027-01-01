@@ -1,41 +1,63 @@
 import * as React from "react"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
-import { BanIcon, GaugeIcon, SmartphoneIcon, UserIcon } from "lucide-react"
+import {
+  AppWindowIcon,
+  BanIcon,
+  CalendarIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  GaugeIcon,
+  GlobeIcon,
+  HourglassIcon,
+  ListXIcon,
+  MailIcon,
+  MonitorIcon,
+  NetworkIcon as OperatorIcon,
+  ShapesIcon,
+  ShieldCheckIcon,
+  SmartphoneIcon,
+  StoreIcon,
+  UndoIcon,
+  UserIcon,
+} from "lucide-react"
 
-import type { CrmFrame } from "@/components/crm/crm-frame"
-import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { ListHeader } from "@/components/content-app/list-header"
+import { listTimeText } from "@/lib/content-app/list-time"
 import { AddressText } from "@/components/content-app/address-text"
-import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { useListFilters, type ListFilter } from "@/components/content-app/list-filters"
+import { useLocalList } from "@/components/content-app/local-list"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
-import { FilterPick } from "@/components/dashboard-page/filter-pick"
-import { FilterPopover } from "@/components/shared/filter-popover"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
-import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
-import { PanelCard } from "@/components/shared/panel-card"
-import { checkName, GRADE_WORDS, type ProxyGrade } from "@/lib/browser/proxy-quality"
-import { PROXY_KIND_LABELS } from "@/lib/browser/wording"
-import type { ProxyKind } from "@/lib/social/options"
+import type { CrmFrame } from "@/components/crm/crm-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { STATUS_DOT, StatusLabel } from "@/components/shared/status-label"
+import { NoneCell } from "@/components/shared/table-cells"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { RecordsList } from "@/components/shared/three-panel/records-list"
 import { BanCard } from "@/components/social/accounts/ban-card"
-import { Button } from "@/components/ui/button"
-import { TableCell } from "@/components/ui/table"
+import { NetworkIcon } from "@/components/social/network-icon"
 import { banWho } from "@/lib/anti-detect/rows"
-import { BAN_SINCE, type AntiDetectSearch, type BanSince } from "@/lib/anti-detect/search"
+import { BAN_SINCE, type AntiDetectSearch } from "@/lib/anti-detect/search"
 import type { BanRow, BansPage } from "@/lib/api/bans"
 import { getRedditAccountsErrorMessage, letRedditAccountRunAgain } from "@/lib/api/social/reddit-accounts"
 import { appName, BAN_KIND_LABELS, BAN_KINDS } from "@/lib/bans/options"
+import { checkName, GRADE_WORDS, type ProxyGrade } from "@/lib/browser/proxy-quality"
+import { NOT_CHECKED_YET, PROXY_KIND_LABELS } from "@/lib/browser/wording"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
 import { formatDateTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
-import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
-import { NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
-import { postedDateText } from "@/lib/social/wording"
-import { cn } from "@/lib/utils"
+import { isNetwork, NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
+import type { ProxyKind } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
-/** The last four columns are read, not sorted. */
-type Column = "account" | "at" | "app" | "kind" | "where" | "proxy" | "email" | "appeal" | "after"
+const COLUMNS = ["account", "at", "app", "kind", "where", "proxy", "email", "appeal", "after"] as const
+type Column = (typeof COLUMNS)[number]
+
+const NOUN = { one: "ban", many: "bans" }
 
 const DAY_MS = 86_400_000
 
@@ -65,7 +87,6 @@ function compare(a: BanRow, b: BanRow, column: Column): number {
   }
 }
 
-
 const whereWords = (row: BanRow) => (row.phone ? row.phone.name : (row.profile?.name ?? "Browser profile"))
 const proxyWords = (row: BanRow) => (row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None")
 
@@ -79,7 +100,7 @@ const appealWords = (row: BanRow) =>
 const kindWords = (row: BanRow) => (row.counts ? BAN_KIND_LABELS[row.kind] : `${BAN_KIND_LABELS[row.kind]} · not counted`)
 
 /** When, in the words the other lists use ("Yesterday", "3 days ago"); the ban's right panel keeps the exact time. */
-const whenWords = (row: BanRow) => postedDateText(new Date(row.at))
+const whenWords = (row: BanRow) => listTimeText(row.at)
 
 /** Under this width no column shows, so a row says what happened under its name (`@md`, 28rem). */
 const COLUMNS_FROM_PX = 448
@@ -88,18 +109,15 @@ const afterWords = (row: BanRow) =>
   row.cleanedUpAt ? "Cleaned up" : row.letRunAt ? "Let run again" : row.looksBackAt ? "Looks back" : row.stopped ? "Stopped" : "Retired"
 
 /**
- * The Anti Detect dashboard's Bans (Tyler, 12 Nov 2026), where the Bans
- * screen used to be: every ban in one list, to spot patterns, in the
- * dashboard's one header and table shape. The brake, the screens Promo is
- * asking about and the sellers moved to Overview's Waiting on you and Bans
- * in 30 days (his answer: "Overview widgets").
+ * The Anti Detect dashboard's Bans: every ban in one shared list
+ * (`RecordsList`), to spot patterns. The brake, the screens Content is asking
+ * about and the sellers are on Overview.
  *
- * - **Header:** search, and Filter (App, Kind, Phone, Proxy, Seller, When);
- *   the project comes from the Projects block. No Select: nobody changes
- *   bans in bulk.
- * - **A row** opens the ban on the right (`BanRecord`): its picture, the
- *   screen's words, the appeal, Clean up or Let it run again, and the
- *   phone's last 20 actions before it.
+ * - **No Select:** nobody changes bans in bulk. The project comes from the
+ *   Projects block.
+ * - **Right:** the open ban (`BanRecord`): its picture, the screen's words,
+ *   the appeal, Clean up or Let it run again, and the phone's last 20 actions
+ *   before it.
  */
 export function BansSection({
   page,
@@ -115,19 +133,13 @@ export function BansSection({
 }) {
   const router = useRouter()
   const navigate = useNavigate()
-  const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
   const q = search.q ?? ""
-  const [sort, setSort] = React.useState<Column>("at")
-  const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
-  const toggleSort = (column: Column) => {
-    if (column === sort) setDirection(direction === "asc" ? "desc" : "asc")
-    else {
-      setSort(column)
-      setDirection(column === "at" ? "desc" : "asc")
-    }
-  }
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>(
+    "content-bans",
+    COLUMNS,
+    { sort: "at", direction: "desc" },
+    (column) => (column === "at" ? "desc" : "asc")
+  )
   // "Last 30 days" counts from when the section was opened, so a list does not shift while it is read.
   const [openedAt] = React.useState(() => Date.now())
   const refresh = React.useCallback(async () => {
@@ -181,216 +193,163 @@ export function BansSection({
       })
       .sort((a, b) => sign * compare(a, b, sort))
   }, [direction, openedAt, page.bans, projectId, q, search.app, search.kind, search.email, search.phone, search.proxy, search.seller, search.since, sort])
-  const ids = rows.map((row) => row.id)
-  const openId = search.open
-  const openBan = page.bans.find((row) => row.id === openId) ?? null
+  const openBan = page.bans.find((row) => row.id === search.open) ?? null
 
-  // The right panel is never left empty: a filter that leaves the open ban
-  // out of the list opens the list's first row instead.
-  const firstId = rows[0]?.id
-  const openInList = Boolean(openId && rows.some((row) => row.id === openId))
-  React.useEffect(() => {
-    if (firstId && !openInList) setListSearch({ open: firstId })
-  }, [firstId, openInList, setListSearch])
-  const [pressedId, setPressedId] = React.useState<string>()
-  const pick = (id: string) => {
-    setPressedId(id)
-    setOpen(id)
+  const filterKey = [q, projectId, search.app, search.kind, search.phone, search.proxy, search.seller, search.since, search.email].join("|")
+  const work = useRecordWork({ describeError: getRedditAccountsErrorMessage, refresh })
+  const { list, shown, pager } = useLocalList({
+    noun: NOUN,
+    rows,
+    nameOf: banWho,
+    search,
+    known: openBan !== null,
+    filterKey,
+    sortKey: `${sort}|${direction}`,
+    work,
+    describeError: getRedditAccountsErrorMessage,
+  })
+  const seen = (key: string, label: string, any: string, choices: [string, string][]): ListFilter[] =>
+    choices.length ? [{ key, label, any, options: choices }] : []
+  const filters = useListFilters({
+    list: "bans",
+    search,
+    clears: { project: undefined },
+    fresh: page,
+    describeError: getRedditAccountsErrorMessage,
+    filters: [
+      { key: "app", label: "App", any: "All apps", options: NETWORKS.map((network) => [network, NETWORK_NAMES[network]]) },
+      { key: "kind", label: "Kind", any: "All kinds", options: BAN_KINDS.map((kind) => [kind, BAN_KIND_LABELS[kind]]) },
+      ...seen("phone", "Phone", "All phones", options.phones),
+      ...seen("proxy", "Proxy", "All proxies", options.proxies),
+      ...seen("seller", "Seller", "All sellers", options.sellers),
+      ...seen("email", "Email", "All emails", options.emails),
+      { key: "since", label: "When", any: "All time", options: BAN_SINCE.map((days) => [String(days), `Last ${days} days`]) },
+    ],
+  })
+
+  /** What can be done to a ban, from its row and its own footer. It opens in this tab, so it has no arrow. */
+  const actionsOf = (row: BanRow): RecordAction[] => {
+    const { account } = row
+    if (!account) return []
+    return [
+      {
+        tick: "account",
+        label: "Open the account",
+        short: "Account",
+        icon: UserIcon,
+        primary: true,
+        act: () => void navigate({ to: "/admin/projects", search: { section: "accounts", open: account.id } }),
+      },
+    ]
   }
-
-  const openAccount = (row: BanRow) =>
-    row.account ? void navigate({ to: "/admin/projects", search: { section: "accounts", open: row.account.id } }) : undefined
-  // No arrow: that mark means a new tab, and the account opens in this one.
-  const actionsFor = (row: BanRow): RowMenuItem[] =>
-    row.account ? [{ label: "Open the account", icon: <UserIcon className="size-4" />, onSelect: () => openAccount(row) }] : []
   const [listBox, listWidth] = useBoxWidth()
   const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
-
-  const filterCount = [search.app, search.kind, search.phone, search.proxy, search.seller, search.since, search.email].filter(Boolean).length
-  const listKey = `${q}|${projectId}|${search.app}|${search.kind}|${search.phone}|${search.proxy}|${search.seller}|${search.since}|${search.email}`
+  const narrowed = Boolean(q.trim() || filters.count || projectId)
 
   const middle = (
-    <div ref={listBox} className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <ListHeader
-        tabs={<MiddleHeading icon={BanIcon} label="Bans" />}
-        end={<PanelReopenButton side="right" label="Show the ban" />}
-        menuLabel="More for bans"
-        search={{
-          name: "ban-search",
-          label: "Search bans by account, seller, phone, proxy or the screen's words",
-          placeholder: "Search bans",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
+    // On a phone the line under a name wraps rather than cutting its date, "2 weeks ..." (Tyler, 19 Dec 2026).
+    // The cell is the shell's, so it is asked for from here.
+    <div ref={listBox} className="h-full min-h-0 [&_[data-row-name]+span]:line-clamp-none [&_[data-row-name]+span]:break-normal">
+      <RecordsList<BanRow, Column>
+        name="anti-detect-bans"
+        list={list}
+        rows={shown}
+        heading={{ icon: BanIcon, label: "Bans" }}
+        search={{ value: q, label: "Search bans by account, seller, phone, proxy or the screen's words" }}
+        filter={filters.filter}
+        main={{
+          key: "account",
+          label: "Account",
+          cell: (row) => ({
+            lead: isNetwork(row.app) ? <NetworkIcon network={row.app} /> : <BanIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
+            name: banWho(row),
+            // On a phone, where no column shows, the line under the name says what happened and when.
+            line: onPhone ? `${appName(row.app)} · ${kindWords(row)} · ${whenWords(row)}` : undefined,
+          }),
         }}
-        massSelect={null}
-        filter={
-          <FilterPopover
-            count={filterCount}
-            onClear={() =>
-              setListSearch({ app: undefined, kind: undefined, phone: undefined, proxy: undefined, seller: undefined, since: undefined, email: undefined })
-            }
-            save={null}
-            contentClassName="w-60"
-          >
-            <FilterPick
-              id="bans-app"
-              label="App"
-              value={search.app}
-              any="All apps"
-              options={NETWORKS.map((network) => [network, NETWORK_NAMES[network]])}
-              onChange={(app) => setListSearch({ app })}
-            />
-            <FilterPick
-              id="bans-kind"
-              label="Kind"
-              value={search.kind}
-              any="All kinds"
-              options={BAN_KINDS.map((kind) => [kind, BAN_KIND_LABELS[kind]])}
-              onChange={(kind) => setListSearch({ kind })}
-            />
-            {options.phones.length ? (
-              <FilterPick id="bans-phone" label="Phone" value={search.phone} any="All phones" options={options.phones} onChange={(phone) => setListSearch({ phone })} />
-            ) : null}
-            {options.proxies.length ? (
-              <FilterPick id="bans-proxy" label="Proxy" value={search.proxy} any="All proxies" options={options.proxies} onChange={(proxy) => setListSearch({ proxy })} />
-            ) : null}
-            {options.sellers.length ? (
-              <FilterPick id="bans-seller" label="Seller" value={search.seller} any="All sellers" options={options.sellers} onChange={(seller) => setListSearch({ seller })} />
-            ) : null}
-            {options.emails.length ? (
-              <FilterPick id="bans-email" label="Email" value={search.email} any="All emails" options={options.emails} onChange={(email) => setListSearch({ email })} />
-            ) : null}
-            <FilterPick
-              id="bans-since"
-              label="When"
-              value={search.since ? String(search.since) : undefined}
-              any="Any time"
-              options={BAN_SINCE.map((days) => [String(days), `Last ${days} days`])}
-              onChange={(value) => setListSearch({ since: value ? (Number(value) as BanSince) : undefined })}
-            />
-          </FilterPopover>
-        }
-      />
-      {/* On a phone the line under a name wraps rather than cutting its date, "2 weeks ..." (Tyler, 19 Dec 2026).
-          The cell is the shell's, so it is asked for from here. */}
-      <div className="contents [&_[data-row-name]+span]:line-clamp-none [&_[data-row-name]+span]:break-normal">
-      <CrmTable<Column>
+        // Each column is as wide as its words (`TIGHT_COLUMN`) and comes in at the width where it fits beside the
+        // account's name with the ones before it, so the name is never squeezed and nothing is cut at the edge.
         columns={[
-          // Each column is as wide as its words (`TIGHT_COLUMN`) and comes in at the width where it fits beside
-          // the account's name with the ones before it, so the name is never squeezed and nothing is cut at the
-          // panel's edge. At 1440 the list was 170px wider than its panel, with Email cut (polish batch 7).
-          { key: "account", label: "Account", column: "main", className: "min-w-40" },
-          { key: "at", label: "When", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
-          { key: "app", label: "App", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
-          { key: "kind", label: "Kind", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @md:table-cell") },
-          { key: "where", label: "Phone or profile", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
-          { key: "proxy", label: "Proxy or SIM", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
-          { key: "email", label: "Email", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @6xl:table-cell") },
-          { key: "appeal", label: "Appeal", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
-          { key: "after", label: "Since", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
-        ]}
-        sort={sort}
-        direction={direction}
-        onSort={toggleSort}
-        actions={false}
-        select={null}
-        empty={rows.length > 0 ? null : page.bans.length ? "No bans match that." : "No account has been banned yet."}
-      >
-        {rows.map((row) => (
-          <CrmTableRow
-            key={row.id}
-            open={row.id === openId}
-            label={banWho(row)}
-            onOpen={() => pick(row.id)}
-            onRightClick={row.account ? (x, y) => setRightClick({ id: row.id, x, y }) : undefined}
-          >
-            {/* On a phone, where no column shows, the line under the name says what happened and when. */}
-            <MainCell name={banWho(row)} line={onPhone ? `${appName(row.app)} · ${kindWords(row)} · ${whenWords(row)}` : undefined} />
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden whitespace-nowrap md:hidden @xl:table-cell")}>
-              {whenWords(row)}
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell")}>
-              {appName(row.app)}
-            </TableCell>
-            <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden text-sm md:hidden @md:table-cell")}>
-              <span className={row.counts ? "text-destructive" : "text-muted-foreground"}>{kindWords(row)}</span>
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-40 md:hidden @4xl:table-cell")}>
+          { key: "at", label: "When", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell"), cellClassName: "whitespace-nowrap text-muted-foreground", cell: whenWords },
+          { key: "app", label: "App", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell"), cell: (row) => appName(row.app) },
+          {
+            key: "kind",
+            label: "Kind",
+            className: cn(TIGHT_COLUMN, "hidden md:hidden @md:table-cell"),
+            cell: (row) => <StatusLabel tone={row.counts ? "wrong" : "quiet"}>{kindWords(row)}</StatusLabel>,
+          },
+          {
+            key: "where",
+            label: "Phone or profile",
+            className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell"),
+            cellClassName: "max-w-40",
+            cell: (row) => (
               <span className="flex min-w-0 items-center gap-1.5">
                 {row.phone ? <SmartphoneIcon className="size-3.5 shrink-0" aria-hidden /> : null}
                 <span className="truncate">{whereWords(row)}</span>
               </span>
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-40 md:hidden @7xl:table-cell")}>
-              <span className="block truncate">{proxyWords(row)}</span>
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-48 md:hidden @6xl:table-cell")}>
-              <span className="block truncate">{row.email ? row.email.address : "None"}</span>
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell")}>
-              {appealWords(row)}
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell")}>
-              {afterWords(row)}
-            </TableCell>
-          </CrmTableRow>
-        ))}
-      </CrmTable>
-      </div>
-      {rightClick ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={null}
-          items={(() => {
-            const row = page.bans.find((each) => each.id === rightClick.id)
-            return row ? actionsFor(row) : []
-          })()}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
+            ),
+          },
+          {
+            key: "proxy",
+            label: "Proxy or SIM",
+            className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell"),
+            cellClassName: "max-w-40",
+            cell: (row) => (row.proxy || row.simCarrier ? <span className="block truncate">{proxyWords(row)}</span> : <NoneCell />),
+          },
+          {
+            key: "email",
+            label: "Email",
+            className: cn(TIGHT_COLUMN, "hidden md:hidden @6xl:table-cell"),
+            cellClassName: "max-w-48",
+            cell: (row) => (row.email ? <span className="block truncate">{row.email.address}</span> : <NoneCell />),
+          },
+          { key: "appeal", label: "Appeal", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell"), cell: (row) => (row.appeal ? appealWords(row) : <NoneCell />) },
+          { key: "after", label: "After", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell"), cell: afterWords },
+        ]}
+        sort={sort}
+        direction={direction}
+        onSort={toggleSort}
+        onSortReset={() => pickSort("at", "desc")}
+        actions={actionsOf}
+        rowIcons={["account"]}
+        bulk={null}
+        empty={narrowed ? <NoMatches words={q} noun="bans" onClear={filters.clearAll} /> : "No account has been banned yet."}
+        pager={pager}
+      />
     </div>
   )
 
   return frame({
-    ids,
-    showMiddleFor: listKey,
-    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
     middle,
     right: {
       label: "Ban",
       showLabel: "Show the ban",
       content: openBan ? (
-        <BanRecord key={openBan.id} row={openBan} onOpenAccount={openBan.account ? () => openAccount(openBan) : null} onChanged={refresh} />
+        <BanRecord key={openBan.id} row={openBan} actions={actionsOf(openBan)} onChanged={refresh} />
       ) : (
-        <EmptyRecord
-          title="Ban"
-          icon={<BanIcon aria-hidden />}
-          line={page.bans.length ? "Click a ban to see it here." : "No account has been banned yet."}
-          hideLabel="Hide the ban"
-        />
+        <EmptyRecord title="Ban" icon={<BanIcon aria-hidden />} line={narrowed ? NO_MATCH_LINE : "No account has been banned yet."} hideLabel="Hide the ban" />
       ),
     },
   })
 }
 
+/** A ban that counts is red, and one only kept on record is grey. */
+const KEPT_ON_RECORD = "Kept on record. It does not count toward pausing every account on this app, or keeping the phone off it."
+
 /**
- * One ban on the right (Bans task, parts 10, 12 and 25), where its window
- * used to open: who and where, then the ban card with its picture, the
- * screen's words, the appeal, Clean up or Let it run again, and the phone's
- * last 20 actions before it. Open the account at the foot goes to the
- * account on the Projects dashboard, where its own history is.
+ * One ban on the right, in the shared record: who and where, what the proxy's
+ * checks said then (Proxy quality, part 60), then the ban card with its
+ * picture, the screen's words, the appeal, Clean up or Let it run again, and
+ * the phone's last 20 actions before it. Open the account goes to the account
+ * on the Projects dashboard, where its own history is.
  */
-function BanRecord({
-  row,
-  onOpenAccount,
-  onChanged,
-}: {
-  row: BanRow
-  onOpenAccount: (() => void) | null
-  onChanged: () => Promise<void>
-}) {
+function BanRecord({ row, actions, onChanged }: { row: BanRow; actions: RecordAction[]; onChanged: () => Promise<void> }) {
   const name = banWho(row)
+  const then = row.proxyAtBan
 
   async function runAgain() {
     if (!row.account) return
@@ -404,59 +363,48 @@ function BanRecord({
 
   return (
     <RecordFrame
-      avatar={<BanIcon aria-hidden />}
+      avatar={isNetwork(row.app) ? <NetworkIcon network={row.app} /> : <BanIcon aria-hidden />}
       title={name}
-      line={`${appName(row.app)} · ${BAN_KIND_LABELS[row.kind]}`}
+      line={`${appName(row.app)} · ${whenWords(row)}`}
+      status={{ label: kindWords(row), dot: STATUS_DOT[row.counts ? "wrong" : "quiet"] }}
       hideLabel="Hide the ban"
       body={
         <>
-          {/* The app is the card's first row: beside the heading it cut the heading short in a narrow panel. */}
-          <PanelCard icon={<UserIcon />} storageId="promo-ban-account" title="The account">
-            <DetailRows>
-              <DetailRow label="App" value={appName(row.app)} />
-              <DetailRow label="Kind" value={BAN_KIND_LABELS[row.kind]} />
-              <DetailRow label="When" value={formatDateTime(row.at)} />
-              <DetailRow label="Phone or profile" value={whereWords(row)} />
-              <DetailRow label="Proxy or SIM" value={row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None"} />
-              <DetailRow
+          <RecordDetails storageId="anti-detect-ban-details">
+            <PropertyRows>
+              <PropertyFact icon={<AppWindowIcon />} label="App" value={appName(row.app)} />
+              <PropertyFact icon={<BanIcon />} label="Kind" value={kindWords(row)} tip={row.counts ? undefined : KEPT_ON_RECORD} />
+              <PropertyFact icon={<CalendarIcon />} label="When" value={formatDateTime(row.at)} />
+              <PropertyFact icon={row.phone ? <SmartphoneIcon /> : <MonitorIcon />} label={row.phone ? "Phone" : "Profile"} value={whereWords(row)} />
+              <Fact icon={<GlobeIcon />} label="Proxy or SIM" value={row.proxy || row.simCarrier ? proxyWords(row) : null} />
+              <Fact
+                icon={<MailIcon />}
                 label="Email"
                 value={
                   row.email?.id ? (
                     <Link to="/admin/anti-detect" search={{ section: "emails", open: row.email.id }} className="hover:underline">
                       <AddressText text={row.email.address} />
                     </Link>
-                  ) : (
-                    row.email?.address ? <AddressText text={row.email.address} /> : "None"
-                  )
+                  ) : row.email?.address ? (
+                    <AddressText text={row.email.address} />
+                  ) : null
                 }
               />
-              <DetailRow label="Age then" value={row.ageDays === null ? "Not known" : `${row.ageDays} ${plural(row.ageDays, "day")}`} />
-              <DetailRow label="Posts in the week before" value={row.postsWeek.toLocaleString()} />
-              <DetailRow label="Seller" value={row.seller || "None"} />
-              <DetailRow label="Project" value={row.project?.name ?? "None"} />
-              <DetailRow label="After the ban" value={afterWords(row)} />
-            </DetailRows>
-            {row.counts ? null : <DetailNote>Kept on record. It does not count toward pausing every account on this app, or keeping the phone off it.</DetailNote>}
-          </PanelCard>
-          {row.proxyAtBan ? (
-            // What the proxy's checks said at that moment (Proxy quality, part 60).
-            <PanelCard icon={<GaugeIcon />} storageId="promo-ban-proxy-quality" title="The proxy then">
-              <DetailRows>
-                <DetailRow
-                  label="Grade"
-                  value={row.proxyAtBan.grade ? GRADE_WORDS[row.proxyAtBan.grade as ProxyGrade] ?? row.proxyAtBan.grade : "Not checked"}
-                />
-                {row.proxyAtBan.kind ? (
-                  <DetailRow label="Kind" value={PROXY_KIND_LABELS[row.proxyAtBan.kind as ProxyKind] ?? row.proxyAtBan.kind} />
-                ) : null}
-                {row.proxyAtBan.fraudScore !== null ? <DetailRow label="Fraud score" value={`${row.proxyAtBan.fraudScore} out of 100`} /> : null}
-                {row.proxyAtBan.network ? <DetailRow label="Network" value={row.proxyAtBan.network} /> : null}
-                <DetailRow
-                  label="Failing checks"
-                  value={row.proxyAtBan.failedChecks.length ? row.proxyAtBan.failedChecks.map(checkName).join(", ") : "None"}
-                />
-              </DetailRows>
-            </PanelCard>
+              <PropertyFact icon={<HourglassIcon />} label="Age then" value={row.ageDays === null ? "Not known" : `${row.ageDays} ${plural(row.ageDays, "day")}`} tone={row.ageDays === null ? "empty" : "plain"} />
+              <PropertyFact icon={<FileTextIcon />} label="Posts that week" value={row.postsWeek.toLocaleString()} tip="In the seven days before the ban." />
+              <Fact icon={<StoreIcon />} label="Seller" value={row.seller} />
+              <Fact icon={<FolderOpenIcon />} label="Project" value={row.project?.name} />
+              <PropertyFact icon={<UndoIcon />} label="After the ban" value={afterWords(row)} />
+            </PropertyRows>
+          </RecordDetails>
+          {then ? (
+            <RecordGroup storageId="anti-detect-ban-proxy" icon={<GaugeIcon />} title="Proxy at the time">
+              <PropertyFact icon={<ShieldCheckIcon />} label="Grade" value={then.grade ? GRADE_WORDS[then.grade as ProxyGrade] ?? then.grade : NOT_CHECKED_YET} tone={then.grade ? "plain" : "empty"} />
+              {then.kind ? <PropertyFact icon={<ShapesIcon />} label="Kind" value={PROXY_KIND_LABELS[then.kind as ProxyKind] ?? then.kind} /> : null}
+              {then.fraudScore !== null ? <PropertyFact icon={<GaugeIcon />} label="Fraud score" value={`${then.fraudScore} out of 100`} /> : null}
+              {then.network ? <PropertyFact icon={<OperatorIcon />} label="Network" value={then.network} /> : null}
+              <Fact icon={<ListXIcon />} label="Failing checks" value={then.failedChecks.map(checkName).join(", ")} />
+            </RecordGroup>
           ) : null}
           <BanCard
             ban={{
@@ -480,20 +428,12 @@ function BanRecord({
           />
         </>
       }
-      footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">{formatDateTime(row.at)}</span>
-          </FooterState>
-          {onOpenAccount ? (
-            // Words alone: ↗ read as a new tab, and the account opens in this one (polish batch 8, 30 Nov 2026).
-            // With no icon the button also fits the narrowest panel, which it ran 18px past.
-            <Button type="button" onClick={onOpenAccount}>
-              Open the account
-            </Button>
-          ) : null}
-        </>
-      }
+      footer={actions.length ? <RecordFooter kind="anti-detect-ban" defaults={["account"]} label="More for this ban" actions={actions} /> : undefined}
     />
   )
+}
+
+/** A line that reads None when there is nothing. */
+function Fact({ value, ...look }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
+  return <PropertyFact {...look} value={value || "None"} tone={value ? "plain" : "empty"} />
 }

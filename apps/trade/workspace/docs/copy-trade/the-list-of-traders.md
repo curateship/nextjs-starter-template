@@ -2,7 +2,7 @@
 
 Copy trade ranks Hyperliquid wallets by win rate. This says which wallets are
 read, which are ranked, and what the figures can and can't tell you. Every
-number below that has a box in Settings, Copy trade can be changed there.
+number below can be changed in The list, in Copy trade's left ⋮.
 
 ## Tyler's rules (30 and 31 Dec 2026)
 

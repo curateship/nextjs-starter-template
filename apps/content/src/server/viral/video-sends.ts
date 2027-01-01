@@ -146,7 +146,7 @@ export async function sendToVideo(
     if (!checked.success) throw new VideoRefusal(0, "The editor's answer could not be read. Try again.")
     answer = checked.data
   } catch (error) {
-    const message = error instanceof VideoRefusal ? error.message : "The editor couldn't be reached. Try again."
+    const message = error instanceof VideoRefusal ? error.message : "The editor could not be reached. Try again."
     await db.update(viralSends).set({ status: "failed", error: message.slice(0, 500), tokenHash: null, updatedAt: now() }).where(eq(viralSends.id, sendId))
     throw viralSays(message)
   }
@@ -277,7 +277,7 @@ export async function refreshSendStatus(ownerId: string, sendId: string, fetchIm
       undefined,
       fetchImpl
     ).catch((error) => {
-      throw viralSays(error instanceof Error ? error.message : "The editor couldn't be reached.")
+      throw viralSays(error instanceof Error ? error.message : "The editor could not be reached.")
     })
     if (answer.status === "ready" && answer.videoId && answer.editUrl) {
       await applyVideoEvent(send.ownerId, { type: "arrived", sendId: send.id, videoId: answer.videoId, editUrl: answer.editUrl })

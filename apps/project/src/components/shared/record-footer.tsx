@@ -2,6 +2,7 @@ import * as React from "react"
 import { EllipsisVerticalIcon, EyeIcon, EyeOffIcon, Loader2Icon, type LucideIcon } from "lucide-react"
 
 import { DropdownAt, DropdownViews, DropdownViewsContent } from "@/components/shared/dropdown-view"
+import { useArrangedHere } from "@/components/shared/table-columns"
 import { useDropdownAt } from "@/components/shared/use-dropdown-at"
 import { RULER, RULERS, useRowFit } from "@/components/shared/use-row-fit"
 import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
@@ -66,16 +67,23 @@ const WITH_WORDS = FITS.slice(0, -1) as { name: string; icon: boolean; words: "w
 
 /**
  * Which buttons an admin has ticked for this kind of record, for the whole
- * site. `kind` is what they are saved under.
+ * site, or the person for themselves in an `ArrangedHereProvider`. `kind` is
+ * what they are saved under.
  */
 function useFooterTicks(kind: string, defaults: readonly string[]) {
   const runtime = useOptionalShellRuntime()
+  const here = useArrangedHere()
   const styling = runtime?.config.styling
-  const saved = kind === "user" ? styling?.adminUserFooterButtons : styling?.recordFooterButtons?.[kind]
+  const saved = here
+    ? here.arranged.footers[kind]
+    : kind === "user"
+      ? styling?.adminUserFooterButtons
+      : styling?.recordFooterButtons?.[kind]
   const ticked = saved ?? defaults
   const setTick = (tick: string, on: boolean) => {
-    if (!runtime) return
     const next = on ? [...ticked, tick] : ticked.filter((other) => other !== tick)
+    if (here) return here.change((now) => ({ ...now, footers: { ...now.footers, [kind]: next } }))
+    if (!runtime) return
     runtime.onConfigChange({
       ...runtime.config,
       styling: {
@@ -131,8 +139,8 @@ function useActionButtons() {
  * changes to all the dashboards").
  *
  * - **The ⋮** is last, at the right (`RecordActionsMenu`).
- * - **The buttons ticked** come before it, for every admin of the site, on one
- *   row that fills the footer and never becomes two ("dont make the footer have
+ * - **The buttons ticked** come before it, for every admin of the site or the
+ *   one person (`ArrangedHereProvider`), on one row that fills the footer and never becomes two ("dont make the footer have
  *   more than one row", "squuze the button and if theres no more to squuze then
  *   show text and then icons").
  */

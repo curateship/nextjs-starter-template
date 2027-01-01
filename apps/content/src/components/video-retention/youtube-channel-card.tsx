@@ -44,7 +44,7 @@ const CONNECT_FAILURES: Record<string, string> = {
   failed:
     "Google did not finish the sign-in. Check the client ID, the secret and the return address in Google Cloud, then connect again.",
   scopes:
-    "Both boxes on Google's screen need a tick. The app only reads figures and cannot change anything on the channel.",
+    "Both boxes on Google's screen need a tick. The app only reads figures and can't change anything on the channel.",
   no_channel:
     "That Google account has no YouTube channel. Connect again and pick the account the channel belongs to.",
   client_missing: YOUTUBE_CLIENT_MISSING_MESSAGE,
@@ -144,7 +144,7 @@ export function YoutubeChannelCard() {
       setSaveStatus("saved")
       if (hadChannel && !next.channel) {
         toast.message(
-          "A different client cannot use the old sign-in, so the channel was disconnected. Connect it again."
+          "A different client can't use the old sign-in, so the channel was disconnected. Connect it again."
         )
       }
     } catch (error) {

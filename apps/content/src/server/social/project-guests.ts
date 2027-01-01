@@ -273,7 +273,7 @@ export function guestOnlyDescription(input: { name?: string }) {
 
 /** A guest may correct a sent comment's words; taking it off Reddit is the owner's call. */
 export function refuseGuestDelete(actor: EditorActor, kind: "delete" | "edit") {
-  if (actor.guest && kind === "delete") throw new Error("A guest cannot delete a comment.")
+  if (actor.guest && kind === "delete") throw new Error("A guest can't delete a comment.")
 }
 
 /**

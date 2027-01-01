@@ -7,7 +7,7 @@ import {
   ImageIcon,
   LightbulbIcon,
   MusicIcon,
-  PencilIcon,
+  SettingsIcon,
   SendIcon,
   SubtitlesIcon,
 } from "lucide-react"
@@ -42,7 +42,7 @@ import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { formatCents, type VideoSpend } from "@/lib/video/project-spend"
 import type { RenderJobSummary } from "@/lib/api/video/exports"
-import type { CopyStatus } from "@/components/archive/archive-item-panel"
+import type { CopyStatus } from "@/components/archive/archive-item-parts"
 import type { ArchiveItemView } from "@/lib/api/archive/items"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { formatClock } from "@/lib/video/timeline-utils"
@@ -115,6 +115,7 @@ export function VideoDraftCards({
   postedCopyId,
   copy,
   status,
+  after,
 }: {
   details: VideoDraftDetails
   live: LiveVideo | null
@@ -130,6 +131,8 @@ export function VideoDraftCards({
   copy?: ArchiveItemView
   /** Where that copy stands, went out and waits as a draft, for the Video card. */
   status?: CopyStatus
+  /** After the Video card: a dashboard's Details. */
+  after?: React.ReactNode
 }) {
   const { guest } = useDraftPlace()
   return (
@@ -142,6 +145,7 @@ export function VideoDraftCards({
         copy={copy}
         status={status}
       />
+      {after}
       <DescriptionCard videoId={details.id} saved={details.description} />
       <ThumbnailCard details={details} />
       <SubtitlesCard videoId={details.id} lines={live?.subtitles ?? details.subtitles} saveFirst={live?.saveFirst} />
@@ -222,7 +226,7 @@ export function DescriptionCard({ videoId, saved }: { videoId: string; saved: st
         ) : null}
         {openPanel ? (
           <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("description")}>
-            <PencilIcon />
+            <SettingsIcon />
             {words ? "Edit" : "Write it"}
           </Button>
         ) : null}
@@ -279,7 +283,8 @@ export function SubtitlesCard({
  * The video at a glance, laid out as Tyler drew it on 21 Dec 2026 ("revamp
  * video card again"): its newest finished export playing, where it stands and
  * when it changed, Edit and Download, then a grey box for each part: where it
- * went out, its facts, its music and voices, and AI. A video with no finished
+ * went out, its facts, its music and voices, and AI. On a dashboard its facts
+ * and when it changed are in Details, under this card (Polish/22). A video with no finished
  * export has no player and no Download, and keeps Edit. The editor plays the
  * video itself and says where it stands in its header, so there the card starts
  * on when it changed and has no buttons.
@@ -352,7 +357,11 @@ export function ThisVideoCard({
   }
   const standing = where === "editor" ? null : (status?.words ?? shortStandingWords(details.exports, details.wentOut, guest))
   const line = (
-    <StandingLine standing={standing} when={`Edited ${editedWhen(details.updatedAt)}${details.lastEditedBy ? ` by ${details.lastEditedBy}` : ""}`} />
+    <StandingLine
+      standing={standing}
+      // On a dashboard Details says it.
+      when={where === "editor" ? `Edited ${editedWhen(details.updatedAt)}${details.lastEditedBy ? ` by ${details.lastEditedBy}` : ""}` : null}
+    />
   )
   return (
     // "Video" since Tyler, 7 Dec 2026 ("Renaeme "This video" label to "Video""); the id keeps its folded state.
@@ -379,10 +388,12 @@ export function ThisVideoCard({
           </div>
         )}
         {status?.more ? <CardTile label="Status">{status.more}</CardTile> : null}
-        <CardTile label="Facts">
-          <FactGrid facts={facts} />
-          {madeFrom.length ? <MutedRows rows={madeFrom} /> : null}
-        </CardTile>
+        {where === "editor" ? (
+          <CardTile label="Facts">
+            <FactGrid facts={facts} />
+            {madeFrom.length ? <MutedRows rows={madeFrom} /> : null}
+          </CardTile>
+        ) : null}
         <SoundLines sounds={sounds} pickSound={live?.pickSound} />
         {spend || newest ? <AiSection spend={spend} job={newest} /> : null}
       </div>
@@ -509,15 +520,19 @@ function WentOutCard({ wentOut }: { wentOut: DraftArchiveCopy[] }) {
   )
 }
 
+/** Whether the video is a copy in another language, or has copies. */
+export const hasLanguages = (details: VideoDraftDetails) => Boolean(details.original || details.copies.length || details.language)
+
 /**
- * The video this is a copy of and its own copies (Part 5), as the ⋮'s
- * Languages tab shows them (Tyler, 3 Dec 2026: "move the langages card as a
- * tab here"). Another language, which makes one, is on the General tab.
+ * The video this is a copy of and its own copies (Part 5): the Languages tab
+ * of the editor's ⋮ (Tyler, 3 Dec 2026: "move the langages card as a tab
+ * here"), whose General tab makes one, and a card on a dashboard once there is
+ * one to name.
  */
 export function LanguagesList({ details, showVideo }: { details: VideoDraftDetails; showVideo: (videoId: string) => void }) {
   const linkClass = "truncate text-left underline-offset-2 hover:underline"
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2 text-sm">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm">
       {details.original ? (
         <p className="flex min-w-0 flex-wrap gap-x-1">
           <span className="text-muted-foreground">{details.language ? `${details.language} copy of` : "A copy of"}</span>

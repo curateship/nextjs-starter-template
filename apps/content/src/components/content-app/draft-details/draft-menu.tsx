@@ -1,83 +1,48 @@
 import * as React from "react"
-import { ArchiveIcon, CopyIcon, ImagePlusIcon, LanguagesIcon, Loader2Icon, PencilLineIcon, ScissorsIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { ArchiveIcon, CopyIcon, ImagePlusIcon, LanguagesIcon, Loader2Icon, ScissorsIcon, Trash2Icon } from "lucide-react"
 
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
-import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
 import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
 import { useArchiveVideo } from "@/components/content-app/use-archive-video"
 import { ShareLinkRows } from "@/components/content-app/share-link-rows"
 import { useShareLink } from "@/components/content-app/use-share-link"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { WordsToAvoidNote } from "@/components/video-editor/words-to-avoid-note"
 import { binThings, getArchiveErrorMessage } from "@/lib/api/archive/items"
-import { deleteCarousels, duplicateCarousel, getCarouselErrorMessage, loadCarouselDeleteSummary, renameCarousel } from "@/lib/api/video/carousels"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import {
   deleteProjectVideos,
   duplicateProjectVideo,
   loadVideoDeleteSummary,
-  moveProjectVideos,
   renameProjectVideo,
 } from "@/lib/api/video/project-videos"
 import { BIN_LABEL, describeDelete } from "@/lib/content-app/deleting"
 import type { DraftExports } from "@/lib/content-app/draft-details"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
-type Kind = "video" | "carousel"
-
-const ACTIONS = {
-  video: {
-    rename: renameProjectVideo,
-    duplicate: async (id: string) => (await duplicateProjectVideo(id)).id,
-    summary: async (id: string) => {
-      const { videos, exports } = await loadVideoDeleteSummary([id])
-      return describeDelete({ videos, videoExports: exports })
-    },
-    remove: (id: string) => deleteProjectVideos([id]),
-    errorMessage: getProjectErrorMessage,
-  },
-  carousel: {
-    rename: renameCarousel,
-    duplicate: async (id: string) => (await duplicateCarousel(id)).id,
-    summary: async (id: string) => {
-      const { carousels, exports } = await loadCarouselDeleteSummary([id])
-      return describeDelete({ carousels, carouselExports: exports })
-    },
-    remove: (id: string) => deleteCarousels([id]),
-    errorMessage: getCarouselErrorMessage,
-  },
-} as const
+/** The room Languages and Route keep round them. */
+const TAB_ROOM = "px-3 py-2"
 
 /**
- * A draft's ⋮ (Part 22, `workspace/docs/draft-panel.md`), the same on the
- * Content tab, the Editors block and in its editor, drawn as the Admin 3
- * panel design's record ⋮: tabs General and, for a video, Languages (Tyler,
- * 3 Dec 2026: "move the langages card as a tab here") and, for a walk with
- * 📍 lines, Route (Tyler, 20 Dec 2026: "Move the route card into a tab here").
+ * The open video's ⋮ in its editor (`workspace/docs/draft-panel.md`). On a
+ * dashboard the same things are its panel's footer, Details and cards
+ * (`useDraftActions`). Tabs General, Languages (Tyler, 3 Dec 2026: "move the
+ * langages card as a tab here") and, for a walk with 📍 lines, Route (Tyler,
+ * 20 Dec 2026: "Move the route card into a tab here").
  *
- * - **General:** the Video or Carousel group with Name, which opens a small
- *   box and saves on leaving the field ("ui toggle suppopsed to look like
- *   this"), and Move to for a video on Content (`move-to-row.tsx`); the ways to work on it, each only where the place offers it ("these 4
- *   things belong in the 3 dot dropdown"); Duplicate; and Delete in red,
- *   which asks first and says what goes, or Move to the Bin for a finished
- *   one, which doesn't ask, as its row's menu does. No lines between them.
- * - **The share link** (a video with a finished export), after Another
- *   language (`share-link-rows.tsx`).
- * - **Trim to what's used** (video), which cuts its files down to the parts
- *   it uses after a window says how much it frees and asks (Features task
- *   Part 7, `workspace/docs/trim-to-used.md`).
- * - **Archived** (a finished video), above Delete, which deletes all its video
- *   files and keeps its words after a window says what goes
- *   (`workspace/docs/archived-videos.md`).
- * - A carousel has no Move to: it stays in the project it was made in
- *   (Tyler, 27 Nov 2026: "Remove it"). A guest sent from Project gets no menu.
+ * - **General:** Name, which opens a small box and saves on leaving the field;
+ *   Make a thumbnail and Another language; the share link
+ *   (`share-link-rows.tsx`); Trim to what's used (`trim-to-used.md`);
+ *   Duplicate; Archived for a finished one (`archived-videos.md`); and Delete
+ *   in red, which asks first and says what goes, or Move to the Bin for a
+ *   finished one, which doesn't ask. No lines between them.
+ * - A guest sent from Project gets no menu.
  */
 export function DraftMenu({
-  kind,
   id,
   name,
   onRenamed,
@@ -85,18 +50,13 @@ export function DraftMenu({
   onDeleted,
   toBin = false,
   saveFirst,
-  onOpenEditor,
-  onExport,
-  exporting = false,
   onMakeThumbnail,
   onAnotherLanguage,
   languages,
   route,
   share,
-  move,
   onArchived,
 }: {
-  kind: Kind
   id: string
   name: string
   onRenamed: (name: string) => void
@@ -106,28 +66,19 @@ export function DraftMenu({
   onDeleted: () => void
   /** A finished one in a project, which goes to the project's Bin for 30 days without asking. */
   toBin?: boolean
-  /** In the editor: sends the last edit, so a copy has it and nothing is saved into a deleted video. */
+  /** Sends the last edit, so a copy has it and nothing is saved into a deleted video. */
   saveFirst?: () => Promise<void>
-  /** Off the editor: opens the draft in it. */
-  onOpenEditor?: () => void
-  /** Opens the Export popover, which sits on the ⋮. */
-  onExport?: () => void
-  /** An export is being made, so Export says so. */
-  exporting?: boolean
   onMakeThumbnail?: () => void
   onAnotherLanguage?: () => void
   /** A video's Languages tab: the video it is a copy of, and its copies. Drawn only when the tab shows. */
   languages?: React.ReactNode
   /** A walk's Route tab (`route-tab.tsx`), for a video with 📍 lines. */
   route?: React.ReactNode
-  /** A video's exports, for its newest finished one's share link, and what happens once a link is made or turned off. */
+  /** A video's exports, for its newest finished one's share link, and what happens once a link is made or switched off. */
   share?: { exports: DraftExports; onChanged: () => void }
-  /** A video on Content: Move to, from this project, and what happens once it has gone. */
-  move?: { projectId: string; onMoved: () => void }
   /** An Exported or Posted video: it can be archived, and what happens once it has been. */
   onArchived?: () => void
 }) {
-  const actions = ACTIONS[kind]
   const [open, setOpen] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [deleting, setDeleting] = React.useState<string | null>(null)
@@ -142,16 +93,16 @@ export function DraftMenu({
   async function rename(text: string) {
     const clean = text.trim()
     if (!clean) {
-      showErrorToast(`A ${kind} needs a name.`)
+      showErrorToast("A video needs a name.")
       return false
     }
     try {
-      await actions.rename(id, clean)
+      await renameProjectVideo(id, clean)
       dismissErrorToast()
       onRenamed(clean)
       return true
     } catch (failure) {
-      showErrorToast(actions.errorMessage(failure))
+      showErrorToast(getProjectErrorMessage(failure))
       return false
     }
   }
@@ -163,7 +114,7 @@ export function DraftMenu({
     work()
   }
 
-  async function act(work: () => Promise<void>, describe: (failure: unknown) => string = actions.errorMessage) {
+  async function act(work: () => Promise<void>, describe: (failure: unknown) => string = getProjectErrorMessage) {
     setBusy(true)
     dismissErrorToast()
     try {
@@ -177,41 +128,18 @@ export function DraftMenu({
 
   const general = (
     <RecordMenuBody>
-      <PickGroup title={kind === "video" ? "Video" : "Carousel"}>
+      <PickGroup title="Video">
         <TextPickRow
           id={`draft-name-${id}`}
           label="Name"
           value={name}
-          note={kind === "video" ? (typed) => <WordsToAvoidNote text={typed} /> : undefined}
+          note={(typed) => <WordsToAvoidNote text={typed} />}
           onSave={rename}
         />
-        {kind === "video" && move ? (
-          <MoveToRow
-            projectId={move.projectId}
-            move={(target) => moveProjectVideos([id], target)}
-            onMoved={() => {
-              setOpen(false)
-              move.onMoved()
-            }}
-          />
-        ) : null}
       </PickGroup>
       <RecordMenuActions>
-        {onOpenEditor || onExport || onMakeThumbnail || onAnotherLanguage ? (
+        {onMakeThumbnail || onAnotherLanguage ? (
           <>
-            {onOpenEditor ? (
-              <MenuAction icon={<PencilLineIcon className="size-4" />} onClick={() => handOff(onOpenEditor)}>
-                Open in the editor
-              </MenuAction>
-            ) : null}
-            {onExport ? (
-              <MenuAction
-                icon={exporting ? <Loader2Icon className="size-4 animate-spin" /> : <UploadIcon className="size-4" />}
-                onClick={() => handOff(onExport)}
-              >
-                {exporting ? "Exporting" : "Export"}
-              </MenuAction>
-            ) : null}
             {onMakeThumbnail ? (
               <MenuAction icon={<ImagePlusIcon className="size-4" />} onClick={() => handOff(onMakeThumbnail)}>
                 Make a thumbnail
@@ -225,22 +153,20 @@ export function DraftMenu({
           </>
         ) : null}
         <ShareLinkRows link={shareLink} onManage={() => handOff(shareLink.manage)} />
-        {kind === "video" ? (
-          <MenuAction
-            icon={trimStarted || trim.busy ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <ScissorsIcon className="size-4" />}
-            disabled={busy || trim.busy}
-            onClick={() => trim.ask(id, { saveFirst, onAsked: () => setOpen(false) })}
-          >
-            {trimStarted ? "Trimming" : "Trim to what's used"}
-          </MenuAction>
-        ) : null}
+        <MenuAction
+          icon={trimStarted || trim.busy ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <ScissorsIcon className="size-4" />}
+          disabled={busy || trim.busy}
+          onClick={() => trim.ask(id, { saveFirst, onAsked: () => setOpen(false) })}
+        >
+          {trimStarted ? "Trimming" : "Trim to what's used"}
+        </MenuAction>
         <MenuAction
           icon={busy ? <Loader2Icon className="size-4 animate-spin" /> : <CopyIcon className="size-4" />}
           disabled={busy}
           onClick={() =>
             void act(async () => {
               await saveFirst?.()
-              const copyId = await actions.duplicate(id)
+              const copyId = (await duplicateProjectVideo(id)).id
               setOpen(false)
               onDuplicated(copyId)
             })
@@ -265,14 +191,14 @@ export function DraftMenu({
             toBin
               ? void act(async () => {
                   await saveFirst?.()
-                  await binThings([{ kind, id }])
+                  await binThings([{ kind: "video", id }])
                   setOpen(false)
                   onDeleted()
                 }, getArchiveErrorMessage)
               : void act(async () => {
-                  const said = await actions.summary(id)
+                  const { videos, exports } = await loadVideoDeleteSummary([id])
                   setOpen(false)
-                  setDeleting(said)
+                  setDeleting(describeDelete({ videos, videoExports: exports }))
                 })
           }
         >
@@ -285,7 +211,7 @@ export function DraftMenu({
   return (
     <>
       <TabbedMenu
-        label={`More for this ${kind}`}
+        label="More for this video"
         align="end"
         width="20.4rem"
         open={open}
@@ -297,26 +223,26 @@ export function DraftMenu({
         }}
         tabs={[
           { value: "general", label: "General", content: general },
-          ...(languages ? [{ value: "languages", label: "Languages", content: languages }] : []),
-          ...(route ? [{ value: "route", label: "Route", content: route }] : []),
+          ...(languages ? [{ value: "languages", label: "Languages", content: <div className={TAB_ROOM}>{languages}</div> }] : []),
+          ...(route ? [{ value: "route", label: "Route", content: <div className={TAB_ROOM}>{route}</div> }] : []),
         ]}
       />
       {trim.dialog}
       {archive.dialog}
       {shareLink.dialog}
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleting !== null}
         onOpenChange={(next) => {
           if (!next) setDeleting(null)
         }}
         title={`Delete ${name}?`}
         description={deleting ?? ""}
-        confirmLabel={`Delete ${kind}`}
+        confirmLabel="Delete video"
         loading={busy}
         onConfirm={() =>
           void act(async () => {
             await saveFirst?.()
-            await actions.remove(id)
+            await deleteProjectVideos([id])
             setDeleting(null)
             onDeleted()
           })

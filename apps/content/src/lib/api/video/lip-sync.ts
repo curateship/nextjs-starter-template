@@ -95,7 +95,7 @@ const describeKeyError = createErrorMessage(
   {
     EMPTY_KEY: "Paste a key first.",
     ENCRYPTION_NOT_CONFIGURED:
-      "The server has no encryption key set, so secrets cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
+      "The server has no encryption key set, so secrets can't be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
     SECRET_UNREADABLE: "The saved key can no longer be read. Paste it again.",
   },
   "Something went wrong with the Sync Labs key. Check your connection and try again."
@@ -145,7 +145,7 @@ const testKeyFn = createServerFn({ method: "POST" })
       if (!response.ok) return { ok: false as const, message: "Sync Labs didn't answer. Try again in a moment." }
       return { ok: true as const }
     } catch {
-      return { ok: false as const, message: "Sync Labs couldn't be reached. Try again in a moment." }
+      return { ok: false as const, message: "Sync Labs could not be reached. Try again in a moment." }
     }
   })
 

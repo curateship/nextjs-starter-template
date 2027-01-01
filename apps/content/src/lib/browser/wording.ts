@@ -59,9 +59,12 @@ export function renewalText(renewsOn: string, now: Date = new Date()): string {
   return `Renews ${named}`
 }
 
-/** A proxy's last test in a few words: "US · 412ms", "Failed", "Untested". */
+/** A proxy nobody has checked, in its grade, its last test and its outside address alike. */
+export const NOT_CHECKED_YET = "Not checked yet"
+
+/** A proxy's last test in a few words: "US · 412ms", "Failed", or not checked yet. */
 export function proxyTestWords(result: ProxyTestResult | null): string {
-  if (!result) return "Untested"
+  if (!result) return NOT_CHECKED_YET
   if (!result.ok) return "Failed"
   const parts = [result.country || "Works"]
   if (typeof result.latencyMs === "number") parts.push(`${result.latencyMs}ms`)
@@ -80,7 +83,7 @@ export function addressWords(
   addresses: { total: number; changesToday: number; currentSince: Date | null },
   now: Date = new Date()
 ): string {
-  if (!addresses.total || !addresses.currentSince) return "Not seen yet"
+  if (!addresses.total || !addresses.currentSince) return NOT_CHECKED_YET
   if (addresses.changesToday >= 2) {
     return `Address changed ${addresses.changesToday} times today`
   }

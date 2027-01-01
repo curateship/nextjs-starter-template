@@ -273,12 +273,12 @@ export type XToday = {
   /** Replies under ours and posts naming us nobody has answered from Promo yet. */
   toAnswer: Array<{
     under: { replyId: string } | { postRowId: string } | { mentionId: string }
-    /** Set by a commenting block that lists every project's rows (`every-project.ts`). */
-    projectId?: string
-    projectName?: string
     /** What it answers, in a few words. */
     about: string
     account: string
+    /** What the answer goes from, and our whole words it answers ("" for a mention). Null once the account is gone. */
+    from: { accountId: string; paid: boolean } | null
+    mine: string
     incoming: { id: string; handle: string; text: string; likes: number; postedAt: string | null }
   }>
 }
@@ -297,19 +297,29 @@ export async function readXToday(
   const answered = await answeredXIds(userId, db)
   const toAnswer: XToday["toAnswer"] = []
   const replies = await db
-    .select({ row: promoXReplies, handle: promoAccounts.handle })
+    .select({ row: promoXReplies, handle: promoAccounts.handle, accountId: promoAccounts.id, paid: promoAccounts.xPaid })
     .from(promoXReplies)
     .innerJoin(promoAccounts, eq(promoAccounts.id, promoXReplies.accountId))
     .where(and(eq(promoXReplies.userId, userId), eq(promoXReplies.projectId, projectId), eq(promoXReplies.status, "posted")))
-  for (const { row, handle } of replies) {
+  for (const { row, handle, accountId, paid } of replies) {
     for (const item of row.incoming ?? []) {
-      if (!answered.has(item.id)) toAnswer.push({ under: { replyId: row.id }, about: row.text.slice(0, 120), account: handle, incoming: item })
+      if (!answered.has(item.id)) toAnswer.push({ under: { replyId: row.id }, about: row.text.slice(0, 120), account: handle, from: { accountId, paid }, mine: row.text, incoming: item })
     }
   }
+  const paidAccounts = new Set(
+    (await db.select({ id: promoAccounts.id }).from(promoAccounts).where(and(eq(promoAccounts.userId, userId), eq(promoAccounts.xPaid, true)))).map((row) => row.id)
+  )
   for (const post of await listXPosts(userId, projectId, db)) {
     for (const item of post.incoming ?? []) {
       if (!answered.has(item.id)) {
-        toAnswer.push({ under: { postRowId: post.id }, about: post.pieces[0]?.text.slice(0, 120) ?? "", account: post.account?.handle ?? "", incoming: item })
+        toAnswer.push({
+          under: { postRowId: post.id },
+          about: post.pieces[0]?.text.slice(0, 120) ?? "",
+          account: post.account?.handle ?? "",
+          from: post.account ? { accountId: post.account.id, paid: paidAccounts.has(post.account.id) } : null,
+          mine: post.pieces.map((piece) => piece.text).join("\n\n").slice(0, 2_000),
+          incoming: item,
+        })
       }
     }
   }
@@ -319,6 +329,8 @@ export async function readXToday(
       under: { mentionId: mention.id },
       about: `Names @${mention.account.handle}`,
       account: mention.account.handle,
+      from: { accountId: mention.account.id, paid: mention.account.paid },
+      mine: "",
       incoming: { id: mention.postId, handle: mention.handle, text: mention.text, likes: mention.likes, postedAt: mention.postedAt?.toISOString() ?? null },
     })
   }

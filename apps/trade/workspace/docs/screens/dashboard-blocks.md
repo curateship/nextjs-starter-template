@@ -15,7 +15,7 @@ market ticker on the middle tab." The task is
 ```
 ┌──────────────┬────────────────────────────────────────────────┐
 │ Trade       ⋮│ Overview picked:                               │
-│              │ [PnL Graph ⋮]       [Active Trades ⋮]           │
+│              │ [PnL graph ⋮]       [Active trades ⋮]           │
 │ Protocols    │ [Running bots ⋮]    [All trades ⋮]              │
 │ ▬ Overview 4 │                                                │
 │   Hyperliq 7 │ An exchange picked:                            │
@@ -49,8 +49,8 @@ market ticker on the middle tab." The task is
 - The widget layout is each person's own ("Per account"), in the shell's
   rows, started fresh ("Shell's rows, fresh start"), and offers only Trade's
   six widgets ("Trade's six only").
-- `/trade` opens on the row picked last, and on Overview the first time
-  ("Last one you had").
+- `/trade` opens on the row picked last ("Last one you had"). A first visit
+  opens the first exchange, not Overview (Tyler, 1 Jan 2027).
 - No right panel on Overview. Folders and Pin to top are in the chart
   header's ⋮ ("Chart header's ⋮"), and the All markets page was deleted with
   what was written on it ("Delete it"). On 10 Nov 2026 Tyler added a right
@@ -74,7 +74,7 @@ market ticker on the middle tab." The task is
   the market it was last on.
 - `/trade?market=<key>` is that market on its own exchange. A market key names
   its exchange, so it wins over `view`. Every link to a coin, from a notice, a
-  pinned chip, the scanner or Active Trades, is this form
+  pinned chip, the scanner or Active trades, is this form
   (`marketChartHref` in `src/lib/protocols/contracts.ts`).
 - `?network=testnet` opens the practice network on an exchange that still
   runs one, Hyperliquid and Aster. On every other exchange it reads as mainnet.
@@ -118,7 +118,7 @@ market ticker on the middle tab." The task is
 - **A new page** starts with the Protocols block, then the six trading
   blocks. Nothing is saved until the first edit. A page whose blocks were all
   deleted on purpose keeps only its Protocols block.
-- **Lock the notes** is in the ⋮'s General tab. A locked page reads only,
+- **Lock blocks** is in the ⋮'s Settings tab. A locked page reads only,
   blocks and all, and the server refuses a save to it. A page the server
   could not read opens locked.
 - **The old pages are not read.** The `trade_pages` table, a page per
@@ -132,7 +132,7 @@ market ticker on the middle tab." The task is
   picked one dark, a small bar sliding in before the picked row, and a count in
   a grey pill.
 - **Counts:** Overview counts the widgets it shows. An exchange counts the
-  trades open on it in every wallet, practice ones too, as Active Trades does,
+  trades open on it in every wallet, practice ones too, as Active trades does,
   read as the dashboard opens and every thirty seconds while the browser tab
   is visible. An exchange with a wallet that did not answer shows no number
   rather than a short count (`loadOpenPositionCounts` in
@@ -213,11 +213,11 @@ at most.
   block's bottom, and the totals row was cut off with it (Tyler: "the grid
   trades block is missing the footer totals").
 - **Hiding columns:** Manual trades, Grid trades and DCA trades each list
-  Avatar, Type, Value and PnL in their ⋮, an open eye on a column that shows
+  Avatar, Type, Value and Making / losing in their ⋮, an open eye on a column that shows
   and an eye with a slash on one that is hidden (Tyler, 10 Nov 2026: "I want
   to hide certain col in the dropdown here ... I want to hide avatar, type
   value and pnl", then "All three, each its own"). One press swaps it and the
-  menu stays open. Avatar is the coin's picture beside the ticker; Ticker
+  menu stays open. Avatar is the coin's picture beside its name; Market
   always shows. The totals row drops the same columns, so each sum stays under
   its heading, and "10 trades" wraps onto two lines in a narrow block rather
   than run into the Value sum. Rows sorted by a column that is then hidden
@@ -227,7 +227,7 @@ at most.
   `0248_trade_hidden_block_columns.sql`), and the ⋮ works with the page locked
   too.
 
-- **Hide empty blocks**, in the page's ⋮ → General, On or Off, saved on the
+- **Hide empty blocks**, in the page's ⋮ → Settings, On or Off, saved on the
   account (`trade_prefs.hide_empty_blocks`, migration
   `0236_trade_hide_empty_blocks.sql`; Tyler, 8 Nov 2026: "why is the block
   with no trades on it not hiding?", then "1"). On, Manual trades, Grid trades
@@ -254,7 +254,7 @@ at most.
   chart.
 - **The Rules block is drawn by the chart.** With no Rules block on screen
   (the panel shut, full screen, or none on the page), the Rules card sits over
-  the chart instead, unless Settings, Trading rules switched it off.
+  the chart instead, unless Trading rules in the left ⋮ switched it off.
 - **Manage folders** opens from the Folders block's ⋮ as a popover beside the
   block, over the middle; the page stays where it is underneath.
 - **A block shows at most 448px, unless the panel has room.** One long list
@@ -304,8 +304,8 @@ Admin page's is. Every row saves itself. It opens to the right, over the
 middle, from the ⋮ (Tyler, 8 Nov 2026: "the left panel dropdown to align
 right").
 
-- **General:** the page's Cover photo and Hide empty blocks, then Lock the
-  notes.
+- **Settings:** the page's Cover photo and Hide empty blocks, Trade's own
+  settings (`where-trades-settings-live.md`), then Lock blocks.
 - **Widgets:** Overview's Rows (Top row 1 to 4 columns, Bottom row None or 1
   to 4), then a spot picker for each spot, as the shell's Widgets tab is.
   Widgets are not in Settings any more.
@@ -320,12 +320,12 @@ right").
   The chart and its tables stay mounted under it out of sight, so going back
   to the exchange draws nothing again. Full screen (F) does nothing on
   Overview.
-- **The widgets:** PnL Graph, Active Trades, Running bots, Profit calendar,
+- **The widgets:** PnL graph, Active trades, Running bots, Profit calendar,
   All trades and Moving now, each in the shell's widget card with its name,
   a count where it lists rows, its own buttons, and its ⋮ to swap it or
   remove it. The buttons sit in the card's heading beside the ⋮ (Tyler, 8 Nov
-  2026: "move the buttons here"): Filter on Active Trades and All trades, the
-  period tabs and dates on PnL Graph. When a card
+  2026: "move the buttons here"): Filter on Active trades and All trades, the
+  period tabs and dates on PnL graph. When a card
   is too narrow for them beside its name, they and the ⋮ go to a second line
   under it.
 - **Spacing:** the widgets sit the site's gutter apart, from Settings →
@@ -333,7 +333,7 @@ right").
   doesnt follow the gutter settings"). An empty
   spot reads "Add a widget". `trading-overview.md` explains what each one
   shows.
-- **A fresh start:** PnL Graph and Active Trades on top, Running bots and All
+- **A fresh start:** PnL graph and Active trades on top, Running bots and All
   trades under them. Profit calendar and Moving now wait in the Widgets tab.
 - **Saved per person** in `trade_prefs.overview_widgets`, cleaned on the
   server against Trade's six. The older top, left and right arrangement in

@@ -1,22 +1,25 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { CircleXIcon, SettingsIcon, SmartphoneIcon, TimerOffIcon } from "lucide-react"
+import { CircleXIcon, CopyIcon, SettingsIcon, SmartphoneIcon, TimerOffIcon } from "lucide-react"
 
 import { NumberRecord } from "@/components/anti-detect/number-record"
+import { askAction } from "@/components/content-app/ask-action"
+import { copyText } from "@/components/content-app/copy-text"
+import { NAME_ROOM } from "@/components/content-app/dropping-badges"
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
-import { ListHeader } from "@/components/content-app/list-header"
-import { DroppingBadges, NAME_ROOM } from "@/components/content-app/dropping-badges"
+import { useListFilters } from "@/components/content-app/list-filters"
+import { useLocalList } from "@/components/content-app/local-list"
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { CrmWideRow } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { FilterPick } from "@/components/dashboard-page/filter-pick"
-import { StopRenewingDialog } from "@/components/phone-numbers/stop-renewing-dialog"
-import { FilterPopover } from "@/components/shared/filter-popover"
-import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { stopRenewingWords } from "@/components/phone-numbers/stop-renewing-dialog"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { StatusLabel } from "@/components/shared/status-label"
+import { NoneCell } from "@/components/shared/table-cells"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { RecordsList } from "@/components/shared/three-panel/records-list"
 import { ErrorRow } from "@/components/ui/error-row"
-import { TableCell } from "@/components/ui/table"
 import { countryName } from "@/lib/account-emails/mailbox"
 import { NUMBER_BAN_FILTERS, type AntiDetectSearch, type NumberBanFilter } from "@/lib/anti-detect/search"
 import {
@@ -30,31 +33,29 @@ import {
 } from "@/lib/api/phone-numbers"
 import { bannedOnWords } from "@/lib/bans/options"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
-import { describeBulkResult } from "@/lib/format/bulk-result"
 import { formatDate } from "@/lib/format/format-time"
-import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useSelection } from "@/lib/hooks/use-selection"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
-import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import {
   NUMBER_KIND_LABELS,
   NUMBER_KINDS,
   NUMBER_SERVICE_NAMES,
   NUMBER_SERVICES,
-  NUMBER_STATUS_LABELS,
+  numberStatus,
   numberWords,
   refundNotConfirmedWords,
 } from "@/lib/phone-numbers/options"
 import { NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 
 /** How often the list is read again while a number waits for its code. The server asks the service itself. */
 const POLL_MS = 5_000
 
-type Column = "number" | "country" | "service" | "kind" | "accounts" | "banned" | "renews"
-const COLUMNS: readonly Column[] = ["number", "country", "service", "kind", "accounts", "banned", "renews"]
-const startsOn = (column: Column) => (column === "renews" || column === "country" || column === "service" || column === "kind" ? "asc" : "desc")
+const COLUMNS = ["number", "status", "country", "service", "kind", "accounts", "banned", "renews"] as const
+type Column = (typeof COLUMNS)[number]
+
+const NOUN = { one: "number", many: "numbers" }
+
+const startsOn = (column: Column) => (column === "renews" || column === "country" || column === "service" || column === "kind" || column === "status" ? "asc" : "desc")
 
 const BAN_FILTER_LABELS: Record<NumberBanFilter, string> = { banned: "Banned on an app", clean: "Clean" }
 
@@ -64,6 +65,8 @@ function compare(a: NumberView, b: NumberView, column: Column): number {
   switch (column) {
     case "country":
       return countryName(a.country).localeCompare(countryName(b.country))
+    case "status":
+      return numberStatus(a).label.localeCompare(numberStatus(b).label)
     case "service":
       return a.service.localeCompare(b.service)
     case "kind":
@@ -92,8 +95,8 @@ function renewsWords(number: NumberView): string {
 /**
  * Anti Detect's Numbers (`workspace/docs/phone-numbers.md`; Tyler, 14 Dec
  * 2026: "Numbers in Anti Detect"): every phone number bought for a texted
- * code, the accounts on it and the apps it was banned on, laid out as Emails
- * is. A number is bought from an account's Get a number box, never here, so
+ * code, the accounts on it and the apps it was banned on, in the shared
+ * list (`RecordsList`). A number is bought from an account's Get a number box, never here, so
  * there is no New button; and it is never deleted, because the ban it carries
  * is the point.
  */
@@ -110,26 +113,12 @@ export function NumbersSection({
   frame: CrmFrame
 }) {
   const router = useRouter()
-  const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
   const [page, setPage] = useSyncedDraft(initial)
   const [error, setError] = React.useState<string | null>(null)
   const q = search.q ?? ""
 
   // The newest first, as bought.
-  const { sort, direction, toggleSort } = useRememberedTableSort<Column>("content-numbers", COLUMNS, { sort: "number", direction: "asc" }, startsOn)
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
-  const [busy, setBusy] = React.useState(false)
-  // The rentals Stop renewing was clicked for, and whether from the ticks.
-  const [stopping, setStopping] = React.useState<{ numbers: NumberView[]; ticked: boolean } | null>(null)
-  const [stopOpen, setStopOpen] = React.useState(false)
-  const askStop = (numbers: NumberView[], ticked: boolean) => {
-    setStopping({ numbers, ticked })
-    setStopOpen(true)
-  }
-
+  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-numbers", COLUMNS, { sort: "number", direction: "asc" }, startsOn)
   const refresh = React.useCallback(async () => {
     try {
       setPage(await loadNumbersPage())
@@ -176,70 +165,42 @@ export function NumbersSection({
       )
       .sort((a, b) => sign * compare(a, b, sort) || compare(a, b, "number"))
   }, [direction, page.numbers, projectId, q, search.app, search.numberBans, search.numberKind, search.numberService, sort])
-  const ids = rows.map((number) => number.id)
-  const openId = search.open
-  const openNumber = page.numbers.find((number) => number.id === openId) ?? null
+  const openNumber = page.numbers.find((number) => number.id === search.open) ?? null
 
-  // The right panel is never left empty: a filter that leaves the open number out opens the first row instead.
-  const firstId = rows[0]?.id
-  const openInList = Boolean(openId && rows.some((number) => number.id === openId))
-  React.useEffect(() => {
-    if (firstId && !openInList) setListSearch({ open: firstId })
-  }, [firstId, openInList, setListSearch])
-  const [pressedId, setPressedId] = React.useState<string>()
-  const pick = (id: string) => {
-    setPressedId(id)
-    setOpen(id)
-  }
-  const listKey = `${q}|${search.numberBans}|${search.numberKind}|${search.numberService}|${search.app}|${projectId}`
-  useClearSelectionOnListChange(selection.setSelected, listKey)
-  const selectedIds = page.numbers.filter((number) => selection.selected.has(number.id)).map((number) => number.id)
-  const toggleMassSelect = (tickId?: string) => {
-    if (massSelect) {
-      selection.clear()
-      setMassSelect(false)
-      return
-    }
-    setMassSelect(true)
-    if (tickId) selection.setSelected(new Set([tickId]))
-  }
+  const filterKey = `${q}|${search.numberBans}|${search.numberKind}|${search.numberService}|${search.app}|${projectId}`
+  const work = useRecordWork({ describeError: getNumbersErrorMessage, refresh })
+  const { list, shown, pager } = useLocalList({
+    noun: NOUN,
+    rows,
+    nameOf: (number) => numberWords(number.digits),
+    search,
+    known: openNumber !== null,
+    filterKey,
+    sortKey: `${sort}|${direction}`,
+    work,
+    describeError: getNumbersErrorMessage,
+  })
+  const filters = useListFilters({
+    list: "numbers",
+    search,
+    clears: { project: undefined },
+    fresh: initial,
+    describeError: getNumbersErrorMessage,
+    filters: [
+      { key: "numberBans", label: "Bans", any: "All numbers", options: NUMBER_BAN_FILTERS.map((which) => [which, BAN_FILTER_LABELS[which]]) },
+      { key: "numberKind", label: "Kind", any: "All kinds", options: NUMBER_KINDS.map((kind) => [kind, NUMBER_KIND_LABELS[kind]]) },
+      { key: "numberService", label: "Service", any: "All services", options: NUMBER_SERVICES.map((service) => [service, NUMBER_SERVICE_NAMES[service]]) },
+      { key: "app", label: "Network", any: "All networks", options: NETWORKS.map((network) => [network, NETWORK_NAMES[network]]) },
+    ],
+  })
 
   /** Stop renewing or Cancel on every ticked number; only what was not done is said. */
   async function bulk(action: "stop" | "cancel") {
-    setBusy(true)
-    try {
-      const result = await actOnTickedNumbers(selectedIds, action)
-      selection.clear()
-      const unconfirmed = page.numbers.filter((number) => result.unconfirmed.includes(number.id)).map((number) => number.service)
-      const said = [
-        result.skipped.length
-          ? describeBulkResult({
-              done: result.completed.length,
-              kept: result.skipped.length,
-              one: "number",
-              many: "numbers",
-              verb: action === "stop" ? "stopped renewing" : "cancelled",
-              keptReason: action === "stop" ? "not a rental that renews" : "not waiting for a code",
-            })
-          : "",
-        unconfirmed.length ? refundNotConfirmedWords(unconfirmed) : "",
-      ].filter(Boolean)
-      if (said.length) showErrorToast(said.join(" "))
-      await refresh()
-    } catch (failure) {
-      showErrorToast(getNumbersErrorMessage(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function run(work: () => Promise<unknown>) {
-    try {
-      await work()
-      await refresh()
-    } catch (failure) {
-      showErrorToast(getNumbersErrorMessage(failure))
-    }
+    const result = await actOnTickedNumbers(list.ticked, action)
+    const unconfirmed = page.numbers.filter((number) => result.unconfirmed.includes(number.id)).map((number) => number.service)
+    if (unconfirmed.length) showErrorToast(refundNotConfirmedWords(unconfirmed))
+    const reason = action === "stop" ? "it is not a rental that renews" : "it is not waiting for a code"
+    return { done: result.completed, same: [], kept: result.skipped.map((id) => ({ id, reason })) }
   }
 
   async function cancel(number: NumberView) {
@@ -247,163 +208,129 @@ export function NumbersSection({
     if (!refunded) showErrorToast(refundNotConfirmedWords([number.service]))
   }
 
-  /** Every ticked rental that renews is asked about; with none ticked, the answer says why nothing stopped. */
-  function askStopTicked() {
-    const numbers = page.numbers.filter((number) => selection.selected.has(number.id) && number.kind === "rented" && number.status === "active")
-    if (numbers.length) askStop(numbers, true)
-    else void bulk("stop")
-  }
-
-  async function stop() {
-    if (!stopping) return
-    if (stopping.ticked) await bulk("stop")
-    else {
-      setBusy(true)
-      await run(() => stopRenewingNumber(stopping.numbers[0].id))
-      setBusy(false)
-    }
-    setStopOpen(false)
-  }
-
-  /** What a number can do, for its right-click menu and its ⋮ on the right. */
-  const actionsFor = (number: NumberView): RowMenuItem[] => [
+  /** What can be done to a number, from its row and its own footer. Nothing in Content starts one renewing again, so that asks. */
+  const actionsOf = (number: NumberView): RecordAction[] => [
     ...(number.status === "waiting"
-      ? [{ label: "Cancel", icon: <CircleXIcon className="size-4" />, onSelect: () => run(() => cancel(number)) }]
+      ? [{ tick: "cancel", label: "Cancel", icon: CircleXIcon, primary: true, busy: work.busy, act: () => work.act(number.id, () => cancel(number)) }]
       : []),
     ...(number.kind === "rented" && number.status === "active"
-      ? [{ label: "Stop renewing", icon: <TimerOffIcon className="size-4" />, onSelect: () => askStop([number], false) }]
+      ? [
+          askAction({
+            tick: "stop-renewing",
+            label: "Stop renewing",
+            icon: TimerOffIcon,
+            destructive: true,
+            ...stopRenewingWords([number]),
+            describeError: getNumbersErrorMessage,
+            work: () => work.work(number.id, () => stopRenewingNumber(number.id)),
+          }),
+        ]
       : []),
+    {
+      tick: "copy-number",
+      label: "Copy the number",
+      short: "Copy",
+      icon: CopyIcon,
+      act: () => void copyText(number.digits, "This browser would not copy. Select the number and copy it by hand."),
+    },
   ]
 
-  const filterCount = [search.numberBans, search.numberKind, search.numberService, search.app].filter(Boolean).length
+  const renewing = page.numbers.filter((number) => list.ticked.includes(number.id) && number.kind === "rented" && number.status === "active")
   const noKeys = page.services.every((service) => !service.configured)
+  const narrowed = Boolean(q.trim() || filters.count || projectId)
+  const openKeys = () => void router.navigate({ to: "/admin/settings/$tab", params: { tab: "numbers" } })
 
   const middle = (
-    <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAME_ROOM)}>
-      <ListHeader
-        tabs={<MiddleHeading icon={SmartphoneIcon} label="Numbers" />}
-        end={<PanelReopenButton side="right" label="Show the number" />}
-        selected={
-          massSelect && selectedIds.length ? (
-            <SelectedMenu
-              count={selectedIds.length}
-              busy={busy}
-              onClear={selection.clear}
-              pages={{}}
-              main={(menu) => (
-                <>
-                  <SelectedMenuRow
-                    onClick={() => {
-                      menu.close()
-                      askStopTicked()
-                    }}
-                  >
-                    <TimerOffIcon className="size-4 text-muted-foreground" />
-                    Stop renewing
-                  </SelectedMenuRow>
-                  <SelectedMenuRow
-                    onClick={() => {
-                      menu.close()
-                      void bulk("cancel")
-                    }}
-                  >
-                    <CircleXIcon className="size-4 text-muted-foreground" />
-                    Cancel
-                  </SelectedMenuRow>
-                </>
-              )}
-            />
-          ) : null
+    <div className={`h-full min-h-0 ${NAME_ROOM}`}>
+      <RecordsList<NumberView, Column>
+        name="anti-detect-numbers"
+        list={list}
+        rows={shown}
+        heading={{ icon: SmartphoneIcon, label: "Numbers" }}
+        search={{ value: q, label: "Search numbers by their digits or by the accounts on them" }}
+        filter={filters.filter}
+        menuItems={[{ label: "Keys and balances", icon: <SettingsIcon className="size-4" />, onClick: openKeys }]}
+        above={
+          error ? (
+            <CrmWideRow>
+              <ErrorRow message={error} onRetry={() => void refresh()} />
+            </CrmWideRow>
+          ) : undefined
         }
-        menuLabel="More for numbers"
-        menuItems={[
-          {
-            label: "Keys and balances",
-            icon: <SettingsIcon className="size-4" />,
-            onClick: () => void router.navigate({ to: "/admin/settings/$tab", params: { tab: "numbers" } }),
-          },
-        ]}
-        search={{
-          name: "number-search",
-          label: "Search numbers by their digits or by the accounts on them",
-          placeholder: "Search numbers",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
+        main={{
+          key: "number",
+          label: "Number",
+          cell: (number) => ({
+            lead: <SmartphoneIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
+            name: numberWords(number.digits),
+          }),
         }}
-        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        filter={
-          <FilterPopover
-            count={filterCount}
-            onClear={() => setListSearch({ numberBans: undefined, numberKind: undefined, numberService: undefined, app: undefined })}
-            save={null}
-            contentClassName="w-60"
-          >
-            <FilterPick
-              id="numbers-bans"
-              label="Which"
-              value={search.numberBans}
-              any="Every number"
-              options={NUMBER_BAN_FILTERS.map((which) => [which, BAN_FILTER_LABELS[which]])}
-              onChange={(numberBans) => setListSearch({ numberBans })}
-            />
-            <FilterPick
-              id="numbers-kind"
-              label="Kind"
-              value={search.numberKind}
-              any="Every kind"
-              options={NUMBER_KINDS.map((kind) => [kind, NUMBER_KIND_LABELS[kind]])}
-              onChange={(numberKind) => setListSearch({ numberKind })}
-            />
-            <FilterPick
-              id="numbers-service"
-              label="Service"
-              value={search.numberService}
-              any="Every service"
-              options={NUMBER_SERVICES.map((service) => [service, NUMBER_SERVICE_NAMES[service]])}
-              onChange={(numberService) => setListSearch({ numberService })}
-            />
-            <FilterPick
-              id="numbers-network"
-              label="Network"
-              value={search.app}
-              any="Every network"
-              options={NETWORKS.map((network) => [network, NETWORK_NAMES[network]])}
-              onChange={(app) => setListSearch({ app })}
-            />
-          </FilterPopover>
-        }
-      />
-      {error ? (
-        <div className="px-6 py-3">
-          <ErrorRow message={error} onRetry={() => void refresh()} />
-        </div>
-      ) : null}
-      <CrmTable<Column>
         columns={[
-          { key: "number", label: "Number", column: "main", className: "min-w-48" },
-          { key: "country", label: "Country", column: "meta", className: "hidden md:hidden @lg:table-cell" },
-          { key: "service", label: "Service", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-          { key: "kind", label: "Kind", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
-          { key: "accounts", label: "Accounts", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-          { key: "banned", label: "Banned on", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-          { key: "renews", label: "Renews", column: "preview", className: "hidden md:hidden @6xl:table-cell" },
+          {
+            key: "status",
+            label: "Status",
+            className: "hidden md:hidden @md:table-cell",
+            cell: (number) => {
+              const { label, tone } = numberStatus(number)
+              return <StatusLabel tone={tone}>{label}</StatusLabel>
+            },
+          },
+          { key: "country", label: "Country", className: "hidden md:hidden @xl:table-cell", cellClassName: "whitespace-nowrap", cell: (number) => countryName(number.country) },
+          {
+            key: "accounts",
+            label: "Accounts",
+            className: "hidden md:hidden @2xl:table-cell",
+            cellClassName: "whitespace-nowrap",
+            cell: (number) => {
+              const inUse = number.accounts.filter((account) => account.state !== "retired").length
+              if (!number.accounts.length) return <NoneCell />
+              return `${number.accounts.length} ${number.accounts.length === 1 ? "account" : "accounts"}${inUse < number.accounts.length ? `, ${inUse} in use` : ""}`
+            },
+          },
+          {
+            key: "banned",
+            label: "Banned on",
+            className: "hidden md:hidden @3xl:table-cell",
+            cellClassName: "max-w-56",
+            cell: (number) => {
+              const banned = bannedOnWords(number.bannedOn)
+              return banned ? <span className="block truncate">{banned}</span> : <NoneCell />
+            },
+          },
+          { key: "service", label: "Service", className: "hidden md:hidden @4xl:table-cell", cellClassName: "whitespace-nowrap", cell: (number) => NUMBER_SERVICE_NAMES[number.service] },
+          { key: "kind", label: "Kind", className: "hidden md:hidden @5xl:table-cell", cellClassName: "whitespace-nowrap", cell: (number) => NUMBER_KIND_LABELS[number.kind] },
+          {
+            key: "renews",
+            label: "Renews",
+            className: "hidden md:hidden @6xl:table-cell",
+            cellClassName: "whitespace-nowrap text-muted-foreground",
+            cell: (number) => renewsWords(number) || <NoneCell />,
+          },
         ]}
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        select={
-          massSelect
-            ? {
-                noun: "numbers",
-                disabled: ids.length === 0,
-                checked: selection.selectAllState(ids),
-                onToggle: () => selection.toggleVisible(ids),
-              }
-            : null
-        }
+        onSortReset={() => pickSort("number", "asc")}
+        actions={actionsOf}
+        rowIcons={["copy-number"]}
+        bulk={{
+          actions: [
+            renewing.length
+              ? list.ask({
+                  tick: "stop-renewing",
+                  label: "Stop renewing",
+                  icon: TimerOffIcon,
+                  destructive: true,
+                  ...stopRenewingWords(renewing),
+                  job: () => list.changeMany(list.ticked, () => bulk("stop")),
+                })
+              : { tick: "stop-renewing", label: "Stop renewing", icon: TimerOffIcon, refusal: "None of the ticked numbers is a rental that renews." },
+            { tick: "cancel", label: "Cancel", icon: CircleXIcon, act: () => list.change(() => bulk("cancel")) },
+          ],
+        }}
         empty={
-          rows.length > 0 ? null : page.numbers.length ? (
-            "No numbers match that."
+          narrowed ? (
+            <NoMatches words={q} noun="numbers" onClear={filters.clearAll} />
           ) : (
             <InView>
               <EmptyLine
@@ -416,98 +343,36 @@ export function NumbersSection({
                   <EmptyLineButton
                     label="Keys and balances"
                     icon={<SettingsIcon className="size-4" />}
-                    onClick={() => void router.navigate({ to: "/admin/settings/$tab", params: { tab: "numbers" } })}
+                    onClick={openKeys}
                   />
                 }
               />
             </InView>
           )
         }
-      >
-        {rows.map((number) => {
-          const banned = bannedOnWords(number.bannedOn)
-          const inUse = number.accounts.filter((account) => account.state !== "retired").length
-          return (
-            <CrmTableRow
-              key={number.id}
-              open={number.id === openId}
-              label={numberWords(number.digits)}
-              tick={{ shown: massSelect, ticked: selection.selected.has(number.id), onToggle: () => selection.toggle(number.id) }}
-              onOpen={() => pick(number.id)}
-              cog={false}
-              onRightClick={(x, y) => setRightClick({ id: number.id, x, y })}
-            >
-              <MainCell name={numberWords(number.digits)}>
-                <DroppingBadges>
-                  {banned ? <Chip className="shrink-0 whitespace-nowrap text-destructive @3xl:hidden">Banned</Chip> : null}
-                  {number.status === "waiting" ? <Chip muted className="shrink-0 whitespace-nowrap">{NUMBER_STATUS_LABELS.waiting}</Chip> : null}
-                </DroppingBadges>
-              </MainCell>
-              <TableCell column="meta" className="hidden md:hidden @lg:table-cell">
-                <span className="text-sm whitespace-nowrap">{countryName(number.country)}</span>
-              </TableCell>
-              <TableCell column="meta" className="hidden md:hidden @4xl:table-cell">
-                <span className="text-sm whitespace-nowrap">{NUMBER_SERVICE_NAMES[number.service]}</span>
-              </TableCell>
-              <TableCell column="meta" className="hidden md:hidden @5xl:table-cell">
-                <span className="text-sm whitespace-nowrap">{NUMBER_KIND_LABELS[number.kind]}</span>
-              </TableCell>
-              <TableCell column="meta" className="hidden md:hidden @2xl:table-cell">
-                <span className="text-sm whitespace-nowrap">
-                  {number.accounts.length ? (
-                    `${number.accounts.length} ${number.accounts.length === 1 ? "account" : "accounts"}${inUse < number.accounts.length ? `, ${inUse} in use` : ""}`
-                  ) : (
-                    <span className="text-muted-foreground">None</span>
-                  )}
-                </span>
-              </TableCell>
-              <TableCell column="meta" className="hidden max-w-56 md:hidden @3xl:table-cell">
-                <span className={banned ? "block truncate text-sm text-destructive" : "block truncate text-sm text-muted-foreground"}>{banned || "None"}</span>
-              </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @6xl:table-cell">
-                <span className="block text-sm whitespace-nowrap text-muted-foreground">{renewsWords(number)}</span>
-              </TableCell>
-            </CrmTableRow>
-          )
-        })}
-      </CrmTable>
-      {rightClick ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={(() => {
-            const number = page.numbers.find((each) => each.id === rightClick.id)
-            return number ? actionsFor(number) : []
-          })()}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
+        pager={pager}
+      />
     </div>
   )
 
   return frame({
-    ids,
-    showMiddleFor: listKey,
-    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
     middle,
     right: {
       label: "Number",
       showLabel: "Show the number",
       content: openNumber ? (
-        <NumberRecord key={openNumber.id} number={openNumber} actions={actionsFor(openNumber)} />
+        <NumberRecord key={openNumber.id} number={openNumber} actions={actionsOf(openNumber)} />
       ) : (
         <EmptyRecord
           title="Number"
           icon={<SmartphoneIcon aria-hidden />}
-          line={page.numbers.length ? "Click a number to see its accounts here." : "A number bought with Get a number on an account's right panel shows here."}
+          line={narrowed ? NO_MATCH_LINE : "A number bought with Get a number on an account's right panel shows here."}
           hideLabel="Hide the number"
         />
       ),
     },
-    windows: (
-      <StopRenewingDialog open={stopOpen} numbers={stopping?.numbers ?? []} loading={busy} onClose={() => setStopOpen(false)} onConfirm={() => void stop()} />
-    ),
   })
 }
-

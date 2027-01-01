@@ -1,35 +1,39 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { FolderCogIcon, FolderIcon, InboxIcon, KeyRoundIcon, MailIcon, MailXIcon, MailCheckIcon, MonitorIcon, PlusIcon, ShieldCheckIcon, TagIcon, Trash2Icon } from "lucide-react"
+import { BanIcon, FolderCogIcon, InboxIcon, KeyRoundIcon, MailCheckIcon, MailIcon, MailXIcon, MonitorIcon, PlusIcon, ShieldCheckIcon, XIcon } from "lucide-react"
 
+import { When } from "@/components/content-app/when"
+import { listTimeText } from "@/lib/content-app/list-time"
 import { EmailRecord } from "@/components/anti-detect/email-record"
 import { MAKE_EMAIL_ICON } from "@/components/anti-detect/email-task-strip"
 import { MailboxInboxPanel } from "@/components/anti-detect/mailbox-inbox"
 import { MakeEmailDialog } from "@/components/anti-detect/make-email-dialog"
-import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
-import { ListHeader } from "@/components/content-app/list-header"
 import { ProfileGroupsDialog } from "@/components/browser/profile-groups-dialog"
-import type { CrmFrame } from "@/components/crm/crm-frame"
-import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { askAction } from "@/components/content-app/ask-action"
+import { bulkSorting } from "@/components/content-app/bulk-sorting"
 import { DroppingBadges, NAME_ROOM } from "@/components/content-app/dropping-badges"
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
+import { groupOptions, useListFilters } from "@/components/content-app/list-filters"
+import { useLocalList } from "@/components/content-app/local-list"
+import type { CrmFrame } from "@/components/crm/crm-frame"
+import { Chip, CrmWideRow } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { FilterPick } from "@/components/dashboard-page/filter-pick"
+import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { StatusLabel, type StatusTone } from "@/components/shared/status-label"
+import { NoneCell } from "@/components/shared/table-cells"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { RecordsList } from "@/components/shared/three-panel/records-list"
 import { Hint } from "@/components/social/hint"
 import { NetworkIcon } from "@/components/social/network-icon"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { FilterPopover } from "@/components/shared/filter-popover"
-import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
-import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { TableCell } from "@/components/ui/table"
 import { isEmailAddress } from "@/lib/account-emails/mailbox"
-import { EMAIL_STATE_LABELS, EMAIL_STATES, emailInState, emailNetworks, hasBan, isFree, mailboxPlaces, profilesWithEmail } from "@/lib/account-emails/words"
+import { EMAIL_STATE_LABELS, EMAIL_STATES, emailInState, emailNetworks, emailStatus, mailboxPlaces, profilesWithEmail } from "@/lib/account-emails/words"
 import { BACK_TO_LIST, NO_GROUP, type AntiDetectSearch } from "@/lib/anti-detect/search"
 import {
   addEmail,
@@ -39,23 +43,28 @@ import {
   loadEmailsPage,
   markEmailDisabled,
   removeEmails,
+  saveEmail,
   type EmailsPage,
   type EmailView,
 } from "@/lib/api/account-emails"
 import type { ProfileRow } from "@/lib/api/browser/profiles"
 import { changeInMailbox, mailboxErrorMessage, openMailbox } from "@/lib/api/mailboxes"
 import { bannedOnWords } from "@/lib/bans/options"
-import { describeBulkResult } from "@/lib/format/bulk-result"
-import { formatTimeAgo } from "@/lib/format/format-time"
-import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useSelection } from "@/lib/hooks/use-selection"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
-import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { isNetwork, NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-type Column = "address" | "accounts" | "networks" | "banned" | "used" | "mail"
+const COLUMNS = ["address", "status", "accounts", "networks", "banned", "used", "mail"] as const
+type Column = (typeof COLUMNS)[number]
+
+const NOUN = { one: "email", many: "emails" }
+
+/** Worst first, for the Status column. */
+const STATUS_ORDER: StatusTone[] = ["wrong", "waiting", "coming", "live", "quiet"]
 
 /** How often the page is read again while a mailbox is being read or a link opened. */
 const POLL_MS = 3_000
@@ -75,6 +84,8 @@ function compare(a: EmailView, b: EmailView, column: Column): number {
     // Never used last.
     case "used":
       return (a.lastUsedAt ? new Date(a.lastUsedAt).getTime() : 0) - (b.lastUsedAt ? new Date(b.lastUsedAt).getTime() : 0)
+    case "status":
+      return STATUS_ORDER.indexOf(emailStatus(a).tone) - STATUS_ORDER.indexOf(emailStatus(b).tone)
     default:
       return a.address.localeCompare(b.address)
   }
@@ -91,16 +102,12 @@ const EMAIL_GROUPS = {
  * The Anti Detect dashboard's Emails (workspace/tasks/Emails/01-emails-dashboard.md;
  * Tyler, 29 Nov 2026: "Add an dashboard called "Emails" this dashboard list
  * all the emails that connect to what accounts, wether this email connects to
- * certain acconts that are banned"), in the dashboard's one header and table
- * shape.
+ * certain acconts that are banned"), in the shared list (`RecordsList`).
  *
- * - **Header:** search, Mass select, Filter (Which, Network, Folder, Label,
- *   Tag), New email, which types an address in or makes one in a profile
- *   (`MakeEmailDialog`); the ⋮ holds Folders and labels. Ticked rows move to a
- *   folder, take a label or a tag, or are deleted.
- * - **A row** says the email, how many accounts and on which networks, what
- *   it was banned on and when it was last used, and opens on the right
- *   (`EmailRecord`).
+ * - **New email** types an address in or makes one in a profile
+ *   (`MakeEmailDialog`). The header's ⋮ holds Folders and labels. Ticked rows
+ *   move to a folder, take a label or a tag, or are deleted.
+ * - **Right:** the open email (`EmailRecord`), which offers what its row does.
  * - **An inbox** (`?inbox=`) takes the list's place in the middle, with a back
  *   arrow (`MailboxInboxPanel`).
  * - **Projects block:** a project picked shows only the emails its accounts use.
@@ -110,6 +117,8 @@ export function EmailsSection({
   search,
   projectId,
   profiles,
+  creating,
+  onCreating,
   onNewProfile,
   frame,
 }: {
@@ -119,6 +128,9 @@ export function EmailsSection({
   projectId: string
   /** Every browser profile, for Make an email. */
   profiles: readonly Pick<ProfileRow, "id" | "name" | "proxy">[]
+  /** New email's form, which the left panel's + opens too. */
+  creating: boolean
+  onCreating: (open: boolean) => void
   /** Opens Profiles' New profile, for Make an email with no profile to make one in. */
   onNewProfile: () => void
   frame: CrmFrame
@@ -126,35 +138,22 @@ export function EmailsSection({
   const router = useRouter()
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
   const [page, setPage] = useSyncedDraft(initial)
   const [error, setError] = React.useState<string | null>(null)
   const q = search.q ?? ""
-
-  const [sort, setSort] = React.useState<Column>("address")
-  const [direction, setDirection] = React.useState<"asc" | "desc">("asc")
-  const toggleSort = (column: Column) => {
-    if (column === sort) setDirection(direction === "asc" ? "desc" : "asc")
-    else {
-      setSort(column)
-      setDirection(column === "address" ? "asc" : "desc")
-    }
-  }
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
-  const [busy, setBusy] = React.useState(false)
-  const [deleteTargets, setDeleteTargets] = React.useState<EmailView[]>([])
-  const [disableTarget, setDisableTarget] = React.useState<EmailView | null>(null)
+  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>(
+    "content-emails",
+    COLUMNS,
+    { sort: "address", direction: "asc" },
+    (column) => (column === "address" || column === "status" ? "asc" : "desc")
+  )
   const [groupsOpen, setGroupsOpen] = React.useState(false)
-  const [tagging, setTagging] = React.useState(false)
-  const [tagText, setTagText] = React.useState("")
-  const [creating, setCreating] = React.useState(false)
   const [newAddress, setNewAddress] = React.useState("")
   const [newInvalid, setNewInvalid] = React.useState(false)
   // New email asks first: type an address in, or make one.
   const [typing, setTyping] = React.useState(false)
   const [making, setMaking] = React.useState(false)
+  const [add, adding] = useAsyncAction(getEmailsErrorMessage)
 
   const refresh = React.useCallback(async () => {
     try {
@@ -196,22 +195,35 @@ export function EmailsSection({
       )
       .sort((a, b) => sign * compare(a, b, sort) || a.address.localeCompare(b.address))
   }, [direction, page.emails, projectId, q, search.app, search.emailState, search.folder, search.label, search.tag, sort])
-  const ids = rows.map((email) => email.id)
-  const openId = search.open
-  const openEmail = page.emails.find((email) => email.id === openId) ?? null
+  const openEmail = page.emails.find((email) => email.id === search.open) ?? null
 
-  // The right panel is never left empty: a filter that leaves the open email
-  // out of the list opens the list's first row instead.
-  const firstId = rows[0]?.id
-  const openInList = Boolean(openId && rows.some((email) => email.id === openId))
-  React.useEffect(() => {
-    if (firstId && !openInList) setListSearch({ open: firstId })
-  }, [firstId, openInList, setListSearch])
-  const [pressedId, setPressedId] = React.useState<string>()
-  const pick = (id: string) => {
-    setPressedId(id)
-    setOpen(id)
-  }
+  const filterKey = `${q}|${search.emailState}|${search.app}|${search.folder}|${search.label}|${search.tag}|${projectId}`
+  const work = useRecordWork({ describeError: getEmailsErrorMessage, refresh })
+  const { list, shown, pager } = useLocalList({
+    noun: NOUN,
+    rows,
+    nameOf: (email) => email.address,
+    search,
+    known: openEmail !== null,
+    filterKey,
+    sortKey: `${sort}|${direction}`,
+    work,
+    describeError: getEmailsErrorMessage,
+  })
+  const filters = useListFilters({
+    list: "emails",
+    search,
+    clears: { project: undefined },
+    fresh: initial,
+    describeError: getEmailsErrorMessage,
+    filters: [
+      { key: "emailState", label: "Status", any: "All emails", options: EMAIL_STATES.map((state) => [state, EMAIL_STATE_LABELS[state]]) },
+      { key: "app", label: "Network", any: "All networks", options: NETWORKS.map((network) => [network, NETWORK_NAMES[network]]) },
+      { key: "folder", label: "Folder", any: "All folders", options: groupOptions(NO_GROUP, "No folder", page.folders) },
+      { key: "label", label: "Label", any: "All labels", options: groupOptions(NO_GROUP, "No label", page.labels) },
+      ...(tags.length ? [{ key: "tag", label: "Tag", any: "All tags", options: tags.map((tag): [string, string] => [tag, tag]) }] : []),
+    ],
+  })
 
   // Each a step of its own in the history, so the browser's Back button returns to the list.
   const showInbox = (id: string) => void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, open: id, inbox: id, message: undefined }) })
@@ -222,9 +234,9 @@ export function EmailsSection({
   const inboxShown = openEmail && search.inbox === openEmail.id ? openEmail : null
 
   /** Work in a mailbox's own profile, whose browser then shows. */
-  async function inProfile(emailId: string, work: () => Promise<{ profileId: string }>): Promise<void> {
+  async function inProfile(emailId: string, start: () => Promise<{ profileId: string }>): Promise<void> {
     try {
-      showBrowser((await work()).profileId, emailId)
+      showBrowser((await start()).profileId, emailId)
       // The profile's right panel names the work that was just started.
       void router.invalidate()
     } catch (failure) {
@@ -232,45 +244,8 @@ export function EmailsSection({
     }
   }
 
-  const listKey = `${q}|${search.emailState}|${search.app}|${search.folder}|${search.label}|${search.tag}|${projectId}`
-  useClearSelectionOnListChange(selection.setSelected, listKey)
-  const selected = page.emails.filter((email) => selection.selected.has(email.id))
-  const selectedIds = selected.map((email) => email.id)
-  const toggleMassSelect = (tickId?: string) => {
-    if (massSelect) {
-      selection.clear()
-      setMassSelect(false)
-      return
-    }
-    setMassSelect(true)
-    if (tickId) selection.setSelected(new Set([tickId]))
-  }
-
-  /** One change, then the list read again; a refusal keeps everything as it was and says why. */
-  async function run(work: () => Promise<unknown>): Promise<boolean> {
-    setBusy(true)
-    try {
-      await work()
-      await refresh()
-      return true
-    } catch (failure) {
-      showErrorToast(getEmailsErrorMessage(failure))
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /** A bulk change in one request; only what was not done is said. */
-  async function bulk(work: () => Promise<{ completed: string[]; skipped: string[] }>, verb: string): Promise<boolean> {
-    return run(async () => {
-      const result = await work()
-      selection.clear()
-      if (result.skipped.length) {
-        showErrorToast(describeBulkResult({ done: result.completed.length, kept: result.skipped.length, one: "email", many: "emails", verb, keptReason: "gone already" }))
-      }
-    })
-  }
+  /** What the server left alone was gone already. */
+  const sortTicked = async (change: Parameters<typeof groupTickedEmails>[1]) => bulkChange(await groupTickedEmails(list.ticked, change))
 
   async function create() {
     if (!isEmailAddress(newAddress)) {
@@ -278,48 +253,94 @@ export function EmailsSection({
       showErrorToast("That is not an email address. Type it as name@example.com.")
       return
     }
-    setBusy(true)
-    try {
+    await add(async () => {
       const { id } = await addEmail(newAddress)
       setNewAddress("")
-      setCreating(false)
+      onCreating(false)
       await refresh()
-      pick(id)
-    } catch (failure) {
-      showErrorToast(getEmailsErrorMessage(failure))
-    } finally {
-      setBusy(false)
-    }
+      list.open(id)
+    })
   }
 
-  /** What an email can do, for its right-click menu and its ⋮ on the right. */
-  const actionsFor = (email: EmailView): RowMenuItem[] => [
-    ...(email.webInbox
-      ? [
-          { label: "Show inbox", icon: <InboxIcon className="size-4" />, onSelect: () => showInbox(email.id) },
-          // On two profiles or more, one row each, as the Mailbox card's own button asks.
-          ...(email.mailboxProfiles.length > 1
-            ? mailboxPlaces(email).map((place) => ({
-                label: `Open mailbox in ${place.words}`,
-                icon: <MonitorIcon className="size-4" />,
-                onSelect: () => void inProfile(email.id, () => openMailbox(email.id, place.id)),
-              }))
-            : [{ label: "Open mailbox", icon: <MonitorIcon className="size-4" />, onSelect: () => void inProfile(email.id, () => openMailbox(email.id)) }]),
-          { label: "Change password", icon: <KeyRoundIcon className="size-4" />, onSelect: () => void inProfile(email.id, () => changeInMailbox(email.id, "password")) },
-          { label: "Set recovery", icon: <ShieldCheckIcon className="size-4" />, onSelect: () => void inProfile(email.id, () => changeInMailbox(email.id, "recovery")) },
-        ]
-      : []),
-    email.disabledAt
-      ? { label: "Mark as working", icon: <MailCheckIcon className="size-4" />, onSelect: () => void run(() => markEmailDisabled(email.id, false)) }
-      : { label: "Mark as disabled", icon: <MailXIcon className="size-4" />, onSelect: () => setDisableTarget(email) },
-    { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleteTargets([email]) },
-  ]
+  const deleteThese = (ids: string[], title: string) =>
+    deleteAction({
+      confirmLabel: ids.length === 1 ? "Delete email" : "Delete emails",
+      title,
+      description:
+        ids.length === 1
+          ? "Its accounts keep running with no email, and every ban keeps the address it happened on, so Bans still says where it was. Its history, password and folder go with it."
+          : "Their accounts keep running with no email, and every ban keeps the address it happened on, so Bans still says where it was. Their history, passwords and folders go with them.",
+      describeError: getEmailsErrorMessage,
+      work: () => list.changeMany(ids, async () => bulkChange(await removeEmails(ids)), { leave: true, could: "could not be deleted" }),
+    })
 
-  const groupOptions = (list: { id: string; name: string }[], none: string): [string, string][] => [
-    [NO_GROUP, none],
-    ...list.map((one): [string, string] => [one.id, one.name]),
-  ]
-  const filterCount = [search.emailState, search.app, search.folder, search.label, search.tag].filter(Boolean).length
+  const forget = (email: EmailView, which: "password" | "totpSecret") => {
+    const password = which === "password"
+    const label = password ? "Remove the password" : "Remove the authenticator"
+    const provider = email.webInbox === "outlook" ? "Microsoft" : email.webInbox === "gmail" ? "Google" : "the provider"
+    return askAction({
+      tick: password ? "remove-password" : "remove-authenticator",
+      label,
+      icon: XIcon,
+      destructive: true,
+      title: `Remove the ${password ? "password" : "authenticator"} of ${email.address}?`,
+      description: password
+        ? "Content forgets it, and this can't be undone. One that Content made is kept nowhere else, so copy it from Sign-in first if you still need it."
+        : `Content forgets its secret and stops showing its codes. This can't be undone, and ${provider} never shows the same secret again.`,
+      confirmLabel: label,
+      describeError: getEmailsErrorMessage,
+      work: () => work.work(email.id, () => saveEmail(email.id, { [which]: "" })),
+    })
+  }
+
+  /** What can be done to an email, from its row and its own footer. */
+  const actionsOf = (email: EmailView): RecordAction[] => {
+    const stopping = email.accounts.filter((account) => account.state === "in_use").length
+    return [
+      ...(email.webInbox
+        ? [
+            { tick: "inbox", label: "Show inbox", short: "Inbox", icon: InboxIcon, primary: true, act: () => showInbox(email.id) },
+            // On two profiles or more, one row each, as the Mailbox card's own button asks.
+            ...(email.mailboxProfiles.length > 1
+              ? mailboxPlaces(email).map((place) => ({
+                  tick: `mailbox-${place.id}`,
+                  label: `Open mailbox in ${place.words}`,
+                  icon: MonitorIcon,
+                  act: () => void inProfile(email.id, () => openMailbox(email.id, place.id)),
+                }))
+              : [{ tick: "mailbox", label: "Open mailbox", short: "Mailbox", icon: MonitorIcon, act: () => void inProfile(email.id, () => openMailbox(email.id)) }]),
+            { tick: "change-password", label: "Change password", icon: KeyRoundIcon, act: () => void inProfile(email.id, () => changeInMailbox(email.id, "password")) },
+            { tick: "set-recovery", label: "Set recovery", icon: ShieldCheckIcon, act: () => void inProfile(email.id, () => changeInMailbox(email.id, "recovery")) },
+          ]
+        : []),
+      {
+        tick: "bans",
+        label: "Its bans",
+        short: "Bans",
+        icon: BanIcon,
+        act: () => void navigate({ to: "/admin/anti-detect", search: { section: "bans", email: email.id } }),
+      },
+      email.disabledAt
+        ? { tick: "disabled", label: "Mark as working", icon: MailCheckIcon, act: () => work.act(email.id, () => markEmailDisabled(email.id, false)) }
+        : askAction({
+            tick: "disabled",
+            label: "Mark as disabled",
+            icon: MailXIcon,
+            title: `Mark ${email.address} as disabled?`,
+            description: stopping
+              ? `Its ${stopping === 1 ? "account stops" : `${stopping} accounts stop`} at once, and each waits for Let it run again on the Accounts dashboard. Nothing restarts by itself.`
+              : "No account in use is on it, so nothing stops. It takes no new account until it is marked working again.",
+            confirmLabel: "Mark as disabled",
+            describeError: getEmailsErrorMessage,
+            work: () => work.work(email.id, () => markEmailDisabled(email.id, true)),
+          }),
+      ...(email.hasPassword ? [forget(email, "password")] : []),
+      ...(email.hasAuthenticator ? [forget(email, "totpSecret")] : []),
+      deleteThese([email.id], `Delete ${email.address}?`),
+    ]
+  }
+
+  const narrowed = Boolean(q.trim() || filters.count || projectId)
   const inUse = (email: EmailView) => email.accounts.filter((account) => account.state !== "retired").length
 
   const middle = inboxShown ? (
@@ -333,173 +354,21 @@ export function EmailsSection({
       onChanged={refresh}
     />
   ) : (
-    <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAME_ROOM)}>
-      <ListHeader
-        tabs={<MiddleHeading icon={MailIcon} label="Emails" />}
-        end={<PanelReopenButton side="right" label="Show the email" />}
-        selected={
-          massSelect && selected.length ? (
-            <SelectedMenu
-              count={selected.length}
-              busy={busy}
-              onClear={selection.clear}
-              pages={{
-                folder: {
-                  title: "Move to folder",
-                  content: (menu) => (
-                    <>
-                      {page.folders.map((folder) => (
-                        <SelectedMenuRow
-                          key={folder.id}
-                          onClick={() => {
-                            menu.close()
-                            void bulk(() => groupTickedEmails(selectedIds, { folderId: folder.id }), "moved")
-                          }}
-                        >
-                          {folder.name}
-                        </SelectedMenuRow>
-                      ))}
-                      {page.folders.length ? <SelectedMenuSeparator /> : null}
-                      <SelectedMenuRow
-                        onClick={() => {
-                          menu.close()
-                          void bulk(() => groupTickedEmails(selectedIds, { folderId: null }), "moved")
-                        }}
-                      >
-                        No folder
-                      </SelectedMenuRow>
-                    </>
-                  ),
-                },
-                label: {
-                  title: "Set label",
-                  content: (menu) => (
-                    <>
-                      {page.labels.map((one) => (
-                        <SelectedMenuRow
-                          key={one.id}
-                          onClick={() => {
-                            menu.close()
-                            void bulk(() => groupTickedEmails(selectedIds, { labelId: one.id }), "labelled")
-                          }}
-                        >
-                          {one.name}
-                        </SelectedMenuRow>
-                      ))}
-                      {page.labels.length ? <SelectedMenuSeparator /> : null}
-                      <SelectedMenuRow
-                        onClick={() => {
-                          menu.close()
-                          void bulk(() => groupTickedEmails(selectedIds, { labelId: null }), "labelled")
-                        }}
-                      >
-                        No label
-                      </SelectedMenuRow>
-                    </>
-                  ),
-                },
-              }}
-              main={(menu) => (
-                <>
-                  <SelectedMenuRow page="folder" onClick={() => menu.step("folder")}>
-                    <FolderIcon className="size-4 text-muted-foreground" />
-                    Move to folder
-                  </SelectedMenuRow>
-                  <SelectedMenuRow page="label" onClick={() => menu.step("label")}>
-                    <TagIcon className="size-4 text-muted-foreground" />
-                    Set label
-                  </SelectedMenuRow>
-                  <SelectedMenuRow
-                    onClick={() => {
-                      menu.close()
-                      setTagging(true)
-                    }}
-                  >
-                    <TagIcon className="size-4 text-muted-foreground" />
-                    Add tag
-                  </SelectedMenuRow>
-                  <SelectedMenuRow
-                    className="text-destructive"
-                    onClick={() => {
-                      menu.close()
-                      setDeleteTargets(selected)
-                    }}
-                  >
-                    <Trash2Icon className="size-4" />
-                    Delete
-                  </SelectedMenuRow>
-                </>
-              )}
-            />
-          ) : null
-        }
-        menuLabel="More for emails"
-        menuItems={[{ label: "Folders and labels", icon: <FolderCogIcon className="size-4" />, onClick: () => setGroupsOpen(true) }]}
-        search={{
-          name: "email-search",
-          label: "Search emails by address or by the accounts on them",
-          placeholder: "Search emails",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
-        }}
-        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        filter={
-          <FilterPopover
-            count={filterCount}
-            onClear={() => setListSearch({ emailState: undefined, app: undefined, folder: undefined, label: undefined, tag: undefined })}
-            save={null}
-            contentClassName="w-60"
-          >
-            <FilterPick
-              id="emails-state"
-              label="Which"
-              value={search.emailState}
-              any="Every email"
-              options={EMAIL_STATES.map((state) => [state, EMAIL_STATE_LABELS[state]])}
-              onChange={(emailState) => setListSearch({ emailState })}
-            />
-            <FilterPick
-              id="emails-network"
-              label="Network"
-              value={search.app}
-              any="Every network"
-              options={NETWORKS.map((network) => [network, NETWORK_NAMES[network]])}
-              onChange={(app) => setListSearch({ app })}
-            />
-            <FilterPick
-              id="emails-folder"
-              label="Folder"
-              value={search.folder}
-              any="All folders"
-              options={groupOptions(page.folders, "No folder")}
-              onChange={(folder) => setListSearch({ folder })}
-            />
-            <FilterPick
-              id="emails-label"
-              label="Label"
-              value={search.label}
-              any="All labels"
-              options={groupOptions(page.labels, "No label")}
-              onChange={(label) => setListSearch({ label })}
-            />
-            {tags.length ? (
-              <FilterPick
-                id="emails-tag"
-                label="Tag"
-                value={search.tag}
-                any="All tags"
-                options={tags.map((tag) => [tag, tag])}
-                onChange={(tag) => setListSearch({ tag })}
-              />
-            ) : null}
-          </FilterPopover>
-        }
+    <div className={`h-full min-h-0 ${NAME_ROOM}`}>
+      <RecordsList<EmailView, Column>
+        name="anti-detect-emails"
+        list={list}
+        rows={shown}
+        heading={{ icon: MailIcon, label: "Emails" }}
+        search={{ value: q, label: "Search emails by address or by the accounts on them" }}
+        filter={filters.filter}
+        view={filters.view}
         primary={
           <NewRecordDropdown
             label="New email"
             open={creating}
             onOpenChange={(next) => {
-              setCreating(next)
+              onCreating(next)
               if (next) setTyping(false)
             }}
             choices={
@@ -515,7 +384,7 @@ export function EmailsSection({
                     variant="ghost"
                     className="w-full justify-start gap-2 px-2 font-normal [&_svg]:text-muted-foreground"
                     onClick={() => {
-                      setCreating(false)
+                      onCreating(false)
                       setMaking(true)
                     }}
                   >
@@ -526,7 +395,7 @@ export function EmailsSection({
               )
             }
             submitLabel="Create email"
-            busy={busy}
+            busy={adding}
             onSubmit={() => void create()}
             trigger={
               <DashboardToolbarButton type="button">
@@ -553,131 +422,135 @@ export function EmailsSection({
             </div>
           </NewRecordDropdown>
         }
-      />
-      {error ? (
-        <div className="px-6 py-3">
-          <ErrorRow message={error} onRetry={() => void refresh()} />
-        </div>
-      ) : null}
-      <CrmTable<Column>
+        menuItems={[{ label: "Folders and labels", icon: <FolderCogIcon className="size-4" />, onClick: () => setGroupsOpen(true) }]}
+        above={
+          error ? (
+            <CrmWideRow>
+              <ErrorRow message={error} onRetry={() => void refresh()} />
+            </CrmWideRow>
+          ) : undefined
+        }
+        main={{
+          key: "address",
+          label: "Email",
+          cell: (email) => ({
+            lead: <MailIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
+            name: email.address,
+            children: email.label ? (
+              <DroppingBadges>
+                <Chip muted className="hidden shrink-0 whitespace-nowrap @2xl:inline-flex">
+                  {email.label.name}
+                </Chip>
+              </DroppingBadges>
+            ) : null,
+          }),
+        }}
         columns={[
-          { key: "address", label: "Email", column: "main", className: "min-w-48" },
-          { key: "accounts", label: "Accounts", column: "meta", className: "hidden md:hidden @lg:table-cell" },
-          { key: "networks", label: "Networks", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-          { key: "banned", label: "Banned on", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-          { key: "used", label: "Last used", column: "preview", className: "hidden md:hidden @4xl:table-cell" },
+          {
+            key: "status",
+            label: "Status",
+            className: "hidden md:hidden @md:table-cell",
+            cell: (email) => {
+              const { label, tone } = emailStatus(email)
+              return <StatusLabel tone={tone}>{label}</StatusLabel>
+            },
+          },
+          {
+            key: "accounts",
+            label: "Accounts",
+            className: "hidden md:hidden @xl:table-cell",
+            cellClassName: "whitespace-nowrap",
+            cell: (email) =>
+              email.accounts.length ? (
+                `${email.accounts.length} ${email.accounts.length === 1 ? "account" : "accounts"}${inUse(email) < email.accounts.length ? `, ${inUse(email)} in use` : ""}`
+              ) : (
+                <NoneCell />
+              ),
+          },
+          {
+            key: "networks",
+            label: "Networks",
+            className: "hidden md:hidden @2xl:table-cell",
+            cell: (email) => {
+              const networks = emailNetworks(email)
+              if (!networks.length) return <NoneCell />
+              return (
+                <span className="flex items-center gap-1.5" aria-label={networks.map((network) => (isNetwork(network) ? NETWORK_NAMES[network] : network)).join(", ")}>
+                  {networks.map((network) => (isNetwork(network) ? <NetworkIcon key={network} network={network} /> : null))}
+                </span>
+              )
+            },
+          },
+          {
+            key: "banned",
+            label: "Banned on",
+            className: "hidden md:hidden @3xl:table-cell",
+            cellClassName: "max-w-56",
+            cell: (email) => {
+              const banned = bannedOnWords(email.bannedOn)
+              return banned ? <span className="block truncate">{banned}</span> : <NoneCell />
+            },
+          },
+          {
+            key: "used",
+            label: "Last used",
+            className: "hidden md:hidden @4xl:table-cell",
+            cellClassName: "whitespace-nowrap text-muted-foreground",
+            cell: (email) => <When at={email.lastUsedAt} />,
+          },
           // The last to come and the first to go as the middle narrows (Emails task 02, part 15).
-          { key: "mail", label: "New mail", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
+          { key: "mail", label: "New mail", className: "hidden md:hidden @5xl:table-cell", cell: (email) => <NewMail email={email} /> },
         ]}
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        actions
-        select={
-          massSelect
-            ? {
-                noun: "emails",
-                disabled: ids.length === 0,
-                checked: selection.selectAllState(ids),
-                onToggle: () => selection.toggleVisible(ids),
-              }
-            : null
-        }
+        onSortReset={() => pickSort("address", "asc")}
+        actions={actionsOf}
+        rowIcons={["inbox"]}
+        bulk={{
+          picks: bulkSorting({
+            folders: page.folders,
+            labels: page.labels,
+            onFolder: (folderId) => list.change(() => sortTicked({ folderId })),
+            onLabel: (labelId) => list.change(() => sortTicked({ labelId })),
+            onTag: (tag) => list.changeMany(list.ticked, () => sortTicked({ addTag: tag })),
+            these: list.these,
+            tagTip: "An email that already has the tag, or already has twenty, is left as it is.",
+            describeError: getEmailsErrorMessage,
+          }),
+          actions: [deleteThese(list.ticked, `Delete ${list.these}?`)],
+        }}
         empty={
-          rows.length > 0
-            ? null
-            : page.emails.length
-              ? "No emails match that."
-              : (
-                  // The line names New email, so it carries it: on a phone the header's button is "+" alone.
-                  <InView>
-                    <EmptyLine
-                      line="No email saved yet. Click New email to type an address in, or pick Make an email there to make one in a browser profile. An email typed when you add an account shows here too."
-                      action={<EmptyLineButton label="New email" onClick={() => { setTyping(false); setCreating(true) }} />}
-                    />
-                  </InView>
-                )
-        }
-      >
-        {rows.map((email) => {
-          const networks = emailNetworks(email)
-          const banned = bannedOnWords(email.bannedOn)
-          return (
-            <CrmTableRow
-              key={email.id}
-              open={email.id === openId}
-              label={email.address}
-              tick={{ shown: massSelect, ticked: selection.selected.has(email.id), onToggle: () => selection.toggle(email.id) }}
-              onOpen={() => pick(email.id)}
-              cog={false}
-              onDelete={() => setDeleteTargets([email])}
-              onRightClick={(x, y) => setRightClick({ id: email.id, x, y })}
-            >
-              <MainCell name={email.address}>
-                {/* Mailbox disabled never drops; the rest give way before the address does, Banned last
-                    (`dropping-badges.tsx`). */}
-                {email.disabledAt ? <Chip className="shrink-0 whitespace-nowrap text-destructive">Mailbox disabled</Chip> : null}
-                <DroppingBadges>
-                  {hasBan(email) ? <Chip className="shrink-0 whitespace-nowrap text-destructive @3xl:hidden">Banned</Chip> : null}
-                  {email.mail.warnedAt ? <Chip className="shrink-0 whitespace-nowrap text-amber-600 dark:text-amber-400">At risk</Chip> : null}
-                  {email.young ? <Chip className="hidden shrink-0 whitespace-nowrap text-amber-600 @xl:inline-flex dark:text-amber-400">Young</Chip> : null}
-                  {isFree(email) ? <Chip muted className="hidden shrink-0 whitespace-nowrap @xl:inline-flex">Free</Chip> : null}
-                  {email.label ? <Chip muted className="hidden shrink-0 whitespace-nowrap @2xl:inline-flex">{email.label.name}</Chip> : null}
-                </DroppingBadges>
-              </MainCell>
-              <TableCell column="meta" className="hidden md:hidden @lg:table-cell">
-                <span className="text-sm whitespace-nowrap">
-                  {email.accounts.length ? (
-                    `${email.accounts.length} ${email.accounts.length === 1 ? "account" : "accounts"}${inUse(email) < email.accounts.length ? `, ${inUse(email)} in use` : ""}`
-                  ) : (
-                    <span className="text-muted-foreground">None</span>
-                  )}
-                </span>
-              </TableCell>
-              <TableCell column="meta" className="hidden md:hidden @2xl:table-cell">
-                {networks.length ? (
-                  <span className="flex items-center gap-1.5" aria-label={networks.map((network) => (isNetwork(network) ? NETWORK_NAMES[network] : network)).join(", ")}>
-                    {networks.map((network) => (isNetwork(network) ? <NetworkIcon key={network} network={network} /> : null))}
-                  </span>
-                ) : (
-                  <span className="text-sm text-muted-foreground">None</span>
-                )}
-              </TableCell>
-              <TableCell column="meta" className="hidden max-w-56 md:hidden @3xl:table-cell">
-                <span className={banned ? "block truncate text-sm text-destructive" : "block truncate text-sm text-muted-foreground"}>{banned || "None"}</span>
-              </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
-                <span className="block text-sm whitespace-nowrap text-muted-foreground">{email.lastUsedAt ? formatTimeAgo(email.lastUsedAt) : "Never"}</span>
-              </TableCell>
-              <TableCell column="meta" className="hidden md:hidden @5xl:table-cell">
-                <NewMail email={email} />
-              </TableCell>
-            </CrmTableRow>
+          narrowed ? (
+            <NoMatches words={q} noun="emails" onClear={filters.clearAll} />
+          ) : (
+            // The line names New email, so it carries it: on a phone the header's button is "+" alone.
+            <InView>
+              <EmptyLine
+                line="No email saved yet. Click New email to type an address in, or pick Make an email there to make one in a browser profile. An email typed when you add an account shows here too."
+                action={
+                  <EmptyLineButton
+                    label="New email"
+                    onClick={() => {
+                      setTyping(false)
+                      onCreating(true)
+                    }}
+                  />
+                }
+              />
+            </InView>
           )
-        })}
-      </CrmTable>
-      {rightClick ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={(() => {
-            const email = page.emails.find((each) => each.id === rightClick.id)
-            return email ? actionsFor(email) : []
-          })()}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
+        }
+        pager={pager}
+      />
     </div>
   )
 
-  const stopping = disableTarget ? disableTarget.accounts.filter((account) => account.state === "in_use").length : 0
-
   return frame({
-    ids,
+    ids: list.ids,
     // The inbox comes to the front on a phone, from the record's own button too.
-    showMiddleFor: `${listKey}|${inboxShown?.id ?? ""}`,
-    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
+    showMiddleFor: `${list.listKey}|${inboxShown?.id ?? ""}`,
+    showRightFor: list.showRightFor,
     middle,
     right: {
       label: "Email",
@@ -687,7 +560,7 @@ export function EmailsSection({
           key={openEmail.id}
           email={openEmail}
           page={page}
-          actions={actionsFor(openEmail)}
+          actions={actionsOf(openEmail)}
           onShowInbox={() => showInbox(openEmail.id)}
           onOpenMailbox={(profileId) => inProfile(openEmail.id, () => openMailbox(openEmail.id, profileId))}
           onShowBrowser={(profileId) => showBrowser(profileId, openEmail.id)}
@@ -697,7 +570,7 @@ export function EmailsSection({
         <EmptyRecord
           title="Email"
           icon={<MailIcon aria-hidden />}
-          line={page.emails.length ? "Click an email to see its accounts here." : "Add an email with New email to see it here."}
+          line={narrowed ? NO_MATCH_LINE : "Add an email with New email to see it here."}
           hideLabel="Hide the email"
         />
       ),
@@ -724,71 +597,16 @@ export function EmailsSection({
           onClose={() => setGroupsOpen(false)}
           onChanged={() => refresh()}
         />
-        <ConfirmDialog
-          open={tagging}
-          onOpenChange={(next) => {
-            if (!next) {
-              setTagging(false)
-              setTagText("")
-            }
-          }}
-          title={`Add a tag to ${selected.length} ${selected.length === 1 ? "email" : "emails"}?`}
-          description="An email that already has the tag, or already has twenty, is left as it is."
-          confirmLabel="Add tag"
-          destructive={false}
-          loading={busy}
-          // Never greyed while the box is empty: a press says what is missing (Polish/14 Part 30).
-          onConfirm={async () => {
-            if (!tagText.trim()) {
-              showErrorToast("Type a tag first.")
-              return
-            }
-            if (await bulk(() => groupTickedEmails(selectedIds, { addTag: tagText.trim() }), "tagged")) {
-              setTagging(false)
-              setTagText("")
-            }
-          }}
-        >
-          <div className="grid gap-2 pt-4">
-            <Label htmlFor="bulk-email-tag">Tag</Label>
-            <Input id="bulk-email-tag" value={tagText} onChange={(event) => setTagText(event.target.value)} />
-          </div>
-        </ConfirmDialog>
-        <ConfirmDialog
-          open={Boolean(disableTarget)}
-          onOpenChange={(next) => {
-            if (!next) setDisableTarget(null)
-          }}
-          title={`Mark ${disableTarget?.address ?? "the email"} as disabled?`}
-          description={
-            stopping
-              ? `Its ${stopping === 1 ? "account stops" : `${stopping} accounts stop`} at once, and each waits for Let it run again on the Accounts dashboard. Nothing restarts by itself.`
-              : "No account in use is on it, so nothing stops. It takes no new account until it is marked working again."
-          }
-          confirmLabel="Mark as disabled"
-          loading={busy}
-          onConfirm={async () => {
-            const target = disableTarget
-            if (target && (await run(() => markEmailDisabled(target.id, true)))) setDisableTarget(null)
-          }}
-        />
-        <ConfirmDialog
-          open={deleteTargets.length > 0}
-          onOpenChange={(next) => {
-            if (!next) setDeleteTargets([])
-          }}
-          title={deleteTargets.length === 1 ? `Delete ${deleteTargets[0].address}?` : `Delete ${deleteTargets.length} emails?`}
-          description="Their accounts keep running with no email, and every ban keeps the address it happened on, so Bans still says where it was. Its history, password and folders go with it."
-          confirmLabel={deleteTargets.length === 1 ? "Delete email" : "Delete emails"}
-          loading={busy}
-          onConfirm={async () => {
-            if (await bulk(() => removeEmails(deleteTargets.map((email) => email.id)), "deleted")) setDeleteTargets([])
-          }}
-        />
       </>
     ),
   })
 }
+
+const bulkChange = ({ completed, skipped }: { completed: string[]; skipped: string[] }) => ({
+  done: completed,
+  same: [],
+  kept: skipped.map((id) => ({ id, reason: "it is gone already" })),
+})
 
 /** The New mail cell: the unread count, or why there is none. Nothing rings for a failed read, so this is where the list says it. */
 function NewMail({ email }: { email: EmailView }) {
@@ -799,8 +617,8 @@ function NewMail({ email }: { email: EmailView }) {
     : failed
       ? ["Read failed", mail.error]
       : mail.readAt
-        ? [mail.unread || "None", `Last read: ${formatTimeAgo(mail.readAt)}`]
-        : ["Not read", "Not read yet"]
+        ? [mail.unread || "None", `Last read: ${listTimeText(mail.readAt)}`]
+        : ["Not read yet", "Its first read comes within a day"]
   return (
     <Hint label={why}>
       <span className={cn("text-sm whitespace-nowrap tabular-nums", failed ? "text-destructive" : (!mail.readAt || !mail.unread) && "text-muted-foreground")}>{words}</span>

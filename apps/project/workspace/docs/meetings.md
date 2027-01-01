@@ -8,8 +8,8 @@ page.
 ## Tyler's choices, 11 Oct 2026
 
 - **Anyone on the team makes a meeting.** Only the person who made it, the
-  site admin can change or delete it. Everyone else gets no cog on its
-  row, and the server refuses them too.
+  site admin can change or delete it. Everyone else has no Change or Delete,
+  and the server refuses them too.
 - **A meeting belongs to the team.** Everyone on the team sees it on the
   calendar, invited or not. The people invited show as their photos.
 - **Repeats:** none, every week, or every 2 weeks. A repeat falls on the same
@@ -25,17 +25,17 @@ page.
 
 ## Making one
 
-- **New meeting** is in the calendar panel's header. The window asks for a
+- **New meeting** is in the calendar panel's header. Its dropdown asks for a
   name, a colour, the day (the day picked on the calendar to start with, or
   today for a past day), Repeats, start and end times, the people, and the
   video link. Create meeting saves it. Moving the start moves the end with it
   and keeps the meeting's length, up to 23:59.
 - **A new meeting's colour** is the first one the team isn't using yet, so
   meetings tell apart without anyone choosing. It can be changed.
-- **Changing or deleting** is the cog on the meeting's row under the
-  calendar. It opens the same window with Delete at the left. Deleting a
+- **Changing or deleting** is in the open meeting's footer. Change meeting
+  opens the same dropdown; Delete asks first. Deleting a
   repeating meeting deletes every repeat, past and future.
-- **Refused in the window, before saving:** no name, no day, an end time not
+- **Refused before saving:** no name, no day, an end time not
   after the start, and a link that doesn't start with `https://`. Each wrong
   field is marked invalid for a screen reader as well as drawn in red,
   including the Day button. The server checks the same, plus that every
@@ -44,7 +44,7 @@ page.
 - **At most 60 meeting saves an hour per person**, counting new meetings and
   changes. Each save can ring up to 50 bells, so without the cap one person
   could make and delete meetings in a loop and fill everyone's bell. Past the
-  cap the window says to wait a while.
+  cap it says to wait a while.
 
 ## On the calendar
 
@@ -78,9 +78,9 @@ page.
   meetings it has, then one row per meeting: the time, the name, the service,
   how many are going ("3 going", left out while nobody is), how it repeats
   ("Every Monday") and the people's photos.
-- **Clicking the row opens the meeting's window** for that date (see The
-  meeting's window below). **Join** beside it opens the video link in a new
-  tab in one click; on a phone it is the link icon alone. The cog changes the
+- **Clicking the row opens the meeting on the right** for that date (see The
+  open meeting below). **Join** beside it opens the video link in a new tab in
+  one click; on a phone it is the link icon alone. The cog opens Change
   meeting, for those who may. Tyler chose this on 12 Oct 2026.
 
 ## The week view
@@ -100,7 +100,7 @@ So a busy week of meetings can be read.
   starts on, the same day the month view puts it on.
 - **Clicking a day, or a meeting on it,** picks that day: its check-ins show
   on the right and its meetings under the calendar, where the row opens the
-  meeting's window.
+  meeting.
 - **The arrows step one week**, Today comes back to this week, and moving
   into another month loads that month.
 - **On a phone** the seven days stack as a list, each with its meetings and
@@ -145,20 +145,22 @@ So the site admin sees a crowded week coming.
   `drizzle/0113_project_nine_features.sql`), and the squares and list in
   `src/components/project/team-due-dates.tsx`.
 
-## The meeting's window
+## The open meeting
 
-Everyone on the team opens it, invited or not. It shows one date of the
-meeting: the date and time in the viewer's own time, and how it repeats.
-Three cards:
+Since 1 Jan 2027 a meeting opens in the Team dashboard's right panel, where a
+task does. It was a window. Everyone on the team opens it, invited or not, and
+it shows one date of the meeting. `?meeting=` in the address keeps it.
 
-- **Joining.** Where the times are set, "Join on Google Meet" when there is a
-  link, and Add to my calendar.
-- **Who's coming.** Each invited person with Going, Not going or "No answer
+- **Details:** the day, the time in the viewer's own time, how it repeats, and
+  where the times are set.
+- **Who's coming:** each invited person with Going, Not going or "No answer
   yet", and the count in the card's title.
-- **Notes.** That date's notes.
-
-The footer has **Change meeting** for the maker and the site admin, which
-closes this window and opens the one that changes the meeting, and Done.
+- **Notes:** that date's notes.
+- **The footer:** Join when there is a link, Going and Not going for those
+  invited, Add to my calendar, and Change meeting and Delete for the maker and
+  the site admin.
+- **Another month.** A meeting outside the month the calendar has loaded leaves
+  the panel to the task.
 
 ### Add to my calendar
 
@@ -217,7 +219,7 @@ closes this window and opens the one that changes the meeting, and Done.
 
 ## Time zones
 
-- **A meeting is set in the team's time zone.** The window says so: "Times are
+- **A meeting is set in the team's time zone.** The form says so: "Times are
   in America/Toronto, the team's time zone."
 - **Each person sees it in their own time.** Someone who has set their own
   zone in My dashboard sees the times moved to it, the row says "your time,
@@ -227,7 +229,7 @@ closes this window and opens the one that changes the meeting, and Done.
   10:00" stays 10:00 in Toronto across the change, so it moves by an hour for
   someone in a city that changes on another date.
 - **If the team's zone changes later**, existing meetings keep the zone they
-  were set in, and their window says "where the meeting was set".
+  were set in, and their form says "where the meeting was set".
 
 ## Who sees what
 
@@ -253,12 +255,12 @@ making the video room and recording.
   chip colours and the month grid are in `src/lib/project/meetings.ts`, used
   by the server and the screen alike.
 - **Endpoints:** `src/lib/api/project/meetings.ts`.
-- **Screens:** `src/components/project/meeting-dialog.tsx` (new and
-  change), `src/components/project/meeting-window.tsx` (the meeting's window)
+- **Screens:** `src/components/project/meeting-form.tsx` (new and
+  change), `src/components/project/meeting-record.tsx` (the open meeting)
   and `src/components/project/team-meetings.tsx`, inside the calendar panel of
   `src/components/project/team-dashboard.tsx`, which also runs Make a task.
 - **Notes as lines:** `src/lib/project/meeting-notes.ts`, used by the server
-  and the window alike.
+  and the screen alike.
 - **The calendar file:** `src/lib/project/meeting-calendar-file.ts`, tested in
   `meeting-calendar-file.test.ts`.
 - **Sample data:** `scripts/project-sample-data.mjs` adds Weekly planning,

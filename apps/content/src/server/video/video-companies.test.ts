@@ -38,7 +38,7 @@ function shot(change: Partial<KeyedShotRequest> = {}): KeyedShotRequest {
 }
 
 describe("Wan requests", () => {
-  it("asks the reference model, with the first frame and the actor's pictures", () => {
+  it("asks the reference model, with the first frame and the actor's images", () => {
     const request = wanStartRequest("test-wan-key", "intl", shot({ references: [picture("board")] }))
     expect(request.url).toBe(
       "https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis"
@@ -60,7 +60,7 @@ describe("Wan requests", () => {
     })
   })
 
-  it("drops the actor's pictures for an end picture, and sends no shape", () => {
+  it("drops the actor's images for an end image, and sends no shape", () => {
     const request = wanStartRequest(
       "test-wan-key",
       "china",
@@ -124,7 +124,7 @@ describe("Wan requests", () => {
 })
 
 describe("Seedance requests", () => {
-  it("sends the words, the first frame and the end picture, and never actor pictures", () => {
+  it("sends the words, the first frame and the end image, and never actor images", () => {
     const request = seedanceStartRequest(
       "ark-1",
       "byteplus",

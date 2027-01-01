@@ -103,15 +103,17 @@ type Section =
   | "try"
 
 const REFERENCE_LABELS: Record<TemplateReferenceKind, string> = {
-  picture: "A picture",
+  picture: "An image",
   video: "A video",
   viral: "A found video",
   link: "A link",
 }
 
-/** "45s" on a short platform, "3 min" on YouTube. */
+/** "45 seconds" on a short platform, "3 minutes" on YouTube. */
 function lengthLabel(seconds: number, platform: TemplateFields["platform"]) {
-  return platformFor(platform).short ? `${seconds}s` : `${Math.max(1, Math.round(seconds / 60))} min`
+  if (platformFor(platform).short) return `${seconds} seconds`
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`
 }
 
 /**
@@ -450,7 +452,7 @@ export function TemplateEditor({
               {(() => {
                 const one = TEMPLATE_PACES.find((pace) => pace.id === fields.pace) ?? TEMPLATE_PACES[1]
                 const seconds = platform.short ? one.short : one.long
-                return `${seconds.min} to ${seconds.max} seconds a scene. Faster means more pictures, so a higher price.`
+                return `${seconds.min} to ${seconds.max} seconds a scene. Faster means more images, so a higher price.`
               })()}
             </p>
           </div>
@@ -531,12 +533,12 @@ export function TemplateEditor({
 
         <Row
           id="pictures"
-          label="Pictures"
+          label="Images"
           value={actorName ? `${pictureLabel} · ${actorName}` : pictureLabel}
         >
           <div className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor={`template-${template.id}-model`}>Picture model</Label>
+              <Label htmlFor={`template-${template.id}-model`}>Image model</Label>
               <Select
                 value={fields.pictureModel}
                 onValueChange={(next) => {
@@ -549,7 +551,7 @@ export function TemplateEditor({
                 <SelectContent>
                   {IMAGE_MODELS.map((model) => (
                     <SelectItem key={model.id} value={model.id}>
-                      {model.label} · {formatCents(aiUnitCostCents(model.id, 1))} a picture
+                      {model.label} · {formatCents(aiUnitCostCents(model.id, 1))} an image
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -579,8 +581,8 @@ export function TemplateEditor({
                 </SelectContent>
               </Select>
               <p className="text-muted-foreground">
-                The same person in every scene that shows a person. Their sheet pictures go with each of those
-                pictures.
+                The same person in every scene that shows a person. Their sheet images go with each of those
+                scenes.
               </p>
             </div>
           </div>
@@ -707,7 +709,7 @@ export function TemplateEditor({
               }
             />
             <p className="text-muted-foreground">
-              Each copy is a new video in the project, with the same pictures and its own voice. Up to{" "}
+              Each copy is a new video in the project, with the same images and its own voice. Up to{" "}
               {TEMPLATE_LANGUAGES_MAX}.
             </p>
           </div>
@@ -788,7 +790,7 @@ export function TemplateEditor({
             ? `The ${template.used} ${template.used === 1 ? "video" : "videos"} made with it keep what they were made with. This can't be undone.`
             : "This can't be undone."
         }
-        confirmLabel="Delete"
+        confirmLabel="Delete template"
         loading={busy === "delete"}
         onConfirm={() => void act("delete")}
       />
@@ -951,7 +953,7 @@ function ReferencesEditor({
                   {REFERENCE_LABELS[ref.kind]} ·{" "}
                   {ref.state === "ready"
                     ? ref.kind === "picture"
-                      ? "sent with every picture"
+                      ? "sent with every image"
                       : "broken down, ready"
                     : ref.state === "failed"
                       ? (ref.error ?? "failed")
@@ -978,7 +980,7 @@ function ReferencesEditor({
         </ul>
       ) : (
         <p className="text-muted-foreground">
-          Pictures go with every picture. Videos are broken down shot by shot once, so the AI can follow their
+          Images go with every image. Videos are broken down shot by shot once, so the AI can follow their
           format.
         </p>
       )}
@@ -1080,7 +1082,7 @@ function TryTemplate({
         {busy ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
         {withEstimate("Try it", writer ? cents : null)}
       </Button>
-      <p className="text-muted-foreground">Writes the storyboard only. Nothing is saved, and no pictures are made.</p>
+      <p className="text-muted-foreground">Writes the storyboard only. Nothing is saved, and no images are made.</p>
       {result ? (
         <div className="grid gap-2" aria-label="Sample storyboard">
           <p className="font-medium">{result.title}</p>
@@ -1090,7 +1092,7 @@ function TryTemplate({
                 <span className="[overflow-wrap:anywhere]">
                   {index + 1}. {scene.words}
                 </span>
-                <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Picture: {scene.picture}</span>
+                <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Image: {scene.picture}</span>
               </li>
             ))}
           </ol>

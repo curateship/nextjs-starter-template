@@ -26,7 +26,7 @@ export function describeDelete({ videos = 0, videoExports = 0, carousels = 0, ca
   const kept = carouselExports ? ` The ${carousels === 1 ? "carousel's" : "carousels'"} ${carouselExports} kept ${plural(carouselExports, "export")} stay.` : ""
   // As the Thumbnail editor's own delete window says it.
   const library = thumbnails
-    ? " A starred thumbnail takes its picture out of the media library too; the rest of your media library stays."
+    ? " A starred thumbnail takes its image out of the media library too; the rest of your media library stays."
     : " Your media library stays."
   // A thumbnail alone has no history; a video or a carousel does.
   if (!videos && !carousels) return `This deletes ${listed}.${library}`

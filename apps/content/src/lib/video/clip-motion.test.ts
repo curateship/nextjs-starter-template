@@ -9,17 +9,17 @@ import {
 } from "./clip-motion"
 
 describe("clipMotion", () => {
-  it("reads a picture with nothing set as still", () => {
+  it("reads an image with nothing set as still", () => {
     expect(clipMotion({ kind: "image" })).toBeNull()
   })
 
-  it("reads a picture's move", () => {
+  it("reads an image's move", () => {
     expect(clipMotion({ kind: "image", motion: "drift-left" })).toBe(
       "drift-left"
     )
   })
 
-  it("never moves anything but a picture", () => {
+  it("never moves anything but an image", () => {
     expect(clipMotion({ kind: "video", motion: "push-in" })).toBeNull()
     expect(clipMotion({ kind: "text", motion: "push-in" })).toBeNull()
   })
@@ -57,7 +57,7 @@ describe("motionPoseAt", () => {
     expect(motionPoseAt("push-in", 0, 0)).toEqual({ scale: 1, shiftX: 0 })
   })
 
-  it("never lets the edge of the picture into the frame", () => {
+  it("never lets the edge of the image into the frame", () => {
     for (const motion of CLIP_MOTIONS) {
       for (let ms = 0; ms <= 4000; ms += 100) {
         const { scale, shiftX } = motionPoseAt(motion, ms, 4000)

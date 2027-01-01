@@ -1,14 +1,16 @@
 import * as React from "react"
 import { Trash2Icon } from "lucide-react"
 
+import { BOT_GOES, botActions, deleteAction } from "@/components/bots/bots-actions"
 import type { BotsSectionProps } from "@/components/bots/bots-dashboard"
-import { RecordMenu } from "@/components/bots/bots-record"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
-import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { CrmTable, CrmTableRow, Dot, MainCell } from "@/components/crm/crm-table"
 import { FlowRunPage } from "@/components/flow-run/flow-run-page"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
+import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { ListTabs, ListTabsProvider, type DashboardListTabs } from "@/components/shared/three-panel/list-tabs"
+import { useRowActions } from "@/components/shared/three-panel/row-actions"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { TableCell } from "@/components/ui/table"
 import {
   getFlowRunErrorMessage,
@@ -17,8 +19,10 @@ import {
   type FlowRunListRow,
   type FlowRunReport,
 } from "@/lib/api/trade/flow-runs"
+import { flowActionProblem } from "@/lib/api/trade/flow-trading"
+import { botsNeedingYou, botStatus } from "@/lib/bots/bot-needs"
 import { describeBulkResult } from "@/lib/format/bulk-result"
-import { formatDate, formatDateTime } from "@/lib/format/format-time"
+import { formatDate } from "@/lib/format/format-time"
 import { moneyToneSurface, WARNING_SURFACE } from "@/lib/trade/money-tone"
 import { cn } from "@/lib/utils"
 import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
@@ -35,18 +39,27 @@ export type BotRunsLoaded = {
   opened: { report: FlowRunReport; chartView: ChartView | null; panelLayouts: TradePanelLayouts } | null
 }
 
-type Column = "flow" | "wallet" | "working" | "net" | "started"
+type Column = "flow" | "status" | "wallet" | "working" | "net" | "started"
 
 /** Every column Bots sorts by, for the sort this browser remembers. */
-const SORTS: readonly Column[] = ["flow", "wallet", "working", "net", "started"]
+const SORTS: readonly Column[] = ["flow", "status", "wallet", "working", "net", "started"]
 
-const COLUMNS = [
-  { key: "flow", label: "Bot", column: "main" },
-  { key: "wallet", label: "Wallet", column: "meta", className: "hidden @3xl:table-cell" },
-  { key: "working", label: "Coins working", column: "meta", className: "hidden @4xl:table-cell" },
-  { key: "net", label: "Made or lost", column: "meta" },
-  { key: "started", label: "Started", column: "meta", className: "hidden @2xl:table-cell" },
-] as const
+/** When each column joins, by the list's own width, so nothing is cut. Measured with long names and five-figure amounts. */
+const SHOWS = {
+  status: "hidden @md:table-cell",
+  started: "hidden @min-[790px]:table-cell",
+  wallet: "hidden @min-[910px]:table-cell",
+  working: "hidden @min-[1070px]:table-cell",
+}
+
+const COLUMNS: TableHeaderColumn<Column>[] = [
+  { key: "flow", label: "Bot", column: "main", className: "min-w-56" },
+  { key: "status", label: "Status", column: "meta", className: SHOWS.status },
+  { key: "wallet", label: "Wallet", column: "meta", className: SHOWS.wallet },
+  { key: "working", label: "Coins working", column: "meta", className: SHOWS.working },
+  { key: "net", label: "Made / lost", column: "meta" },
+  { key: "started", label: "Started", column: "meta", className: SHOWS.started },
+]
 
 /**
  * A wallet's name as drawn: "HL1 - GRID" is HL1 in a fixed-width face, then
@@ -58,7 +71,7 @@ function WalletLabel({ label }: { label: string }) {
     <span className="inline-flex items-center gap-2">
       <span className="font-mono">{name}</span>
       {rest.length ? (
-        <span className="rounded border bg-muted/50 px-1.5 font-mono text-xs text-muted-foreground uppercase">
+        <span className="rounded border bg-muted/50 px-1.5 font-mono text-xs text-muted-foreground">
           {rest.join(" - ")}
         </span>
       ) : null}
@@ -69,15 +82,6 @@ function WalletLabel({ label }: { label: string }) {
 /** How often the list is read again while anything is still switched on. */
 const REFRESH_MS = 5_000
 
-/** What a run is doing, in a word. */
-function stateOf(row: FlowRunListRow) {
-  if (row.status === "stopped") return "Stopped"
-  if (row.status === "stopping") return "Stopping"
-  if (row.paused) return "Paused"
-  return row.holding ? "Waiting" : "Running"
-}
-
-
 /**
  * Bots on the Bots dashboard: every recipe ever switched on with a real or
  * practice wallet, newest first, the ones still switched on above the rest.
@@ -86,11 +90,13 @@ function stateOf(row: FlowRunListRow) {
  * and Pause and Stop in their footer. A run is a record of money that moved,
  * so it has no rename or pin, and one still switched on is stopped, never
  * deleted.
+ *
+ * **Needs you** is its second tab: each recipe whose newest bot stopped by
+ * itself (Tyler, 1 Jan 2027, picking "A Needs you tab").
  */
 export function BotRunsSection({
   loaded,
   search,
-  heading,
   headingEnd,
   frame,
   go,
@@ -102,10 +108,10 @@ export function BotRunsSection({
   const runs = read.runs
   const [massOn, setMassOn] = React.useState(false)
   const [ticked, setTicked] = React.useState<Set<string>>(() => new Set())
-  const [deleting, setDeleting] = React.useState<string[] | null>(null)
-  const [deleteBusy, setDeleteBusy] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
+  const rowActions = useRowActions()
   const [rowMenu, setRowMenu] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const { sort, direction, toggleSort } = useRememberedTableSort<Column>(
+  const { sort, direction, toggleSort, resetSort } = useRememberedTableSort<Column>(
     "bots-runs",
     SORTS,
     "started",
@@ -141,10 +147,12 @@ export function BotRunsSection({
     return () => clearInterval(timer)
   }, [anyRunning])
 
+  const needing = React.useMemo(() => botsNeedingYou(runs), [runs])
   const query = (search.q ?? "").trim().toLowerCase()
   const sorted = React.useMemo(() => {
     const way = direction === "asc" ? 1 : -1
     return runs
+      .filter((run) => !search.needs || needing.has(run.id))
       .filter(
         (run) =>
           !query || run.automationName.toLowerCase().includes(query) || run.walletLabel.toLowerCase().includes(query)
@@ -154,6 +162,11 @@ export function BotRunsSection({
         const on = (row: FlowRunListRow) => (row.status === "stopped" ? 1 : 0)
         if (on(left) !== on(right)) return on(left) - on(right)
         switch (sort) {
+          case "status":
+            return (
+              way * botStatus(left, needing.has(left.id)).label.localeCompare(botStatus(right, needing.has(right.id)).label) ||
+              right.startedAt - left.startedAt
+            )
           case "flow":
             return way * left.automationName.localeCompare(right.automationName)
           case "wallet":
@@ -166,7 +179,7 @@ export function BotRunsSection({
             return way * (left.startedAt - right.startedAt)
         }
       })
-  }, [runs, query, sort, direction])
+  }, [runs, query, sort, direction, needing, search.needs])
 
   const ids = sorted.map((run) => run.id)
   const openId = search.open
@@ -175,7 +188,6 @@ export function BotRunsSection({
   const chosen = [...ticked].filter((id) => deletable.includes(id))
 
   const remove = async (gone: string[]) => {
-    setDeleteBusy(true)
     try {
       const { deleted } = await removeFlowRuns(gone)
       if (deleted.length < gone.length) {
@@ -187,52 +199,41 @@ export function BotRunsSection({
       if (search.full && openId && deleted.includes(openId)) go({ view: "bots" })
     } catch (error) {
       showErrorToast(getFlowRunErrorMessage(error))
-    } finally {
-      setDeleteBusy(false)
-      setDeleting(null)
     }
   }
 
-  // A switched-on bot holds its wallet, so it is stopped, never deleted. Delete
-  // stays pressable and says so, rather than sitting greyed out with no word
-  // of why (Tyler's rule: no greyed-out buttons while idle).
-  const askDelete = (run: FlowRunListRow) => {
-    if (run.status !== "stopped") {
-      showErrorToast("Stop this bot first. A bot still switched on holds its wallet, so it is never deleted.")
-      return
-    }
-    setDeleting([run.id])
+  const openCanvas = (run: { automationId: string }) => openElsewhere("recipes", run.automationId)
+  const runAgain = (runId: string) => {
+    onChanged()
+    openElsewhere("bots", runId)
   }
-
-  const menuFor = (run: FlowRunListRow) => (
-    <RecordMenu
-      label="Bot menu"
-      actions={[
-        {
-          label: "Delete",
-          icon: <Trash2Icon className="size-4" />,
-          destructive: true,
-          onClick: () => askDelete(run),
-        },
-      ]}
-    />
-  )
+  const actionsOf = (run: FlowRunListRow) =>
+    botActions({
+      head: run,
+      busy,
+      act: async (work) => {
+        setBusy(true)
+        try {
+          return (await work()) !== false
+        } catch (error) {
+          showErrorToast(flowActionProblem(error, run.walletLabel))
+          return false
+        } finally {
+          setBusy(false)
+        }
+      },
+      onRefresh: async () => {
+        await refresh()
+        onChanged()
+      },
+      onRunAgain: runAgain,
+      onOpenCanvas: () => openCanvas(run),
+      onDelete: () => remove([run.id]),
+    })
 
   const windows = (
     <>
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null)
-        }}
-        title={deleting && deleting.length > 1 ? `Delete ${deleting.length} bots?` : "Delete this bot?"}
-        description="What it was set up to do, what it was waiting on and which orders it sent all go. The trades themselves stay, because they are made of fills, which are kept forever, but they stop being tied to the run that made them."
-        confirmLabel={deleting && deleting.length > 1 ? "Delete bots" : "Delete bot"}
-        loading={deleteBusy}
-        onConfirm={() => {
-          if (deleting) void remove(deleting)
-        }}
-      />
+      {rowActions.asked}
       {rowMenu ? (
         <CrmRowMenu
           at={rowMenu}
@@ -243,17 +244,10 @@ export function BotRunsSection({
               setTicked(massOn || !deletable.includes(rowMenu.id) ? new Set() : new Set([rowMenu.id]))
             },
           }}
-          items={[
-            {
-              label: "Delete",
-              icon: <Trash2Icon className="size-4" />,
-              destructive: true,
-              onSelect: () => {
-                const run = runs.find((one) => one.id === rowMenu.id)
-                if (run) askDelete(run)
-              },
-            },
-          ]}
+          items={(() => {
+            const run = runs.find((one) => one.id === rowMenu.id)
+            return run ? rowActions.items(actionsOf(run)) : []
+          })()}
           onClose={() => setRowMenu(null)}
         />
       ) : null}
@@ -262,7 +256,6 @@ export function BotRunsSection({
 
   if (search.full && loaded.opened && loaded.opened.report.head.id === openId) {
     const opened = loaded.opened
-    const listed = runs.find((run) => run.id === opened.report.head.id)
     return (
       <FlowRunPage
         key={opened.report.head.id}
@@ -273,20 +266,29 @@ export function BotRunsSection({
         chartView={opened.chartView}
         initialPanelLayouts={opened.panelLayouts}
         heading={headingEnd}
-        menu={listed ? menuFor(listed) : null}
+        needsYou={needing.has(opened.report.head.id)}
+        onOpenCanvas={() => openCanvas(opened.report.head)}
+        onDelete={() => remove([opened.report.head.id])}
         onCoin={(coin) => go({ ...search, coin })}
-        onRunAgain={(runId) => {
-          onChanged()
-          openElsewhere("bots", runId)
-        }}
+        onRunAgain={runAgain}
         frame={(panels) => frame({ ...panels, ids, openId, windows })}
       />
     )
   }
 
+  const tabs: DashboardListTabs = {
+    name: "Bots",
+    tabs: [
+      { key: "bots", label: "Bots", count: runs.length },
+      { key: "needs", label: "Needs you", count: needing.size },
+    ],
+    shown: 2,
+    onPick: (key) => go({ view: "bots", q: search.q, needs: key === "needs" ? true : undefined }),
+  }
   const header = (
+    <ListTabsProvider value={tabs}>
     <CrmListHeader
-      tabs={heading}
+      tabs={<ListTabs value={search.needs ? "needs" : "bots"} />}
       // The button that reopens a shut right panel, last in the header.
       end={headingEnd}
       selected={
@@ -300,7 +302,16 @@ export function BotRunsSection({
                 className="text-destructive hover:text-destructive"
                 onClick={() => {
                   menu.close()
-                  setDeleting(chosen)
+                  rowActions.start(
+                    deleteAction({
+                      title:
+                        chosen.length === 1
+                          ? `Delete ${runs.find((run) => run.id === chosen[0])?.automationName ?? "this bot"}?`
+                          : `Delete ${chosen.length} bots?`,
+                      description: BOT_GOES,
+                      onDelete: () => remove(chosen),
+                    })
+                  )
                 }}
               >
                 <Trash2Icon className="size-4" />
@@ -326,15 +337,19 @@ export function BotRunsSection({
         },
       }}
     />
+    </ListTabsProvider>
   )
 
   const allTicked = deletable.length > 0 && deletable.every((id) => ticked.has(id))
   const table = (
-    <CrmTable
-      columns={[...COLUMNS]}
+    <CrmTable<Column>
+      name="bots-runs"
+      columns={COLUMNS}
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      onSortReset={resetSort}
+      listKey={JSON.stringify([query, search.needs, sort, direction])}
       select={
         massOn
           ? {
@@ -352,14 +367,23 @@ export function BotRunsSection({
       }
       empty={
         sorted.length > 0 ? null : query ? (
-          <span className="grid justify-items-center gap-2">
+          <span className="grid justify-items-center gap-2 whitespace-normal">
             {`No bots match "${search.q}".`}
-            <Button type="button" variant="outline" size="sm" onClick={() => go({ view: "bots" })}>
+            <Button type="button" variant="outline" size="sm" onClick={() => go({ view: "bots", needs: search.needs })}>
               Clear filters
             </Button>
           </span>
+        ) : search.needs ? (
+          <span className="whitespace-normal">
+            No bot needs you. One that stops by itself shows here until its recipe runs again.
+          </span>
         ) : (
-          "No bot has been switched on yet. Give a recipe a saved wallet, then click Run recipe above its canvas."
+          <span className="grid justify-items-center gap-2 whitespace-normal">
+            No bot has been switched on yet. Give a recipe a saved wallet, then click Run recipe above its canvas.
+            <Button type="button" variant="outline" size="sm" onClick={() => go({ view: "recipes" }, { push: true })}>
+              Open recipes
+            </Button>
+          </span>
         )
       }
     >
@@ -386,10 +410,14 @@ export function BotRunsSection({
               : null
           }
           onOpen={() => go({ ...search, open: run.id, full: true }, { push: true })}
-          onDelete={() => askDelete(run)}
+          onDelete={() => rowActions.start(actionsOf(run).at(-1)!)}
           onRightClick={(x, y) => setRowMenu({ id: run.id, x, y })}
         >
-          <MainCell name={run.automationName}>
+          <MainCell
+            name={run.automationName}
+            narrow={botStatus(run, needing.has(run.id)).label}
+            lead={<Dot className={botStatus(run, needing.has(run.id)).dot} />}
+          >
             {/* Real money is said in words, never in colour alone; the amber
                 dot only repeats it (Tyler, 11 Nov 2026: "revamp bots table",
                 after his drawing). */}
@@ -399,12 +427,14 @@ export function BotRunsSection({
                 Real money
               </span>
             ) : null}
-            {run.status !== "stopped" ? <Chip>{stateOf(run)}</Chip> : null}
           </MainCell>
-          <TableCell column="meta" className="hidden whitespace-nowrap @3xl:table-cell">
+          <TableCell column="meta" className={SHOWS.status}>
+            {botStatus(run, needing.has(run.id)).label}
+          </TableCell>
+          <TableCell column="meta" className={SHOWS.wallet}>
             <WalletLabel label={run.walletLabel} />
           </TableCell>
-          <TableCell column="meta" className="hidden font-mono tabular-nums @4xl:table-cell">
+          <TableCell column="meta" className={cn(SHOWS.working, "font-mono tabular-nums")}>
             {run.status === "running" ? (
               `${run.working} of ${run.coins}`
             ) : run.status === "stopping" ? (
@@ -415,14 +445,14 @@ export function BotRunsSection({
           </TableCell>
           <TableCell column="meta">
             {run.tradesClosed === 0 ? (
-              <span className="text-muted-foreground">No trades yet</span>
+              <span className="text-muted-foreground">None</span>
             ) : (
               <span className={cn("inline-block rounded-md px-2 py-0.5 font-mono font-medium tabular-nums", moneyToneSurface(run.netUsd))}>
                 {formatSignedUsd(run.netUsd)}
               </span>
             )}
           </TableCell>
-          <TableCell column="meta" className="hidden whitespace-nowrap @2xl:table-cell" title={formatDateTime(new Date(run.startedAt))}>
+          <TableCell column="meta" className={SHOWS.started}>
             {formatDate(new Date(run.startedAt))}
             <span className="ml-2 font-mono text-xs text-muted-foreground">
               {new Date(run.startedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}

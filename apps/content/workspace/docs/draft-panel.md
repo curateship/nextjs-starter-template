@@ -17,9 +17,8 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
   first upload instead.
 - **A finished one** (Exported or Posted) shows its posting copy's panel in
   place of this one since 16 Dec 2026, with Open in the editor, Make a
-  thumbnail and Another language in its ⋮ ([archive.md](archive.md), "One
-  list"). A finished video keeps every card a draft has
-  (`FinishedDraftPanel`), and what its posting copy says of its posts is
+  thumbnail and Another language in its footer ([archive.md](archive.md), "One
+  list"). A finished video keeps every card a draft has, and what its posting copy says of its posts is
   in the Video card (Tyler, 20 Dec 2026: "Move the
   status card into the video card"): where it stands under the player, and its
   posts, Draft waiting in and views in a part of their own under the buttons,
@@ -276,11 +275,11 @@ arrives, as every editor side panel is.
 
 ## The ⋮
 
-Last in the header, in every place, for a video or a carousel. It is the
-Admin 3 panel design's record ⋮, the same `TabbedMenu` and grouped rows, with
-no lines between its parts and no room under Delete (Tyler, 3 Dec 2026:
-"remove these borders and there's an extra spacing in the bottom below
-delete").
+**In the editor** it is last in the header, with the tabs below. **Everywhere else**, since
+1 Jan 2027, the same things are on the right panel itself: the name is renamed in the header,
+Move to and the share link are lines in Details, the languages and the route are cards, and
+what can be done to it is the footer, with its own ⋮ last
+([record-menu.md](record-menu.md)). A row's right-click menu has the same actions.
 
 **General:**
 
@@ -302,7 +301,7 @@ delete").
   - **Make a thumbnail** (video), which opens the Thumbnail editor with this
     video as its For video. In the editor the last edit is saved first.
   - **Another language** (video), which opens Tools → Languages in
-    the editor, as the Tools panel's tile does (a window on a phone). From
+    the editor, as the Tools panel's tile does. From
     the Content tab or the Editors block it opens the editor on it
     (`?panel=translate`), since it works on the open timeline. It belongs to
     the editor, not its right panel, so it also opens on a phone.
@@ -313,7 +312,7 @@ delete").
   window the Exports panel uses. No row before the first finished export
   (`use-share-link.tsx`, `share-link-rows.tsx`).
 - **Trim to what's used** (video), which cuts its files down to the parts
-  the video uses after a window says how much it frees and asks
+  the video uses after a question says how much it frees
   ([trim-to-used.md](trim-to-used.md)). Once pressed it reads "Trimming".
 - **Duplicate**, which shows the copy: on the right off the editor, in the
   editor in the editor.
@@ -338,8 +337,7 @@ subtitles have a 📍 line. A finished video's and an Archived one's ⋮ have it
 too.
 
 In the editor the ⋮ has no Open in the editor or Export, which the editor has
-of its own. A thumbnail's ⋮ holds Open in the editor alone; a thumbnail is
-renamed and deleted in the Thumbnail editor.
+of its own.
 
 ## A carousel's panel
 

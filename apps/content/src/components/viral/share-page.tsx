@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { CheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -93,7 +94,7 @@ export function SharePage({ link, projects }: { link: string | null; projects: S
             </Select>
           ) : (
             <p className="text-sm text-muted-foreground">
-              You have no project to add it to yet. <Link to="/admin/projects" className="underline">Make one first.</Link>
+              You have no project to add it to yet. <Link to="/admin/projects" className={textLinkClassName}>Make one first.</Link>
             </p>
           )}
         </div>
@@ -108,7 +109,7 @@ export function SharePage({ link, projects }: { link: string | null; projects: S
         {added ? (
           <Button asChild variant="outline">
             <Link to="/admin/projects" search={{ tool: "ig-research", research: added.projectId, open: added.key }}>
-              Open it in {added.name}
+              Open in {added.name}
             </Link>
           </Button>
         ) : null}

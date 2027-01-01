@@ -3,7 +3,7 @@ import { PlayIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog"
-import { Hint } from "@/components/video-assets/hint"
+import type { RecordAction } from "@/components/shared/record-footer"
 import type { TallyVideo } from "@/lib/content-app/channel-tracker/tally"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { cn } from "@/lib/utils"
@@ -16,10 +16,11 @@ type PlayableVideo = Pick<TallyVideo, "id" | "kind" | "title">
  * Upright for a Short, wide for the rest. The sample's videos are made up, so it says there is nothing to play.
  */
 export function VideoPlayer({ video, sample, popup = false }: { video: PlayableVideo; sample: boolean; /** In the popup it starts by itself and fills the width it is given. */ popup?: boolean }) {
-  const shape = video.kind !== "short" ? "w-full aspect-video" : cn("w-full aspect-[9/16]", !popup && "max-h-[60vh]")
+  // On the right panel it runs from edge to edge, so round corners there would leave gaps.
+  const shape = cn("w-full", popup && "rounded-xl", video.kind !== "short" ? "aspect-video" : cn("aspect-[9/16]", !popup && "max-h-[60vh]"))
   if (sample) {
     return (
-      <div className={cn("flex flex-col items-center justify-center gap-2 rounded-xl bg-neutral-900 p-6 text-center", shape)}>
+      <div className={cn("flex flex-col items-center justify-center gap-2 bg-neutral-900 p-6 text-center", shape)}>
         <span aria-hidden className="grid size-10 place-items-center rounded-full bg-white/10 text-white">
           <PlayIcon className="size-4 fill-current" />
         </span>
@@ -33,7 +34,7 @@ export function VideoPlayer({ video, sample, popup = false }: { video: PlayableV
       title={video.title}
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
       allowFullScreen
-      className={cn("rounded-xl border-0 bg-black", shape)}
+      className={cn("border-0 bg-black", shape)}
     />
   )
 }
@@ -104,17 +105,5 @@ export function VideoPopupProvider({ place, children }: { /** The list on screen
   )
 }
 
-/** The play icon in a table's last column (`CrmTableRow`'s `buttons`). */
-export function watchRowButton(title: string, onWatch: () => void) {
-  return {
-    label: `Watch ${title} in a popup`,
-    icon: (
-      <Hint label="Watch in a popup">
-        <span className="grid size-7 place-items-center">
-          <PlayIcon className="size-4 text-muted-foreground" />
-        </span>
-      </Hint>
-    ),
-    onPress: onWatch,
-  }
-}
+/** Watch: the play icon at the end of a video's row, and the first line of its right-click. */
+export const watchAction = (onWatch: () => void): RecordAction => ({ tick: "watch", label: "Watch", icon: PlayIcon, act: onWatch })

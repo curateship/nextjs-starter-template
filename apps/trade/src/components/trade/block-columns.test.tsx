@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderToStaticMarkup } from "@/components/trade/render-with-tooltips"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -107,14 +107,14 @@ function draw(hidden: HiddenBlockColumns, block: "manual-trades" | "grid-trades"
 describe("a trade block's hidden columns", () => {
   it("shows every column when the block hides none", () => {
     const table = draw({}, "manual-trades")
-    expect(table.headings).toEqual(["Ticker", "Type", "Value", "PnL"])
+    expect(table.headings).toEqual(["Market", "Type", "Value", "Making / losing"])
     expect(table.rowCells).toBe(4)
     expect(table.totalCells).toBe(4)
   })
 
   it("drops a hidden column from the headings, the rows and the totals", () => {
     const table = draw({ "manual-trades": ["type", "pnl"] }, "manual-trades")
-    expect(table.headings).toEqual(["Ticker", "Value"])
+    expect(table.headings).toEqual(["Market", "Value"])
     expect(table.rowCells).toBe(2)
     expect(table.totalCells).toBe(2)
   })
@@ -124,7 +124,7 @@ describe("a trade block's hidden columns", () => {
     const picture = (html: string) => {
       const host = document.createElement("div")
       host.innerHTML = html
-      return host.querySelectorAll("tbody td:first-child .rounded-full").length
+      return host.querySelectorAll("tbody td:first-child .rounded-full:not([data-dashboards-bar])").length
     }
     expect(picture(draw({}, "manual-trades").html)).toBe(1)
     expect(picture(draw({ "manual-trades": ["avatar"] }, "manual-trades").html)).toBe(0)
@@ -132,10 +132,10 @@ describe("a trade block's hidden columns", () => {
 
   it("leaves a block alone when another block hides columns", () => {
     expect(draw({ "grid-trades": ["type"] }, "manual-trades").headings).toEqual([
-      "Ticker",
+      "Market",
       "Type",
       "Value",
-      "PnL",
+      "Making / losing",
     ])
   })
 })

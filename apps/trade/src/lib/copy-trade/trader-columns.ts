@@ -1,30 +1,24 @@
+import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import type { TraderSort } from "@/lib/copy-trade/filters"
 
 /**
- * The Traders table's columns. Four of them never drop out as the middle
- * narrows: Win rate, Trades, Average trade and Account age are what the list
- * is ranked on. Folder goes first, then Style, then Account size.
+ * The Traders table's columns, in the order the site starts with. The ⋮ in the
+ * headings hides and moves them. As the middle narrows, Folder drops out
+ * first, then Style, Account size, Worst stretch and Made, then the rest.
+ *
+ * `className` is how wide the middle has to be for a column to show. Each
+ * width is the columns before it added up, measured in Chromium on 1 Jan 2027
+ * with the name at 224px, so a row's star and cog always fit.
  */
-export const TRADER_COLUMNS = [
-  { key: "name", label: "Trader" },
-  { key: "win", label: "Win rate" },
-  { key: "trades", label: "Trades" },
-  { key: "average", label: "Average trade" },
-  { key: "age", label: "Account age" },
-  { key: "account", label: "Account size" },
-  { key: "made", label: "Made" },
-  { key: "stretch", label: "Worst stretch" },
-  { key: "style", label: "Style" },
-  { key: "folder", label: "Folder" },
-] as const satisfies readonly { key: TraderSort | "style" | "folder"; label: string }[]
-
-export type TraderColumn = (typeof TRADER_COLUMNS)[number]["key"]
-/** Trader is what a row is, so it can't be hidden. */
-export type HidableTraderColumn = Exclude<TraderColumn, "name">
-
-export function readHiddenTraderColumns(stored: unknown): HidableTraderColumn[] {
-  if (!Array.isArray(stored)) return []
-  return TRADER_COLUMNS.map((column) => column.key).filter(
-    (key): key is HidableTraderColumn => key !== "name" && stored.includes(key)
-  )
-}
+export const TRADER_COLUMNS: TableHeaderColumn<TraderSort>[] = [
+  { key: "name", label: "Trader", column: "main", className: "min-w-56" },
+  { key: "win", label: "Win rate", column: "meta" },
+  { key: "trades", label: "Trades", column: "meta", className: "hidden @min-[550px]:table-cell" },
+  { key: "average", label: "Average trade", column: "meta", className: "hidden @min-[705px]:table-cell" },
+  { key: "age", label: "Account age", column: "meta", className: "hidden @min-[850px]:table-cell" },
+  { key: "account", label: "Account size", column: "meta", className: "hidden @min-[1290px]:table-cell" },
+  { key: "made", label: "Made / lost", column: "meta", className: "hidden @min-[990px]:table-cell" },
+  { key: "stretch", label: "Worst stretch", column: "meta", className: "hidden @min-[1142px]:table-cell" },
+  { key: "style", label: "Style", column: "meta", sortable: false, className: "hidden @min-[1620px]:table-cell" },
+  { key: "folder", label: "Folder", column: "meta", sortable: false, className: "hidden @min-[1700px]:table-cell" },
+]

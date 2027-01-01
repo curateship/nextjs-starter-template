@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural"
 import type { AnalysisPieces } from "@/lib/viral/analysis"
 import { segmentRoleLabels, type SegmentRole } from "@/lib/viral/viral-breakdown"
 
@@ -42,6 +43,12 @@ export const FORMAT_IDEA_MAX = 500
 
 /** The meter name for a script written from a format. */
 export const FORMAT_SCRIPT_FEATURE = "viral_format_script"
+
+/** "5 seconds" in lists and sentences (Polish/22 Part 50). A label on the timeline keeps "5s". */
+export const secondsWords = (seconds: number) => `${seconds} ${plural(seconds, "second")}`
+
+/** How long the parts run together. */
+export const formatSeconds = (format: Pick<ViralFormat, "parts">) => format.parts.reduce((sum, part) => sum + part.seconds, 0)
 
 /** "Hook, Problem, Solution, The ask": a format named by its parts when nobody named it. */
 export function partsName(parts: Pick<FormatPart, "role">[]): string {

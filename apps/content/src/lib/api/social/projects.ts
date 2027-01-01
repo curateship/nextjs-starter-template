@@ -3,6 +3,7 @@ import { COMMENTING_NETWORKS, type CommentingNetwork } from "@/lib/social/sides"
 import { z } from "zod"
 
 import { adoptLooseParts } from "@/server/content-app/projects"
+import { projectDeleteImpact } from "@/server/content-app/project-delete"
 import { ensureSampleContentProject } from "@/server/content-app/sample"
 import { adminGet, adminPost } from "@/server/guards"
 import { editorGet, editorPost } from "@/server/social/editor-guards"
@@ -46,6 +47,7 @@ import {
   type PromoThreadRow,
 } from "@/server/social/reddit/promo-threads"
 import { NETWORKS, type Network } from "@/lib/social/networks"
+import type { ProjectDeleteImpact } from "@/lib/content-app/project-delete-words"
 import { pictureCropSchema, recordPictureUrlSchema, type PictureCrop } from "@/lib/content-app/record-picture"
 import { passReaderWritten } from "@/lib/social/refusal-words"
 
@@ -63,13 +65,13 @@ export type { ProjectAccount, ProjectRow, ProjectView, PromoThreadRow }
 export const getProjectErrorMessage = passReaderWritten(createErrorMessage(
   {
     "needs a name": "Give the project a name first.",
-    "not one of your uploaded images": "That picture is not one of your uploaded images. Pick or upload it again.",
+    "not one of your uploaded images": "That image is not one of your uploaded images. Pick or upload it again.",
     "project does not exist": "That project is not there any more. Reload the page.",
     "account is not there any more": "That account is not there any more. Reload the page.",
     "already in another project": "That account is already in another project. An account belongs to one project only.",
     "found no posts yet": "This project has found no posts yet, so there are no subreddits to look in. Run a keyword first.",
     "There is no reader browser": "Pick a reader browser in Settings → Behaviour first. The look runs in it.",
-    "cannot use that network": "Content cannot use that network yet.",
+    "can't use that network": "Content can't use that network yet.",
     "description only": "You can change the description only.",
     "description is locked": "The description is locked. Unlock it from the project's ⋮ menu first.",
     "Keep it under": "The description is too long. Keep it under 4,000 letters.",
@@ -330,6 +332,16 @@ export function removeProject(projectId: string) {
   return deleteFn({ data: { projectId } })
 }
 
+const deleteImpactFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ ids: z.array(z.string().min(1)).min(1).max(500) }))
+  .handler(async ({ context, data }): Promise<ProjectDeleteImpact> => projectDeleteImpact(context.user.id, data.ids))
+
+/** What goes when these projects are deleted, and which can't be, read before the question is asked. */
+export function loadProjectDeleteImpact(ids: string[]) {
+  return deleteImpactFn({ data: { ids } })
+}
+
 const pauseFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(z.object({ projectId: z.string().min(1), paused: z.boolean() }))
@@ -369,7 +381,7 @@ const pauseCommentingFn = createServerFn({ method: "POST" })
 
 /**
  * Pauses commenting on one network of a project, or with `paused` false
- * resumes it, from the foot of a network's keywords dropdown on Commenting. Comments, answers and
+ * resumes it, from the ⋮ of one of its keywords. Comments, answers and
  * connection requests wait; the project's own posts keep going out.
  */
 export function pauseProjectCommenting(projectId: string, network: Network, paused: boolean) {

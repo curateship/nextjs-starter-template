@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { ImagesIcon, LayoutTemplateIcon, PlusIcon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { NewCarouselDialog } from "@/components/carousel-studio/new-carousel-dialog"
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { Button } from "@/components/ui/button"
@@ -21,7 +22,6 @@ import {
   renameCarousel,
   type CarouselListItem,
 } from "@/lib/api/video/carousels"
-import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { CAROUSEL_STATUSES } from "@/lib/video/project-videos"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -103,7 +103,7 @@ export function CarouselsPanel({
     },
     remove: deleteCarousels,
     describeDelete: ({ count, exports }) =>
-      `This deletes ${count} ${plural(count, "carousel")} and ${count === 1 ? "its" : "their"} history.${exports ? ` ${exports} kept ${plural(exports, "export")} stay on the project's Content.` : ""} The pictures stay in your media library.`,
+      `This deletes ${count} ${plural(count, "carousel")} and ${count === 1 ? "its" : "their"} history.${exports ? ` ${exports} kept ${plural(exports, "export")} stay on the project's Content.` : ""} The images stay in your media library.`,
     errorMessage: getCarouselErrorMessage,
     row: (carousel) => ({
       thumbnail: carousel.thumbnail_url,
@@ -115,7 +115,7 @@ export function CarouselsPanel({
       ) : undefined,
       lines: [
         `${carousel.slide_count} ${plural(carousel.slide_count, "slide")}`,
-        `${carousel.format} · ${formatDate(carousel.updated_at)}`,
+        `${carousel.format} · ${listTimeText(carousel.updated_at)}`,
       ],
       status: carousel.status,
       Icon: ImagesIcon,

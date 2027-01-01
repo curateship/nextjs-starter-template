@@ -288,7 +288,7 @@ describe("Instagram and TikTok on phones", () => {
       ).rejects.toThrow("Pick a photo or video from your media library or the project first.")
       const gif = await mediaFile("c.gif", "image/gif", "image")
       await expect(queueAppPost(userId, { accountId, mediaUrl: gif, caption: "Hi", draftCaption: "" }, db)).rejects.toThrow(
-        "Instagram cannot post that file"
+        "Instagram can't post that file"
       )
       const tags = Array.from({ length: 31 }, (_, index) => `#tag${index}`).join(" ")
       await expect(queueAppPost(userId, { accountId, mediaUrl: photo, caption: tags, draftCaption: "" }, db)).rejects.toThrow(
@@ -398,7 +398,7 @@ describe("Instagram and TikTok on phones", () => {
   })
 
   describe("Threads (part 9 of the 18 Nov 2026 features task)", () => {
-    it("puts a Threads account on a phone beside Instagram, posts a picture through Threads' own step, and keeps its name Instagram's", async () => {
+    it("puts a Threads account on a phone beside Instagram, posts an image through Threads' own step, and keeps its name Instagram's", async () => {
       const { A1 } = await plugIn("A1")
       await instagramOn(A1)
       const id = await addAccount(userId, { profileId: null, phoneId: A1, voiceId: null, platform: "threads" }, db)
@@ -499,7 +499,7 @@ describe("Instagram and TikTok on phones", () => {
   })
 
   describe("Instagram Stories (part 8 of the 18 Nov 2026 features task)", () => {
-    it("queues one picture as a Story with no caption, and the phone posts it through its own step", async () => {
+    it("queues one image as a Story with no caption, and the phone posts it through its own step", async () => {
       const { A1 } = await plugIn("A1")
       const accountId = await instagramOn(A1)
       await passSelfTest("instagram/post_story")
@@ -519,13 +519,13 @@ describe("Instagram and TikTok on phones", () => {
       expect(post.status).toBe("posted")
     })
 
-    it("refuses a Story of several pictures, and one the self-test has not walked", async () => {
+    it("refuses a Story of several images, and one the self-test has not walked", async () => {
       const { A1 } = await plugIn("A1")
       const accountId = await instagramOn(A1)
       const picture = await mediaFile("walk.jpg", "image/jpeg", "image")
       await expect(
         queueAppPost(userId, { accountId, mediaUrl: "", mediaUrls: [picture, picture], caption: "", draftCaption: "", placement: "story" }, db)
-      ).rejects.toThrow("A Story is one picture or video.")
+      ).rejects.toThrow("A Story is one image or video.")
       await expect(queueAppPost(userId, { accountId, mediaUrl: picture, caption: "", draftCaption: "", placement: "story" }, db)).rejects.toThrow()
     })
   })
@@ -540,7 +540,7 @@ describe("Instagram and TikTok on phones", () => {
       return urls
     }
 
-    it("queues a 7-picture carousel as one post with one job, the pictures in order, and sends them to the phone in that order", async () => {
+    it("queues a 7-image carousel as one post with one job, the images in order, and sends them to the phone in that order", async () => {
       const { A1 } = await plugIn("A1")
       const accountId = await instagramOn(A1)
       await passSelfTest("instagram/post_carousel")
@@ -561,19 +561,19 @@ describe("Instagram and TikTok on phones", () => {
       expect([post.status, post.postUrl]).toEqual(["posted", "https://www.instagram.com/p/CAR7/"])
     })
 
-    it("refuses 1 or 21 pictures, a video among them, and a file that is not the person's own", async () => {
+    it("refuses 1 or 21 images, a video among them, and a file that is not the person's own", async () => {
       const { A1 } = await plugIn("A1")
       const accountId = await instagramOn(A1)
       await passSelfTest("instagram/post_carousel")
       const post = (mediaUrls: string[]) => queueAppPost(userId, { accountId, mediaUrl: "", mediaUrls, caption: "Hi", draftCaption: "" }, db)
-      await expect(post(await slides(1))).rejects.toThrow("A carousel holds 2 to 20 pictures. This one has 1.")
-      await expect(post(await slides(21, "png", "image/png"))).rejects.toThrow("A carousel holds 2 to 20 pictures. This one has 21.")
+      await expect(post(await slides(1))).rejects.toThrow("A carousel holds 2 to 20 images. This one has 1.")
+      await expect(post(await slides(21, "png", "image/png"))).rejects.toThrow("A carousel holds 2 to 20 images. This one has 21.")
       const video = await mediaFile("clip.mp4", "video/mp4", "video")
       const three = await slides(2)
-      await expect(post([...three, video])).rejects.toThrow("Picture 3 of the carousel is a video.")
-      await expect(post([...three, "https://elsewhere.test/c.jpg"])).rejects.toThrow("Picture 3 of the carousel is not in your media library or the project.")
+      await expect(post([...three, video])).rejects.toThrow("Image 3 of the carousel is a video.")
+      await expect(post([...three, "https://elsewhere.test/c.jpg"])).rejects.toThrow("Image 3 of the carousel is not in your media library or the project.")
       const webp = await mediaFile("slide.webp", "image/webp", "image")
-      await expect(post([...three, webp])).rejects.toThrow("Picture 3 of the carousel is image/webp, which Instagram cannot post. A carousel takes JPEG or PNG pictures.")
+      await expect(post([...three, webp])).rejects.toThrow("Image 3 of the carousel is image/webp, which Instagram can't post. A carousel takes JPEG or PNG images.")
       expect(await db.select().from(promoAppPosts)).toEqual([])
     })
 
@@ -588,7 +588,7 @@ describe("Instagram and TikTok on phones", () => {
       await expect(queueAppPost(userId, { accountId, mediaUrl: urls[0], caption: "Hi", draftCaption: "" }, db)).resolves.toMatchObject({ id: expect.any(String) })
     })
 
-    it("sends an iPhone carousel as one one-time Safari link per picture, in order", async () => {
+    it("sends an iPhone carousel as one one-time Safari link per image, in order", async () => {
       await checkIn(
         rack,
         { version: RACK_VERSION, platform: "", phones: [{ serial: "I1", state: "device", usb: "usb:2", model: "iPhone 12", android: "17.6", kind: "iphone", timezone: "UTC" }], rolledBack: null },
@@ -721,7 +721,7 @@ describe("Instagram and TikTok on phones", () => {
         "https://"
       )
       expect(() => cleanProfileEdit("instagram", { displayName: null, bio: null, link: null, pictureUrl: null })).toThrow(
-        "Change the name, the bio, the link or the picture first."
+        "Change the name, the bio, the link or the image first."
       )
     })
   })

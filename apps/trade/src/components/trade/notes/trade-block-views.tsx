@@ -251,14 +251,15 @@ function BlockCard({
       <BlockHeadingContext.Provider value={heading}>
         <FoldHeading
           band
-          icon={icon}
-          title={title}
+          // No room for both in a panel at its narrowest, and the name says more.
+          icon={<span className="contents @max-[11rem]/left-panel:hidden">{icon}</span>}
+          title={<span className="inline-block max-w-full truncate align-bottom">{title}</span>}
           count={count || undefined}
           open={open}
           // One line for the title, never broken mid-word ("Protocol / s" at the
           // left panel's narrowest); it shortens with "…" only when there is
           // no room at all.
-          className="min-h-[var(--dashboard-card-header-height,57px)] [&>button[aria-hidden]]:hidden [&>h2]:!m-0 [&>h2]:!min-w-0 [&>h2]:!truncate [&>h2]:!p-0 [&>h2]:!text-base [&>h2]:!leading-tight [&>h2]:!font-semibold [&>h2]:!text-foreground/75"
+          className="min-h-[var(--dashboard-card-header-height,57px)] [&>button[aria-hidden]]:hidden [&>h2]:!m-0 [&>h2]:!min-w-0 [&>h2]:!p-0 [&>h2]:!text-base [&>h2]:!leading-tight [&>h2]:!font-semibold [&>h2]:!text-foreground/75"
         >
           {/* The panel's own buttons, shown while the block is open. */}
           <span
@@ -364,7 +365,8 @@ function BlockMenu({
           variant="ghost"
           size="icon-sm"
           aria-label={`More for ${title}`}
-          className="text-muted-foreground opacity-0 group-hover/block:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+          // It takes room only while it shows, so the title is read whole in a narrow panel.
+          className="hidden text-muted-foreground group-hover/fold:flex group-has-[:focus-visible]/fold:flex data-[state=open]:flex [@media(hover:none)]:flex"
         >
           <EllipsisVerticalIcon className="size-4" />
         </Button>

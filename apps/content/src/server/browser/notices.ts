@@ -25,7 +25,7 @@ export async function writeProxyDeadNotice(
   const name = proxy.label || proxy.host
   const message = `${PROXY_NOTICE_PREFIX}${name} stopped working`
   const reason = (result.error || "It did not answer the test").replace(/\.?$/, ".")
-  const detail = `${reason} Profiles using it cannot open a browser until it passes a test again.`
+  const detail = `${reason} Profiles using it can't open a browser until it passes a test again.`
   const createdAt = new Date()
 
   await db

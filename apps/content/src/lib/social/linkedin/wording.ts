@@ -53,7 +53,7 @@ export type LinkedinPostingState = {
 export function linkedinPostingRefusal(state: LinkedinPostingState, now: Date = new Date(), timeZone?: string): string | null {
   if (state.paused === "account") return "This account is paused. Resume it on the Accounts dashboard to post from it again."
   if (state.paused === "project") return "This account's project is paused. Resume the project on its dashboard to post from it again."
-  if (state.paused === "network") return "LinkedIn is paused on this project. Resume LinkedIn in the project's left column to post again."
+  if (state.paused === "network") return "LinkedIn is paused on this project. Resume LinkedIn in the project's ⋮, under Networks, to post again."
   if (state.paused === "brake") return brakeWords("linkedin")
   if (state.warmUp.ageUnknown) {
     return "Content has not seen this account signed in to LinkedIn, so its warm-up has not started. Click Check now on the Accounts dashboard, then try again."

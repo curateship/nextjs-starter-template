@@ -229,7 +229,7 @@ describe.skipIf(!hasFfmpeg)("an export with fades", () => {
     if (dir) await rm(dir, { recursive: true, force: true })
   })
 
-  it("brings the picture up from black over its first second and back down over its last", () => {
+  it("brings the image up from black over its first second and back down over its last", () => {
     const light = frames(out)
     const black = light[Math.round(4.5 * FPS)] // only text there, mostly black
     const full = light[2 * FPS]
@@ -264,7 +264,7 @@ describe.skipIf(!hasFfmpeg)("an export with fades", () => {
     expect((half - start) / (full - start)).toBeCloseTo(0.5, 1)
   })
 
-  it("fades words out before they go, though they are one held picture", () => {
+  it("fades words out before they go, though they are one held image", () => {
     const words = frames(out, "crop=iw/2:ih/8")
     const start = words[4 * FPS]
     const full = words[Math.round(5.5 * FPS)]
@@ -275,7 +275,7 @@ describe.skipIf(!hasFfmpeg)("an export with fades", () => {
     expect(level(5.95)).toBeLessThan(0.2)
   })
 
-  it("fades a still picture in and out like footage", () => {
+  it("fades a still image in and out like footage", () => {
     const light = frames(out)
     const full = light[2 * FPS]
     expect(light[6 * FPS] / full).toBeLessThan(0.05)
@@ -285,7 +285,7 @@ describe.skipIf(!hasFfmpeg)("an export with fades", () => {
   })
 })
 
-describe.skipIf(!hasFfmpeg)("a picture fade beside a crossfade", () => {
+describe.skipIf(!hasFfmpeg)("an image fade beside a crossfade", () => {
   let dir = ""
   let out = ""
 
@@ -348,7 +348,7 @@ describe.skipIf(!hasFfmpeg)("a picture fade beside a crossfade", () => {
     if (dir) await rm(dir, { recursive: true, force: true })
   })
 
-  it("lets the crossfade have the seam, so the picture never dips there", () => {
+  it("lets the crossfade have the seam, so the image never dips there", () => {
     const light = frames(out)
     const full = light[2 * FPS]
     // The far ends still fade.

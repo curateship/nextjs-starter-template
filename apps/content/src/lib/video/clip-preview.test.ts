@@ -97,7 +97,7 @@ describe("Add clip", () => {
     })
   })
 
-  it("never takes footage from a sound, a picture or an ad", () => {
+  it("never takes footage from a sound, an image or an ad", () => {
     const tracks = [lane("music", [{ ...video("song", 0, 10_000), kind: "audio" }])]
     expect(addToPreview(tracks, { atMs: 1_000, durationMs: 1_000 }, plain, makeId)).toEqual({ refusal: NO_VIDEO_MESSAGE })
   })

@@ -4,12 +4,10 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { MyTaskRows } from "@/components/project/my-task-rows"
 import { TaskBoard } from "@/components/project/task-board"
 import { TaskCalendar } from "@/components/project/task-calendar"
 import { TaskList } from "@/components/project/task-list"
 import { TaskRenameArea } from "@/components/project/task-rename"
-import { TaskRightClickMenu } from "@/components/project/task-right-click"
 import { TaskTimeline } from "@/components/project/task-timeline"
 import { ThreePanels } from "@/components/project/three-panels"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -29,6 +27,7 @@ const server = vi.hoisted(() => ({
 const shut = vi.hoisted(() => ({ left: false, right: false }))
 
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (Component: unknown) => Component,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useRouter: () => ({ invalidate: async () => undefined }),
   useNavigate: () => vi.fn(),
@@ -142,24 +141,10 @@ const draw = (node: React.ReactNode) => act(() => root.render(<TooltipProvider>{
 
 /** Every tab that draws tasks, with two in it. */
 const VIEWS: Record<string, (tasks: TaskCard[], onOpen: (id: string) => void) => React.ReactNode> = {
-  List: (tasks, onOpen) => <TaskList tasks={tasks} readOnly={false} onOpenTask={(task) => onOpen(task.id)} onDelete={nothing} />,
-  "my own List": (tasks, onOpen) => (
-    <MyTaskRows
-      tasks={tasks}
-      openTaskId={undefined}
-      groups={[{ key: "all", label: "All" }]}
-      groupsOf={() => ["all"]}
-      foldsKey="test-folds"
-      bulk={{ people: [], projects: [] }}
-      onDrop={undefined}
-      onOpenTask={(task) => onOpen(task.id)}
-      addTask={() => null}
-      emptyText="None"
-    />
-  ),
+  List: (tasks, onOpen) => <TaskList name="project-tasks" tasks={tasks} readOnly={false} onOpenTask={(task) => onOpen(task.id)} onDelete={nothing} />,
   Board: (tasks, onOpen) => <TaskBoard tasks={tasks} readOnly={false} openTaskId={undefined} onOpenTask={onOpen} onMove={nothing} onReorder={nothing} />,
-  Calendar: (tasks, onOpen) => <TaskCalendar tasks={tasks} readOnly={false} onOpenTask={onOpen} onDueDate={nothing} />,
-  Timeline: (tasks, onOpen) => <TaskTimeline tasks={tasks} groupsOf={() => []} readOnly={false} onOpenTask={onOpen} onDates={nothing} />,
+  Calendar: (tasks, onOpen) => <TaskCalendar datesKey="test" tasks={tasks} readOnly={false} onOpenTask={onOpen} onDueDate={nothing} />,
+  Timeline: (tasks, onOpen) => <TaskTimeline datesKey="test" tasks={tasks} groupsOf={() => []} readOnly={false} onOpenTask={onOpen} onDates={nothing} />,
 }
 
 function Tab({ view, readOnly = false, onOpen = nothing }: { view: keyof typeof VIEWS; readOnly?: boolean; onOpen?: (id: string) => void }) {
@@ -168,7 +153,8 @@ function Tab({ view, readOnly = false, onOpen = nothing }: { view: keyof typeof 
   return <TaskRenameArea readOnly={readOnly}>{VIEWS[view](tasks, onOpen)}</TaskRenameArea>
 }
 
-const rowOf = (id: string) => host.querySelector<HTMLElement>(`[data-task-id="${id}"]`)!
+const rowOf = (id: string) => (host.querySelector<HTMLElement>(`[data-task-id="${id}"]`) ??
+    host.querySelector(`[data-prefetch="${id}"]`)!.closest<HTMLElement>("tr"))!
 /** The deepest element holding the task's name. */
 const nameOf = (id: string) =>
   [rowOf(id), ...rowOf(id).querySelectorAll<HTMLElement>("*")].filter((each) => each.textContent?.includes(`Title of ${id}`)).at(-1)!
@@ -247,7 +233,7 @@ describe("double-clicking a task", () => {
     type("   ")
     await key("Enter")
     expect(server.saved).toEqual([])
-    expect(server.errors).toEqual(["The task title can't be empty."])
+    expect(server.errors).toEqual(["The task's name can't be empty."])
     expect(nameOf("one").textContent).toBe("Title of one")
   })
 
@@ -273,34 +259,12 @@ describe("double-clicking a task", () => {
 
 /** Tyler, 27 Dec 2026: 'In tasks right click. Add a "Do today" for overdue and no dates tasks'. */
 describe("Do today", () => {
-  const yesterday = addDays(today, -1)
-  const items = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")]
-  const menu = (task: TaskCard) =>
-    draw(
-      <TaskRightClickMenu at={{ x: 1, y: 1 }} task={task} today={today} onClose={nothing} canDelete onDuplicate={nothing} onDelete={nothing} />
-    )
-
-  it("is first in the menu of an overdue task and one with no date, and makes it due today", async () => {
-    for (const dueDate of [yesterday, null]) {
-      server.saved.length = 0
-      menu(card("one", { dueDate }))
-      expect(items().map((item) => item.textContent)).toEqual(["Do today", "Duplicate", "Delete"])
-      await act(async () => items()[0].click())
-      expect(server.saved).toEqual([{ taskId: "one", dueDate: today }])
-    }
-  })
-
-  it("says when the person is away today", async () => {
-    server.daysOff = { holidays: [{ day: today, name: "Tet" }], away: [] }
-    menu(card("one"))
-    await act(async () => items()[0].click())
-    expect(server.warnings).toHaveLength(1)
-    expect(server.warnings[0]).toContain("Tet")
-  })
-
-  it("is left out where there is nothing to change", () => {
+  it("is offered only where there is something to change", () => {
+    const yesterday = addDays(today, -1)
     const late = new Date()
     late.setHours(0, 0, 0, 1)
+    expect(canDoToday(card("one"), today)).toBe(true)
+    expect(canDoToday(card("one", { dueDate: yesterday }), today)).toBe(true)
     expect(canDoToday(card("one", { dueDate: today }), today)).toBe(false)
     // Due today and its time has passed: late, but already on today.
     expect(canDoToday(card("one", { dueDate: today, dueAt: late.toISOString() }), today)).toBe(false)
@@ -308,8 +272,6 @@ describe("Do today", () => {
     expect(canDoToday(card("one", { dueDate: yesterday, status: "done" }), today)).toBe(false)
     expect(canDoToday(card("one", { status: "archived" }), today)).toBe(false)
     expect(canDoToday(card("one", { dueDate: yesterday, status: "stuck" }), today)).toBe(true)
-    menu(card("one", { dueDate: today }))
-    expect(items().map((item) => item.textContent)).toEqual(["Duplicate", "Delete"])
   })
 })
 
@@ -319,13 +281,12 @@ describe("a task clicked while the right panel is shut", () => {
   const frame = (showRightFor: string | undefined, open: string, keptRight?: string) =>
     draw(
       <ThreePanels
-        layoutKey="test"
         showRightFor={showRightFor}
         keptRight={keptRight}
         left={{ label: "Page", showLabel: "Show my page", content: null }}
         middle={{
           label: "Tasks",
-          content: <TaskList tasks={[card("one"), card("two")]} openTaskId={open} readOnly onOpenTask={nothing} />,
+          content: <TaskList name="project-tasks" tasks={[card("one"), card("two")]} openTaskId={open} readOnly onOpenTask={nothing} />,
         }}
         right={{ label: "Task", showLabel: "Show the task", content: null }}
       />

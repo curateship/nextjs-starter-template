@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react"
+import { act, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -10,6 +10,7 @@ import type { EmailTaskView, InboxRow, MailboxInbox } from "@/lib/api/mailboxes"
 
 const navigation = vi.hoisted(() => ({ navigate: vi.fn(), invalidate: vi.fn(async () => {}) }))
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (component: unknown) => component,
   Link: ({ children, to, search }: { children: React.ReactNode; to?: string; search?: object }) => <a data-to={to} data-search={JSON.stringify(search)}>{children}</a>,
   useNavigate: () => navigation.navigate,
   useRouter: () => ({ invalidate: navigation.invalidate }),
@@ -62,15 +63,24 @@ vi.mock("@/lib/api/mailboxes", () => ({ ...api, mailboxErrorMessage: (error: unk
 
 import type { AntiDetectData } from "@/components/anti-detect/anti-detect-dashboard"
 import { AntiDetectOverview } from "@/components/anti-detect/anti-detect-overview"
-import { EmailsSection } from "@/components/anti-detect/emails-section"
-import { ProfilesSection } from "@/components/anti-detect/profiles-section"
+import { EmailsSection as RealEmailsSection } from "@/components/anti-detect/emails-section"
+import { ProfilesSection as RealProfilesSection } from "@/components/anti-detect/profiles-section"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmailPickField } from "@/components/social/accounts/email-pick-field"
 import { EmailedCodeCard } from "@/components/social/accounts/emailed-code-card"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { EMAIL_TASK_LIFE_MS } from "@/lib/account-emails/tasks"
 
+/** The dashboard holds whether a list's New form is open, since the left panel's + opens it too. */
+function Creating({ start = false, children }: { start?: boolean; children: (made: { creating: boolean; onCreating: (open: boolean) => void }) => React.ReactNode }) {
+  const [creating, onCreating] = useState(start)
+  return children({ creating, onCreating })
+}
+const EmailsSection = (props: Omit<React.ComponentProps<typeof RealEmailsSection>, "creating" | "onCreating"> & { startNew?: boolean }) => <Creating start={props.startNew}>{(made) => <RealEmailsSection {...props} {...made} />}</Creating>
+const ProfilesSection = (props: Omit<React.ComponentProps<typeof RealProfilesSection>, "creating" | "onCreating"> & { startNew?: boolean }) => <Creating start={props.startNew}>{(made) => <RealProfilesSection {...props} {...made} />}</Creating>
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+Object.assign(Element.prototype, { scrollTo: () => {}, scrollIntoView: () => {} })
 // Radix's Select and Popover ask for these, and jsdom has none of them.
 Object.assign(Element.prototype, { scrollIntoView: () => {}, hasPointerCapture: () => false, releasePointerCapture: () => {} })
 globalThis.ResizeObserver ??= class {
@@ -206,7 +216,7 @@ describe("the mailbox screens", () => {
       const graded = (grade: string | null) => ({ id: "x1", label: "DE-1", grade }) as unknown as ProfileRow["proxy"]
       const cases: Array<[ProfileRow["proxy"], EmailView[], string]> = [
         [null, [], "Main · No proxy"],
-        [graded(null), [], "Main · Not checked"],
+        [graded(null), [], "Main · Not checked yet"],
         [graded("watch"), [], "Main · Watch"],
         [graded("good"), [email()], "Main · Good · Has an email"],
       ]
@@ -228,18 +238,11 @@ describe("the mailbox screens", () => {
       expect(onNewProfile).toHaveBeenCalled()
     })
 
-    it("arrives on Profiles with New profile open, once", async () => {
-      const started = vi.fn()
-      await draw(<ProfilesSection initial={PROFILES} emails={[]} unfinished={[]} search={{ section: "profiles" }} reach={null} startNew onStartedNew={started} frame={frame} />)
-      expect(started).toHaveBeenCalledTimes(1)
-      expect(document.querySelectorAll("[data-radix-popper-content-wrapper]")).toHaveLength(1)
-    })
-
-    // The only way there for real: Make an email sends you only when there is no profile.
-    it("opens New profile once on an empty Profiles list too", async () => {
-      const none = { ...PROFILES, profiles: [] }
-      await draw(<ProfilesSection initial={none} emails={[]} unfinished={[]} search={{ section: "profiles" }} reach={null} startNew onStartedNew={() => {}} frame={frame} />)
-      expect(document.querySelectorAll("[data-radix-popper-content-wrapper]")).toHaveLength(1)
+    it("opens New profile once when it is asked for from elsewhere, on a list with profiles and on an empty one", async () => {
+      for (const initial of [PROFILES, { ...PROFILES, profiles: [] }]) {
+        await draw(<ProfilesSection key={initial.profiles.length} initial={initial} emails={[]} unfinished={[]} search={{ section: "profiles" }} reach={null} startNew frame={frame} />)
+        expect(document.querySelectorAll("[data-radix-popper-content-wrapper]")).toHaveLength(1)
+      }
     })
 
     it("is New email's second choice on Emails", async () => {
@@ -279,7 +282,7 @@ describe("the mailbox screens", () => {
       await click("Stop")
       expect(api.actOnEmailTask).not.toHaveBeenCalled()
       const dialog = document.querySelector("[role=dialog]") as HTMLElement
-      expect(dialog.textContent).toContain("cannot be brought back")
+      expect(dialog.textContent).toContain("can't be brought back")
       expect(dialog.textContent).not.toContain("s3cret-Word")
       await act(async () => (dialog.querySelector("[aria-label='Show the password']") as HTMLElement).click())
       expect(dialog.textContent).toContain("s3cret-Word")
@@ -315,14 +318,14 @@ describe("the mailbox screens", () => {
       expect(button("Phone number")).toBeDefined()
     })
 
-    it("spins Add account until its window opens", async () => {
+    it("spins New account until its window opens", async () => {
       let answer = (_page: object) => {}
       accountsApi.loadRedditAccounts.mockReturnValue(new Promise((resolve) => (answer = resolve)))
       emailsApi.loadEmailsPage.mockResolvedValue(page())
       api.loadEmailTask.mockResolvedValue(task({ state: "joining", network: "reddit", hasPassword: false, email: { id: "e5", address: "new.one@gmail.com" } }))
       await draw(browser())
-      await click("Add account")
-      expect(button("Add account")?.querySelector(".animate-spin")).not.toBeNull()
+      await click("New account")
+      expect(button("New account")?.querySelector(".animate-spin")).not.toBeNull()
       await act(async () => answer({ accounts: [], voices: [], ruleNotes: {}, freePhones: { reddit: [] }, freeProfiles: { reddit: [] } }))
       expect(strip()?.querySelector(".animate-spin")).toBeNull()
       expect(document.querySelector("[role=dialog]")).not.toBeNull()
@@ -342,14 +345,14 @@ describe("the mailbox screens", () => {
       expect(api.openNetworkSignUp).toHaveBeenCalledWith("t1", "reddit")
     })
 
-    it("opens Add account with the network, profile and email filled in, and is done once it is added", async () => {
+    it("opens New account with the network, profile and email filled in, and is done once it is added", async () => {
       accountsApi.loadRedditAccounts.mockResolvedValue({
         accounts: [], voices: [], ruleNotes: {}, freePhones: { reddit: [] }, freeProfiles: { reddit: [{ id: "f1", name: "Main", proxy: { id: "x1", name: "DE-1" } }] },
       })
       emailsApi.loadEmailsPage.mockResolvedValue(page())
       api.loadEmailTask.mockResolvedValue(task({ state: "joining", network: "reddit", hasPassword: false, email: { id: "e5", address: "new.one@gmail.com" } }))
       await draw(browser())
-      await click("Add account")
+      await click("New account")
       expect((document.querySelector("#add-account-email") as HTMLInputElement).value).toBe("new.one@gmail.com")
       expect(document.querySelector("#add-account-runs-on")?.textContent).toContain("Main")
       const dialog = document.querySelector("[role=dialog]") as HTMLElement
@@ -366,7 +369,7 @@ describe("the mailbox screens", () => {
       await click("Save it")
       expect(api.actOnEmailTask).toHaveBeenCalledWith("t1", "save")
       expect(strip()?.textContent).toContain("The new password is saved on sam@gmail.com.")
-      expect(button("Stop")).toBeUndefined()
+      expect(Array.from(strip()!.querySelectorAll("button")).map((one) => one.textContent)).not.toContain("Stop")
       api.loadEmailTask.mockResolvedValue(null)
       await click("Done")
     })
@@ -481,18 +484,19 @@ describe("the mailbox screens", () => {
   describe("the email's record", () => {
     it("says where it was made, and nothing for an email typed in", async () => {
       await draw(emails(page(email()), { open: "e1" }))
-      expect(words()).toContain("Made on")
+      expect(words()).toContain("Where it was made")
       const readIn = Array.from(container.querySelectorAll("[data-search]")).map((one) => one.getAttribute("data-search"))
       expect(readIn).toContain(JSON.stringify({ section: "profiles", open: "f1" }))
-      expect(words()).toContain("Reads Gmail once a day for codes, confirm links, ban emails and warnings")
+      expect(words()).toContain("Reads Gmail")
       expect(words()).toContain("DE-1, 91.2.3.4")
       expect(words()).not.toContain("DE-1 (Germany)")
       await draw(emails(page(email({ id: "e2", made: null })), { open: "e2" }))
-      expect(words()).not.toContain("Made on")
+      expect(words()).not.toContain("Where it was made")
     })
 
     it("warns about another proxy and the provider's own warning", async () => {
       await draw(emails(page(email({ proxyWarnings: [{ accountId: "a1", words: "Made on proxy DE-1. This account goes out through proxy US-4." }], mail: { ...email().mail, warnedAt: new Date() } })), { open: "e1" }))
+      await act(async () => document.querySelector<HTMLElement>("[data-slot=record-status]")?.click())
       expect(words()).toContain("Made on proxy DE-1. This account goes out through proxy US-4.")
       expect(words()).toContain("At risk: Google sent a warning about this mailbox")
     })
@@ -507,7 +511,7 @@ describe("the mailbox screens", () => {
       expect(toasts.errors).toEqual(["Make or sign in to this mailbox in a browser profile first."])
     })
 
-    it("holds a link that waits with Open, and an account found with Add account", async () => {
+    it("holds a link that waits with Open, and an account found with New account", async () => {
       const mail = {
         ...email().mail,
         links: [{ id: "l1", network: "medium", sender: "noreply@medium.com", sites: ["medium.com"], words: "Confirm your email", error: "", opening: false, at: new Date() }],
@@ -517,7 +521,7 @@ describe("the mailbox screens", () => {
       expect(words()).toContain("Found in the mailbox")
       expect(words()).toContain("Opens only on medium.com")
       accountsApi.loadRedditAccounts.mockResolvedValue({ accounts: [], voices: [], ruleNotes: {}, freePhones: { reddit: [] }, freeProfiles: { reddit: [] } })
-      await click("Add account on Reddit")
+      await click("New account on Reddit")
       expect(document.querySelector("[role=dialog]")).not.toBeNull()
       expect(accountsApi.loadRedditAccounts).toHaveBeenCalledTimes(1)
       await click("Open the link in Confirm your email")
@@ -532,19 +536,19 @@ describe("the mailbox screens", () => {
 
     it("asks before it forgets the password, and Copy comes only with the eye", async () => {
       await draw(emails(page(email({ hasPassword: true })), { open: "e1" }))
+      await click("PasswordStored")
       expect(button("Copy the password")).toBeUndefined()
       await click("Show the password")
       expect(button("Copy the password")).toBeDefined()
-      await click("Email menu")
+      await click("More for this email")
       await click("Remove the password")
       expect(emailsApi.saveEmail).not.toHaveBeenCalled()
-      expect(words()).toContain("Content forgets the password of sam@gmail.com. This cannot be undone.")
+      expect(words()).toContain("Content forgets it, and this can't be undone.")
       await click("Cancel")
       expect(emailsApi.saveEmail).not.toHaveBeenCalled()
-      await click("Email menu")
+      // Cancel goes back to the ⋮, which is still open.
       await click("Remove the password")
-      const dialog = document.querySelector("[role=dialog] h2")!.closest("[role=dialog]")!
-      await act(async () => (Array.from(dialog.querySelectorAll("button")).find((one) => one.textContent === "Remove the password") as HTMLElement).click())
+      await act(async () => (Array.from(document.querySelectorAll("[role=dialog] button")).filter((one) => one.textContent === "Remove the password").at(-1) as HTMLElement).click())
       expect(emailsApi.saveEmail).toHaveBeenCalledWith("e1", { password: "" })
     })
 
@@ -674,7 +678,7 @@ describe("the mailbox screens", () => {
       const middle = container.querySelector("[data-panel=middle]")!
       expect(middle.textContent).toContain("Verify your email")
       expect(middle.textContent).toContain("Today")
-      expect(container.querySelector("[data-panel=right]")?.textContent).toContain("Made on")
+      expect(container.querySelector("[data-panel=right]")?.textContent).toContain("Where it was made")
       // Read a moment ago, so opening it does not read it again.
       expect(api.readMailNow).not.toHaveBeenCalled()
       await click("Back to the emails")

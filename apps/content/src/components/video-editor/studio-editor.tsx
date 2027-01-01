@@ -739,7 +739,7 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
 
   // A copy the browser refuses says so in the error toast; it used to do nothing you could see (Polish/07 Part 25).
   function shareLink() {
-    const refused = () => showErrorToast("The link couldn't be copied.")
+    const refused = () => showErrorToast("The link could not be copied.")
     if (!navigator.clipboard) return refused()
     void navigator.clipboard.writeText(window.location.href).then(() => {
       setShared(true)

@@ -280,7 +280,7 @@ describe("the grid window's saved settings", () => {
     expect(directionBox("short")?.getAttribute("data-state")).toBe("unchecked")
   })
 
-  it("rewrites the Range, Stop loss and End Grid wording for a selling grid", async () => {
+  it("rewrites the Range, Stop loss and End grid wording for a selling grid", async () => {
     vi.mocked(loadSmartGridParams).mockResolvedValue({ params: null })
     await renderDialog()
 
@@ -738,7 +738,7 @@ describe("the grid window's saved settings", () => {
     expect(leverage?.hasAttribute("data-disabled")).toBe(true)
   })
 
-  it("keeps End Grid on when the grid follows price up", async () => {
+  it("keeps End grid on when the grid follows price up", async () => {
     vi.mocked(loadSmartGridParams).mockResolvedValue({ params: null })
     const onPlace = vi.fn(async () => false)
     await renderDialog(onPlace)
@@ -748,7 +748,7 @@ describe("the grid window's saved settings", () => {
       host.querySelector<HTMLButtonElement>("#grid-follow")?.click()
     })
 
-    expect(host.textContent).toContain("End Grid")
+    expect(host.textContent).toContain("End grid")
     expect(
       host
         .querySelector<HTMLButtonElement>("#grid-tp-on")
@@ -770,7 +770,7 @@ describe("the grid window's saved settings", () => {
     )
   })
 
-  it("draws End Grid above today's price when the clicked range is below it", async () => {
+  it("draws End grid above today's price when the clicked range is below it", async () => {
     vi.mocked(loadSmartGridParams).mockResolvedValue({
       params: { ...defaultGridParams(), anchor: "click", rungGapPct: 5 },
     })
@@ -862,8 +862,8 @@ describe("the grid window's saved settings", () => {
     )
   })
 
-  it("keeps End Grid in Advanced settings as a tick box tied to the gap", async () => {
-    // Tyler, 3 Sep 2026: no card and no percent of its own. End Grid sits
+  it("keeps End grid in Advanced settings as a tick box tied to the gap", async () => {
+    // Tyler, 3 Sep 2026: no card and no percent of its own. End grid sits
     // one gap past the range and is switched on or off from Advanced.
     vi.mocked(loadSmartGridParams).mockResolvedValue({ params: null })
     const onPlace = vi.fn(async () => false)
@@ -1372,7 +1372,7 @@ describe("the grid window's saved settings", () => {
   })
 })
 
-describe("dragging End Grid or the stop before placing", () => {
+describe("dragging End grid or the stop before placing", () => {
   it("gives that line its own distance until the gap is typed again", async () => {
     vi.mocked(loadSmartGridParams).mockResolvedValue({
       params: { ...defaultGridParams(), levels: 4, rungGapPct: 2 },
@@ -1412,7 +1412,7 @@ describe("dragging End Grid or the stop before placing", () => {
       preview?.lines.find((one) => one.kind === "stopLoss")?.px
     ).toBeCloseTo(bottomPx * 0.95, 6)
     expect(host.textContent).toContain("Sits past the range by−5%")
-    // End Grid is untouched: still one gap above $104.04.
+    // End grid is untouched: still one gap above $104.04.
     expect(
       preview?.lines.find((one) => one.kind === "takeProfit")?.px
     ).toBeCloseTo(104.04 * 1.02, 6)

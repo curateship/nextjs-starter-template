@@ -16,6 +16,8 @@ import { StatusLabel } from "@/components/shared/status-label"
 import { type ChoiceChange, type KeptValues, KeptValuesProvider } from "@/components/shared/picked-value"
 import { ChoiceCell, NarrowValue, NoneCell } from "@/components/shared/table-cells"
 import { useHeldOrder } from "@/components/shared/three-panel/held-rows"
+import { EnterOnDoubleClick, rowMark } from "@/components/shared/three-panel/enter-on-double-click"
+import { type CardPicture, ListCard, ListCardGroup, ListCards, type ListLayout, ListLayoutSwitch } from "@/components/shared/three-panel/list-cards"
 import { ListPager, prefetchHandlers, PrefetchMark, useOpenFirstRow } from "@/components/shared/three-panel/list-parts"
 import { type QuestionWords, readWords, type RecordWork, rowAfter, type RowNow } from "@/components/shared/three-panel/record-actions"
 import { useRowActions } from "@/components/shared/three-panel/row-actions"
@@ -88,6 +90,7 @@ export function useRecordsList({
   openId,
   filterKey,
   listKey,
+  openFirst = true,
   work,
   describeError,
 }: {
@@ -107,6 +110,8 @@ export function useRecordsList({
   filterKey: string
   /** The same with the sort and the page: one more word changed is another list. */
   listKey: string
+  /** False for a list whose right panel shows something of its own until a row is clicked. */
+  openFirst?: boolean
   work: RecordWork
   describeError: (error: unknown) => string
 }) {
@@ -125,7 +130,7 @@ export function useRecordsList({
   const [tickedAll, setTickedAll] = React.useState(false)
   // What was saved here, by row and value, for a row that is no longer read.
   const [kept] = React.useState(() => new Map<string, Map<string, unknown>>())
-  useOpenFirstRow(ids, openId, listKey)
+  useOpenFirstRow(openFirst ? ids : [], openId, listKey)
   useClearSelectionOnListChange(setSelected, filterKey)
   // A row ticked on another page is still named when it is refused.
   const names = React.useRef(new Map<string, string>())
@@ -330,6 +335,20 @@ export type BulkPick = {
   content: (menu: SelectedMenuControls) => React.ReactNode
 }
 
+/** A list that can be shown as cards too. The choice is the list's own (`useListLayout`), under a key of its own. */
+export type ListGrid<Row> = {
+  layout: ListLayout
+  onLayout: (next: ListLayout) => void
+  /** What a card shows, its picture first. The box round it is the shell's. */
+  card: (row: Row) => React.ReactNode
+  /** The narrowest a card gets. */
+  columns?: string
+  /** What a click on a card's picture does, where that isn't opening the record. */
+  picture?: (row: Row) => CardPicture
+  /** The two icons, when the list draws more of them, such as a map's. */
+  drawSwitch?: React.ReactNode
+}
+
 const isPick = (pick: BulkPick | RecordAction): pick is BulkPick => "content" in pick
 
 /**
@@ -372,6 +391,11 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   body,
   pager,
   prefetch,
+  grid,
+  onEnter,
+  rowIcons = ["copy"],
+  instead,
+  notice,
 }: {
   /** What its columns are saved under, for the whole site. Never renamed. */
   name: string
@@ -409,7 +433,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   onSort: (column: Sort) => void
   /** The order the list has before anybody sorts it. In any other, the sorted heading has an × that goes back to it. Every list that sorts needs it. */
   usualSort?: { sort: Sort; direction: TableSortDirection }
-  /** Back to the list's usual order. Only for a list whose address names its sort in words of its own. */
+  /** Back to the list's usual order, from the × or when the sorted column is hidden. Left out, the sort is taken out of the address; a list that keeps it elsewhere says how. */
   onSortReset?: () => void
   /** Headings across the table. Each row stands under the first that takes it, and one with no rows isn't drawn. */
   groups?: ListGroup<Row>[]
@@ -451,13 +475,23 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   pager?: { page: number; pageSize: number; total: number } | null
   /** Reads a record while the pointer is on its way to it. */
   prefetch?: (id: string) => void
+  /** Left out, the list is rows alone. */
+  grid?: ListGrid<Row>
+  /** A double click, or a click on the row already open, goes to the record's own page. */
+  onEnter?: (id: string) => void
+  /** The ticks of the actions a row shows as icons, before its bin. */
+  rowIcons?: readonly string[]
+  /** Drawn in place of the rows, such as a board of the same records. Select goes while it shows. */
+  instead?: React.ReactNode
+  /** A line under the header about the whole list, over its rows or its cards: why nothing new comes in. */
+  notice?: React.ReactNode
 }) {
   const setListSearch = useListSearchNavigate()
   const ownFolds = useFolds()
   const folds = keptFolds ?? ownFolds
   const rightShut = useShutRightPanel() !== null
   const { noun, tickable, openId, selection, selecting, ticked, rowActions, menuAt, setMenuAt } = list
-  const massSelect = selecting && Boolean(bulk)
+  const massSelect = selecting && Boolean(bulk) && !instead
   const plain = bulk?.actions.filter((action) => !action.destructive) ?? []
   const red = list.allMatching ? [] : (bulk?.actions.filter((action) => action.destructive) ?? [])
 
@@ -520,7 +554,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
     const under = columns.findIndex((column) => column.narrow)
     const now = list.nowOf(row.id)?.label
     const offered = actions?.(row) ?? []
-    const copy = offered.find((action) => action.tick === "copy")
+    const icons = offered.filter((action) => rowIcons.includes(action.tick))
     const bin = offered.find((action) => action.tick === "delete")
     return (
       <CrmTableRow
@@ -536,7 +570,9 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
         }}
         onOpen={() => openRow(row)}
         buttons={
-          copy ? [{ label: `${copy.label} ${first.name}`, icon: <copy.icon className="size-4" />, onPress: () => rowActions.start(copy) }] : undefined
+          icons.length
+            ? icons.map((action) => ({ label: `${action.label} ${first.name}`, icon: <action.icon className="size-4" />, onPress: () => rowActions.start(action) }))
+            : undefined
         }
         onDelete={bin ? () => rowActions.start(bin) : undefined}
         onRightClick={offered.length || bulk || rename ? (x, y) => setMenuAt({ id: row.id, x, y }) : undefined}
@@ -559,6 +595,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
           {children}
           {now ? <StatusLabel tone="quiet">{now}</StatusLabel> : null}
           {prefetch ? <PrefetchMark id={row.id} /> : null}
+          {onEnter ? <span hidden {...rowMark(row.id)} /> : null}
         </MainCell>
         {columns.map((column) => (
           <TableCell key={column.key} column="mutedMeta" className={cn(column.className, column.cellClassName)}>
@@ -568,6 +605,61 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
       </CrmTableRow>
     )
   }
+
+  const select = massSelect
+    ? {
+        noun: noun.many,
+        disabled: tickable.length === 0,
+        checked: selection.selectAllState(tickable),
+        onToggle: () => selection.toggleVisible(tickable),
+      }
+    : null
+  const grouped = groups && shareOut(rows, groups, repeats)
+
+  const drawCard = (row: Row) => (
+    <ListCard
+      key={row.id}
+      label={main.cell(row).name}
+      open={row.id === openId}
+      tick={
+        massSelect
+          ? {
+              ticked: selection.selected.has(row.id),
+              none: !tickable.includes(row.id),
+              onToggle: (shift) => selection.toggle(row.id, shift ? tickable : undefined),
+            }
+          : null
+      }
+      onOpen={() => openRow(row)}
+      onEnter={onEnter ? () => onEnter(row.id) : undefined}
+      onRightClick={actions || bulk || rename ? (x, y) => setMenuAt({ id: row.id, x, y }) : undefined}
+      picture={grid?.picture?.(row)}
+    >
+      {grid?.card(row)}
+    </ListCard>
+  )
+  const cardWidth = grid?.columns ?? "10rem"
+  const cards = (
+    <ListCards listKey={list.listKey} empty={rows.length ? null : empty} select={select}>
+      {grouped ? (
+        // A heading inside a heading is for rows: cards stand under the outer one.
+        grouped.map(({ group, rows: its }) => (
+          <ListCardGroup
+            key={group.key}
+            label={group.label}
+            count={its.length}
+            folded={folds.folded(group.key)}
+            onToggle={() => folds.toggle(group.key)}
+            columns={cardWidth}
+          >
+            {its.map(drawCard)}
+          </ListCardGroup>
+        ))
+      ) : (
+        <ListCardGroup columns={cardWidth}>{rows.map(drawCard)}</ListCardGroup>
+      )}
+    </ListCards>
+  )
 
   const allColumns: TableHeaderColumn<Sort>[] = [
     main.sortable === false
@@ -580,28 +672,20 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
     <CrmTable<Sort>
       name={name}
       columns={allColumns}
-      actions={rowButtons}
+      // Room for each icon and the bin.
+      actions={rowButtons && rowIcons.length + 1}
       sort={sort}
       direction={direction}
       onSort={onSort}
       usualSort={usualSort}
       onSortReset={onSortReset ?? (() => setListSearch({ sort: undefined, direction: undefined, page: undefined }))}
       listKey={list.listKey}
-      select={
-        massSelect
-          ? {
-              noun: noun.many,
-              disabled: tickable.length === 0,
-              checked: selection.selectAllState(tickable),
-              onToggle: () => selection.toggleVisible(tickable),
-            }
-          : null
-      }
+      select={select}
       empty={rows.length || above ? null : empty}
     >
       {above}
-      {groups
-        ? shareOut(rows, groups, repeats).map(({ group, rows: its }) => {
+      {grouped
+        ? grouped.map(({ group, rows: its }) => {
             const folded = folds.folded(group.key)
             return (
               <React.Fragment key={group.key}>
@@ -707,26 +791,42 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
               }
             : null
         }
-        massSelect={bulk ? { on: massSelect, onToggle: () => list.toggleSelecting() } : null}
+        massSelect={bulk && !instead ? { on: massSelect, onToggle: () => list.toggleSelecting() } : null}
         filter={filter}
-        view={view}
+        view={
+          grid ? (
+            <>
+              {view}
+              {grid.drawSwitch ?? <ListLayoutSwitch layout={grid.layout} onChange={grid.onLayout} />}
+            </>
+          ) : (
+            view
+          )
+        }
         primary={primary}
       />
       {filters ? <ListFilterLine {...filters} /> : null}
       {massSelect && bulk?.matching && pager && body === undefined ? (
         <MatchingLine list={list} total={pager.total} onTickAll={bulk.matching} deletes={bulk.actions.some((action) => action.destructive)} />
       ) : null}
-      {body !== undefined ? (
+      {notice ? <div className="border-b px-6 py-2 text-xs text-muted-foreground">{notice}</div> : null}
+      {instead ? (
+        instead
+      ) : body !== undefined ? (
         body
+      ) : grid?.layout === "grid" ? (
+        cards
       ) : drags ? (
         // Around the table: it draws words for screen readers, which a table can't hold between its rows.
         <DragRows id={`rows-${name}`} order={rows.map((row) => row.id)} onReorder={(ids) => void saveOrder(ids)}>
           {table}
         </DragRows>
+      ) : onEnter ? (
+        <EnterOnDoubleClick onEnter={onEnter}>{table}</EnterOnDoubleClick>
       ) : (
         table
       )}
-      {pager && body === undefined ? <ListPager {...pager} /> : null}
+      {pager && !instead && body === undefined ? <ListPager {...pager} /> : null}
       {menuAt && clickedRow ? (
         <CrmRowMenu
           key={`${menuAt.id}-${menuAt.x}-${menuAt.y}`}

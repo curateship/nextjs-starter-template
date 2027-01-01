@@ -36,7 +36,7 @@ export const LIP_SYNC_NO_VOICE_MESSAGE =
 export const LIP_SYNC_TOO_LONG_MESSAGE =
   "This clip is longer than 5 minutes. Split it, then match each part."
 export const LIP_SYNC_TOO_SHORT_MESSAGE = "This clip is too short to match lips on"
-export const LIP_SYNC_FAILED_MESSAGE = "The lips couldn't be matched this time. Try again."
+export const LIP_SYNC_FAILED_MESSAGE = "The lips could not be matched this time. Try again."
 export const LIP_SYNC_NOT_FOUND_MESSAGE = "That clip isn't saved yet. Wait a moment and try again."
 
 /** What matching a stretch this long costs, in cents, rounded up. */

@@ -1,5 +1,5 @@
-import { PHONE_KIND_WORDS, PHONE_KINDS, PHONE_STATUS_WORDS, type PhoneKind, type PhoneStatus } from "@/lib/phones/options"
-import { isNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
+import { PHONE_KINDS, type PhoneKind, type PhoneStatus } from "@/lib/phones/options"
+import { isNetwork, type Network } from "@/lib/social/networks"
 
 /**
  * What the phones list reads (Racks dashboard, parts 84 and 96): the open
@@ -99,42 +99,6 @@ export function keptRackFilters(filters: Record<string, unknown>): Record<string
   return Object.fromEntries(RACK_FILTER_KEYS.flatMap((key) => (read[key] ? [[key, read[key] as string]] : [])))
 }
 
-/** How many filters the Filter button counts. The search box has its own control. */
-export function rackFilterCount(search: RackFilters): number {
-  return [
-    search.status,
-    search.kind,
-    search.carrier,
-    search.project,
-    search.wipe,
-    search.banned,
-    search.folder,
-    search.label,
-    search.tag,
-    search.group,
-  ].filter(Boolean).length
-}
-
-/** "Offline · Android · Mint Mobile": what a view shows, said before it is opened. */
-export function describeRackFilters(filters: Record<string, unknown>, names: Record<string, string> = {}): string {
-  const read = readRackFilters(filters)
-  const named = (id: string | undefined, what: string) =>
-    id === NO_GROUP ? `No ${what}` : id ? names[id] || `A ${what} no longer here` : ""
-  const parts = [
-    read.q ? `"${read.q}"` : "",
-    read.status ? PHONE_STATUS_WORDS[read.status] : "",
-    read.kind ? PHONE_KIND_WORDS[read.kind] : "",
-    read.carrier ?? "",
-    read.project ? names[read.project] || "A project" : "",
-    read.wipe ? "Needs wiping" : "",
-    read.banned ? `Banned on ${NETWORK_NAMES[read.banned]}` : "",
-    named(read.folder, "folder"),
-    named(read.label, "label"),
-    read.tag ? `#${read.tag}` : "",
-    read.group ? `By ${read.group}` : "",
-  ].filter(Boolean)
-  return parts.join(" · ") || "Every phone"
-}
-
-/** The saved views' kind: a view belongs to one rack's page. */
+/** The saved views' kind: a view belongs to one rack's phones, or to `EVERY_RACK`'s. */
 export const RACK_VIEW_KIND = "rack"
+export const EVERY_RACK = "all"

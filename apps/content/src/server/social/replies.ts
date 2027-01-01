@@ -68,7 +68,7 @@ export async function answerableReply(
   }
   // Only an address the browser read off Reddit is ever handed back to it.
   if (!reply.url.startsWith("https://www.reddit.com/r/")) {
-    throw new Refusal("That reply has no Reddit address, so it cannot be answered.")
+    throw new Refusal("That reply has no Reddit address, so it can't be answered.")
   }
   return { comment, reply }
 }

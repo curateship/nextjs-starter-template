@@ -30,7 +30,9 @@ export function GuestFrame({
     [guestName, projectId]
   )
   return (
-    <div className="flex h-dvh flex-col bg-muted/60">
+    // The signed-in pages read the cards' look from Settings → Styling; here there is none to read, and at the
+    // right panel's narrowest only a card that reaches its edges has room for a line's name and its value.
+    <div className="flex h-dvh flex-col bg-muted/60 [--shell-panel-card-bleed:1] [--shell-panel-card-radius:0px]">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-sidebar px-4">
         <p className="min-w-0 flex-1 truncate text-sm">
           <span className="font-medium">{projectName}</span>

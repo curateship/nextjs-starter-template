@@ -114,10 +114,10 @@ server", has the details.
 ## A profile on the right
 
 Clicking a profile opens it in the right panel, with `?open=<id>` in the
-address, drawn as the shell's records are. What can be changed is in its ⋮,
-each row saving itself; the body is grey cards (Browser, Accounts, Email, This
-profile's machine, Site check, Backups, History); the footer opens or
-shows the browser ([the Anti Detect dashboard](../anti-detect-dashboard.md)).
+address, drawn as the shell's records are. Every field is a line on its cards and saves
+itself: Details, Connection, Accounts, Email, Its machine, Site check, Backups and
+History. The footer opens or shows the browser
+([the Anti Detect dashboard](../anti-detect-dashboard.md)).
 What each part holds:
 
 - **Browser.** Its proxy and the country it last went out from, by name. The

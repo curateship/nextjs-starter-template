@@ -96,7 +96,7 @@ export function ExportAiPartsCard({
                 >
                   <span className="font-medium">Edited by hand</span>
                   <span className="text-sm text-muted-foreground">
-                    {'Adds "edited by hand" to the script and picture lines.'}
+                    {'Adds "edited by hand" to the script and image lines.'}
                   </span>
                 </Label>
               </div>

@@ -253,7 +253,7 @@ describe("the rack", () => {
       return { rack, phoneId: phone.id }
     }
 
-    it("hands an action out once, shows the phone busy, and keeps the answer and a picture of each step", async () => {
+    it("hands an action out once, shows the phone busy, and keeps the answer and an image of each step", async () => {
       const { rack, phoneId } = await rackWithPhone()
       const id = await queuePhoneAction(userId, phoneId, "phone/android-version", db, later(1))
       expect(await queuePhoneAction(userId, phoneId, "phone/android-version", db, later(2))).toBe(id)
@@ -335,7 +335,7 @@ describe("the rack", () => {
       expect(r2.size).toBe(0)
     })
 
-    it("deletes a finished action's pictures after the days set, and keeps a failed one's until cleared", async () => {
+    it("deletes a finished action's images after the days set, and keeps a failed one's until cleared", async () => {
       const { rack, phoneId } = await rackWithPhone()
       const done = await queuePhoneAction(userId, phoneId, "phone/health", db, later(1))
       await nextAction(rack, db, later(1))

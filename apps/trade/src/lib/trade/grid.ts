@@ -46,7 +46,7 @@ const DEFAULT_GRID_POT_PCT = 20
 /** How far under the bottom of the range the stop rests, in percent. */
 export const DEFAULT_GRID_STOP_UNDER_PCT = 5
 
-/** How far over the higher of price or range the fixed End Grid line sits. */
+/** How far over the higher of price or range the fixed End grid line sits. */
 export const DEFAULT_GRID_TAKE_PROFIT_PCT = 5
 
 /** Rise required before a buy near a sale may watch for the return. */
@@ -571,14 +571,14 @@ export const gridParamsSchema = z.object({
   baseDetection: dcaBaseDetectionSchema.default(baseStopDetection),
   stopLoss: gridStopSchema.nullable(),
   /**
-   * How far past the winning end of the range the fixed End Grid line sits, in
+   * How far past the winning end of the range the fixed End grid line sits, in
    * percent — above a buying grid, below a selling one. Measured from that
    * edge or today's price, whichever is already further into a win. Reaching
    * it closes everything and ends the grid.
    *
    * Its own level rather than "the end of the range finishes it", because they
    * are two different ideas. The winning edge is where the grid stops having
-   * anything left to close; End Grid is where the grid stops watching. Null
+   * anything left to close; End grid is where the grid stops watching. Null
    * leaves the grid running past its range, waiting for price to come back
    * into it.
    */
@@ -586,7 +586,7 @@ export const gridParamsSchema = z.object({
   /**
    * When the stop fires, turn the grid around: everything held is already
    * sold by the stop, and a grid running the OTHER way is placed over the
-   * same range, with its stop on the old End Grid line and a new End Grid
+   * same range, with its stop on the old End grid line and a new End grid
    * the same distance past the fired stop as the old stop sat past the range.
    *
    * Off by default, and it never carries onto the grid a reversal creates —
@@ -603,7 +603,7 @@ export const gridParamsSchema = z.object({
  * `stopLoss` stays nullable, the same as on a running grid. A new grid used to
  * be forced to carry one; Tyler asked for the Stop loss card to have its own
  * on/off box on 22 Sep 2026, which is the only way to place a grid that is
- * ended by hand or by End Grid and by nothing else.
+ * ended by hand or by End grid and by nothing else.
  */
 export const placeGridParamsSchema = gridParamsSchema.extend({
   sizing: z.literal("even"),
@@ -1585,7 +1585,7 @@ const gridPlanStopSchema = z.object({
 
 /**
  * Everything a placed grid remembers. Most percentages from the window die at
- * placement. End Grid keeps its chosen percentage so a hand-moved range can
+ * placement. End grid keeps its chosen percentage so a hand-moved range can
  * put the line the same distance above the higher of the range or market.
  */
 const gridPlanSchema = z.object({
@@ -1604,7 +1604,7 @@ const gridPlanSchema = z.object({
    * past the range. It simply runs out of levels and waits.
    */
   takeProfitPx: z.number().positive().nullable().default(null),
-  /** The chosen distance, kept so a hand-moved range can redraw End Grid. */
+  /** The chosen distance, kept so a hand-moved range can redraw End grid. */
   takeProfitPct: z.number().positive().max(999).nullable().optional(),
   spacing: z.enum(GRID_SPACINGS).default("even"),
   /**
@@ -1993,11 +1993,11 @@ export function gridStopSetByHand(
 }
 
 /**
- * Put End Grid past both today's price and the working range, on the winning
+ * Put End grid past both today's price and the working range, on the winning
  * side: above them for a buying grid, below them for a selling one.
  *
  * A range may be placed on the far side of today's price. Measuring only from
- * its own edge would put End Grid behind the market and finish the grid the
+ * its own edge would put End grid behind the market and finish the grid the
  * moment it was placed.
  */
 export function gridEndPx(
@@ -2012,7 +2012,7 @@ export function gridEndPx(
     : from * (1 - abovePct / 100)
 }
 
-/** Keep End Grid the same chosen distance away when a hand moves the range. */
+/** Keep End grid the same chosen distance away when a hand moves the range. */
 export function gridEndAfterRangeMove(
   plan: Pick<
     GridPlan,
@@ -2065,7 +2065,7 @@ export function gridStopAfterWholeMove(
  * buy.
  */
 /**
- * Where the fixed End Grid line sits, or null when it has no such line.
+ * Where the fixed End grid line sits, or null when it has no such line.
  *
  * Placement and dragging keep the line above the range. Following may move the
  * range up to the line, so the current top cannot decide whether the fixed line
@@ -2357,8 +2357,8 @@ export function gridRangeAfterMove(
  * the plain sentence for why it cannot be.
  *
  * A reversal keeps the range exactly where it is and swaps what the two outer
- * lines mean: the old End Grid line becomes the new grid's stop, and the new
- * End Grid sits past the old stop by the same distance the old stop sat past
+ * lines mean: the old End grid line becomes the new grid's stop, and the new
+ * End grid sits past the old stop by the same distance the old stop sat past
  * the range. The range never moves (Tyler, 28 Aug 2026), whichever way the
  * reversal was triggered.
  *
@@ -2366,7 +2366,7 @@ export function gridRangeAfterMove(
  * the server places are the same numbers. The percentages are handed back as
  * well as the price, because `draftGridOrder` asks in percentages — deriving
  * them here keeps every one of its refusals (step-versus-fee, level too
- * small, stop past the close-out price, End Grid already passed) working on
+ * small, stop past the close-out price, End grid already passed) working on
  * the reversed grid for free.
  */
 export type GridReversal =
@@ -2374,11 +2374,11 @@ export type GridReversal =
       ok: true
       /** The new grid runs the other way round. */
       direction: GridDirection
-      /** The new stop: the old End Grid line, exactly. */
+      /** The new stop: the old End grid line, exactly. */
       stopPx: number
       /** That stop as a percent past the new grid's losing edge, for the draft. */
       stopUnderPct: number
-      /** The new End Grid's distance past the mark, for the draft. */
+      /** The new End grid's distance past the mark, for the draft. */
       endPct: number
     }
   | { ok: false; reason: string }
@@ -2399,7 +2399,7 @@ export function plannedGridReversal(
     return {
       ok: false,
       reason:
-        "This grid has no End Grid line, and the reversal makes the new stop from it. Switch End Grid on first.",
+        "This grid has no End grid line, and the reversal makes the new stop from it. Switch End grid on first.",
     }
   }
   const stopPx = gridStopPx(plan)
@@ -2414,19 +2414,19 @@ export function plannedGridReversal(
 
   // How far the old stop sat past the range, as a share of the edge it hung
   // off. That same distance, measured past the fired stop, is where the new
-  // End Grid goes.
+  // End grid goes.
   const oldEdge = lossEdge(plan.direction, plan)
   const endPct = (Math.abs(oldEdge - stopPx) / oldEdge) * 100
   if (!(endPct > 0)) {
     return {
       ok: false,
       reason:
-        "This grid's stop sits exactly on its range, so there is no distance to measure the new End Grid from. Move the stop off the range first.",
+        "This grid's stop sits exactly on its range, so there is no distance to measure the new End grid from. Move the stop off the range first.",
     }
   }
 
-  // The old End Grid line as a percent past the NEW grid's losing edge. The
-  // draft's schema caps a stop at 50% past the range, and an End Grid that far
+  // The old End grid line as a percent past the NEW grid's losing edge. The
+  // draft's schema caps a stop at 50% past the range, and an End grid that far
   // out is refused in words rather than drafted into something the schema
   // cannot hold.
   const newEdge = lossEdge(direction, plan)
@@ -2435,13 +2435,13 @@ export function plannedGridReversal(
     return {
       ok: false,
       reason:
-        "The End Grid line sits exactly on the range, so the reversed grid's stop would sit inside its own levels.",
+        "The End grid line sits exactly on the range, so the reversed grid's stop would sit inside its own levels.",
     }
   }
   if (stopUnderPct > MAX_GRID_STOP_UNDER_PCT) {
     return {
       ok: false,
-      reason: `The End Grid line sits more than ${MAX_GRID_STOP_UNDER_PCT}% past the range, which is further than a grid's stop may go. Drag End Grid closer to the range first.`,
+      reason: `The End grid line sits more than ${MAX_GRID_STOP_UNDER_PCT}% past the range, which is further than a grid's stop may go. Drag End grid closer to the range first.`,
     }
   }
 

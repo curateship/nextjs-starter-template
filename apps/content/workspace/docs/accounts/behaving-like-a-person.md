@@ -154,16 +154,16 @@ row.
 - **The posts belong to that account alone,** not to a project or a keyword
   (`promo_finds.help_account_id`), and only it answers them. They never show
   on a project's dashboard.
-- **A post opens in the same comment box** the Projects dashboard has, inside
-  the window, with an arrow back to the list.
+- **A post opens in the same comment box** the Projects dashboard has, in the
+  same place, with an arrow back to the list.
 - **Drafts only help.** They are never told what you make and are told never
   to mention a product or link to anything. The box says so above the drafts.
 - **Every rule Post has applies:** warm-up, pace, waking hours, pause. A help
   comment counts against the pace like any other.
 - **Nothing posts without a press.**
 
-The read is `src/server/social/reddit/help-posts.ts`; the window is
-`src/components/social/accounts/help-posts-dialog.tsx`.
+The read is `src/server/social/reddit/help-posts.ts`; the list
+and the box are `src/components/social/accounts/help-posts.tsx`.
 
 ## Pace
 

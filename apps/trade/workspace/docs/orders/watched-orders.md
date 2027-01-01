@@ -72,13 +72,13 @@ migration is needed for this behavior.
   price started on. A Long above today's price waits for the rise and a Short
   below it waits for the fall. A Long below today's price also waits for the
   fall, and a Short above it waits for the rise.
-- **Rest** (the old way, still choosable in Settings → Trading engine): the
+- **Rest** (the old way, still choosable in Trading engine, in the left ⋮): the
   order sits on the exchange itself. It fills even when this app is switched
   off, and anyone reading the book can see it. Only a passive limit can rest.
   If the clicked level is already through today's price, the order becomes a
   local watch instead of quietly filling at market.
 
-Every account starts on watch. One saved setting in Settings → Trading engine
+Every account starts on watch. One saved setting in Trading engine, in the left ⋮,
 flips the whole account back to resting.
 
 **The Long and Short window picks its own style, order by order.** Above the
@@ -90,7 +90,7 @@ remembered settings, and it travels with the order as `orderStyle`.
 
 The account setting is what answers when an order names no style — a market
 order, or a browser tab left open through a deploy. So the window now decides
-every ordinary Long and Short, and Settings → Trading engine only decides the
+every ordinary Long and Short, and Trading engine only decides the
 first one on a fresh account.
 
 The label carries the explanation of all three on hover, per the UI rule that
@@ -394,20 +394,20 @@ uses, and the same four widths, so the two line up when they sit one over the
 other. Every column sorts. Pressing a row charts that coin.
 
 - **It wears the Smart orders row, cell for cell** (Tyler, 14 Sep 2026): coin
-  art then the ticker, the side as a toned badge, Value quiet in mono, PnL in
-  the money colours. The two panels sit one above the other, so a row that was
+  art then the market, the side as a toned badge, Value quiet in mono, and what
+  it is making in the money colours. The two panels sit one above the other, so a row that was
   shaped differently read as a different kind of thing.
-- **Ticker, Type, Value, PnL.** Type is what tells a holding from a waiting
+- **Market, Type, Value, Making / losing.** Type is what tells a holding from a waiting
   price: a holding reads Long or Short and a waiting price reads Buy or Sell.
   Value is what the coins are worth at today's price on a holding, and what the
   order will spend when it fires on a waiting price. The column was called Held
-  until 14 Sep 2026, in both this panel and Smart orders. PnL is what a holding
+  until 14 Sep 2026, in both this panel and Smart orders. Making / losing is what a holding
   is up or down right now, in dollars:
   today's price less the entry, times the coins held, less the fees it has
   paid. It is the same figure the Smart orders panel shows beside a strategy's
   name, and it comes off `positionProfit` in `paper.ts` like every other profit
   on the screen.
-- **A waiting price shows how far away it is, in the PnL column, in grey and a
+- **A waiting price shows how far away it is, in the Making / losing column, in grey and a
   size smaller.** It has no profit to report, so the column carries "0.30%
   away" instead — 10px, in the muted colour every other "nothing here" in this
   table wears, never in the money colours, so it can never be misread as a

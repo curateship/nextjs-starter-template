@@ -2,15 +2,19 @@
 
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { MediumFindDetail, MediumModuleView } from "@/lib/api/social/medium"
 import type { XFindDetail, XModuleView } from "@/lib/api/social/x"
 
-vi.mock("@tanstack/react-router", () => ({
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  useNavigate: () => vi.fn(),
   // Nobody signed in, so what is typed is kept under "guest".
   useRouter: () => null,
+  useRouterState: () => undefined,
+  useMatch: () => undefined,
 }))
 const api = vi.hoisted(() => ({ sendXReply: vi.fn(), takeBackXReply: vi.fn(), sendMediumResponse: vi.fn() }))
 vi.mock("@/lib/api/social/x", async (importOriginal) => ({
@@ -80,16 +84,38 @@ const mediumFind = (id: string) =>
     read: true,
   }) as unknown as MediumFindDetail
 
-const shared = { projectId: "project-1", loading: false, accountPicker: null, onSkip: async () => {}, onChanged: async () => {} }
+const shared = {
+  projectId: "project-1",
+  row: null,
+  loading: false,
+  projectName: null,
+  speaker: { accountId: "account-1", pageId: "" },
+  onSpeaker: () => {},
+  actions: [],
+  onChanged: async () => {},
+  onAccounts: async () => {},
+  onRetry: () => {},
+}
+const xView = { accounts: [xAccount], freeAccounts: [] } as unknown as XModuleView
+const mediumView = { accounts: [mediumAccount], freeAccounts: [] } as unknown as MediumModuleView
 const panels = [
-  { name: "X reply", draw: (id: string) => <XFindPanel {...shared} find={xFind(id)} account={xAccount} />, send: api.sendXReply, answer: { replyId: "r", undoUntil: null, similarTo: "" } },
+  { name: "X reply", draw: (id: string) => <XFindPanel {...shared} view={xView} openId={id} post={xFind(id)} />, send: api.sendXReply, answer: { replyId: "r", undoUntil: null, similarTo: "" } },
   {
     name: "Medium response",
-    draw: (id: string) => <MediumStoryPanel {...shared} find={mediumFind(id)} account={mediumAccount} />,
+    draw: (id: string) => <MediumStoryPanel {...shared} view={mediumView} openId={id} post={mediumFind(id)} />,
     send: api.sendMediumResponse,
     answer: { responseId: "r", undoUntil: null },
   },
 ]
+
+beforeAll(() => {
+  Object.assign(Element.prototype, { scrollTo: () => undefined, scrollIntoView: () => undefined })
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+})
 
 let container: HTMLDivElement
 let root: Root
@@ -146,14 +172,6 @@ describe.each(panels)("a half-typed $name", ({ draw, send, answer }) => {
     await type("A whole thought")
     await press("Post")
     expect(send).toHaveBeenCalledOnce()
-    await open(draw("find-1"))
-    expect(box().value).toBe("")
-  })
-
-  it("is gone once the post was skipped", async () => {
-    await open(draw("find-1"))
-    await type("Not worth it")
-    await press("Skip")
     await open(draw("find-1"))
     expect(box().value).toBe("")
   })

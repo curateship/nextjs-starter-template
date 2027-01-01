@@ -272,7 +272,7 @@ describe("who a guest's call acts as", () => {
     const actor = await actorFor(asGuest, projectId, db)
     expect(() => guestOnlyDescription({ name: "New name" })).toThrow("description only")
     expect(() => guestOnlyDescription({})).not.toThrow()
-    expect(() => refuseGuestDelete(actor, "delete")).toThrow("cannot delete")
+    expect(() => refuseGuestDelete(actor, "delete")).toThrow("can't delete")
     expect(() => refuseGuestDelete(actor, "edit")).not.toThrow()
     expect(guestSenderName(actor)).toBe("Sam via Project")
     expect(guestSenderName({ userId: owner.id, guest: null })).toBeNull()

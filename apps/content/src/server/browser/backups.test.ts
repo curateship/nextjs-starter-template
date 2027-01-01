@@ -173,7 +173,7 @@ describe("profile backups", () => {
     expect(dockerRequest.mock.calls.some(([, method, path]) => method === "DELETE" && path.startsWith("/volumes/"))).toBe(true)
   })
 
-  it("leaves the volume alone when the backup cannot be opened", async () => {
+  it("leaves the volume alone when the backup can't be opened", async () => {
     storeUploads()
     await backupProfile(userId, profileId, db)
     const [backup] = await db.select().from(promoProfileBackups)
@@ -181,7 +181,7 @@ describe("profile backups", () => {
     dockerRequest.mockClear()
 
     await expect(restoreProfile(userId, profileId, { backupId: backup.id, replace: true }, db)).rejects.toThrow(
-      "cannot be opened"
+      "can't be opened"
     )
     expect(dockerRequest.mock.calls.some(([, method]) => method === "DELETE")).toBe(false)
     vi.stubEnv("CUSTOM_SHELL_SECRET_ENCRYPTION_KEY", "a key for these tests only")

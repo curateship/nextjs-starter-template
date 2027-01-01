@@ -40,7 +40,7 @@ export function VaultFilterRows({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ANY}>Any status</SelectItem>
+            <SelectItem value={ANY}>All statuses</SelectItem>
             {VAULT_STATUSES.map((status) => (
               <SelectItem key={status} value={status}>
                 {vaultStatusLabels[status]}
@@ -55,7 +55,7 @@ export function VaultFilterRows({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ANY}>Any tag</SelectItem>
+            <SelectItem value={ANY}>All tags</SelectItem>
             {tagChoices.map((tag) => (
               <SelectItem key={tag} value={tag}>
                 {tag}

@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
+import { PickProject } from "@/components/content-app/pick-project"
 import { getIgResearchErrorMessage } from "@/lib/api/content-app/ig-research"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -70,7 +70,7 @@ export function VaultProjectProvider({
   return (
     <VaultProjectContext.Provider value={value}>
       {children}
-      <PickProjectDialog
+      <PickProject
         open={asking}
         title="Which project?"
         description={description}
