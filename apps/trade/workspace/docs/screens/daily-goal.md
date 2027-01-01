@@ -9,9 +9,8 @@ rather than as a number typed again every time the account grows.
 
 ## Setting it
 
-From its own button in the header, or in Settings → Goals. One switch, one
-choice, one number, and both places always show the same goal, because both
-read one copy (`use-goal.ts`). It saves itself half a second after the last
+From its own button in the header. One switch, one choice, one number, read from
+one copy (`use-goal.ts`). It saves itself half a second after the last
 change (Tyler, 30 Dec 2026).
 
 - **A percent of all my wallets.** 0.1 means a tenth of one percent. Wallets
@@ -61,7 +60,7 @@ it does not shut while the goal is being set.
 ## What counts as money made
 
 **Money banked today.** It is the same fills, priced the same way, that the
-month grid buckets and the PnL Graph adds up, so today's cell on
+month grid buckets and the PnL graph adds up, so today's cell on
 that grid and this figure are one number.
 
 A day runs midnight to midnight in Toronto, the clock the whole app already

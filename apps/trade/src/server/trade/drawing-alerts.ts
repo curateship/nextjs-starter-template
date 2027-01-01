@@ -204,7 +204,7 @@ function closeBroke(row: ArmedLine, bars: readonly CandleBar[]): Break | null {
  * engine containers can both read the row, but only the one whose update
  * changes it writes the notice.
  *
- * An account whose master switch in Settings is off is read too, but a cross
+ * An account whose master switch in the left ⋮ is off is read too, but a cross
  * on one of its lines fires nothing. Instead the alert is turned to face the
  * price again, so it waits for the price to come back across. That is what
  * makes a cross that happened while paused stay silent after the switch goes

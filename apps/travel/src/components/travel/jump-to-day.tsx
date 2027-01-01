@@ -86,6 +86,7 @@ function MonthOfDays({ days, startDate, today, onPick }: { days: readonly number
       mode="single"
       // The list under it stays where it is from one month to the next.
       fixedWeeks
+      weekStartsOn={1}
       defaultMonth={month}
       today={isoToLocalDate(today === null ? null : dateOfDay(startDate, today))}
       disabled={(date) => !listed.has(dayOf(date))}

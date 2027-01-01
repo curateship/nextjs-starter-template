@@ -37,7 +37,7 @@ export function UnmetRulesPanel({
     >
       <div
         className={cn(
-          "flex items-center gap-2 border-b px-3 py-2 text-xs font-semibold tracking-wide uppercase",
+          "flex items-center gap-2 border-b px-3 py-2 text-xs font-semibold",
           LOST_MONEY
         )}
       >

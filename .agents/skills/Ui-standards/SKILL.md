@@ -595,7 +595,16 @@ dashboard from those pieces, never by hand.
 - **One or two odd rows get no toggle** (Tyler, 31 Dec 2026: "1 or 2 off fields should
   not be in a toggle"). They stand in the tab on their own.
 - **Rows are plain**, an icon, a name and a value (`MenuViewRow`,
-  `MenuChoiceRow`), with no arrow, and open inside the same box.
+  `MenuChoiceRow`), with no arrow.
+- **A simple field drops a small box or list under its row, at the right edge**, with the menu still there:
+  a name, a date, a few choices (Tyler, 1 Jan 2027: "Simple fields in the 3 dot dropdown
+  does not need open its own panel. Those are reserved for settings with a lot of
+  options"). Only a setting with a lot in it, such as Cover photo, takes the menu's place
+  under a back arrow. `MenuChoiceRow` drops choices, `MenuRow` is the row any other small
+  box drops from, and `MenuViewRow` takes the menu's place. Travel's Trip settings has all
+  three (`FieldMenuRow` in its `trip-fields.tsx`).
+- **Delete is the last row, at the foot**, which stays in view (Tyler, 1 Jan 2027: "delete
+  always bottom").
 - **No link that leaves the dropdown** (Tyler, 31 Dec 2026: "Never put direct redirect
   links in this 3 dot dropdown"). A list, such as a dashboard's types, is a row in the
   left panel. Settings are behind the gear in the top bar.
@@ -619,7 +628,8 @@ dashboard from those pieces, never by hand.
   `QuestionDropdown` and `FormDropdown` find what was clicked by themselves, for a
   screen that only knows it is open.
 - **One box, one width.** What a row opens takes the list's place under a back
-  arrow. A second box never opens beside it. It is 20.4rem wide unless the
+  arrow. A second box never opens beside it, apart from a simple field of the left ⋮,
+  which drops its own. It is 20.4rem wide unless the
   dropdown it opens in is narrower.
 - **It always fits the screen.** The middle scrolls; the header and the buttons
   stay in view.
@@ -654,90 +664,32 @@ dashboard from those pieces, never by hand.
 - Count what is sent: one save for a change, none for no change. Block saving
   first on any screen that emails people.
 
-## Three-panel guide: copy Travel's trip page
+## Three-panel guide
 
-Tyler, 3 Nov 2026: "Write a section in Ui standard skill for a 3 panel ui
-guide ... so that when I use this skill, the agent can copy the exact Ui
-pattern we have here. If something is drastically different or has conflict
-then the agent ask me to clarify."
+**To build or change a three-panel dashboard, use the skill
+`.agents/skills/Design/admin-3-panel-design/SKILL.md`.** Its pieces are the
+shell's, in `src/components/shared/three-panel/`, and every piece is described in
+[docs/shell/three-panel-pieces.md](../../../docs/shell/three-panel-pieces.md). The
+dashboard to copy is Directory's Jobs.
 
-The pattern is Travel's trip page, as Tyler shaped it on 2 and 3 Nov 2026.
-Open it before building: `http://localhost:3026/trips`, then the Tokyo sample
-trip. The frame is `apps/travel/src/components/travel/trip-workspace.tsx`.
-Copy what is below exactly: the same pieces, sizes, order and wording. Use
-judgement only where this section says to.
+Until 1 Jan 2027 this section copied Travel's trip page as Tyler shaped it on 2 and
+3 Nov 2026, with the details of a record in its ⋮ and a notes icon in the left
+header. Travel now follows the shared design too, so none of that is to be copied.
 
-### When to stop and ask Tyler
+**A trip's own page has more in its middle than a list,** so it keeps its own frame
+(`apps/travel/src/components/travel/trip-workspace.tsx`, on the shell's
+`ThreePanels`). Use it as the example only for a page about one record that holds
+many, seen several ways. What is in it beyond the shared pieces:
 
-Ask before writing code, with the option tool, one question per difference.
-Name the screen, what this guide does, and what the other rule or screen
-does. Never pick a side quietly. Ask when:
+- **Left:** the record's page of blocks under its cover, with one ⋮ for its settings.
+- **Middle:** the back arrow, underlined tabs for each way of seeing it (Board, List,
+  Calendar, Day, Map, Photos), then the search, Select, Filter, Views, "+ Add" and ⋮.
+- **Right:** the open item as lines in fold cards, its notes, and its buttons with a ⋮
+  in one light grey footer (`RecordFooter`).
 
-- **A rule below disagrees with this guide.** The known ones are listed under
-  "Where this guide and the older rules disagree". Until Tyler answers for
-  that screen, neither side wins.
-- **The screen is drastically different.** Its middle panel is not a list or
-  board of records, it has no single record in its left panel, it has no
-  record to open on the right, or it needs a piece this guide doesn't have.
-- **Copying means a second copy of a Travel file.** `notes-morph-icon.tsx`
-  and `panel-bits.tsx` live only in Travel. Ask whether to move them into the
-  shell's `src/components/shared/` first, so every app gets one copy, or to
-  copy them into the app. `folding-menu.tsx` is already in the shell.
-
-### The frame
-
-- **The shell's `ThreePanels`** (`src/components/shared/three-panels.tsx`)
-  with a `layoutKey` and a `place`: left is the record the page is about,
-  middle is what it holds, right is the one item open (`?open=<id>`). The
-  first item opens on arrival. Everything in "Three-column dashboards" above
-  about widths, phones and remembered places applies unchanged.
-
-### Left panel: the record
-
-- **Header.** `DashboardCardTitleHeader` with the back arrow to the list, the
-  record's name, then two icon buttons: the notes icon, then the ⋮.
-- **Banner.** The record's cover lies behind the top of the panel at 30 out
-  of 100 strength and fades into it (`BlendedBanner` in `panel-bits.tsx`).
-  There is no avatar.
-- **Body.** The description, written in place in the shell's editor and
-  saving itself 700ms after the last letter (`SavingDocument`). Under it the
-  record's own cards, such as Money.
-- **Notes icon.** Lucide's NotebookPen, drawn as runs of points so it bends
-  into an × while the notes show in the panel, and back when they close
-  (`NotesMorphIcon` in `notes-morph-icon.tsx`, 240ms). The notes replace the
-  panel's body. The header keeps the record's name and back arrow.
-- **The ⋮ is the record's settings.** It is the folding menu below, opening
-  to the right of the ⋮ (`align="start"`) so it covers the board, not the
-  left menu. One folding row per setting, then a line, then Delete in red.
-  The description isn't in it, because it is written in place. Reference:
-  `trip-menu.tsx`.
-
-### Middle panel: what the record holds
-
-- **Tabs** are `DashboardTabs`, words only: Board, List, Calendar, Map.
-- **A ⋮ after the tabs** holds the rarely used actions, such as the Bin with
-  its count. It sits level with the tab names: wrap it in
-  `flex items-center border-b-2 border-transparent`, the same see-through
-  line every tab has. It opens to the right and is as wide as its longest
-  row.
-- **Toolbar**, left to right: "N selected" while cards are ticked, Mass
-  select, search, any show or hide toggle (Ideas), Filter, Views, then
-  "+ Add".
-- **"+ Add"** is the one primary button. It opens a menu, not a form: New
-  activity first, then the other ways in (Paste a booking, Add to calendar).
-  New activity opens the usual New dropdown hanging from the same button,
-  with the cursor in its first field. In a narrow panel the button is the +
-  alone. Reference: `AddMenu` in `schedule-panel.tsx`.
-
-### Right panel: the open item
-
-- **Header.** `DashboardCardTitleHeader` with the item's type icon, its
-  title, then the ⋮. No ×, no cog.
-- **Body.** The item's notes in the shell's editor, saving themselves, with
-  its picture faintly behind the top as on the left.
-- **The ⋮ is the item's details and actions.** It is the folding menu: Name
-  and type, When, Place, Cost, Picture and the like as folding rows, then a
-  line, then Duplicate, then Delete in red. Reference: `activity-menu.tsx`.
+**Ask Tyler before writing code,** with the option tool, one question per difference,
+when a screen is drastically different: its middle is no list or board of records, it
+has nothing to open on the right, or it needs a piece the shell doesn't have.
 
 ### The one dropdown look
 
@@ -777,40 +729,12 @@ draw a menu any other way on this pattern.
   goes here").
 - **Boxes opened from inside** (selects, date pickers, time zones, the media
   library, Unsplash) don't close the menu.
-- **Delete asks first** in a `ConfirmDialog` when it can't be undone. When it
+- **Delete asks first** in a `QuestionDropdown` when it can't be undone. When it
   goes to a bin it can be brought back from, it doesn't ask.
 - **A ⋮ that isn't a `FoldingMenu` has the same sizes.** A settings ⋮
   (`TabbedMenu`) has 12px around its content (`grid gap-3 p-3`, but none with `flat`, whose
   headings run edge to edge), and its red row under `MenuRedLine`, with 12px on all four sides (Tyler, 30 Dec 2026: "the spacing
   and font is all different size").
-
-### Where this guide and the older rules disagree
-
-A screen Tyler has moved to the look of 30 Dec 2026 follows that section, and
-none of these need asking about there.
-
-Each of these is a rule in "Three-column dashboards" or "Tabs" above that
-Travel's trip page breaks on purpose. On any other screen, ask Tyler which
-one he wants before building:
-
-- **Settings.** The rule above opens a settings window from a cog. Travel
-  puts settings in the ⋮ folding menu, saving as you go ("change this to 3
-  vertical dot and isntead of modal, make it into a dropdown").
-- **The New button.** The rule above has one "New …" button opening the New
-  form. Travel has "+ Add" opening a menu, with New activity first ("Rename
-  the "new activity" button to "+ Add"").
-- **More after the tabs.** The rule above draws More as a tab with
-  `DashboardTabButton`. Travel has a ⋮ ("Replace the "More" dropdown with a 3
-  vertical dot").
-- **The left header's buttons.** The rule above has the pin and the cog.
-  Travel has the notes icon and the ⋮.
-- **The avatar.** The rule above puts an avatar at the banner's foot. Travel
-  has the banner only.
-- **The right header.** The rule above has the item's action icons and a cog.
-  Travel has the ⋮ alone.
-- **The reference.** The section above names Project's project page as the
-  reference. This guide names Travel's trip page. Until Tyler settles which
-  one leads, ask on every new three-panel screen.
 
 ## Controls and forms
 

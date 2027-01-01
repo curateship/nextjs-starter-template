@@ -1,91 +1,75 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
-import { useCrmFrame } from "@/components/crm/crm-frame"
-import { RightCoverProvider } from "@/components/shared/notes/page-cover"
-import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
-import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
-import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
-import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
+// The dashboard's own page folds sections too, so the old list moves before either reads it.
+import "@/components/travel/old-folds"
+import { ThreePanelDashboard, useDashboard, type DashboardApi } from "@/components/shared/three-panel/dashboard"
+import { ActivityTypesRow } from "@/components/travel/activity-types-menu"
+import { ArrangedTravel } from "@/components/travel/arranged-travel"
+import { NewTrip } from "@/components/travel/new-trip"
 import { NoSignalLine } from "@/components/travel/no-signal-line"
 import { PlacesSection } from "@/components/travel/places-section"
-import type { TripsBlocks } from "@/components/travel/trips-blocks"
-import { TripTagWindows, type TagAsked } from "@/components/travel/trip-tag-windows"
+import { TRIPS_APP_BLOCKS, TripsBlocksProvider, type TripsBlocks } from "@/components/travel/trips-blocks"
+import { TripTagQuestions, type TagAsked } from "@/components/travel/trip-tag-questions"
 import { TripsOverview } from "@/components/travel/trips-overview"
-import { TripsPagePanel } from "@/components/travel/trips-page-panel"
 import { TripsTableSection } from "@/components/travel/trips-table-section"
+import { useHeldPage } from "@/components/travel/use-held-page"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
-import { ErrorRow } from "@/components/ui/error-row"
-import { LoadingRow } from "@/components/ui/loading-row"
 import { fillPlaceCitiesNow, fillTripCountriesNow, type TripsPage } from "@/lib/api/travel/trips"
 import {
   loadTripsPage,
   loadTripsWidgets,
+  lockTripsPage,
+  saveTripsPage,
   saveTripsPageSections,
   saveTripsWidgetLayout,
-  type TripsSections,
+  setTripsPageCoverPhoto,
 } from "@/lib/api/travel/trips-dashboard"
-import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
-import type { StoredPage } from "@/lib/notes/page-body"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIPS_DASHBOARD_LAYOUT_KEY, TRIPS_OVERVIEW_LAYOUT_KEY, TRIPS_PLACE_KEY } from "@/lib/travel/panel-keys"
-import { tabOf } from "@/lib/travel/trips-lists"
-import { sectionOf, sectionSearch, type TripsSearch, type TripsSection } from "@/lib/travel/trips-search"
+import { tabOf, usualCurrency } from "@/lib/travel/trips-lists"
+import { sectionOf, sectionSearch, TRIPS_SECTION_LABELS, type TripsSearch, type TripsSection } from "@/lib/travel/trips-search"
 import { TRIPS_WIDGET_OFFER } from "@/lib/travel/trips-widgets"
-import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 
-/** Overview's layout is each person's own, kept with their Trips page, as Trade keeps one per account. */
-const WIDGETS: WidgetStore = {
-  load: loadTripsWidgets,
-  save: saveTripsWidgetLayout,
-  message: getTravelErrorMessage,
+const API: DashboardApi<Awaited<ReturnType<typeof loadTripsPage>>> = {
+  remember: "trips-page",
+  load: loadTripsPage,
+  // Nothing to read again: the trips come with the route, and Places says its own count.
+  counts: async () => ({}),
+  saveSections: saveTripsPageSections,
+  page: { save: saveTripsPage, lock: lockTripsPage, setCover: setTripsPageCoverPhoto, message: getTravelErrorMessage },
+  // Overview's layout is each person's own, kept with their Trips page.
+  widgets: { load: loadTripsWidgets, save: saveTripsWidgetLayout, message: getTravelErrorMessage },
 }
 
-/** The name the left page's read is kept under between visits, so coming back draws it at once. */
-const PAGE_READ = "trips-page"
+/** A section opens as a fresh start, so no filter is kept between visits to one. */
+const NO_FILTERS: readonly (keyof TripsSearch)[] = []
+
+const LAYOUT_KEYS = { lists: TRIPS_DASHBOARD_LAYOUT_KEY, overview: TRIPS_OVERVIEW_LAYOUT_KEY }
 
 /**
  * The Trips dashboard (Tyler, 12 Nov 2026: "We need to consolidate and
  * reorganize the trips dashboard. It needs to be one cohesive 3 panel
  * design. The left panel can have the dashboard block that list Overview
- * widgets, trips, places"). Laid out as the Admin dashboard and the CRM are.
+ * widgets, trips, places"), drawn in the shell's dashboard frame
+ * (`shared/three-panel/dashboard.tsx`).
  *
- * - **Left:** the person's page of blocks. Its fixed Dashboards block picks
- *   the section: Overview, Trips or Places. Its Tags block narrows Trips. Its
- *   ⋮ holds General (cover, Lock blocks) and Widgets.
- * - **Middle:** Overview's widgets straight on the dashboard, taking the
- *   right panel's room too; or the Trips table; or the Places list. Each list
- *   has one header and table shape.
- * - **Right:** the trip or place picked (`?open=`). The first row opens on
- *   arrival, and the dashboard goes back to where it was.
- *
- * The frame stays while the section changes (`useCrmFrame`), so the left
- * page, its ⋮ and anything typed there carry on across a switch.
+ * - **Left:** the person's own page of blocks. Dashboards picks the section
+ *   and Tags narrows Trips. The + adds a trip, or a place while Places shows.
+ * - **Middle:** Overview's widgets, the Trips table or the Places list.
+ * - **Right:** the trip or place picked (`?open=`).
  */
 export function TripsDashboard({ page, search, userId }: { page: TripsPage; search: TripsSearch; userId: string }) {
   const navigate = useNavigate({ from: "/trips/" })
   const setListSearch = useListSearchNavigate()
   const readOnly = useTravelOffline()
   const section = sectionOf(search)
-  const overview = section === "overview"
-
-  const pageRead = useLoad(loadTripsPage, getTravelErrorMessage, { remember: PAGE_READ })
-  const leftPage = pageRead.data?.page ?? null
-  const setLeftPage = (next: StoredPage) => pageRead.setData((current) => (current ? { ...current, page: next } : current))
-
-  // Hidden and dragged sections show at once and save behind; a refused save puts them back.
-  const sections: TripsSections = pageRead.data?.sections ?? { hidden: [], order: [] }
-  const changeSections = (next: TripsSections) => {
-    const was = sections
-    pageRead.setData((current) => (current ? { ...current, sections: next } : current))
-    saveTripsPageSections(next).catch((error: unknown) => {
-      pageRead.setData((current) => (current ? { ...current, sections: was } : current))
-      showErrorToast(getTravelErrorMessage(error))
-    })
-  }
+  // Every section reads from what the route already has, so the one picked always shows at once.
+  const loaded = React.useMemo(() => ({ section }), [section])
+  const dash = useDashboard(API, { section, loaded, search, filters: NO_FILTERS, filterName: "travel-trips-filter" })
+  const held = useHeldPage(userId, dash.setPage)
 
   // Trips with no country looked up yet get theirs once a visit, behind the table (Travel features 8, part 1). One
   // that can't be looked up now waits for the next visit, with nothing said: a flag is a nice extra.
@@ -106,18 +90,11 @@ export function TripsDashboard({ page, search, userId }: { page: TripsPage; sear
     fillPlaceCitiesNow().catch(() => undefined)
   }, [page.citiesDue, readOnly])
 
-  const widgets = useWidgetLayout(WIDGETS, null)
-  const leftMenu = useTabbedMenuState()
-  const { openAt: openLeftMenuAt } = leftMenu
-  const manageWidgets = React.useCallback(() => openLeftMenuAt("widgets"), [openLeftMenuAt])
-
   // Read with the page, then kept in step by Places as it adds and deletes.
-  const savedCount = pageRead.data?.savedCount ?? null
-  const { setData: setPageRead } = pageRead
-  const setSavedCount = React.useCallback(
-    (next: number) => setPageRead((current) => (current && current.savedCount !== next ? { ...current, savedCount: next } : current)),
-    [setPageRead]
-  )
+  const { setCounts } = dash
+  const setSavedCount = React.useCallback((savedCount: number) => setCounts({ savedCount }), [setCounts])
+  // Places draws its own New place in here, since it holds the list the place goes into.
+  const [placeSpot, setPlaceSpot] = React.useState<HTMLElement | null>(null)
 
   const goTo = (next: TripsSearch) => void navigate({ search: next })
   const tagCounts = React.useMemo(() => {
@@ -131,15 +108,6 @@ export function TripsDashboard({ page, search, userId }: { page: TripsPage; sear
 
   const [tagAsked, setTagAsked] = React.useState<TagAsked | null>(null)
   const blocks: TripsBlocks = {
-    section,
-    onPickSection: (next: TripsSection) => goTo(sectionSearch(next)),
-    hiddenSections: sections.hidden,
-    sectionOrder: sections.order,
-    onSectionsChange: changeSections,
-    counts: {
-      trips: page.trips.filter((trip) => tabOf(trip) === "upcoming").length,
-      places: savedCount,
-    },
     tags: tagCounts,
     activeTag: section === "trips" ? (search.tag ?? "") : "",
     // On Trips the table narrows in place; anywhere else Trips opens on that tag.
@@ -148,99 +116,50 @@ export function TripsDashboard({ page, search, userId }: { page: TripsPage; sear
     onAskTag: readOnly ? null : setTagAsked,
   }
 
-  const { place, frame, setRightSpot } = useCrmFrame<TripsSection>(section)
-
-  let middle: React.ReactNode
-  if (section === "trips") {
-    middle = <TripsTableSection key="trips" trips={page.trips} search={search} frame={frame} />
-  } else if (section === "places") {
-    middle = <PlacesSection key="places" trips={page.trips} search={search} frame={frame} onSavedCount={setSavedCount} />
-  } else {
-    middle = widgets.layout ? (
-      <TripsOverview trips={page.trips} layout={widgets.layout} onChange={widgets.change} />
-    ) : widgets.error ? (
-      <ErrorRow message={widgets.error} onRetry={widgets.retry} />
-    ) : (
-      <LoadingRow label="Loading the Overview…" />
-    )
-  }
-
-  const recordLabel = place?.rightLabel ?? (section === "places" ? "Place" : "Trip")
-
+  const onPlaces = section === "places"
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      {readOnly ? <NoSignalLine /> : null}
-      {/* The left page's cover carries on behind the record on the right. */}
-      <RightCoverProvider value={leftPage?.coverUrl ?? null}>
-        <ManageWidgetsProvider value={manageWidgets}>
-          <ThreePanels
-            // Overview is two panels, with a layout of its own.
-            layoutKey={overview ? TRIPS_OVERVIEW_LAYOUT_KEY : TRIPS_DASHBOARD_LAYOUT_KEY}
-            place={{
-              key: TRIPS_PLACE_KEY,
-              search,
-              ids: place?.ids ?? [],
-              // Until the section showing has said which rows it shows.
-              ready: overview || place !== null,
-              section,
-            }}
-            showMiddleFor={`${section}|${place?.showMiddleFor ?? ""}`}
-            showRightFor={place?.showRightFor}
-            reopenInHeader={!overview}
-            left={{
-              label: "Page",
-              showLabel: "Show the page",
-              content: (
-                <TripsPagePanel
-                  userId={userId}
-                  page={leftPage}
-                  error={pageRead.error}
-                  onRetry={pageRead.retry}
-                  blocks={blocks}
-                  menuState={leftMenu}
-                  onPageChange={setLeftPage}
-                  widgets={
-                    <WidgetSettings
-                      offer={TRIPS_WIDGET_OFFER}
-                      layout={widgets.layout}
-                      error={widgets.error}
-                      onRetry={widgets.retry}
-                      onChange={widgets.change}
-                    />
-                  }
-                />
-              ),
-            }}
-            middle={{
-              label: section === "places" ? "Places" : section === "trips" ? "Trips" : "Overview",
-              bare: overview,
-              content: (
-                // The container its tables measure, so their columns drop out as the middle narrows.
-                <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden", !overview && ["bg-card", middleGutterClassName])}>
-                  {middle}
-                </div>
-              ),
-            }}
-            right={
-              overview
-                ? undefined
-                : {
-                    label: recordLabel,
-                    showLabel: place?.rightShowLabel ?? `Show the ${recordLabel.toLowerCase()}`,
-                    content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
-                  }
-            }
-          />
-        </ManageWidgetsProvider>
-      </RightCoverProvider>
-      <TripTagWindows
-        trips={page.trips}
-        asked={tagAsked}
-        activeTag={blocks.activeTag}
-        onTag={blocks.onTag}
-        refresh={refresh}
-        onClose={() => setTagAsked(null)}
-      />
-    </div>
+    <ArrangedTravel>
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        {readOnly ? <NoSignalLine /> : null}
+        <ThreePanelDashboard
+          dash={dash}
+          title="Trips"
+          placeKey={TRIPS_PLACE_KEY}
+          layoutKeys={LAYOUT_KEYS}
+          sectionLabel={TRIPS_SECTION_LABELS[section]}
+          rows={[
+            { key: "trips", label: "Trips", count: page.trips.filter((trip) => tabOf(trip) === "upcoming").length },
+            { key: "places", label: "Places", count: dash.read?.savedCount },
+          ]}
+          // Its widgets counted beside "Trips 1" read as seven trips (Travel polish part 26).
+          countOverview={false}
+          onPick={(row) => goTo(sectionSearch(row as TripsSection))}
+          add={onPlaces ? <span ref={setPlaceSpot} className="contents" /> : <NewTrip left usualCurrency={usualCurrency(page.trips)} />}
+          addLabel={onPlaces ? "New place" : "New trip"}
+          settings={<ActivityTypesRow />}
+          offer={TRIPS_WIDGET_OFFER}
+          appBlocks={TRIPS_APP_BLOCKS}
+          blocks={(children) => <TripsBlocksProvider value={blocks}>{children}</TripsBlocksProvider>}
+          overview={(layout, onChange) => <TripsOverview trips={page.trips} layout={layout} onChange={onChange} />}
+          recordLabel={onPlaces ? "Place" : "Trip"}
+          readOnly={readOnly}
+          held={held}
+        >
+          {onPlaces ? (
+            <PlacesSection key="places" trips={page.trips} search={search} frame={dash.frame} addSpot={placeSpot} onSavedCount={setSavedCount} />
+          ) : (
+            <TripsTableSection key="trips" trips={page.trips} search={search} frame={dash.frame} />
+          )}
+        </ThreePanelDashboard>
+        <TripTagQuestions
+          trips={page.trips}
+          asked={tagAsked}
+          activeTag={blocks.activeTag}
+          onTag={blocks.onTag}
+          refresh={refresh}
+          onClose={() => setTagAsked(null)}
+        />
+      </div>
+    </ArrangedTravel>
   )
 }

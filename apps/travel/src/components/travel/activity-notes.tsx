@@ -28,11 +28,12 @@ export function ActivityNotes({
   const focus = clicked && !isRepeatCard(activity)
   return (
     <SavingDocument
-      // Under the photos or the Been here line, the panel's own space between rows is enough.
-      className="[&:not(:first-child)_.page-rte_.tiptap]:!pt-1"
+      // The card has its own space over the notes (`RecordNotes`).
+      className="[&_.page-rte_.tiptap]:!pt-0"
       // A repeat's notes are the same on every day, so words that failed to save on one are kept for all.
       name={`${page.trip.id} ${isRepeatCard(activity) ? activity.repeat.id : activity.id}`}
       value={activity.notes}
+      placeholder={isRepeatCard(activity) ? "Write something for every day" : undefined}
       focus={focus && !noSignal && !locked}
       readOnly={noSignal}
       locked={locked}

@@ -1,5 +1,8 @@
 import * as React from "react"
+import { CalendarPlusIcon } from "lucide-react"
 
+import { DropdownView } from "@/components/shared/dropdown-view"
+import type { RecordAction } from "@/components/shared/record-footer"
 import { CHOICES_CLASS, ChoicesHeading, NightsStep, TickRow } from "@/components/travel/place-choices"
 import { useTrip } from "@/components/travel/trip-context"
 import { TripDayChoices } from "@/components/travel/trip-day-choices"
@@ -41,6 +44,29 @@ export function AddToDay({
     </Popover>
   )
 }
+
+/** The same as an action of a place on a trip's own list, for its footer and its right-click. */
+export const addToDayAction = (items: readonly YourItem[], onAdded?: (id: string, day: number | null) => void): RecordAction => ({
+  tick: "add",
+  label: "Add to a day",
+  short: "Add",
+  icon: CalendarPlusIcon,
+  primary: true,
+  width: "18.4rem",
+  view: ({ back, onLeave, onClose }) => (
+    <DropdownView title="Add to a day" back={back} scrolls={false} onLeave={onLeave}>
+      <div className="p-2 text-[13px]">
+        <Days
+          items={items}
+          onAdded={(id, day) => {
+            onClose()
+            onAdded?.(id, day)
+          }}
+        />
+      </div>
+    </DropdownView>
+  ),
+})
 
 function Days({ items, onAdded }: { items: readonly YourItem[]; onAdded: (id: string, day: number | null) => void }) {
   const { page } = useTrip()

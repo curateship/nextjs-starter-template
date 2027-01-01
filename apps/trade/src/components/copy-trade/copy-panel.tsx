@@ -12,36 +12,33 @@ import {
   InfoIcon,
   LayersIcon,
   ListChecksIcon,
-  PauseIcon,
   PercentIcon,
-  PlayIcon,
   ScaleIcon,
-  Settings2Icon,
   SlidersHorizontalIcon,
-  SquareIcon,
   UserIcon,
   WalletIcon,
 } from "lucide-react"
 
-import { ChangeCopyView, COPY_DROPDOWN_WIDTH, StopCopyView } from "@/components/copy-trade/copy-dropdown"
+import { copyActions } from "@/components/copy-trade/copy-actions"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
+import { ShortChange, ShortDollars, ShortFigure } from "@/components/copy-trade/short-figure"
 import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordNotice } from "@/components/shared/record-status"
 import { RecordDetails } from "@/components/shared/record-details"
-import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
+import { RecordFooter } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
-import { getCopyTradeErrorMessage, pauseCopy, resumeCopy } from "@/lib/api/trade/copy-trade"
+import { getCopyTradeErrorMessage } from "@/lib/api/trade/copy-trade"
 import type { CopyListRow } from "@/lib/copy-trade/copies"
 import { coinWords } from "@/lib/copy-trade/copy-form"
-import { COPY_STATUS_LABELS } from "@/lib/copy-trade/copy-status"
+import { copyConcerns, copyStatus } from "@/lib/copy-trade/copy-needs"
 import { hearingWords, type Hearing } from "@/lib/copy-trade/listen-state"
 import { awayText, speedText } from "@/lib/copy-trade/sort-copies"
 import { traderName } from "@/lib/copy-trade/trader-names"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { COPY_SIDE_LABELS } from "@/lib/trade/copy/copy-rules"
-import { formatChange, formatWholeUsd } from "@/lib/trade/format"
+import { formatWholeUsd } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
-import { cn } from "@/lib/utils"
 
 const HIDE_LABEL = "Hide the copy"
 
@@ -76,68 +73,23 @@ export function CopyPanel({
       await work()
       await onChanged()
     })
-  const actions: RecordAction[] =
-    copy.status === "stopped"
-      ? [
-          {
-            tick: "trader",
-            label: "Open the trader",
-            short: "Trader",
-            icon: UserIcon,
-            primary: true,
-            act: () => onOpenTrader(copy.address),
-          },
-        ]
-      : [
-          copy.status === "paused"
-            ? {
-                tick: "pause",
-                label: "Resume",
-                icon: PlayIcon,
-                primary: true,
-                busy,
-                act: () => act(() => resumeCopy(copy.id)),
-              }
-            : {
-                tick: "pause",
-                label: "Pause",
-                icon: PauseIcon,
-                primary: true,
-                busy,
-                act: () => act(() => pauseCopy(copy.id)),
-              },
-          {
-            tick: "settings",
-            label: "Change settings",
-            short: "Settings",
-            icon: Settings2Icon,
-            width: COPY_DROPDOWN_WIDTH,
-            view: (dropdown) => <ChangeCopyView dropdown={dropdown} copy={copy} onSaved={onChanged} />,
-          },
-          {
-            tick: "stop",
-            label: "Stop copying",
-            short: "Stop",
-            icon: SquareIcon,
-            destructive: true,
-            width: COPY_DROPDOWN_WIDTH,
-            view: (dropdown) => <StopCopyView dropdown={dropdown} copy={copy} name={name} onStopped={onChanged} />,
-          },
-        ]
+  const actions = copyActions({ copy, busy, act, onChanged, onOpenTrader })
   const quiet = copy.status === "active" ? hearingWords(hearing) : null
   const filled = copy.copied > 0
+  const status = copyStatus(copy)
 
   return (
     <RecordFrame
       avatar={<CopyIcon />}
       title={name}
       line={copy.walletLabel}
+      status={status}
       hideLabel={HIDE_LABEL}
       body={
         <>
           <RecordDetails storageId="copy-trade-copy-details">
             <PropertyRows>
-              <PropertyFact icon={<CirclePlayIcon />} label="Status" value={COPY_STATUS_LABELS[copy.status]} />
+              <PropertyFact icon={<CirclePlayIcon />} label="Status" value={status.label} />
               <PropertyFact
                 icon={<UserIcon />}
                 label="Trader"
@@ -165,8 +117,10 @@ export function CopyPanel({
                 value={<PropertyDate value={new Date(copy.startedAt)} time />}
               />
             </PropertyRows>
-            {copy.why ? <p className="pt-2 text-sm text-amber-700 dark:text-amber-300">{copy.why}</p> : null}
-            {quiet ? <p className="pt-2 text-sm text-amber-700 dark:text-amber-300">{quiet}</p> : null}
+            {copyConcerns(copy).map((concern) => (
+              <RecordNotice key={concern}>{concern}</RecordNotice>
+            ))}
+            {quiet ? <p className="pt-2 text-sm text-muted-foreground">{quiet}</p> : null}
           </RecordDetails>
 
           <PanelCard
@@ -178,22 +132,14 @@ export function CopyPanel({
             <PropertyRows>
               <PropertyFact
                 icon={<PercentIcon />}
-                label="Made"
-                value={
-                  <span className={cn(filled && moneyTone(copy.made))}>
-                    {filled ? formatChange(copy.made / 100) : "Nothing yet"}
-                  </span>
-                }
+                label="Made / lost"
+                value={filled ? <ShortChange percent={copy.made} className={moneyTone(copy.made)} /> : "None"}
                 tone={filled ? "plain" : "empty"}
               />
               <PropertyFact
                 icon={<UserIcon />}
                 label="The trader"
-                value={
-                  <span className={cn(filled && moneyTone(copy.trader))}>
-                    {filled ? formatChange(copy.trader / 100) : "Nothing yet"}
-                  </span>
-                }
+                value={filled ? <ShortChange percent={copy.trader} className={moneyTone(copy.trader)} /> : "None"}
                 tone={filled ? "plain" : "empty"}
               />
               <PropertyFact icon={<ListChecksIcon />} label="Copied" value={copy.copied.toLocaleString("en-US")} />
@@ -220,9 +166,9 @@ export function CopyPanel({
               <PropertyFact
                 icon={<CircleDollarSignIcon />}
                 label="Per trade"
-                value={formatWholeUsd(settings.dollarsPerTrade)}
+                value={<ShortDollars value={settings.dollarsPerTrade} />}
               />
-              <PropertyFact icon={<LayersIcon />} label="Most at once" value={formatWholeUsd(settings.maxOpenUsd)} />
+              <PropertyFact icon={<LayersIcon />} label="Most at once" value={<ShortDollars value={settings.maxOpenUsd} />} />
               <PropertyFact icon={<GaugeIcon />} label="Top leverage" value={`${settings.maxLeverage}x`} />
               <PropertyFact
                 icon={<ArrowLeftRightIcon />}
@@ -240,7 +186,12 @@ export function CopyPanel({
               <PropertyFact
                 icon={<InfoIcon />}
                 label="Price may move"
-                value={`$${Number((settings.priceAllowance * 100).toFixed(2))} in $100`}
+                value={
+                  <ShortFigure
+                    full={`$${Number((settings.priceAllowance * 100).toFixed(2))} in $100`}
+                    short={`${Number((settings.priceAllowance * 100).toFixed(2))}%`}
+                  />
+                }
               />
               <PropertyFact
                 icon={<CirclePauseIcon />}

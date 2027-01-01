@@ -4,12 +4,11 @@ import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ActivityPanel } from "@/components/travel/activity-panel"
-import ActivityTypesSettings from "@/components/travel/activity-types-settings"
-import { CalendarLinkDialog } from "@/components/travel/calendar-link-dialog"
+import { showTypes, TypesMenu } from "@/components/travel/types-menu-test-support"
+import { CalendarLinkDropdown } from "@/components/travel/calendar-link"
 import {
   button, card, choices, click, column, drag, lines, middle, openPanel, panel, repeat, screenIs, settle, startPanel, stopPanel, types, type PanelOptions,
 } from "@/components/travel/panel-test-support"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { placeActivity, saveTrip } from "@/lib/api/travel/trips"
 import { countActivityTypeUse, removeActivityType } from "@/lib/api/travel/types"
 import { saveView } from "@/lib/api/saved-views"
@@ -239,7 +238,7 @@ describe("a saved view keeps the times (part 144)", () => {
 
 describe("types for the phone calendar (part 145)", () => {
   it("are all ticked at first, change the count as they are ticked, and hold when ticked fast", async () => {
-    openPanel([LUNCH, card("Museum", 1, { startTime: "15:00" })], { trip: { startDate: "2099-01-19" } }, <CalendarLinkDialog open onClose={() => {}} />)
+    openPanel([LUNCH, card("Museum", 1, { startTime: "15:00" })], { trip: { startDate: "2099-01-19" } }, <CalendarLinkDropdown open onClose={() => {}} />)
     await settle()
     expect(document.body.textContent).toContain("2 activities will show")
     act(() => {
@@ -255,9 +254,9 @@ describe("types for the phone calendar (part 145)", () => {
 })
 
 describe("removing a type (part 146)", () => {
-  const settings = () => openPanel([], {}, <TooltipProvider><ActivityTypesSettings /></TooltipProvider>)
   it("asks where its activities go, with Other picked, and only when something uses it", async () => {
-    settings()
+    openPanel([], {}, <TypesMenu />)
+    await showTypes()
     await settle()
     await click("Remove Restaurant")
     expect(document.body.textContent).toContain("Move its 12 activities and 1 saved place to")
@@ -276,20 +275,20 @@ describe("a Work activity's panel (part 147)", () => {
     const each = card(`Call ${JSON.stringify(patch)}`, 1, patch)
     openPanel([each], {}, <ActivityPanel activityId={each.id} />)
   }
-  const shows = () => ["Place", "Rating", "Must do"].filter((name) => [...document.querySelectorAll("span")].some((each) => each.textContent === name))
-  it("leaves out Place, Rating and Must do until Show more, and never one with something in it", async () => {
+  const shows = () => ["Address", "Rating", "Must do"].filter((name) => [...document.querySelectorAll("span")].some((each) => each.textContent === name))
+  it("leaves out Address, Rating and Must do until Show more, and never one with something in it", async () => {
     open({ typeId: "type-work", done: true })
     expect(shows()).toEqual([])
     await click("Show more")
-    expect(shows()).toEqual(["Place", "Rating", "Must do"])
+    expect(shows()).toEqual(["Address", "Rating", "Must do"])
     expect(button("Show more")).toBeUndefined()
     stopPanel()
     startPanel()
     open({ typeId: "type-work", mustDo: true, place: { name: "Office" } as never })
-    expect(shows()).toEqual(["Place", "Must do"])
+    expect(shows()).toEqual(["Address", "Must do"])
     stopPanel()
     startPanel()
     open({ typeId: "type-sight", done: true })
-    expect(shows()).toEqual(["Place", "Rating", "Must do"])
+    expect(shows()).toEqual(["Address", "Rating", "Must do"])
   })
 })

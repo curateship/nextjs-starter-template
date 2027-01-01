@@ -13,6 +13,7 @@ import {
   loadProtocolCandles,
   type OlderCandles,
 } from "@/server/trade/candles"
+import { loadJournalTradeCandles } from "@/server/trade/trade-candles"
 
 import { createErrorMessage } from "../error-message"
 
@@ -23,15 +24,17 @@ import { createErrorMessage } from "../error-message"
  * never needs to know an exchange by name.
  */
 
+// Refused, never guessed at: a key that does not parse is an error, not an
+// invitation to fall back to some market that does exist.
+const marketKeySchema = z
+  .string()
+  .max(120)
+  .refine((key) => parseMarketKey(key) !== null, {
+    message: "Not a market key.",
+  })
+
 const candlesInputSchema = z.object({
-  // Refused, never guessed at: a key that does not parse is an error, not an
-  // invitation to fall back to some market that does exist.
-  marketKey: z
-    .string()
-    .max(120)
-    .refine((key) => parseMarketKey(key) !== null, {
-      message: "Not a market key.",
-    }),
+  marketKey: marketKeySchema,
   interval: z.enum(CANDLE_INTERVALS),
 })
 
@@ -63,6 +66,18 @@ const loadOlderCandlesFn = createServerFn({ method: "GET" })
 
 export function loadOlderCandlesFor(marketKey: string, interval: CandleInterval) {
   return loadOlderCandlesFn({ data: { marketKey, interval } })
+}
+
+/** The candles around one trade of the Journal's, for its chart in the big window. */
+const loadTradeCandlesFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(
+    z.object({ marketKey: marketKeySchema, openedAt: z.number().int().min(0), closedAt: z.number().int().min(0) })
+  )
+  .handler(({ data }) => loadJournalTradeCandles(data.marketKey, data))
+
+export function loadCandlesAroundTrade(marketKey: string, span: { openedAt: number; closedAt: number }) {
+  return loadTradeCandlesFn({ data: { marketKey, openedAt: span.openedAt, closedAt: span.closedAt } })
 }
 
 export type { OlderCandles }

@@ -1,24 +1,21 @@
 import * as React from "react"
-import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
-  PinIcon,
-  Trash2Icon,
-  WorkflowIcon,
-} from "lucide-react"
+import { ArchiveIcon, ArchiveRestoreIcon, PinIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
 
+import type { BacktestRecord } from "@/components/backtest/backtest-details"
 import { BacktestPreviewPanel } from "@/components/backtest/backtest-preview-panel"
 import { backtestDurationText, backtestElapsedMs, useBacktestClock } from "@/components/backtest/backtest-duration"
 import { signedUsd, usd } from "@/components/backtest/backtest-kpi"
 import { BacktestRunPage, type BacktestCoinRow, type BacktestRunView } from "@/components/backtest/backtest-run-page"
+import { backtestActions, BACKTEST_GOES, deleteAction } from "@/components/bots/bots-actions"
 import type { BotsSectionProps } from "@/components/bots/bots-dashboard"
-import { RecordMenu, type RecordAction } from "@/components/bots/bots-record"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
+import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { useRowActions } from "@/components/shared/three-panel/row-actions"
+import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
@@ -31,10 +28,9 @@ import {
   renameBacktest,
 } from "@/lib/api/trade/backtests"
 import { describeBulkResult } from "@/lib/format/bulk-result"
-import { formatDate, formatDateTime } from "@/lib/format/format-time"
+import { formatDate } from "@/lib/format/format-time"
 import { moneyToneSurface } from "@/lib/trade/money-tone"
 import { cn } from "@/lib/utils"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { ErrorRow } from "@/components/ui/error-row"
 import type { BacktestListRow } from "@/lib/trade/backtest/result"
@@ -56,14 +52,25 @@ export type BacktestsLoaded = {
 
 type Column = "name" | "coins" | "madeOrLost" | "worstDip" | "ran" | "took"
 
-const COLUMNS = [
-  { key: "name", label: "Name", column: "main" },
-  { key: "coins", label: "Coins", column: "meta", className: "hidden @3xl:table-cell text-right [&_button]:ml-auto [&_button]:w-fit [&_button]:flex-row-reverse" },
-  { key: "madeOrLost", label: "Made or lost", column: "meta", className: "text-right [&_button]:ml-auto [&_button]:w-fit [&_button]:flex-row-reverse" },
-  { key: "worstDip", label: "Worst dip", column: "meta", className: "hidden @4xl:table-cell" },
-  { key: "ran", label: "Ran", column: "meta", className: "hidden @2xl:table-cell" },
-  { key: "took", label: "Took", column: "meta", className: "hidden @5xl:table-cell" },
-] as const
+/** Every column Backtests sorts by, for the sort this browser remembers. */
+const SORTS: readonly Column[] = ["name", "coins", "madeOrLost", "worstDip", "ran", "took"]
+
+/** When each column joins, by the list's own width, so nothing is cut. Measured with long names and five-figure amounts. */
+const SHOWS = {
+  ran: "hidden @min-[700px]:table-cell",
+  coins: "hidden @min-[800px]:table-cell",
+  worstDip: "hidden @min-[930px]:table-cell",
+  took: "hidden @min-[1150px]:table-cell",
+}
+
+const COLUMNS: TableHeaderColumn<Column>[] = [
+  { key: "name", label: "Name", column: "main", className: "min-w-56" },
+  { key: "coins", label: "Coins", column: "meta", className: `${SHOWS.coins} text-right [&_button]:ml-auto [&_button]:w-fit [&_button]:flex-row-reverse` },
+  { key: "madeOrLost", label: "Made / lost", column: "meta", className: "text-right [&_button]:ml-auto [&_button]:w-fit [&_button]:flex-row-reverse" },
+  { key: "worstDip", label: "Worst dip", column: "meta", className: SHOWS.worstDip },
+  { key: "ran", label: "Ran", column: "meta", className: SHOWS.ran },
+  { key: "took", label: "Took", column: "meta", className: SHOWS.took },
+]
 
 /**
  * What a row is called: the name somebody gave the run, else its recipe's,
@@ -83,14 +90,25 @@ function showsInterval(run: { name: string | null; spec: { interval: string } })
   return run.name === null || run.name.endsWith(`, ${run.spec.interval}`)
 }
 
+/** The table's row for an open run the list leaves out, such as an archived one. */
+function listRowOf(run: BacktestRunView, coins: readonly BacktestCoinRow[]): BacktestListRow {
+  return {
+    ...run,
+    failed: false,
+    progress: 1,
+    progressText: "",
+    progressNote: "",
+    coinsDone: coins.length,
+    coinsTotal: coins.length,
+  }
+}
+
 /** "3:53 PM": the time a run started, after its day. */
 const timeOfDay = (at: number) =>
   new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
 
 /** How often the list is read again while a run is still going. */
 const REFRESH_MS = 2_000
-
-const NAME_NOTE = "A named run is kept. An unnamed one is replaced the next time the same recipe finishes a backtest."
 
 /**
  * Backtests on the Bots dashboard: every run, newest first, the pinned ones
@@ -114,10 +132,9 @@ export function BacktestsSection({
   const runs = read.runs
   const [massOn, setMassOn] = React.useState(false)
   const [ticked, setTicked] = React.useState<Set<string>>(() => new Set())
-  const [deleting, setDeleting] = React.useState<string[] | null>(null)
-  const [deleteBusy, setDeleteBusy] = React.useState(false)
+  const rowActions = useRowActions()
   const [rowMenu, setRowMenu] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const { sort, direction, toggleSort } = useTableSort<Column>("ran", "desc")
+  const { sort, direction, toggleSort, resetSort } = useRememberedTableSort<Column>("bots-backtests", SORTS, "ran", "desc")
   // A re-read that failed while backtests run: said under the header with Try
   // again, so old progress never sits there looking current.
   const [refreshError, setRefreshError] = React.useState<string | null>(null)
@@ -229,55 +246,36 @@ export function BacktestsSection({
     }
   }
 
-
-  const actionsFor = (run: BacktestListRow): RecordAction[] => [
-    { label: run.pinned ? "Unpin" : "Pin to top", icon: <PinIcon className="size-4" />, onClick: () => pin(run) },
-    {
-      label: run.archived ? "Bring back" : "Archive",
-      icon: run.archived ? <ArchiveRestoreIcon className="size-4" /> : <ArchiveIcon className="size-4" />,
-      onClick: () => archive([run.id], !run.archived),
-    },
-    { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onClick: () => setDeleting([run.id]) },
-  ]
-  const menuFor = (run: BacktestListRow) => (
-    <RecordMenu
-      label="Backtest menu"
-      name={{
-        value: run.name ?? "",
-        placeholder: run.automationName,
-        note: NAME_NOTE,
-        onCommit: (name) => void rename(run, name),
-      }}
-      actions={actionsFor(run)}
-    />
-  )
+  const remove = async (gone: string[]) => {
+    await act(async () => ({ ids: (await deleteBacktests(gone)).deleted, total: gone.length }), { verb: "deleted" })
+    // An opened run that was deleted leaves for its table.
+    if (search.full && openId && gone.includes(openId)) go({ view: "backtests" })
+  }
+  const openRecipe = (run: { automationId: string }) =>
+    go({ view: "recipes", open: run.automationId, full: true }, { push: true })
+  const openChart = (run: { id: string }) => go({ ...search, open: run.id, full: true, coin: undefined }, { push: true })
+  const actionsOf = (run: BacktestListRow, own: Parameters<BacktestRecord["actions"]>[0]) =>
+    backtestActions({
+      ...own,
+      run,
+      name: rowName(run),
+      onOpenCanvas: () => openRecipe(run),
+      onPin: () => pin(run),
+      onArchive: () => archive([run.id], !run.archived),
+      onDelete: () => remove([run.id]),
+    })
+  const recordOf = (run: BacktestListRow): BacktestRecord => ({
+    title: rowName(run),
+    name: run.name,
+    archived: run.archived,
+    onRename: (name) => void rename(run, name),
+    onOpenRecipe: () => openRecipe(run),
+    actions: (own) => actionsOf(run, own),
+  })
 
   const windows = (
     <>
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null)
-        }}
-        title={deleting && deleting.length > 1 ? `Delete ${deleting.length} backtests?` : "Delete this backtest?"}
-        description="Its trades and its chart go with it. This cannot be undone."
-        confirmLabel="Delete"
-        loading={deleteBusy}
-        onConfirm={() => {
-          if (!deleting) return
-          const gone = deleting
-          setDeleteBusy(true)
-          void act(async () => ({ ids: (await deleteBacktests(gone)).deleted, total: gone.length }), { verb: "deleted" })
-            .then(() => {
-              // An opened run that was deleted leaves for its table.
-              if (search.full && openId && gone.includes(openId)) go({ view: "backtests" })
-            })
-            .finally(() => {
-              setDeleteBusy(false)
-              setDeleting(null)
-            })
-        }}
-      />
+      {rowActions.asked}
       {rowMenu ? (
         <CrmRowMenu
           at={rowMenu}
@@ -288,9 +286,10 @@ export function BacktestsSection({
               setTicked(massOn ? new Set() : new Set([rowMenu.id]))
             },
           }}
-          items={[
-            { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([rowMenu.id]) },
-          ]}
+          items={(() => {
+            const run = runs.find((one) => one.id === rowMenu.id)
+            return run ? rowActions.items(actionsOf(run, { onOpenChart: () => openChart(run) })) : []
+          })()}
           onClose={() => setRowMenu(null)}
         />
       ) : null}
@@ -301,6 +300,8 @@ export function BacktestsSection({
   if (search.full && loaded.opened && loaded.opened.run.id === openId) {
     const opened = loaded.opened
     const listed = runs.find((run) => run.id === opened.run.id)
+    // A link can open an archived run the list leaves out.
+    const row = listed ?? listRowOf(opened.run, opened.coins)
     return (
       <BacktestRunPage
         key={opened.run.id}
@@ -310,7 +311,7 @@ export function BacktestsSection({
         chartView={opened.chartView}
         initialPanelLayouts={opened.panelLayouts}
         heading={headingEnd}
-        menu={listed ? menuFor(listed) : null}
+        record={recordOf(row)}
         onCoin={(coin, push) => go({ ...search, coin }, { push })}
         frame={(panels) => frame({ ...panels, ids, openId, windows })}
       />
@@ -344,7 +345,13 @@ export function BacktestsSection({
                   className="text-destructive hover:text-destructive"
                   onClick={() => {
                     menu.close()
-                    setDeleting(chosen)
+                    rowActions.start(
+                      deleteAction({
+                        title: chosen.length === 1 ? "Delete this backtest?" : `Delete ${chosen.length} backtests?`,
+                        description: BACKTEST_GOES,
+                        onDelete: () => remove(chosen),
+                      })
+                    )
                   }}
                 >
                   <Trash2Icon className="size-4" />
@@ -417,11 +424,14 @@ export function BacktestsSection({
 
   const allTicked = ids.length > 0 && ids.every((id) => ticked.has(id))
   const table = (
-    <CrmTable
-      columns={[...COLUMNS]}
+    <CrmTable<Column>
+      name="bots-backtests"
+      columns={COLUMNS}
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      onSortReset={resetSort}
+      listKey={JSON.stringify([query, recipe, showArchived, sort, direction])}
       select={
         massOn
           ? {
@@ -439,7 +449,7 @@ export function BacktestsSection({
       }
       empty={
         sorted.length > 0 ? null : query || recipe ? (
-          <span className="grid justify-items-center gap-2">
+          <span className="grid justify-items-center gap-2 whitespace-normal">
             {query
               ? `No backtests match "${search.q}".`
               : "This recipe has no backtests here yet. Open it and click Backtest above its canvas."}
@@ -448,7 +458,12 @@ export function BacktestsSection({
             </Button>
           </span>
         ) : (
-          "No backtests yet. Give a recipe a pretend wallet, then click Backtest above its canvas."
+          <span className="grid justify-items-center gap-2 whitespace-normal">
+            No backtests yet. Give a recipe a pretend wallet, then click Backtest above its canvas.
+            <Button type="button" variant="outline" size="sm" onClick={() => go({ view: "recipes" }, { push: true })}>
+              Open recipes
+            </Button>
+          </span>
         )
       }
     >
@@ -478,7 +493,7 @@ export function BacktestsSection({
           // is one) and the cog icon should always open up the right panel",
           // then picked "Swap both", the chart icon becoming the cog). Beside
           // it the recipe's own icon still opens the recipe on its canvas.
-          onOpen={() => go({ ...search, open: run.id, full: true, coin: undefined }, { push: true })}
+          onOpen={() => openChart(run)}
           cog={{
             label: `Show ${rowName(run)} on the right`,
             onPress: () => go({ ...search, open: run.id, full: undefined, coin: undefined }),
@@ -487,10 +502,10 @@ export function BacktestsSection({
             {
               label: "Open the recipe",
               icon: <WorkflowIcon className="size-4" />,
-              onPress: () => go({ view: "recipes", open: run.automationId, full: true }, { push: true }),
+              onPress: () => openRecipe(run),
             },
           ]}
-          onDelete={() => setDeleting([run.id])}
+          onDelete={() => rowActions.start(actionsOf(run, {}).at(-1)!)}
           onRightClick={(x, y) => setRowMenu({ id: run.id, x, y })}
         >
           <MainCell
@@ -502,7 +517,7 @@ export function BacktestsSection({
             {run.finishedAt === null ? <Chip>{`${run.coinsDone} of ${run.coinsTotal}`}</Chip> : null}
             {run.archived ? <Chip muted>Archived</Chip> : null}
           </MainCell>
-          <TableCell column="meta" className="hidden text-right font-mono text-muted-foreground tabular-nums @3xl:table-cell">
+          <TableCell column="meta" className={cn(SHOWS.coins, "text-right font-mono text-muted-foreground tabular-nums")}>
             {run.coinsTotal}
           </TableCell>
           <TableCell column="meta" className="text-right">
@@ -516,17 +531,17 @@ export function BacktestsSection({
                 {signedUsd(run.summary.madeOrLost)}
               </span>
             ) : (
-              <span className="text-muted-foreground">None yet</span>
+              <span className="text-muted-foreground">None</span>
             )}
           </TableCell>
-          <TableCell column="meta" className="hidden @4xl:table-cell">
+          <TableCell column="meta" className={SHOWS.worstDip}>
             {run.summary ? (
               // The dip in dollars, then a bar: the deepest listed fills it.
               <span className="flex items-center gap-3">
                 <span className="w-20 shrink-0 font-mono tabular-nums">
                   -{usd(Math.abs(run.summary.worstDipUsd))}
                 </span>
-                <span className="h-1.5 w-28 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden>
+                <span className="hidden h-1.5 w-28 shrink-0 overflow-hidden rounded-full bg-muted @min-[1050px]:block" aria-hidden>
                   <span
                     className="block h-full rounded-full bg-destructive/70"
                     style={{
@@ -536,14 +551,14 @@ export function BacktestsSection({
                 </span>
               </span>
             ) : (
-              <span className="text-muted-foreground">None yet</span>
+              <span className="text-muted-foreground">None</span>
             )}
           </TableCell>
-          <TableCell column="meta" className="hidden whitespace-nowrap @2xl:table-cell" title={formatDateTime(new Date(run.createdAt))}>
+          <TableCell column="meta" className={SHOWS.ran}>
             {formatDate(new Date(run.createdAt))}{" "}
             <span className="ml-1 font-mono text-xs text-muted-foreground">{timeOfDay(run.createdAt)}</span>
           </TableCell>
-          <TableCell column="meta" className="hidden whitespace-nowrap font-mono tabular-nums @5xl:table-cell">
+          <TableCell column="meta" className={cn(SHOWS.took, "font-mono tabular-nums")}>
             {/* The heading says Took, so a finished row is the time alone. */}
             {backtestDurationText(run, now).replace(/^Took /, "")}
           </TableCell>
@@ -581,9 +596,8 @@ export function BacktestsSection({
             key={picked.run.id}
             run={picked.run}
             coins={picked.coins}
-            menu={pickedRow ? menuFor(pickedRow) : null}
-            onOpen={() => go({ ...search, open: picked.run.id, full: true }, { push: true })}
-            onOpenCanvas={() => go({ view: "recipes", open: picked.run.automationId, full: true }, { push: true })}
+            record={recordOf(pickedRow ?? listRowOf(picked.run, picked.coins))}
+            onOpen={() => openChart(picked.run)}
           />
         ),
       }

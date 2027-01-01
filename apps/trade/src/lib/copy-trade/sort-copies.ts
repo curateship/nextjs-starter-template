@@ -1,4 +1,5 @@
 import type { CopyListRow } from "@/lib/copy-trade/copies"
+import { copyNeedsYou } from "@/lib/copy-trade/copy-needs"
 import type { CopyShow } from "@/lib/copy-trade/copy-trade-search"
 import { traderName } from "@/lib/copy-trade/trader-names"
 
@@ -51,16 +52,21 @@ export function sortCopies(rows: readonly CopyListRow[], { sort, dir }: CopyOrde
   })
 }
 
-/** The copies one Filter row and the words searched leave in the table. */
+/** The copies one tab, one Filter row and the words searched leave in the table. */
 export function filterCopies(
   rows: readonly CopyListRow[],
-  show: CopyShow | undefined,
-  words: string | undefined
+  { show, needs, q }: { show?: CopyShow; needs?: boolean; q?: string }
 ): CopyListRow[] {
-  const asked = words?.trim().toLowerCase()
+  const asked = q?.trim().toLowerCase()
+  const shows = (row: CopyListRow) => {
+    if (show === "every") return true
+    if (show === "active" || show === "paused" || show === "stopped") return row.status === show
+    return row.status !== "stopped" && (!show || row.money === show)
+  }
   return rows.filter(
     (row) =>
-      (!show || row.status === show || row.money === show) &&
+      (!needs || copyNeedsYou(row)) &&
+      shows(row) &&
       (!asked ||
         [row.name ?? "", row.address, traderName(row), row.walletLabel].some((value) =>
           value.toLowerCase().includes(asked)

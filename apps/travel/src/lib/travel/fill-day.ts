@@ -6,7 +6,7 @@ import type { TripRepeats } from "@/lib/travel/repeat-cards"
 /**
  * The free time on a trip's days, and fitting AI's ideas into it, for Fill
  * this day (More Travel features part 6; Tyler: "Timed, in the gaps"), Fill
- * every gap and Draft a plan. Pure, so the window lists the same days the
+ * every gap and Draft a plan. Pure, so the dropdown lists the same days the
  * server fills, and the fitting can be tested without an AI.
  */
 

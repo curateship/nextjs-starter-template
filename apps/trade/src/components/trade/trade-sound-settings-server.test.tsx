@@ -1,9 +1,8 @@
 import { renderToString } from "react-dom/server"
 import { expect, it, vi } from "vitest"
 
-vi.mock("@/app/page-title", () => ({ useTradePageTitle: () => {} }))
 vi.mock("@/components/trade/line-alert-settings", () => ({
-  LineAlertSettings: () => null,
+  LineAlertRow: () => null,
 }))
 vi.mock("@/lib/api/trade/notice-links", () => ({
   loadTradeSoundEvents: vi.fn(),
@@ -15,7 +14,7 @@ vi.mock("@/lib/api/trade/trade-sound-settings", () => ({
   saveTradeSoundSettings: vi.fn(),
 }))
 
-import TradeSoundSettings from "@/components/trade/trade-sound-settings"
+import { SoundsToggle } from "@/components/trade/trade-sound-settings"
 import {
   readTradeSoundBootstrap,
   seedTradeSounds,
@@ -30,9 +29,9 @@ it("never draws one account's sound switches into the next person's page", () =>
     error: null,
   })
 
-  const page = renderToString(<TradeSoundSettings />)
+  const page = renderToString(<SoundsToggle />)
 
-  expect(page).toContain("Reading sound settings")
-  expect(page).not.toContain('role="switch"')
+  expect(page).toContain("Fills and stops, Reading…")
+  expect(page).toContain("Price alerts, Reading…")
   expect(readTradeSoundBootstrap()).toBeNull()
 })

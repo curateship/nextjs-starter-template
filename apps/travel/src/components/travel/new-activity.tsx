@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Loader2Icon } from "lucide-react"
 
 import { LengthField } from "@/components/travel/length-field"
 import { NamePlaces } from "@/components/travel/name-places"
@@ -88,7 +89,7 @@ export type NewActivity = ((key: string, startDay: number | null, trigger: React
   quick: (day: number, at: string, text: string, more?: QuickWith) => Promise<"made" | "form" | "refused">
 }
 
-/** What Add a new one on a time has beside the name (Travel features 11, part 5). */
+/** What New activity on a time has beside the name (Travel features 11, part 5). */
 type QuickWith = { typeId: string | null; nights: number | null; mustDo: boolean; save: boolean }
 
 const asRepeat = (pattern: RepeatPattern): RepeatDays => ({ ...EVERY_DAY, ...pattern })
@@ -416,7 +417,8 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
           }}
         />
         {busy && link.trim() ? (
-          <p role="status" className="text-xs text-muted-foreground">
+          <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Loader2Icon className="size-3 shrink-0 animate-spin" aria-hidden />
             Reading the Maps link. This takes a few seconds.
           </p>
         ) : null}
@@ -548,7 +550,7 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
                 {repeat ? null : (
                   <div className="grid gap-3">
                     <TickRow label="Must do" checked={mustDo} onChange={setMustDo} />
-                    {from ? null : <TickRow label="Save it to Places too" checked={save} onChange={setSave} />}
+                    {from ? null : <TickRow label="Save to Places" checked={save} onChange={setSave} />}
                   </div>
                 )}
                 <RepeatFields

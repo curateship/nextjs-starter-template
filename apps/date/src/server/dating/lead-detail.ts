@@ -136,6 +136,8 @@ export type MatchDetail = {
   memberNote: string
   aiOff: boolean
   endedAt: Date | null
+  /** The member marked it as over, not the AI. */
+  endedByMember: boolean
   endedLine: string
   movedToTextAt: Date | null
   unmatchedBy: "member" | "them" | null
@@ -359,6 +361,7 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
     memberNote: row.memberNote,
     aiOff: row.aiOff,
     endedAt: row.endedAt,
+    endedByMember: row.endedBy === "member",
     endedLine: row.endedLine,
     movedToTextAt: row.movedToTextAt,
     unmatchedBy: row.unmatchedAt ? (row.unmatchedBy ?? "member") : null,

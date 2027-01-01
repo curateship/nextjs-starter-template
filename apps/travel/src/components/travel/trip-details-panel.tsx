@@ -12,7 +12,7 @@ import { PageCover } from "@/components/shared/notes/page-cover"
 import { SidePanelCollapseButton, useShowLeftPanel } from "@/components/shared/three-panels"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { readNotes } from "@/lib/travel/notes"
-import { PANEL_GUTTER } from "@/lib/travel/panel-gutter"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { TRIP_NAME_MAX } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
 
@@ -52,40 +52,27 @@ export function TripDetailsPanel() {
     [trip.description]
   )
 
-  // Written in place, as an activity's name is (Travel polish 6, part 15). Drawn twice, and only one ever shows.
   const save = useSaveTrip()
-  const name = (wrap: boolean) => (
-    <NameInPlace
-      key={trip.id}
-      value={trip.name}
-      maxLength={TRIP_NAME_MAX}
-      readOnly={readOnly}
-      wrap={wrap}
-      onSave={(next) => save({ name: next })}
-    />
-  )
 
   return (
     <div className="@container/trip-left relative flex min-h-0 flex-1 flex-col">
       <PageCover url={trip.coverUrl} />
-      <DashboardCardHeader className={cn("relative gap-1", trip.coverUrl && "border-b-transparent")}>
+      <DashboardCardHeader className={cn("relative gap-1 @max-[11rem]/trip-left:gap-0", trip.coverUrl && "border-b-transparent")}>
         <SidePanelCollapseButton side="left" label="Hide the trip details" />
-        {/* At the panel's narrowest the two icons leave the name no room, so it is typed on its own line under
-            them (Travel polish part 7); a screen reader still finds the heading here. */}
-        <h2 className={cn("flex min-w-0 flex-1", dashboardCardHeadingClassName)}>
-          <span className="sr-only @[14rem]/trip-left:hidden">{trip.name}</span>
-          <span className="hidden min-w-0 @[14rem]/trip-left:block">{name(false)}</span>
+        {/* Always between the two icons, as every dashboard's name is (Tyler, 1 Jan 2027, of the line under them it had in
+            a narrow panel: "should not be down here"). Written in place (Travel polish 6, part 15). */}
+        <h2 className={cn("flex min-w-0 flex-1 @max-[11rem]/trip-left:text-[0.8125rem]", dashboardCardHeadingClassName)}>
+          <NameInPlace
+            key={trip.id}
+            value={trip.name}
+            maxLength={TRIP_NAME_MAX}
+            readOnly={readOnly}
+            className="@max-[11rem]/trip-left:px-0.5"
+            onSave={(next) => save({ name: next })}
+          />
         </h2>
         {readOnly ? null : <TripMenu />}
       </DashboardCardHeader>
-      <div
-        className={cn(
-          "relative px-2.25 pt-3 text-base leading-snug font-semibold @[14rem]/trip-left:hidden",
-          trip.coverUrl && "drop-shadow-sm"
-        )}
-      >
-        {name(true)}
-      </div>
       {note ? (
         <OpenTripNote
           key={`${note.id}:${shown!.at}`}

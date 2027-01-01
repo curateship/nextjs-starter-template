@@ -11,25 +11,21 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
 } from "@dnd-kit/core"
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
-import { MustDoMark, OPEN_CARD_CLASS, RepeatMark } from "@/components/travel/activity-card"
+import { DoneMark, MustDoMark, OPEN_CARD_CLASS, RepeatMark } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
-import { CardMenu } from "@/components/travel/card-menu"
+import { useCardMenu } from "@/components/travel/card-menu"
+import { DayStrip } from "@/components/travel/day-strip"
+import { HiddenByFilter } from "@/components/travel/hidden-line"
 import { useMovedRepeat } from "@/components/travel/repeat-actions"
 import { useRepeatMenu } from "@/components/travel/repeat-menu"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
-import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDropped } from "@/components/travel/use-dropped"
 import { useLongPress } from "@/components/travel/use-long-press"
-import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Activity } from "@/lib/api/travel/trips"
 import { formatTime, formatWhen, minutesOf, sortColumn, withRepeats } from "@/lib/travel/board"
-import { todaysDay } from "@/lib/travel/dates"
 import { drawnHours, hourBlocks, isBlock, movedBy, startAt, stretchedBy, timeOfMinutes, type CardTimes, type HourBlock } from "@/lib/travel/day-hours"
 import { hoursOfTrip, type Span } from "@/lib/travel/day-times"
 import { isRepeatCard, type DrawnCard, type RepeatCard } from "@/lib/travel/repeat-cards"
@@ -65,6 +61,7 @@ export function TripDayView({
   repeats: shownRepeats = [],
   day,
   onDay,
+  onShowAll,
   actions,
 }: {
   /** The activities shown, after any filter. */
@@ -72,13 +69,13 @@ export function TripDayView({
   repeats?: readonly RepeatCard[]
   day: number
   onDay: (day: number) => void
+  /** Turns off the search and Filter. Left off while nothing at all matches them. */
+  onShowAll?: () => void
   actions: BoardActions
 }) {
-  const dayLabel = useDayLabel()
   const { page, repeats, typesById, readOnly } = useTrip()
   const { trip } = page
-  const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
-  const today = todaysDay(trip)
+  const cardMenu = useCardMenu()
   // A block stays where it was let go while its save runs, as a card does on the board.
   const { activities: all, hold } = useDropped(page)
   const onDayNow = React.useMemo(() => sortColumn(all.filter((activity) => activity.day === day)), [all, day])
@@ -93,10 +90,9 @@ export function TripDayView({
   const strip = cards.filter((card) => !isBlock(card))
   // From every card on the day, so a filter or a drag never moves the hours under it.
   const drawn = drawnHours([...onDayNow, ...repeats.on(day).map(asMoved)], hoursOfTrip(trip).on(day))
-  const menuCard = menu ? own.find((card) => card.id === menu.id) : undefined
   const onMenu = (card: Activity | RepeatCard) => {
     if (isRepeatCard(card)) return openRepeatMenu && ((at: { x: number; y: number }) => openRepeatMenu(card, at))
-    return readOnly ? undefined : (at: { x: number; y: number }) => setMenu({ id: card.id, at })
+    return cardMenu.openMenu && ((at: { x: number; y: number }) => cardMenu.openMenu!(card.id, at))
   }
 
   const [drag, setDrag] = React.useState<Drag | null>(null)
@@ -154,39 +150,10 @@ export function TripDayView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="outline" size="icon" aria-label="Day before" disabled={day <= 1} onClick={() => onDay(day - 1)}>
-              <ChevronLeftIcon className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Day before</TooltipContent>
-        </Tooltip>
-        <Select value={String(day)} onValueChange={(value) => onDay(Number(value))}>
-          <SelectTrigger className="w-fit min-w-0" aria-label="Day">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Array.from({ length: trip.days }, (_, index) => (
-              <SelectItem key={index} value={String(index + 1)}>
-                {dayLabel(index + 1, trip.startDate, today)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="outline" size="icon" aria-label="Day after" disabled={day >= trip.days} onClick={() => onDay(day + 1)}>
-              <ChevronRightIcon className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Day after</TooltipContent>
-        </Tooltip>
-        {hidden || cards.length === 0 ? (
-          <span className="min-w-0 truncate text-xs text-muted-foreground">{hidden ? `${hidden} hidden by the filter` : "Nothing planned"}</span>
-        ) : null}
-      </div>
+      <HiddenByFilter count={hidden} onShow={onShowAll} />
+      <DayStrip<never> value={day} onPick={onDay}>
+        {cards.length || hidden ? null : <span className="min-w-0 truncate text-xs text-muted-foreground">Nothing planned</span>}
+      </DayStrip>
       <DndContext
         id={dndId}
         sensors={sensors}
@@ -247,17 +214,7 @@ export function TripDayView({
         </DragOverlay>
       </DndContext>
       {repeatMenu}
-      {menu && menuCard ? (
-        <CardMenu
-          key={menu.id + menu.at.x + menu.at.y}
-          at={menu.at}
-          activity={menuCard}
-          days={trip.days}
-          startDate={trip.startDate}
-          actions={actions}
-          onClose={() => setMenu(null)}
-        />
-      ) : null}
+      {cardMenu.menu}
     </div>
   )
 }
@@ -357,6 +314,7 @@ function HourCard({
         )}
       >
         <span className={cn("flex w-full min-w-0 items-center gap-1.5", activity.done && "text-muted-foreground line-through")}>
+          {activity.done ? <DoneMark className="size-3" /> : null}
           <ActivityTypeIcon type={typeOf(activity, typesById)} className="size-3" />
           <span className="truncate font-medium">{activity.title}</span>
           {activity.mustDo ? <MustDoMark className="size-3" /> : null}
@@ -411,6 +369,7 @@ function StripCard({ activity, locked, onMenu }: { activity: DrawnCard; locked: 
           isDragging && "opacity-40"
         )}
       >
+        {activity.done ? <DoneMark className="size-3" /> : null}
         <ActivityTypeIcon type={typeOf(activity, typesById)} className="size-3" />
         <span className={cn("truncate", activity.done && "text-muted-foreground line-through")}>{activity.title}</span>
         {activity.mustDo ? <MustDoMark className="size-3" /> : null}

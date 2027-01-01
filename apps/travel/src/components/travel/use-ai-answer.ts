@@ -6,26 +6,21 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 type State<T> = { answer: T | null; reason: string | null; reading: boolean }
 
 /**
- * What the AI answers in a window, asked by a click. Each opening starts from
- * nothing, and an answer that lands after the window closed, or after a newer
- * question, is dropped. A question that is refused leaves the answer already
- * there, and the red message says why (Travel polish 6, part 27); with none
- * there the window shows the `reason`.
+ * What the AI answers in a dropdown, asked by a click. It is kept until
+ * `kept` draws the dropdown afresh, so an answer that lands while it is shut
+ * is there when it opens again. One that lands after a newer question, or
+ * after it was cancelled, is dropped. A question that is refused leaves the
+ * answer already there, and the red message says why (Travel polish 6, part
+ * 27); with none there the dropdown shows the `reason`.
  */
-export function useAiAnswer<T>(open: boolean) {
-  const nothing: State<T> = { answer: null, reason: null, reading: false }
-  const [state, setState] = React.useState(nothing)
-  const [wasOpen, setWasOpen] = React.useState(open)
-  if (wasOpen !== open) {
-    setWasOpen(open)
-    if (open) setState(nothing)
-  }
+export function useAiAnswer<T>() {
+  const [state, setState] = React.useState<State<T>>({ answer: null, reason: null, reading: false })
   const latest = React.useRef(0)
   React.useEffect(
     () => () => {
       latest.current += 1
     },
-    [open]
+    []
   )
 
   /** Asks, and gives `onAnswer` the answer if it is still wanted. */

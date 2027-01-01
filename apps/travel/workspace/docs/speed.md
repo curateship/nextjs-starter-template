@@ -116,7 +116,7 @@ laptop's and changed more from run to run than from the code.
 ## Tried and left out
 
 - **Fetching the other tabs and the windows after the Board.** The List,
-  Calendar, Day, Map and Photos tabs and the trip's windows were split out of
+  Calendar, Day, Map and Photos tabs and the trip's windows, dropdowns since, were split out of
   the trip page's first download on 31 Dec 2026, measured, and put back.
 - **Why:** they are 91 KB of the 2,656 KB, 37 KB zipped. With them split out,
   the build cut the rest into 305 files in place of 275, and small files zip

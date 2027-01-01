@@ -1,3 +1,4 @@
+import { botStoppedItself } from "@/lib/bots/bot-needs"
 import type { WaitingPrice } from "@/lib/trade/order-distance"
 import { entrySide } from "@/lib/trade/grid"
 import type { NetworkId } from "@/lib/protocols/contracts"
@@ -189,12 +190,7 @@ export function buildTradingOverviewBots(
   const bots = latest.flatMap((run): TradingOverviewBot[] => {
     if (seen.has(run.automationId)) return []
     seen.add(run.automationId)
-    if (
-      run.status === "stopped" &&
-      run.stoppedReason === "Switched off by hand."
-    ) {
-      return []
-    }
+    if (run.status === "stopped" && !botStoppedItself(run)) return []
 
     const state: TradingOverviewBotState =
       run.status === "stopped"

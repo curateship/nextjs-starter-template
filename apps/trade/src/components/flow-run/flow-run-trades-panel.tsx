@@ -148,7 +148,7 @@ export function FlowRunTradesPanel({
                 {head("Closed", "closed")}
                 {shown("ended") ? <TableHead column="meta">How it ended</TableHead> : null}
                 {shown("amount") ? head("Amount", "amount") : null}
-                {shown("pnl") ? head("Made or lost", "pnl", true) : null}
+                {shown("pnl") ? head("Made / lost", "pnl", true) : null}
                 {shown("returnPct") ? head("Return", "returnPct", true) : null}
                 {shown("running") ? (
                   <TableHead column="meta" className="text-right">

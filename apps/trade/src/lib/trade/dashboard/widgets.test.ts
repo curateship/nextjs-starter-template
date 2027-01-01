@@ -3,21 +3,17 @@ import { describe, expect, it } from "vitest"
 import {
   DEFAULT_TRADING_WIDGET_LAYOUT,
   readTradingWidgetLayout,
-  TRADING_WIDGET_OFFER,
   tradingOverviewWidgetReads,
+  tradingWidgetOffer,
 } from "@/lib/trade/dashboard/widgets"
 
 /** The Trade dashboard's Overview widgets, in the shell's rows. */
 describe("the Trade Overview's widgets", () => {
-  it("offers Trade's six widgets and nothing of the shell's", () => {
-    expect(TRADING_WIDGET_OFFER.choices.map((choice) => choice.id)).toEqual([
-      "equity",
-      "active-trades",
-      "running-bots",
-      "profit-calendar",
-      "trades",
-      "moving-now",
-    ])
+  it("offers Trade's own widgets, and the engine's two logs only to an admin", () => {
+    const member = ["equity", "active-trades", "running-bots", "profit-calendar", "trades", "moving-now"]
+    const offered = (admin: boolean) => tradingWidgetOffer(admin).choices.map((choice) => choice.id)
+    expect(offered(false)).toEqual(member)
+    expect(offered(true)).toEqual([...member, "engine-downtime", "engine-errors"])
   })
 
   it("starts fresh with PnL Graph and Active Trades over Running bots and All trades", () => {

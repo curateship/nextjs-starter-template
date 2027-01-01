@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { weekOf } from "@/lib/dating/date-slots"
 import type { LeadListItem } from "@/lib/dating/leads"
 import { formatClockTime, formatMonthAndYear } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { useRememberedPanelLayout } from "@/lib/layout/panel-layout"
 import { cn } from "@/lib/utils"
 
@@ -93,7 +94,7 @@ export function DatesMonth({
       <div className="flex items-center gap-2 px-3 pt-3">
         <h3 className="min-w-0 truncate text-sm font-medium">
           {formatMonthAndYear(year, monthNumber)}
-          <span className="font-normal text-muted-foreground"> · {inThisMonth === 1 ? "1 date" : `${inThisMonth} dates`}</span>
+          <span className="font-normal text-muted-foreground">, {inThisMonth} {plural(inThisMonth, "date")}</span>
         </h3>
         <Button
           type="button"
@@ -123,7 +124,7 @@ export function DatesMonth({
           const inMonth = date.startsWith(month)
           const dates = inMonth ? (byDay.get(date) ?? []) : []
           const off = inMonth && date >= today && daysOff.includes(date)
-          const datesWords = dates.length === 1 ? "1 date" : dates.length ? `${dates.length} dates` : "no dates"
+          const datesWords = `${dates.length || "no"} ${plural(dates.length, "date")}`
           const number = cn("size-6 rounded-full text-sm", date === today && "bg-primary font-semibold text-primary-foreground hover:bg-primary/85 hover:text-primary-foreground")
           return (
             // A group, not a section: a section with a name is a landmark, and a month of them buries the page's real ones.
@@ -186,9 +187,9 @@ function DayMenu({ day, today, daysOff, className, onMark }: { day: string; toda
           {Number(day.slice(8))}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem onSelect={() => onMark([day], !off)}>{off ? "Free again" : "Not free this day"}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onMark(week, !away)}>{away ? "Back this week" : "Away this week"}</DropdownMenuItem>
+      <DropdownMenuContent align="start" className="w-auto">
+        <DropdownMenuItem onSelect={() => onMark([day], !off)}>{off ? "Free" : "Not free"}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onMark(week, !away)}>{away ? "Free this week" : "Not free this week"}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

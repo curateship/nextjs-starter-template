@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { TripTagWindows, type TagAsked } from "@/components/travel/trip-tag-windows"
+import { TripTagQuestions, type TagAsked } from "@/components/travel/trip-tag-questions"
 import { TagsBlock, TripsBlocksProvider, type TripsBlocks } from "@/components/travel/trips-blocks"
 import { TripsOverview } from "@/components/travel/trips-overview"
 import { TripsTableSection } from "@/components/travel/trips-table-section"
@@ -56,6 +56,7 @@ const reload = vi.hoisted(() => ({ run: async () => {} }))
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<object>()),
   Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+  createLink: () => ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: () => reload.run() }),
 }))
@@ -375,7 +376,7 @@ describe("Rename and Delete on a tag (part 9)", () => {
           <TripsBlocksProvider value={blocks}>
             <TagsBlock />
           </TripsBlocksProvider>
-          <TripTagWindows trips={trips} asked={asked} activeTag={blocks.activeTag} onTag={onTag} refresh={refresh} onClose={() => setAsked(null)} />
+          <TripTagQuestions trips={trips} asked={asked} activeTag={blocks.activeTag} onTag={onTag} refresh={refresh} onClose={() => setAsked(null)} />
         </TooltipProvider>
       )
     }

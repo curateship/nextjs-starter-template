@@ -26,7 +26,7 @@ export type MarketPanelRows = {
   all: MarketPanelRow
   /**
    * Markets hidden from the All markets row by hand, as full market keys.
-   * Separate from the volume cutoff: that one is a number in Settings and
+   * Separate from the volume cutoff: that one is a number in the left ⋮ and
    * comes back on its own when volume rises; these stay hidden until the
    * cog's Show button. A named folder still shows the coin.
    */

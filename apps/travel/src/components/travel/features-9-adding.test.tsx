@@ -7,7 +7,7 @@ import { AddManyToTrip } from "@/components/travel/add-to-trip"
 import {
   addNewOn, button, card, choices, click, column, formField, lines, newField, openPanel, press, repeat, screenIs, sendNew, settle, startPanel, stopPanel, timeRow, type, types, type PanelOptions,
 } from "@/components/travel/panel-test-support"
-import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
+import { PasteBooking } from "@/components/travel/paste-booking"
 import { StartTimeField } from "@/components/travel/start-time-field"
 import { readBooking } from "@/lib/api/travel/booking-email"
 import { makeRepeat } from "@/lib/api/travel/repeats"
@@ -64,7 +64,7 @@ const choose = async (trigger: string, option: string) => {
   await press(document.body.querySelector(`[id$="${trigger}"]`)!, "Enter")
   await settle()
   await act(async () => {
-    const found = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((each) => each.textContent === option)!
+    const found = [...document.body.querySelectorAll<HTMLElement>('[role="option"], [role="menuitem"]')].find((each) => each.textContent === option)!
     found.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
   })
   await settle()
@@ -239,7 +239,7 @@ describe("on the Board (parts 41, 42 and 46)", () => {
     await click("Hide times")
     await click("1h 15m free. Add an activity at 10:15 AM")
     expect(choices()!.getAttribute("aria-label")).toBe("Day 1 at 10:15 AM")
-    expect([...choices()!.querySelectorAll("button")].map((each) => each.textContent)).toEqual(["Search your Places", "Add a new one"])
+    expect([...choices()!.querySelectorAll("button")].map((each) => each.textContent)).toEqual(["Your Places", "New activity"])
   })
 
   it("adds a new one on the time clicked, with its type and must do, and leaves the right panel", async () => {
@@ -305,7 +305,7 @@ describe("the ready-made repeats (part 48)", () => {
   it("fills the form and makes nothing by itself", async () => {
     await openForm([], { trip: { startDate: "2027-02-01" } })
     await click("Work")
-    expect([formField("title").value, formField("time").value, document.body.querySelector('[id$="-repeat"]')!.textContent]).toEqual(["Work", "9:00 AM", "Weekdays"])
+    expect([formField("title").value, formField("time").value, document.body.querySelector('[id$="-repeat"]')!.textContent]).toEqual(["Work", "9:00 AM", "Monday to Friday"])
     expect(makeRepeat).not.toHaveBeenCalled()
     await click("Create activity")
     expect(vi.mocked(makeRepeat).mock.calls[0][0]).toMatchObject({ title: "Work", typeId: "type-work", rule: { weekdays: [1, 2, 3, 4, 5], times: [{ durationMinutes: 240 }] } })
@@ -330,7 +330,7 @@ describe("the other ways to add (parts 44 and 45)", () => {
     await act(async () => box.click())
     expect(rows()[10]).toBe("1:00 PMtaken")
     await act(async () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')][2].click())
-    await click("Add to trip")
+    await click("Add to a trip")
     expect(addManyPlaces).toHaveBeenCalledWith(
       "rome",
       [{ id: "a", from: "saved", startTime: "09:00", nights: null }, { id: "b", from: "saved", startTime: "10:00", nights: null }],
@@ -340,7 +340,7 @@ describe("the other ways to add (parts 44 and 45)", () => {
 
   it("says what a pasted booking overlaps, before it is made", async () => {
     vi.mocked(readBooking).mockResolvedValue({ title: "Tour", day: 1, startTime: "13:30", date: null, nights: null, typeId: null, placeName: "", address: "", costCents: null } as never)
-    openPanel([LUNCH], {}, <PasteBookingDialog open onClose={() => {}} tripId="trip-1" days={3} startDate={null} today={null} types={types} currency="CAD" onCreated={() => {}} />)
+    openPanel([LUNCH], {}, <PasteBooking open onClose={() => {}} tripId="trip-1" days={3} startDate={null} today={null} types={types} currency="CAD" onCreated={() => {}} />)
     const email = document.body.querySelector("textarea")!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(email, "Your tour is booked")

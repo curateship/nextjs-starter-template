@@ -52,6 +52,8 @@ export const ADD_TO_TRIP_KEY = "travel-add-to-trip"
 
 /** Places' folds left shut: trips, types, countries and cities. */
 export const PLACES_FOLDS_KEY = "travel-places-folds"
+/** The two groups of a trip's own places, on every trip alike. */
+export const TRIP_PLACES_FOLDS_KEY = "travel-trip-places-folds"
 
 /** The Trips table's folds left shut on one of its tabs, apart from the other tabs' (Travel polish 8, part 24). */
 export const tripsFoldsKey = (tab: string) => `travel-trips-folds-${tab}`

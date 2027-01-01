@@ -10,16 +10,15 @@ import {
 } from "@/lib/copy-trade/copy-trade-page"
 import { readCopyTradeSections, type CopyTradeSections } from "@/lib/copy-trade/copy-trade-search"
 import { readCopyTradeWidgets } from "@/lib/copy-trade/copy-trade-widgets"
-import { readHiddenTraderColumns, type HidableTraderColumn } from "@/lib/copy-trade/trader-columns"
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { db, type CustomShellDb } from "@/server/db"
 import { tradeCopyTradePages } from "@/server/trade/schema"
 
 /**
- * One admin's own Copy trade: the left page, the Overview's widgets, the
- * Dashboards block's rows and the table's hidden columns. Read and written
- * only by them. A locked page refuses a save here as well as on screen.
+ * One admin's own Copy trade: the left page, the Overview's widgets and the
+ * Dashboards block's rows. Read and written only by them. A locked page
+ * refuses a save here as well as on screen.
  */
 
 const EMPTY_PAGE = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] })
@@ -111,21 +110,4 @@ export async function saveCopyTradeSections(
     database
   )
   return await loadCopyTradeSections(userId, database)
-}
-
-export async function loadHiddenTraderColumns(
-  userId: string,
-  database: CustomShellDb = db
-): Promise<HidableTraderColumn[]> {
-  return readHiddenTraderColumns((await rowOf(userId, database))?.hiddenColumns)
-}
-
-export async function saveHiddenTraderColumns(
-  userId: string,
-  hidden: unknown,
-  database: CustomShellDb = db
-): Promise<HidableTraderColumn[]> {
-  const hiddenColumns = readHiddenTraderColumns(hidden)
-  await change(userId, { hiddenColumns }, database)
-  return hiddenColumns
 }

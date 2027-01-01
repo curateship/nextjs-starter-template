@@ -3,7 +3,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { NewTripDialog } from "@/components/travel/new-trip-dialog"
+import { NewTrip } from "@/components/travel/new-trip"
 import { PlacesMap, PlaceViewSwitch } from "@/components/travel/places-map"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { SavedPlace } from "@/lib/api/travel/saved-places"
@@ -76,7 +76,7 @@ function draw(rows: PlaceRow[], onPick: (id: string) => void, empty: React.React
   act(() =>
     root.render(
       <TooltipProvider>
-        <PlacesMap narrowed={false} rows={rows} types={types} openId={undefined} empty={empty} onPick={onPick} />
+        <PlacesMap narrowed={false} rows={rows} types={types} openId={undefined} empty={empty} onPick={onPick} onRightClick={() => {}} />
       </TooltipProvider>
     )
   )
@@ -137,10 +137,11 @@ describe("New trip's currency", () => {
     act(() =>
       root.render(
         <TooltipProvider>
-          <NewTripDialog open usualCurrency="CAD" onClose={() => {}} />
+          <NewTrip usualCurrency="CAD" />
         </TooltipProvider>
       )
     )
+    act(() => host.querySelector("button")!.click())
     expect(document.getElementById("new-trip-currency")?.textContent).toContain("CAD")
   })
 })

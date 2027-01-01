@@ -60,9 +60,9 @@ export const FORECAST_DAYS = 14
  */
 export type TypicalDay = { day: number; high: number; low: number; rainDays: number }
 
-/** "Usually 24° / 15° · rain on 8 of 30 days". */
+/** "Usually 24° / 15° · rain 8 of 30 days". */
 export function typicalLine(typical: Pick<TypicalDay, "high" | "low" | "rainDays">) {
-  return `Usually ${typical.high}° / ${typical.low}° · rain on ${typical.rainDays} of 30 days`
+  return `Usually ${typical.high}° / ${typical.low}° · rain ${typical.rainDays} of 30 days`
 }
 
 /** A public holiday at the destination on one of the trip's days (More Travel features part 8). */

@@ -7,7 +7,7 @@ import {
 } from "@/lib/pages/written-page-body"
 import { MAX_TYPES } from "@/lib/travel/activity-types"
 import { id, photoCreditSchema, type PhotoCredit } from "@/lib/travel/rules"
-import { readVideoLink } from "@/lib/travel/video-links"
+import { readVideoLink } from "@/lib/notes/video-links"
 
 /**
  * What a Travel note may hold: everything a shell written page may (words,
@@ -166,11 +166,6 @@ function cleanPlaces(attrs: Record<string, unknown>): NotePlacesAttrs {
 /** What a link shows when it has no words of its own: its address without `https://` or a last slash. */
 export function linkWords(link: NoteLink) {
   return link.label || link.url.replace(/^https:\/\//, "").replace(/\/$/, "")
-}
-
-/** A new Fold section's id, which each reader's folds are remembered by. */
-export function newFoldId() {
-  return crypto.randomUUID()
 }
 
 const BLOCK_CLEANERS: Record<NoteBlockType, (attrs: Record<string, unknown>) => Record<string, unknown> | null> = {

@@ -1,17 +1,18 @@
 import * as React from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { useNavigate, useRouter } from "@tanstack/react-router"
 import { BotIcon, FlaskConicalIcon, WorkflowIcon, type LucideIcon } from "lucide-react"
 
-import type { BotsBlocks } from "@/components/bots/bots-blocks"
 import { BotsOverview } from "@/components/bots/bots-overview"
-import { BotsPagePanel } from "@/components/bots/bots-page-panel"
 import { BacktestsSection, type BacktestsLoaded } from "@/components/bots/backtests-section"
 import { BotRunsSection, type BotRunsLoaded } from "@/components/bots/bot-runs-section"
+import { NewRecipe } from "@/components/bots/new-recipe"
 import { RecipesSection, type RecipesLoaded } from "@/components/bots/recipes-section"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
 import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
+import { dashboardsBlock, type DashboardsBlockRows } from "@/components/shared/three-panel/dashboards-block"
+import { DashboardPagePanel, type DashboardPageApi } from "@/components/shared/three-panel/page-panel"
 import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
 import { useSectionFrame, type SectionFrame } from "@/components/trade/sections/section-panels"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -22,15 +23,23 @@ import {
   loadBotsPage,
   loadBotsSections,
   loadBotsWidgetLayout,
+  lockBotsPage,
   saveBotsHiddenSectionList,
+  saveBotsPage,
   saveBotsSectionOrderList,
   saveBotsWidgetLayout,
+  setBotsPageCoverPhoto,
 } from "@/lib/api/trade/bots"
+import { COVER_EVERYWHERE } from "@/lib/api/trade/dashboard-covers"
+import type { RecipeDetail } from "@/lib/api/trade/recipes"
+import { BOTS_SECTIONS_NODE } from "@/lib/bots/bots-page"
 import { BOTS_WIDGET_OFFER } from "@/lib/bots/bots-widgets"
 import {
   BOTS_VIEW_LABELS,
+  BOTS_VIEWS,
   botsViewOf,
   botsViewSearch,
+  readBotsSections,
   type BotsSearch,
   type BotsSections,
   type BotsView,
@@ -72,6 +81,16 @@ export type BotsSectionProps = {
   onChanged: () => void
 }
 
+const PAGE_API: DashboardPageApi = {
+  save: saveBotsPage,
+  lock: lockBotsPage,
+  setCover: setBotsPageCoverPhoto,
+  message: getBotsErrorMessage,
+}
+
+/** The page holds the shell's own "/" blocks and this one. Made once: the editor's blocks must not change. */
+const PAGE_BLOCKS = [dashboardsBlock({ key: "sections", node: BOTS_SECTIONS_NODE, kind: "bots-sections" })]
+
 /** Where the Overview's layout is read and saved: on the person's own prefs, apart from the Trade Overview's. */
 const BOTS_WIDGET_STORE: WidgetStore = {
   load: loadBotsWidgetLayout,
@@ -107,6 +126,7 @@ const BOTS_SECTIONS_STORE = {
  */
 export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: BotsSearch }) {
   const navigate = useNavigate({ from: "/bots" })
+  const router = useRouter()
   const view = botsViewOf(search)
   const overview = loaded.view === "overview"
   // An open recipe draws its own two panels in the middle, the step list then
@@ -115,7 +135,8 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
   const bare = overview || (loaded.view === "recipes" && Boolean(search.full))
 
   const pageRead = useLoad(loadBotsPage, getBotsErrorMessage)
-  const setPage = (page: StoredPage) => pageRead.setData(() => page)
+  const setPage = (change: Partial<StoredPage>) =>
+    pageRead.setData((current) => (current ? { ...current, ...change } : current))
   // Read again on each section switch, after whatever was changed in the last one.
   const [changes, setChanges] = React.useState(0)
   const countsRead = useLoad(loadBotsCounts, getBotsErrorMessage, { keys: [loaded.view, changes] })
@@ -135,19 +156,33 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
 
   const { sections, change: changeSections } = useSavedSections(BOTS_SECTIONS_STORE)
 
-  const blocks: BotsBlocks = {
-    view,
-    sections,
-    onHiddenSectionsChange: (hidden) => changeSections({ hidden }),
-    onSectionOrderChange: (order) => changeSections({ order }),
-    onPickView: pickView,
-    counts: countsRead.data,
-    widgetCount: widgets.layout ? widgetsShown(widgets.layout) : null,
+  const dashboards: DashboardsBlockRows = {
+    current: view,
+    rows: BOTS_VIEWS.map((key) => ({
+      key,
+      label: BOTS_VIEW_LABELS[key],
+      count: key === "overview" ? (widgets.layout ? widgetsShown(widgets.layout) : null) : countsRead.data?.[key],
+      fixed: key === "overview",
+    })),
+    hidden: sections?.hidden ?? [],
+    order: sections?.order,
+    onPick: (key) => pickView(key as BotsView),
     // From an open record, its own row goes back to the table, that line still picked.
-    onReturn:
-      search.full && view !== "overview"
-        ? () => void navigate({ search: { view, open: search.open, q: search.q, archived: search.archived, recipe: search.recipe } })
-        : undefined,
+    onRepick: () => {
+      if (search.full && view !== "overview") {
+        void navigate({ search: { view, open: search.open, q: search.q, archived: search.archived, recipe: search.recipe } })
+      }
+    },
+    onHide: sections ? (hidden) => changeSections({ hidden: hidden as BotsSections["hidden"] }) : undefined,
+    onReorder: sections ? (order) => changeSections({ order: readBotsSections([], order).order }) : undefined,
+  }
+
+  const onChanged = () => setChanges((count) => count + 1)
+  // A new recipe opens on its canvas, where it is built.
+  const openNewRecipe = async (recipe: RecipeDetail) => {
+    onChanged()
+    await router.invalidate()
+    void navigate({ search: { view: "recipes", open: recipe.id, full: true } })
   }
 
   const { frame, place, rightContent } = useSectionFrame<BotsView>(loaded.view, loaded.view === "overview")
@@ -181,11 +216,11 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
     frame,
     go,
     openElsewhere,
-    onChanged: () => setChanges((count) => count + 1),
+    onChanged,
   }
 
   let middle: React.ReactNode
-  if (loaded.view === "recipes") middle = <RecipesSection key="recipes" loaded={loaded} {...section} />
+  if (loaded.view === "recipes") middle = <RecipesSection key="recipes" loaded={loaded} onCreated={openNewRecipe} {...section} />
   else if (loaded.view === "backtests") middle = <BacktestsSection key="backtests" loaded={loaded} {...section} />
   else if (loaded.view === "bots") middle = <BotRunsSection key="bots" loaded={loaded} {...section} />
   else {
@@ -196,6 +231,7 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
         onChange={widgets.change}
         onOpenBot={(runId) => openElsewhere("bots", runId)}
         onOpenRecipes={() => pickView("recipes")}
+        onShowNeeds={() => void navigate({ search: { view: "bots", needs: true } })}
       />
     ) : widgets.error ? (
       <ErrorRow message={widgets.error} onRetry={widgets.retry} />
@@ -216,19 +252,26 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
           label: "Page",
           showLabel: "Show the page",
           content: (
-            <BotsPagePanel
+            <DashboardPagePanel
+              title="Bots"
+              menuState={leftMenu}
+              add={<NewRecipe left onCreated={openNewRecipe} />}
+              addLabel="New recipe"
+              coverEverywhere={COVER_EVERYWHERE}
               page={pageRead.data}
               error={pageRead.error}
               onRetry={pageRead.retry}
-              blocks={blocks}
+              api={PAGE_API}
               onPageChange={setPage}
-              menuState={leftMenu}
-              menuTabs={[
+              dashboards={dashboards}
+              appBlocks={PAGE_BLOCKS}
+              tabs={[
                 {
                   value: "widgets",
                   label: "Widgets",
                   content: (
                     <WidgetSettings
+                      flat
                       offer={BOTS_WIDGET_OFFER}
                       layout={widgets.layout}
                       error={widgets.error}

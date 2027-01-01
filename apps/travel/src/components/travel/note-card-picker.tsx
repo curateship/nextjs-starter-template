@@ -1,27 +1,19 @@
 import * as React from "react"
 
+import { FormDropdown, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
+import { CancelButton } from "@/components/travel/ai-dropdown"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { boardColumns, dayOfColumn, formatWhen } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
 import { scrollBoxTo } from "@/lib/travel/landing"
-import { eachRepeat, repeatsOf, type DrawnCard } from "@/lib/travel/repeat-cards"
+import { eachRepeat, type DrawnCard } from "@/lib/travel/repeat-cards"
 import { MAP_BLOCK_MAX_CARDS } from "@/lib/travel/note-blocks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -99,7 +91,7 @@ export function NoteCardPicker({
       : [...places.yours, ...places.noCity, ...places.elsewhere].filter(
           (item) => item.kind === "saved" && [item.title, item.place?.name, item.city?.name].some((name) => !words || name?.toLowerCase().includes(words))
         )
-  const nothing = mode === "map" ? "No card matches that search." : "Nothing matches that search."
+  const nothing = `No ${mode === "map" ? "activities" : "activities or places"} match "${query.trim()}".`
   // Once something is searched for, the list stays where the person has it.
   const opensAt =
     today === null || searched ? undefined : groups.find((group) => group.day !== null && group.day >= today)?.day
@@ -108,11 +100,13 @@ export function NoteCardPicker({
   const ticksChanged = mode === "map" && (picked.size !== startPicked.length || startPicked.some((id) => !picked.has(id)))
 
   function toggle(card: DrawnCard) {
+    // None sits greyed: one that can't go on says why (Travel trips 4, part 18).
+    if (!hasPosition(card)) return showErrorToast(`${card.title} has no place on the map yet. Add its address first.`)
     setPicked((was) => {
       const next = new Set(was)
       if (next.has(card.id)) next.delete(card.id)
       else if (next.size >= MAP_BLOCK_MAX_CARDS) {
-        showErrorToast(`A map holds up to ${MAP_BLOCK_MAX_CARDS} cards.`)
+        showErrorToast(`A map holds up to ${MAP_BLOCK_MAX_CARDS} activities.`)
         return was
       } else next.add(card.id)
       return next
@@ -120,139 +114,132 @@ export function NoteCardPicker({
   }
 
   return (
-    <FormDialog open={open} dirty={ticksChanged} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{mode === "place" ? "Link a place" : changing ? "Cards on the map" : "Add a map"}</DialogTitle>
-            <DialogDescription>
-              {mode === "place"
-                ? "Pick one of the trip's cards, or a place you saved. A click on it in the note opens it."
-                : "Tick the cards to show on the map. Only cards with a place can go on it."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <Card size="sm">
-              <CardContent className="grid gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="note-card-search">{mode === "place" ? "Search cards and Places" : "Search cards"}</Label>
-                  <Input
-                    id="note-card-search"
-                    value={query}
-                    placeholder="Search by name"
-                    autoComplete="off"
-                    onChange={(event) => {
-                      setQuery(event.target.value)
-                      setSearched(true)
-                    }}
-                  />
-                </div>
-                <ScrollArea viewportClassName="max-h-80">
-                  {groups.length + saved.length === 0 ? (
-                    <p className="py-2 text-sm text-muted-foreground">
-                      {page.activities.length + repeatsOf(page).length || words ? nothing : "This trip has no cards yet."}
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                      {groups.map((group) => (
-                        <section
-                          key={group.label}
-                          ref={group.day !== null && group.day === opensAt ? showAtTop : undefined}
-                          className="grid grid-cols-[minmax(0,1fr)] gap-1"
-                        >
-                          <h3 className="text-xs font-medium text-muted-foreground">
-                            {group.label}
-                          </h3>
-                          {group.cards.map((card) => {
-                            const when = formatWhen(card)
-                            const row = (
-                              <>
-                                <ActivityTypeIcon type={typeOf(card, typesById)} />
-                                <span className="grid min-w-0 flex-1 text-left">
-                                  <span className="truncate text-sm">{card.title}</span>
-                                  {mode === "map" && !hasPosition(card) ? (
-                                    <span className="truncate text-xs text-muted-foreground">No place yet</span>
-                                  ) : when ? (
-                                    <span className="truncate text-xs text-muted-foreground">{when}</span>
-                                  ) : null}
-                                </span>
-                              </>
-                            )
-                            if (mode === "place") {
-                              return (
-                                <button
-                                  key={card.id}
-                                  type="button"
-                                  className={PICK_ROW}
-                                  onClick={() => onPick([card.id])}
-                                >
-                                  {row}
-                                </button>
-                              )
-                            }
-                            const checkId = `note-map-card-${card.id}`
-                            return (
-                              <label
-                                key={card.id}
-                                htmlFor={checkId}
-                                className="flex min-w-0 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent has-[:disabled]:opacity-60"
-                              >
-                                <Checkbox
-                                  id={checkId}
-                                  checked={picked.has(card.id)}
-                                  disabled={!hasPosition(card)}
-                                  onCheckedChange={() => toggle(card)}
-                                />
-                                {row}
-                              </label>
-                            )
-                          })}
-                        </section>
-                      ))}
-                      {saved.length ? (
-                        <section className="grid grid-cols-[minmax(0,1fr)] gap-1">
-                          <h3 className="text-xs font-medium text-muted-foreground">Your Places</h3>
-                          {saved.map((item) => (
-                            <button key={item.id} type="button" className={PICK_ROW} onClick={() => onPick([item.id], true)}>
-                              <ActivityTypeIcon type={typeOf(item, typesById)} />
-                              <span className="grid min-w-0 flex-1 text-left">
-                                <span className="truncate text-sm">{item.title}</span>
-                                {item.city ? <span className="truncate text-xs text-muted-foreground">{item.city.name}</span> : null}
-                              </span>
-                            </button>
-                          ))}
-                        </section>
-                      ) : null}
-                      {mode === "place" && held === null ? <p className="text-sm text-muted-foreground">Your saved places could not be read.</p> : null}
-                    </div>
-                  )}
-                </ScrollArea>
-              </CardContent>
-            </Card>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={requestClose}>
-              Cancel
+    <FormDropdown
+      open={open}
+      title={mode === "place" ? "Link a place" : changing ? "Activities on the map" : "Add a map"}
+      tip={
+        mode === "place"
+          ? "Pick one of the trip's activities, or a place you saved. A click on it in the note opens it."
+          : "Tick the activities to show on the map. Only ones with a place can go on it."
+      }
+      width={WIDE_DROPDOWN}
+      dirty={ticksChanged}
+      onClose={onClose}
+      footer={
+        mode === "map" ? (
+          <>
+            <CancelButton />
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                if (!picked.size) {
+                  showErrorToast("Tick at least one activity for the map.")
+                  return
+                }
+                // In the board's order, so the map's numbers follow the days.
+                // Every ticked one counts, including any the search is hiding.
+                onPick(inOrder.flatMap(({ cards }): DrawnCard[] => cards).filter((card) => picked.has(card.id)).map((card) => card.id))
+              }}
+            >
+              {changing ? "Save changes" : "Add map"}
             </Button>
-            {mode === "map" ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  if (!picked.size) {
-                    showErrorToast("Tick at least one card for the map.")
-                    return
-                  }
-                  // In the board's order, so the map's numbers follow the days.
-                  // Every ticked card counts, including any the search is hiding.
-                  onPick(inOrder.flatMap(({ cards }): DrawnCard[] => cards).filter((card) => picked.has(card.id)).map((card) => card.id))
-                }}
+          </>
+        ) : undefined
+      }
+    >
+      <div className="grid gap-2">
+        <Label htmlFor="note-card-search">{mode === "place" ? "Search activities and Places" : "Search activities"}</Label>
+        <Input
+          id="note-card-search"
+          value={query}
+          placeholder="Search by name"
+          autoComplete="off"
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setSearched(true)
+          }}
+        />
+      </div>
+      <ScrollArea viewportClassName="max-h-80">
+        {groups.length + saved.length === 0 ? (
+          <p className="py-2 text-sm text-muted-foreground">
+            {words ? nothing : "This trip has no activities yet."}
+          </p>
+        ) : (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            {groups.map((group) => (
+              <section
+                key={group.label}
+                ref={group.day !== null && group.day === opensAt ? showAtTop : undefined}
+                className="grid grid-cols-[minmax(0,1fr)] gap-1"
               >
-                {changing ? "Save changes" : "Add map"}
-              </Button>
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  {group.label}
+                </h3>
+                {group.cards.map((card) => {
+                  const when = formatWhen(card)
+                  const row = (
+                    <>
+                      <ActivityTypeIcon type={typeOf(card, typesById)} />
+                      <span className="grid min-w-0 flex-1 text-left">
+                        <span className="truncate text-sm">{card.title}</span>
+                        {mode === "map" && !hasPosition(card) ? (
+                          <span className="truncate text-xs text-muted-foreground">No place yet</span>
+                        ) : when ? (
+                          <span className="truncate text-xs text-muted-foreground">{when}</span>
+                        ) : null}
+                      </span>
+                    </>
+                  )
+                  if (mode === "place") {
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        className={PICK_ROW}
+                        onClick={() => onPick([card.id])}
+                      >
+                        {row}
+                      </button>
+                    )
+                  }
+                  const checkId = `note-map-card-${card.id}`
+                  return (
+                    <label
+                      key={card.id}
+                      htmlFor={checkId}
+                      className="flex min-w-0 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent"
+                    >
+                      <Checkbox
+                        id={checkId}
+                        checked={picked.has(card.id)}
+                        onCheckedChange={() => toggle(card)}
+                      />
+                      {row}
+                    </label>
+                  )
+                })}
+              </section>
+            ))}
+            {saved.length ? (
+              <section className="grid grid-cols-[minmax(0,1fr)] gap-1">
+                <h3 className="text-xs font-medium text-muted-foreground">Your Places</h3>
+                {saved.map((item) => (
+                  <button key={item.id} type="button" className={PICK_ROW} onClick={() => onPick([item.id], true)}>
+                    <ActivityTypeIcon type={typeOf(item, typesById)} />
+                    <span className="grid min-w-0 flex-1 text-left">
+                      <span className="truncate text-sm">{item.title}</span>
+                      {item.city ? <span className="truncate text-xs text-muted-foreground">{item.city.name}</span> : null}
+                    </span>
+                  </button>
+                ))}
+              </section>
             ) : null}
-          </DialogFooter>
-        </DialogContent>
-      )}
-    </FormDialog>
+            {mode === "place" && held === null ? <p className="text-sm text-muted-foreground">Your saved places could not be read.</p> : null}
+          </div>
+        )}
+      </ScrollArea>
+    </FormDropdown>
   )
 }

@@ -5,6 +5,7 @@ import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
+import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -18,6 +19,7 @@ import { alreadySavedName, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/tr
 import { missingLine } from "@/lib/travel/maps-fill"
 import { findMapsLinks, MAPS_LINKS_MAX } from "@/lib/travel/maps-links"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /** Every link after one of these would fail the same way, so the rest are left. */
 const STOPS = new Set<string>([TRAVEL_ERRORS.tooManySearches, TRAVEL_ERRORS.googleLimit, TRAVEL_ERRORS.tooManySavedPlaces])
@@ -37,8 +39,9 @@ type Ending = {
 
 /**
  * New place: the usual New dropdown hanging from the button, with the place
- * found on Google (or typed), a Google Maps link, then its type. Create saved
- * place makes it and opens it on the right, where the rest is added.
+ * found on Google (or typed), a Google Maps link, then its type. Create place
+ * makes it and opens it on the right, where the rest is added. Create and add
+ * another keeps the form open and empty in its place.
  *
  * The link box takes one link, or up to 20 pasted together (Travel features
  * 7, part 1; Tyler, 23 Dec 2026: "Same box takes many"). One link's place
@@ -55,6 +58,7 @@ export function NewPlace({
   types,
   startType = null,
   inCities,
+  left = false,
   onAdded,
   onMade,
 }: {
@@ -63,6 +67,8 @@ export function NewPlace({
   startType?: string | null
   /** Inside a trip: its cities, and the one the City box starts on. Left out, there is no City box. */
   inCities?: { cities: readonly City[]; start: City | null }
+  /** The + in the left panel's header. */
+  left?: boolean
   /** One of several was made, or the new place's photo is in, and the list can show it. */
   onAdded: () => void
   /** Everything asked for is made; the place to open. Settles once it is open. */
@@ -90,15 +96,22 @@ export function NewPlace({
     []
   )
 
-  async function finish(id: string | null) {
-    setOpen(false)
+  const box = (key: string) => `new-place${left ? "-left" : ""}-${key}`
+
+  /** Empties the form. `another` leaves it open for the next place, and opens nothing on the right. */
+  async function finish(id: string | null, another = false) {
+    if (!another) setOpen(false)
     setDetails(null)
     setTyped("")
     setTypeId(startType)
     setCityTyped(null)
     setEnding(null)
     setRound((count) => count + 1)
-    if (id) await onMade(id)
+    if (another) {
+      onAdded()
+      // The name box is drawn afresh, so the keyboard goes to the new one.
+      requestAnimationFrame(() => document.getElementById(box("name"))?.focus())
+    } else if (id) await onMade(id)
   }
 
   /** Closing keeps what was typed. A paste going on stops, and only its links not tried yet stay. */
@@ -118,7 +131,7 @@ export function NewPlace({
     else setOpen(false)
   }
 
-  async function create() {
+  async function create(another = false) {
     if (ending) {
       await finish(ending.firstId)
       return
@@ -136,7 +149,7 @@ export function NewPlace({
     }
     const title = (details?.place.name || typed).trim()
     if (found.length > 1) {
-      await createMany(found)
+      await createMany(found, another)
       return
     }
     if (!title && !found.length) {
@@ -186,12 +199,12 @@ export function NewPlace({
     }
     setLinks("")
     // Said once the place is open: a change of address clears an error toast.
-    await finish(result.id)
+    await finish(result.id, another)
     const line = missingLine(result.missing, title !== "")
     if (line) showErrorToast(line)
   }
 
-  async function createMany(found: string[]) {
+  async function createMany(found: string[], another: boolean) {
     const mine: { firstId: string | null; untried: string[] } = { firstId: null, untried: found }
     paste.current = mine
     let added = 0
@@ -229,7 +242,7 @@ export function NewPlace({
     setProgress(null)
     // The ones with no place stay in the box for another go.
     setLinks([...failed.map((each) => each.link), ...mine.untried].join("\n"))
-    if (added === found.length) await finish(mine.firstId)
+    if (added === found.length) await finish(mine.firstId, another)
     else setEnding({ firstId: mine.firstId, added, total: found.length, already, failed, left: mine.untried.length, stoppedFor })
   }
 
@@ -245,14 +258,21 @@ export function NewPlace({
         setInvalid(null)
         setOpen(true)
       }}
-      submitLabel={ending ? "Done" : "Create saved place"}
+      submitLabel={ending ? "Done" : "Create place"}
       busy={busy || progress !== null}
       onSubmit={() => void create()}
+      align={left ? "start" : "end"}
       trigger={
-        <DashboardToolbarButton type="button">
-          <PlusIcon className="size-4" />
-          <span className="@max-3xl:sr-only">New place</span>
-        </DashboardToolbarButton>
+        left ? (
+          <Button type="button" variant="ghost" size="icon" aria-label="New place" className="shrink-0">
+            <PlusIcon className="size-4" />
+          </Button>
+        ) : (
+          <DashboardToolbarButton type="button">
+            <PlusIcon className="size-4" />
+            <span className="@max-3xl:sr-only">New place</span>
+          </DashboardToolbarButton>
+        )
       }
     >
       {ending ? (
@@ -260,10 +280,10 @@ export function NewPlace({
       ) : (
         <>
           <div className="grid gap-2">
-            <FieldLabel htmlFor="new-place-name">Place</FieldLabel>
+            <FieldLabel htmlFor={box("name")}>Place</FieldLabel>
             <PlaceSearchField
               key={round}
-              id="new-place-name"
+              id={box("name")}
               // Clicking away keeps the place, so opening it again shows which one (Travel polish 5, part 3).
               defaultValue={details?.place.name || typed}
               invalid={invalid === "place"}
@@ -285,11 +305,11 @@ export function NewPlace({
             />
           </div>
           <div className="grid gap-2">
-            <FieldLabel htmlFor="new-place-links" hint={`One link, or up to ${MAPS_LINKS_MAX} together. Each becomes a saved place.`}>
+            <FieldLabel htmlFor={box("links")} hint={`One link, or up to ${MAPS_LINKS_MAX} together. Each becomes a saved place.`}>
               Google Maps link
             </FieldLabel>
             <Textarea
-              id="new-place-links"
+              id={box("links")}
               rows={1}
               value={links}
               disabled={busy || progress !== null}
@@ -307,26 +327,27 @@ export function NewPlace({
                 Reading the Maps links: {progress.at} of {progress.total}
               </p>
             ) : busy && links.trim() ? (
-              <p role="status" className="text-xs text-muted-foreground">
+              <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2Icon className="size-3 shrink-0 animate-spin" aria-hidden />
                 Reading the Maps link. This takes a few seconds.
               </p>
             ) : null}
           </div>
           <div className="grid gap-2">
-            <FieldLabel htmlFor="new-place-type">Type</FieldLabel>
-            <ActivityTypeSelect id="new-place-type" types={types} value={typeId} onChange={setTypeId} />
+            <FieldLabel htmlFor={box("type")}>Type</FieldLabel>
+            <ActivityTypeSelect id={box("type")} types={types} value={typeId} onChange={setTypeId} />
           </div>
           {inCities ? (
             <div className="grid gap-2">
-              <FieldLabel htmlFor="new-place-city" hint="A place picked from Google, or from a Maps link, brings its own.">
+              <FieldLabel htmlFor={box("city")} hint="A place picked from Google, or from a Maps link, brings its own.">
                 City
               </FieldLabel>
               <Input
-                id="new-place-city"
+                id={box("city")}
                 value={details?.city?.name ?? cityWords}
                 maxLength={120}
                 autoComplete="off"
-                placeholder="Such as Kyoto"
+                placeholder="Kyoto"
                 aria-invalid={invalid === "city" || undefined}
                 onChange={(event) => {
                   setCityTyped(event.target.value)
@@ -335,6 +356,18 @@ export function NewPlace({
               />
             </div>
           ) : null}
+          {/* A line with no height: the frame draws its own Create place on the next one, 1rem down, and this is beside it. */}
+          <div className="relative z-10 -mt-4 h-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={cn("absolute top-4 -left-2 h-8 px-2", (busy || progress !== null) && "invisible")}
+              onClick={() => void create(true)}
+            >
+              Create and add another
+            </Button>
+          </div>
         </>
       )}
     </NewRecordDropdown>

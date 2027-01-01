@@ -1,5 +1,8 @@
+import type { CopyMoney } from "@/lib/copy-trade/copies"
 import type { DayResult, PeriodFigures } from "@/lib/copy-trade/day-totals"
+import type { TraderListKey } from "@/lib/copy-trade/filters"
 import type { Hearing } from "@/lib/copy-trade/listen-state"
+import type { TradeOrder } from "@/lib/copy-trade/round-trips"
 import type { TraderPeriod, TraderRules } from "@/lib/copy-trade/rules"
 import type { StyleKey } from "@/lib/copy-trade/style-labels"
 
@@ -16,6 +19,9 @@ export type TraderFigures = PeriodFigures & {
 export type TraderFiguresByPeriod = Record<TraderPeriod, TraderFigures>
 
 export type TraderKindName = "wallet" | "vault" | "linked" | "missing"
+
+/** A copy of a trader that is not stopped. */
+export type RunningCopy = { id: string; money: CopyMoney }
 
 /** One line of the Traders table. */
 export type TraderRow = {
@@ -38,6 +44,9 @@ export type TraderRow = {
   /** Why it is not ranked for the period picked, or null when it is. */
   whyNot: string | null
 }
+
+/** A row of the table, with this account's copies of the trader that run or are paused. */
+export type ListedTrader = TraderRow & { running: RunningCopy[] }
 
 /** The longest note about one trader. */
 export const TRADER_NOTES_MAX = 10_000
@@ -72,12 +81,17 @@ export type TraderListState = {
 }
 
 export type TraderList = {
-  rows: TraderRow[]
-  /** How many match in all, when more match than the table shows. */
+  /** One page of the tab showing. */
+  rows: ListedTrader[]
+  /** How many match in all, when more match than Winners shows. */
   matches: number
+  /** How many each tab lists with these filters on. */
+  counts: Record<TraderListKey, number>
+  page: number
+  pageSize: number
   state: TraderListState
   folders: TraderFolder[]
-  /** The numbers behind the ranking and the style labels, as Settings has them. */
+  /** The numbers behind the ranking and the style labels, as the left ⋮ has them. */
   rules: TraderRules
 }
 
@@ -126,6 +140,14 @@ export type TraderTradeRow = {
   buys: number
   sells: number
   liquidated: boolean
+}
+
+/** A trade with every order in it, as its chart draws it. One still held has no end yet. */
+export type ChartedTrade = Pick<TraderTradeRow, "id" | "marketId" | "direction" | "openedAt" | "entryPx" | "usd"> & {
+  closedAt: number | null
+  exitPx: number | null
+  pnl: number | null
+  orders: TradeOrder[]
 }
 
 /** Made or lost on the most it held, in percent. */

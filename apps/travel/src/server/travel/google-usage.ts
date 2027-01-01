@@ -16,7 +16,7 @@ import { travelGoogleLookups } from "@/server/travel/schema"
  */
 export const GOOGLE_DAILY_LOOKUPS = 100
 
-/** How many people the Google use tab lists. */
+/** How many people the Google use widget lists. */
 const TOP_PEOPLE = 5
 
 const utcDay = (at: Date) => at.toISOString().slice(0, 10)

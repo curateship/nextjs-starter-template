@@ -8,7 +8,7 @@ import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { useTabbedMenuState, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import type { DashboardsBlockRows } from "@/components/shared/three-panel/dashboards-block"
 import { type DashboardListTabs, ListTabsProvider } from "@/components/shared/three-panel/list-tabs"
-import { DashboardPagePanel, type DashboardPageApi } from "@/components/shared/three-panel/page-panel"
+import { DashboardPagePanel, type DashboardPageApi, type HeldWords } from "@/components/shared/three-panel/page-panel"
 import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
 import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
 import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
@@ -141,6 +141,15 @@ export function useDashboard<Read extends DashboardRead, Search extends Record<s
     })
   }
 
+  // For a list that reads itself, and so knows a count before the next read does.
+  const setCounts = React.useCallback(
+    (counts: Partial<Read>) =>
+      setRead((current) =>
+        current && Object.entries(counts).some(([key, value]) => current[key as keyof Read] !== value) ? { ...current, ...counts } : current
+      ),
+    [setRead]
+  )
+
   const widgets = useWidgetLayout(api.widgets, null)
   const menu = useTabbedMenuState()
   const { place, frame, setRightSpot } = useCrmFrame<string>(section)
@@ -159,6 +168,8 @@ export function useDashboard<Read extends DashboardRead, Search extends Record<s
       setRead((current) => (current ? { ...current, page: { ...current.page, ...change } } : current)),
     /** Left out until the saved rows are read: saving then would write empty lists over them. */
     changeSections: read ? changeSections : undefined,
+    /** Puts a count right straight away. */
+    setCounts,
     onChanged,
     widgets,
     menu,
@@ -183,7 +194,7 @@ export function useDashboard<Read extends DashboardRead, Search extends Record<s
  *
  * The frame stays while the row changes, so the left panel, its ⋮ and
  * anything typed there carry on across a switch. Every dashboard drawn here
- * shares one saved width for each side panel.
+ * shares one saved width for each side panel, unless it hands over `layoutKeys`.
  */
 export function ThreePanelDashboard<Read extends DashboardRead, Search extends Record<string, unknown>>({
   dash,
@@ -207,6 +218,10 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   listKey = "",
   recordLabel,
   notice,
+  readOnly = false,
+  held,
+  countOverview = true,
+  layoutKeys = { lists: panelLayoutKey.dashboards, overview: panelLayoutKey.dashboardsOverview },
   children,
 }: {
   dash: ReturnType<typeof useDashboard<Read, Search>>
@@ -241,9 +256,18 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   recordLabel: string
   /** A line under every list's header, such as that the public page is switched off. */
   notice?: React.ReactNode
+  /** Everything reads and nothing changes, such as with no signal: the left panel has no ⋮ and no +, and its rows stay as they are. */
+  readOnly?: boolean
+  /** For an app that holds the left page's words when their save is refused. */
+  held?: HeldWords
+  /** Off, the Overview row has no count, where its widgets counted beside the lists would read as records. */
+  countOverview?: boolean
+  /** What the panels' widths are kept under, for a dashboard that kept its own before it was drawn here. Never renamed. */
+  layoutKeys?: { lists: string; overview: string }
   children: React.ReactNode
 }) {
-  const { section, read, widgets, menu, place, changeSections, setRightSpot } = dash
+  const { section, read, widgets, menu, place, setRightSpot } = dash
+  const changeSections = readOnly ? undefined : dash.changeSections
   const onOverview = section === "overview"
   const { openAt } = menu
   const manageWidgets = React.useCallback(() => openAt("widgets"), [openAt])
@@ -251,7 +275,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   const dashboards: DashboardsBlockRows = {
     current,
     rows: [
-      { key: "overview", label: "Overview", count: widgets.layout ? widgetsShown(widgets.layout) : null, fixed: true },
+      { key: "overview", label: "Overview", count: countOverview && widgets.layout ? widgetsShown(widgets.layout) : null, fixed: true },
       ...rows,
     ],
     hidden: read?.sections.hidden ?? [],
@@ -277,7 +301,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
       <RightCoverProvider value={read?.page.coverUrl ?? null}>
         <ManageWidgetsProvider value={manageWidgets}>
           <ThreePanels
-            layoutKey={onOverview ? panelLayoutKey.dashboardsOverview : panelLayoutKey.dashboards}
+            layoutKey={onOverview ? layoutKeys.overview : layoutKeys.lists}
             place={{
               key: placeKey,
               search: dash.search,
@@ -326,6 +350,8 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
                   dashboards={dashboards}
                   appBlocks={appBlocks}
                   blocks={blocks}
+                  readOnly={readOnly}
+                  held={held}
                 />
               ),
             }}

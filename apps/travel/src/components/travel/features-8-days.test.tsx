@@ -173,6 +173,7 @@ const pager = () => host.querySelector('[aria-live="polite"]')!.textContent
 const dayRows = () => [...document.body.querySelectorAll('[data-slot="popover-content"] button')].map((each) => each.textContent!).filter((each) => each.startsWith("Day "))
 async function dayMenu(day: number, list: string, to?: string) {
   await click(`More for Day ${day}`)
+  await click("Move or copy")
   await click(list)
   if (to) await click(to)
 }
@@ -205,7 +206,7 @@ describe("Move day to (part 6)", () => {
     const save = waiting()
     vi.mocked(moveTripDay).mockReturnValueOnce(save.promise as never)
     open(five(), describedLast)
-    for (let step = 0; step < 4; step += 1) await click("Day after")
+    for (let step = 0; step < 4; step += 1) await click("Next day")
     expect(pager()).toBe("Day 5")
     await dayMenu(5, "Move day to")
     expect(dayRows()).toEqual(["Day 1", "Day 2", "Day 3", "Day 4"])
@@ -214,7 +215,7 @@ describe("Move day to (part 6)", () => {
     expect(pager()).toBe("Day 2")
     expect(cardsOn(2)).toEqual(["E"])
     expect(column(2).textContent).toContain("Beach")
-    await click("Day after")
+    await click("Next day")
     expect(cardsOn(3)).toEqual(["B"])
     await act(async () => save.refuse(new Error("offline")))
     await settle(20)
@@ -375,11 +376,11 @@ describe("Empty days (part 8)", () => {
     open(cards(), long, { empty: "hide" })
     const seen = [pager()]
     for (let step = 0; step < 2; step += 1) {
-      await click("Day after")
+      await click("Next day")
       seen.push(pager())
     }
     expect(seen).toEqual(["Day 3", "Day 9", "Day 21"])
-    expect(button("Day after")!.disabled).toBe(true)
+    expect(button("Next day")!.className).toContain("invisible")
   })
 
   it("New activity on a hidden day brings the day back and the Board goes to it, once the trip has been read again", async () => {

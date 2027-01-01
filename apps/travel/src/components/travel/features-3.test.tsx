@@ -7,11 +7,12 @@ import type { Editor } from "@tiptap/core"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ActivityCardContent } from "@/components/travel/activity-card"
+import { PhotosLine } from "@/components/travel/activity-details"
 import { ActivityPhotosRow } from "@/components/travel/activity-photos-row"
 import { DayColumn } from "@/components/travel/day-column"
-import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
+import { RateTrip } from "@/components/travel/rate-trip"
 import { SavingDocument } from "@/components/travel/saving-document"
-import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
+import { SuggestIdeas } from "@/components/travel/suggest-ideas"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripPhotosView } from "@/components/travel/trip-photos-view"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -266,7 +267,7 @@ describe("the \"/\" blocks in a note (Travel features 3, parts 1 to 3)", () => {
     const note = JSON.stringify({ type: "doc", content: [{ type: "notePlace", attrs: { activityId: "gone" } }] })
     act(() => root.render(withTrip(tripPage([]), <SavingDocument name="note" value={note} onSave={async () => undefined} />)))
     const editor = await noteEditor()
-    expect(host.textContent).toContain("Removed: this card is no longer on the trip")
+    expect(host.textContent).toContain("Removed: this activity is no longer on the trip")
     act(() => {
       editor.chain().focus("end").insertContent("/ma").run()
     })
@@ -291,30 +292,30 @@ describe("a card's photos (Travel features 3, parts 5 and 6)", () => {
     ])
     expect(host.querySelector('[aria-label="Add a photo"]')).not.toBeNull()
     press(thumbs[0])
-    expect(document.body.textContent).toContain("Photo 1 of 2, the card's picture")
+    expect(document.body.textContent).toContain("Photo 1 of 2, the main photo")
   })
 
-  it("shows a lone + on a card with no picture, nothing for one with no signal, and no Add with no signal", () => {
+  it("shows Add a photo alone on a card with no picture, nothing for one with no signal, and no Add with no signal", () => {
     const bare = activity({ id: "a2" })
     act(() => root.render(withTrip(tripPage([bare]), <ActivityPhotosRow activity={bare} />)))
-    expect(host.querySelector('[aria-label="Add a photo"]')).not.toBeNull()
-    expect(host.querySelector('[aria-label="Open the card\'s picture"]')).toBeNull()
-    act(() => root.render(withTrip(tripPage([bare]), <ActivityPhotosRow activity={bare} />, { readOnly: true })))
+    expect(host.querySelector("button")!.textContent).toBe("Add a photo")
+    expect(host.querySelector('[aria-label="Open the main photo"]')).toBeNull()
+    act(() => root.render(withTrip(tripPage([bare]), <PhotosLine activity={bare} />, { readOnly: true })))
     expect(host.innerHTML).toBe("")
     act(() => root.render(withTrip(tripPage([card], { photos }), <ActivityPhotosRow activity={card} />, { readOnly: true })))
     expect(host.querySelector('[aria-label="Add a photo"]')).toBeNull()
   })
 
-  it("puts every photo on the Photos tab under its day, and says how to add one when there are none", () => {
+  it("puts every photo on the Photos tab under its day, and says so when there are none", () => {
     const opened: string[] = []
     act(() =>
       root.render(withTrip(tripPage([card], { photos }), <TripPhotosView activities={[card]} jump={null} />, { openActivity: (id) => void opened.push(id) }))
     )
-    expect(host.querySelector("h3")?.textContent).toBe("Day 12")
-    press(host.querySelector('button[aria-label="Open Kinkaku-ji"]')!)
+    expect(host.querySelector("h3")?.textContent).toBe("Day 1 2")
+    press(host.querySelector("[data-picture]")!)
     expect(opened).toEqual(["a1"])
     act(() => root.render(withTrip(tripPage([]), <TripPhotosView activities={[]} jump={null} />)))
-    expect(host.textContent).toContain("No photos yet")
+    expect(host.textContent).toContain("No photos on this trip yet.")
   })
 })
 
@@ -378,8 +379,8 @@ describe("Rate the trip and Suggest Ideas (Travel features 3, parts 9 and 11)", 
       activity({ id: "a3", title: "Rated", done: true, rating: 4 }),
       activity({ id: "a4", title: "Not done" }),
     ]
-    act(() => root.render(withTrip(tripPage(cards), <RateTripDialog open onClose={() => {}} />)))
-    expect(document.body.textContent).toContain("Card 1 of 2 with no rating.")
+    act(() => root.render(withTrip(tripPage(cards), <RateTrip back={false} onLeave={() => {}} onClose={() => {}} />)))
+    expect(document.body.textContent).toContain("Activity 1 of 2 with no rating.")
     expect(document.body.textContent).toContain("Kinkaku-ji")
     press(document.body.querySelector('[aria-label="4 of 5"]')!)
     await settle()
@@ -392,7 +393,7 @@ describe("Rate the trip and Suggest Ideas (Travel features 3, parts 9 and 11)", 
 
   it("shows the suggested places ticked with their reasons, and adds only the ticked ones", async () => {
     const onMade = vi.fn(async () => {})
-    act(() => root.render(<SuggestIdeasDialog open tripId="trip-1" types={types} onClose={() => {}} onMade={onMade} />))
+    act(() => root.render(<SuggestIdeas open tripId="trip-1" types={types} onClose={() => {}} onMade={onMade} />))
     await settle()
     expect(document.body.textContent).toContain("The gold pavilion on the pond.")
     press(document.body.querySelector('[aria-label="Add Nishiki Market"]')!)

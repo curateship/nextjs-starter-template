@@ -1,5 +1,5 @@
 import * as React from "react"
-import type { LucideIcon } from "lucide-react"
+import { ChevronDownIcon, type LucideIcon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
@@ -11,12 +11,15 @@ import type { TableHeaderColumn } from "@/components/shared/sortable-table-heade
 import { ListPager, prefetchHandlers, PrefetchMark, useOpenFirstRow } from "@/components/shared/three-panel/list-parts"
 import { type QuestionWords, readWords, type RecordWork, rowAfter } from "@/components/shared/three-panel/record-actions"
 import { useRowActions } from "@/components/shared/three-panel/row-actions"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { MiddleHeading, PanelReopenButton, useShutRightPanel } from "@/components/shared/three-panels"
+import { useTableColumns } from "@/components/shared/table-columns"
+import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { TableCell, type TableSortDirection } from "@/components/ui/table"
+import { TableCell, TableGroupRow, type TableSortDirection } from "@/components/ui/table"
 import { type BulkChange, describeBulkRefusals } from "@/lib/bulk-change"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { recordShowsBesideList } from "@/lib/layout/wide-screen"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -123,6 +126,8 @@ export function useRecordsList({
       setPressedId(id)
       setOpen(id)
     },
+    /** The open one was clicked and nobody has seen it yet, as on a phone: it comes forward and the address stays. */
+    bringForward: () => setPressedId(openId),
     /** For the frame: the record to bring forward on a phone, once it was clicked. */
     showRightFor: pressedId && pressedId === openId ? pressedId : undefined,
     toggleSelecting: (tickId?: string) => {
@@ -189,6 +194,19 @@ export type ListColumn<Row, Sort extends string> = TableHeaderColumn<Sort> & {
   cell: (row: Row) => React.ReactNode
 }
 
+/** A heading across the table with the rows under it. */
+export type ListGroup<Row> = {
+  /** What its fold is kept under. */
+  key: string
+  label: string
+  has: (row: Row) => boolean
+  /** Headings one step further in, such as the cities of a country. They share out the rows this one has. */
+  groups?: Omit<ListGroup<Row>, "groups">[]
+}
+
+/** Which headings are folded, for a list that remembers them between visits. */
+export type ListFolds = { folded: (key: string) => boolean; toggle: (key: string) => void }
+
 /** One field set on every ticked row, a page of the "N selected" menu. */
 export type BulkPick = {
   key: string
@@ -223,11 +241,17 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   sort,
   direction,
   onSort,
+  onSortReset,
   groups,
+  repeats = false,
+  folds: keptFolds,
   above,
   actions,
+  rowButtons = true,
+  onOpenAgain,
   bulk,
   empty,
+  body,
   pager,
   prefetch,
 }: {
@@ -256,12 +280,26 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   sort: Sort
   direction: TableSortDirection
   onSort: (column: Sort) => void
+  /** Back to the list's usual order. Only for a list whose address names its sort in words of its own. */
+  onSortReset?: () => void
   /** Headings across the table. Each row stands under the first that takes it, and one with no rows isn't drawn. */
-  groups?: { key: string; label: string; has: (row: Row) => boolean }[]
+  groups?: ListGroup<Row>[]
+  /** A row stands under every heading that takes it, such as a trip under each of its two countries. */
+  repeats?: boolean
+  /** Left out, a fold is forgotten once the list is left. */
+  folds?: ListFolds
   /** `CrmWideRow`s over the first row, for what is not a record yet, such as a draft being written. */
   above?: React.ReactNode
   /** What can be done to a row: its right-click, its copy icon and its bin. The record's footer offers the same. */
   actions?: (row: Row) => RecordAction[]
+  /** Off, a row has no cog, copy icon or bin at its end. Its right-click and the record's footer have them. */
+  rowButtons?: boolean
+  /**
+   * What a click on the row already open does, where its record has a page of
+   * its own. The first click still shows the record: one the list opened by
+   * itself, behind a shut right panel or on a phone, hasn't been seen yet.
+   */
+  onOpenAgain?: (row: Row) => void
   /** What can be done to the ticked rows. Null where rows are answered one at a time. */
   bulk?: {
     /** The fields they set, first. One that needs more than a click, such as a category, is an action with its own form. */
@@ -270,12 +308,16 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
     actions: RecordAction[]
   } | null
   empty: React.ReactNode
+  /** In the table's place under the same header, such as the rows as pictures or on a map. Right-click one with `list.setMenuAt`. */
+  body?: React.ReactNode
   pager?: { page: number; pageSize: number; total: number } | null
   /** Reads a record while the pointer is on its way to it. */
   prefetch?: (id: string) => void
 }) {
   const setListSearch = useListSearchNavigate()
-  const folds = useFolds()
+  const ownFolds = useFolds()
+  const folds = keptFolds ?? ownFolds
+  const rightShut = useShutRightPanel() !== null
   const { noun, tickable, openId, selection, selecting, ticked, rowActions, menuAt, setMenuAt } = list
   const massSelect = selecting && Boolean(bulk)
   const clickedRow = menuAt ? readRows.find((row) => row.id === menuAt.id) : undefined
@@ -290,6 +332,15 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   const saveOrder = async (ids: string[]) => {
     setDropped({ from: readRows, ids })
     if (!(await onOrder?.(ids))) setDropped(null)
+  }
+
+  // The frame hears a click on a row and opens a shut right panel for it. It can't hear Enter, which goes in.
+  const byKeyboard = React.useRef(false)
+  const openRow = (row: Row) => {
+    if (!onOpenAgain || row.id !== openId) return list.open(row.id)
+    const seen = byKeyboard.current || !rightShut
+    if (seen && (recordShowsBesideList() || list.showRightFor === row.id)) return onOpenAgain(row)
+    list.bringForward()
   }
 
   const drawRow = (row: Row) =>
@@ -318,7 +369,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
           none: !tickable.includes(row.id),
           onToggle: (shift) => selection.toggle(row.id, shift ? tickable : undefined),
         }}
-        onOpen={() => list.open(row.id)}
+        onOpen={() => openRow(row)}
         buttons={
           copy ? [{ label: `${copy.label} ${first.name}`, icon: <copy.icon className="size-4" />, onPress: () => rowActions.start(copy) }] : undefined
         }
@@ -350,19 +401,34 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
     )
   }
 
+  const allColumns: TableHeaderColumn<Sort>[] = [
+    main.sortable === false
+      ? { key: main.key, label: main.label, column: "main", className: "min-w-40", sortable: false }
+      : { key: main.key, label: main.label, column: "main", className: "min-w-40" },
+    ...columns.map((column) => ({ column: "meta" as const, ...column })),
+  ]
+  // How many columns a heading inside a heading spans: the ones shown, the tick boxes and the end one.
+  const arranged = useTableColumns(name, allColumns)
+  const span = arranged.shown.length + (massSelect ? 1 : 0) + (rowButtons || (arranged.save && allColumns.length > 1) ? 1 : 0)
+
+  /** The rows each heading takes. With `repeats`, each takes all of its own. */
+  const shareOut = <Group extends { has: (row: Row) => boolean }>(all: readonly Row[], among: readonly Group[]) =>
+    among
+      .map((group, index) => ({
+        group,
+        rows: all.filter((row) => (repeats ? group.has(row) : among.findIndex((each) => each.has(row)) === index)),
+      }))
+      .filter((taken) => taken.rows.length > 0)
+
   const table = (
     <CrmTable<Sort>
       name={name}
-      columns={[
-        main.sortable === false
-          ? { key: main.key, label: main.label, column: "main", className: "min-w-40", sortable: false }
-          : { key: main.key, label: main.label, column: "main", className: "min-w-40" },
-        ...columns.map((column) => ({ column: "meta" as const, ...column })),
-      ]}
+      columns={allColumns}
+      actions={rowButtons}
       sort={sort}
       direction={direction}
       onSort={onSort}
-      onSortReset={() => setListSearch({ sort: undefined, direction: undefined, page: undefined })}
+      onSortReset={onSortReset ?? (() => setListSearch({ sort: undefined, direction: undefined, page: undefined }))}
       listKey={list.listKey}
       select={
         massSelect
@@ -378,14 +444,27 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
     >
       {above}
       {groups
-        ? groups.map((group, index) => {
-            const its = rows.filter((row) => groups.findIndex((each) => each.has(row)) === index)
-            if (!its.length) return null
+        ? shareOut(rows, groups).map(({ group, rows: its }) => {
             const folded = folds.folded(group.key)
             return (
               <React.Fragment key={group.key}>
                 <CrmGroupRow label={group.label} count={its.length} folded={folded} onToggle={() => folds.toggle(group.key)} />
-                {folded ? null : its.map(drawRow)}
+                {folded
+                  ? null
+                  : group.groups
+                    ? shareOut(its, group.groups).map(({ group: inner, rows: inside }) => (
+                        <React.Fragment key={inner.key}>
+                          <InnerGroupRow
+                            label={inner.label}
+                            count={inside.length}
+                            colSpan={span}
+                            folded={folds.folded(inner.key)}
+                            onToggle={() => folds.toggle(inner.key)}
+                          />
+                          {folds.folded(inner.key) ? null : inside.map(drawRow)}
+                        </React.Fragment>
+                      ))
+                    : its.map(drawRow)}
               </React.Fragment>
             )
           })
@@ -394,7 +473,16 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   )
 
   return (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card" {...(prefetch ? prefetchHandlers(prefetch) : null)}>
+    <div
+      className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card"
+      onKeyDownCapture={() => {
+        byKeyboard.current = true
+      }}
+      onClickCapture={() => {
+        byKeyboard.current = false
+      }}
+      {...(prefetch ? prefetchHandlers(prefetch) : null)}
+    >
       <CrmListHeader
         tabs={
           heading ? (
@@ -467,7 +555,9 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
         view={view}
         primary={primary}
       />
-      {drags ? (
+      {body !== undefined ? (
+        body
+      ) : drags ? (
         // Around the table: it draws words for screen readers, which a table can't hold between its rows.
         <DragRows id={`rows-${name}`} order={rows.map((row) => row.id)} onReorder={(ids) => void saveOrder(ids)}>
           {table}
@@ -475,7 +565,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
       ) : (
         table
       )}
-      {pager ? <ListPager {...pager} /> : null}
+      {pager && body === undefined ? <ListPager {...pager} /> : null}
       {menuAt && clickedRow ? (
         <CrmRowMenu
           key={`${menuAt.id}-${menuAt.x}-${menuAt.y}`}
@@ -487,6 +577,41 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
       ) : null}
       {rowActions.asked}
     </div>
+  )
+}
+
+/** A heading inside a heading, such as a city under its country: `CrmGroupRow`, one step further in. */
+function InnerGroupRow({
+  label,
+  count,
+  colSpan,
+  folded,
+  onToggle,
+}: {
+  label: string
+  count: number
+  colSpan: number
+  folded: boolean
+  onToggle: () => void
+}) {
+  return (
+    <TableGroupRow colSpan={colSpan} inset="2rem" label={label} className="cursor-pointer select-none" onClick={onToggle}>
+      <span className="text-muted-foreground">{count}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={folded ? `Open ${label}` : `Fold ${label}`}
+        aria-expanded={!folded}
+        className="opacity-0 group-hover/table-group:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        onClick={(event) => {
+          event.stopPropagation()
+          onToggle()
+        }}
+      >
+        <ChevronDownIcon className={cn("size-3.5 transition-transform", folded && "-rotate-90")} />
+      </Button>
+    </TableGroupRow>
   )
 }
 

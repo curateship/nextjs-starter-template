@@ -24,58 +24,6 @@
             android:text="@string/intro"
             android:textSize="15sp" />
 
-        <!-- Shown until the phone is paired. -->
-        <LinearLayout
-            android:id="@+id/pairSection"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/serverLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:labelFor="@+id/serverField"
-                android:text="@string/server_label"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/serverField"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/server_hint"
-                android:importantForAutofill="no"
-                android:inputType="textUri"
-                android:minHeight="48dp" />
-
-            <TextView
-                android:id="@+id/codeLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:labelFor="@+id/codeField"
-                android:text="@string/code_label"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/codeField"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/code_hint"
-                android:importantForAutofill="no"
-                android:inputType="number"
-                android:maxLength="6"
-                android:minHeight="48dp" />
-
-            <Button
-                android:id="@+id/pairButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/pair" />
-        </LinearLayout>
-
         <!-- Shown once the phone is paired. -->
         <LinearLayout
             android:id="@+id/pairedSection"
@@ -128,12 +76,133 @@
             android:layout_marginTop="8dp"
             android:textSize="14sp" />
 
+        <!-- Setup, in three steps. Each says when it is done, and then has nothing under it. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/step_pair"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/pairStep"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/step_to_do"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Shown until the phone is paired. -->
+        <LinearLayout
+            android:id="@+id/pairSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/serverLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:labelFor="@+id/serverField"
+                android:text="@string/server_label"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/serverField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/server_hint"
+                android:importantForAutofill="no"
+                android:inputType="textUri"
+                android:minHeight="48dp" />
+
+            <!-- What is wrong with the box above, in red. -->
+            <TextView
+                android:id="@+id/serverProblem"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="?android:attr/colorError"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/codeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:labelFor="@+id/codeField"
+                android:text="@string/code_label"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/codeField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/code_hint"
+                android:importantForAutofill="no"
+                android:inputType="number"
+                android:maxLength="6"
+                android:minHeight="48dp" />
+
+            <!-- What is wrong with the box above, in red. -->
+            <TextView
+                android:id="@+id/codeProblem"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="?android:attr/colorError"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/pairButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/pair" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/step_access"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/accessStep"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/step_to_do"
+                android:textSize="14sp" />
+        </LinearLayout>
+
         <!-- Shown while Date is off in the phone's accessibility settings. -->
         <LinearLayout
             android:id="@+id/accessSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="8dp"
             android:orientation="vertical">
 
             <TextView
@@ -150,20 +219,37 @@
                 android:text="@string/open_accessibility" />
         </LinearLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/step_allow"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/allowStep"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/step_to_do"
+                android:textSize="14sp" />
+        </LinearLayout>
+
         <!-- Shown once paired: what the chat apps need, each with Allow until it is given. -->
         <LinearLayout
             android:id="@+id/chatAppsSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="0dp"
             android:orientation="vertical">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/chat_apps_heading"
-                android:textSize="18sp"
-                android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"

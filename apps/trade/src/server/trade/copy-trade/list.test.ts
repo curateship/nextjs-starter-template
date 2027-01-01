@@ -19,7 +19,7 @@ import {
 import { markRanked } from "@/server/trade/copy-trade/reader"
 import { loadTraderScans, openTraderScan } from "@/server/trade/copy-trade/scans"
 import { saveTraderRules } from "@/server/trade/copy-trade/settings"
-import { loadTrader, loadTraderTrade, loadTraderTrades, openTrader } from "@/server/trade/copy-trade/trader-page"
+import { loadTradeOfMove, loadTrader, loadTraderTrade, loadTraderTrades, openTrader } from "@/server/trade/copy-trade/trader-page"
 import { traderViewsScreen } from "@/server/trade/copy-trade/view-screen"
 import {
   tradeTraderDays,
@@ -124,8 +124,14 @@ describe("the Traders table", () => {
     const list = await loadTraderList(me, {}, db, now)
     expect(names(list)).toEqual([B, C, A])
     expect(list.rows[1]).toMatchObject({ won: 100, trades: 200, ageDays: 400, made: 12, whyNot: null })
-    const others = await loadTraderList(me, { show: "not-ranked" }, db, now)
-    expect(others.rows.map((row) => row.whyNot)).toEqual(["Won 91 of 100 trades and lost money overall."])
+    const others = await loadTraderList(me, { list: "all" }, db, now)
+    expect(others.rows.map((row) => row.whyNot)).toEqual([
+      "Won 91 of 100 trades and lost money overall.",
+      null,
+      null,
+      null,
+    ])
+    expect(others.counts).toEqual({ winners: 3, all: 4, favorites: 0 })
   })
 
   it("leaves out a trader whose whole account is down in the period shown", async () => {
@@ -146,9 +152,22 @@ describe("the Traders table", () => {
 
   it("shows as many as the rule says, and how many match", async () => {
     await saveTraderRules({ tableShows: 10 }, db)
-    for (let i = 0; i < 12; i += 1) await trader(address(`e${i}`), 60 + i, 120)
+    for (let i = 0; i < 12; i += 1) await trader(address(`e${i}`), 60 + 2 * i, 120)
     const list = await loadTraderList(me, {}, db, now)
-    expect([list.rows.length, list.matches]).toEqual([10, 12])
+    expect([list.rows.length, list.matches, list.counts.winners]).toEqual([10, 12, 10])
+    // A heading orders the ten best and never swaps one in.
+    const byTrades = await loadTraderList(me, {}, db, now, { sort: "win", dir: "asc" })
+    expect(byTrades.rows.map((row) => row.won)).toEqual([64, 66, 68, 70, 72, 74, 76, 78, 80, 82])
+  })
+
+  it("turns All into pages, in the order picked, and never past the last one", async () => {
+    await saveTraderRules({ tableShows: 10 }, db)
+    for (let i = 0; i < 12; i += 1) await trader(address(`e${i}`), 60 + 2 * i, 120)
+    const page = (at: number) => loadTraderList(me, { list: "all" }, db, now, { dir: "asc", page: at })
+    expect((await page(1)).rows.map((row) => row.won)).toEqual([60, 62, 64, 66, 68, 70, 72, 74, 76, 78])
+    const last = await page(2)
+    expect([last.rows.map((row) => row.won), last.page, last.counts.all]).toEqual([[80, 82], 2, 12])
+    expect((await page(9)).page).toBe(2)
   })
 
   it("keeps folders and follows to the admin who made them, and hiding for everyone", async () => {
@@ -159,8 +178,8 @@ describe("the Traders table", () => {
     expect(folders).toEqual([{ id, name: "Swing", traders: 1 }])
     await followTraders(me, [B], true, db)
     expect(names(await loadTraderList(me, { folder: id }, db, now))).toEqual([A])
-    expect(names(await loadTraderList(me, { show: "following" }, db, now))).toEqual([B])
-    expect(names(await loadTraderList(other, { show: "following" }, db, now))).toEqual([])
+    expect(names(await loadTraderList(me, { list: "favorites" }, db, now))).toEqual([B])
+    expect(names(await loadTraderList(other, { list: "favorites" }, db, now))).toEqual([])
     await expect(fileTraders(other, [A], id, db)).rejects.toThrow(TRADER_ERRORS.noFolder)
     await expect(createTraderFolder(me, "swing", [], db)).rejects.toThrow(TRADER_ERRORS.folderNameTaken)
 
@@ -198,7 +217,7 @@ describe("the Traders table", () => {
     await trader(B, 90, 120, { record: { masterAddress: A, kind: "linked" } })
     expect(names(await loadTraderList(me, {}, db, now))).toEqual([A])
     await followTraders(me, [B], true, db)
-    const [row] = (await loadTraderList(me, { show: "following" }, db, now)).rows
+    const [row] = (await loadTraderList(me, { list: "favorites" }, db, now)).rows
     expect(row.whyNot).toMatch(/^Counted together with 0x0000…000a/)
   })
 })
@@ -258,7 +277,7 @@ describe("one trader", () => {
     expect(await loadTrader(me, B, db, now)).toMatchObject({ readAt: null, figures: {}, days: [] })
   })
 
-  it("lists its own and its linked wallets' trades, and steps between them", async () => {
+  it("lists its own and its linked wallets' trades, and opens one", async () => {
     await trader(A, 60, 120, { record: { linked: [B] } })
     const trade = (who: string, id: string, closedAt: number, pnl: number) => ({
       address: who, id, marketId: "BTC", direction: "long" as const, openedAt: closedAt - 1_000, closedAt,
@@ -270,10 +289,41 @@ describe("one trader", () => {
       (await loadTraderTrades(A, { sort, dir, from: 0 }, db)).trades.map((one) => one.id)
     expect(await ids("closed", "desc")).toEqual(["2", "3", "1"])
     expect(await ids("made", "asc")).toEqual(["2", "1", "3"])
-    // Two that closed in the same moment still step one way and back.
-    expect(await loadTraderTrade(A, "2", db)).toMatchObject({ older: "1", newer: "3", trade: { orders: [{ px: 1 }] } })
-    expect(await loadTraderTrade(A, "3", db)).toMatchObject({ older: "2", newer: null })
+    expect(await loadTraderTrade(A, "2", db)).toMatchObject({ id: "2", orders: [{ px: 1 }] })
     expect(await loadTraderTrade(B, "3", db)).toBeNull()
+  })
+
+  it("finds the trade a line of Latest trades was part of, finished or still held", async () => {
+    const at = 1_000_000_000
+    const order = { orderId: "1", side: "buy" as const, px: 2, sz: 3, at }
+    await trader(A, 60, 120, {
+      record: {
+        openTrades: {
+          SOL: {
+            held: 3,
+            trade: {
+              openFillId: "9", direction: "long", openedAt: at, cost: 6, mostUsd: 6, openSz: 3, openCost: 6, closeSz: 0,
+              closeCost: 0, pnl: 0, fees: 0, buys: 1, sells: 0, addedWhileLosing: false, lastOrderId: "1",
+              liquidated: false, orders: [order],
+            },
+          },
+        },
+      },
+    })
+    await db.insert(tradeTraderTrades).values({
+      address: A, id: "1", marketId: "BTC", direction: "long", openedAt: at, closedAt: at * 2,
+      entryPx: 1, exitPx: 1, usd: 100, pnl: 5, fees: 0, buys: 1, sells: 1, orders: [order],
+    })
+    const move = (over: object) =>
+      loadTradeOfMove({ address: A, marketId: "BTC", at: at * 2, kind: "closed", direction: "long", ...over }, db)
+    expect(await move({})).toMatchObject({ id: "1", closedAt: at * 2 })
+    expect(await move({ kind: "opened", at: at + 5_000 })).toMatchObject({ id: "1" })
+    expect(await move({ direction: "short" })).toBeNull()
+    expect(await move({ at: at * 3 })).toBeNull()
+    expect(await move({ marketId: "SOL", kind: "opened", at })).toMatchObject({
+      closedAt: null, entryPx: 2, exitPx: null, orders: [order],
+    })
+    expect(await move({ marketId: "SOL", kind: "opened", at: at * 2 })).toBeNull()
   })
 
   it("reads a wallet on opening, unless that was done minutes ago", async () => {

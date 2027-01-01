@@ -5,13 +5,12 @@ import { createRoot } from "react-dom/client"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import ActivityTypesSettings from "@/components/travel/activity-types-settings"
-import { ActivityMenu } from "@/components/travel/activity-menu"
-import { BinDialog } from "@/components/travel/bin-dialog"
+import { ActivityPanel } from "@/components/travel/activity-panel"
+import { BinDropdown } from "@/components/travel/bin-dropdown"
 import { LinksBlockView } from "@/components/travel/note-block-views"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
-import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
-import { SavedPlaceDetails } from "@/components/travel/place-details"
+import { PasteBooking } from "@/components/travel/paste-booking"
+import { RecordNotes, SavedPlaceDetails } from "@/components/travel/place-details"
 import { PlacesSection } from "@/components/travel/places-section"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
@@ -22,6 +21,7 @@ import { TripPhotosView } from "@/components/travel/trip-photos-view"
 import { TripsMap } from "@/components/travel/trips-map"
 import { TripsOverview } from "@/components/travel/trips-overview"
 import { TripsYearView } from "@/components/travel/trips-year-view"
+import { showTypes, TypesMenu } from "@/components/travel/types-menu-test-support"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { readBooking } from "@/lib/api/travel/booking-email"
 import {
@@ -41,6 +41,7 @@ import {
   makeActivity,
   purgeTripById,
   restoreTripById,
+  saveDayInfo,
   saveTrip,
   type Activity,
   type TripListRow,
@@ -170,6 +171,7 @@ vi.mock("@/lib/api/travel/activity-photos", () => ({ saveActivityPhotos: vi.fn(a
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<object>()),
   Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+  createLink: () => ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: () => reload.run() }),
 }))
@@ -253,6 +255,11 @@ const click = (name: string) => act(async () => button(name)!.click())
 /** What the red error toast last said. */
 const said = () => vi.mocked(toast.error).mock.calls.at(-1)?.[0]
 const text = () => document.body.textContent ?? ""
+/** The open form's own button, since the button that opened it has the same words. */
+const sendForm = async () => {
+  await act(async () => [...document.body.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].at(-1)!.click())
+  await settle()
+}
 
 let made = 0
 function card(title: string, patch: Partial<Activity> = {}): Activity {
@@ -502,7 +509,7 @@ describe("Put back (part 2)", () => {
   async function open(entries: object, patch: Partial<TripContextValue> = {}) {
     const onPutBack = vi.fn()
     vi.mocked(loadBin).mockResolvedValue({ activities: [], notes: [], repeats: [], ...entries } as never)
-    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={onPutBack} />, patch)
+    draw(tripPage([]), <BinDropdown open onClose={() => {}} onPutBack={onPutBack} />, patch)
     await settle()
     await click("Put back")
     await settle()
@@ -532,14 +539,17 @@ describe("the Calendar's + (part 3)", () => {
   const calendar = (readOnly: boolean) =>
     draw(
       tripPage([], { days: 3, startDate: "2099-01-19" }),
-      <TripCalendarView activities={[]} jump={null} newActivity={(key, day, trigger) => <span data-new={`${key}:${day}`}>{trigger}</span>} />,
+      <TripCalendarView activities={[]} jump={null} newActivity={Object.assign((key: string, day: number | null, trigger: React.ReactNode) => <span data-new={`${key}:${day}`}>{trigger}</span>, {
+        open: () => {},
+        quick: async () => "refused" as const,
+      })} />,
       { readOnly }
     )
 
   it("is on the trip's days only, each set to its own, and gone with no signal", () => {
     calendar(false)
     expect([...host.querySelectorAll("[data-new]")].map((each) => each.getAttribute("data-new"))).toEqual(["calendar-1:1", "calendar-2:2", "calendar-3:3"])
-    expect(button("Add an activity to Day 2")!.closest("[data-date]")!.getAttribute("data-date")).toBe("2099-01-20")
+    expect(button("Add to Day 2")!.closest("[data-date]")!.getAttribute("data-date")).toBe("2099-01-20")
     calendar(true)
     expect(host.querySelector("[data-new]")).toBeNull()
   })
@@ -573,7 +583,7 @@ describe("the List's sort (part 4)", () => {
 
 describe("the Day tab's day (part 5)", () => {
   const cards = [card("Early", { day: 3 }), card("Late", { day: 9 }), card("Later", { day: 12 }), card("Idea", { day: null })]
-  const day = () => host.querySelector('[role="combobox"][aria-label="Day"]')!.textContent
+  const day = () => host.querySelector("#trip-tab-day")!.textContent
   const showing = async (now: ReturnType<typeof middle>) => {
     await show(now, "board")
     await show(now, "day")
@@ -587,7 +597,7 @@ describe("the Day tab's day (part 5)", () => {
     await show(now, "board")
     await act(async () => now.open("Late"))
     expect(await showing(now)).toContain("Day 9")
-    await click("Day after")
+    await click("Next day")
     expect(await showing(now)).toContain("Day 10")
     await show(now, "board")
     await act(async () => now.open("Later"))
@@ -652,23 +662,24 @@ describe("today in lists of days (parts 6 and 8)", () => {
       { openActivityId: "Tea" }
     )
     expect([...host.querySelectorAll("h3")].map((each) => each.textContent!.includes("Today"))).toEqual([true, false])
-    const marked = [...host.querySelectorAll('[aria-current="true"]')].map((each) => each.getAttribute("aria-label"))
-    expect(marked).toEqual(["Open Tea", "Open Tea"])
+    const marked = [...host.querySelectorAll('[aria-current="true"]')].map((each) => each.textContent)
+    expect(marked).toEqual(["Tea", "Tea"])
   })
 })
 
 describe("Save to Places in the activity's ⋮ (part 9)", () => {
-  it("saves an activity nobody has been to, then reads Saved", async () => {
+  it("saves an activity nobody has been to, then reads Saved and says why it does nothing", async () => {
     const tea = card("Tea", { day: null })
-    draw(tripPage([tea]), <ActivityMenu activity={tea} onNotesChanged={() => {}} />)
+    draw(tripPage([tea]), <ActivityPanel activityId="Tea" />)
     await click("More for this activity")
-    await click("Save to Places")
+    await act(async () => button("Save to Places", document.body.querySelector('[data-slot="popover-content"]')!)!.click())
     expect(saveManyAsPlaces).toHaveBeenCalledWith(["Tea"], expect.anything())
-    draw(tripPage([tea], {}, { savedIds: ["Tea"] }), <ActivityMenu activity={tea} onNotesChanged={() => {}} />)
+    draw(tripPage([tea], {}, { savedIds: ["Tea"] }), <ActivityPanel key="saved" activityId="Tea" />)
     await click("More for this activity")
-    expect(button("Save to Places")).toBeUndefined()
-    const rows = [...document.body.querySelectorAll('[data-slot="popover-content"] button')].map((row) => row.textContent)
-    expect(rows).toEqual(["Add tips", "Duplicate activity", "Saved", "Delete activity"])
+    const rows = [...document.body.querySelectorAll('[data-slot="popover-content"] button')].flatMap((row) => row.textContent || [])
+    expect(rows).toEqual(["Mark done", "Duplicate", "Saved", "Add tips", "Delete"])
+    await click("Saved")
+    expect(said()).toBe("This is already in Places.")
   })
 })
 
@@ -931,6 +942,31 @@ describe("Overview's map between visits (part 14)", () => {
     expect(button("Try again")).toBeUndefined()
     delete window.google
   })
+
+  it("shows a small card for a trip's pin, and Open trip on it opens the trip (Travel trips 4, part 14)", async () => {
+    services.mapsKey = "key"
+    const press = new Map<string, () => void>()
+    window.google = {
+      maps: {
+        Map: vi.fn(function () { return { fitBounds: () => {}, setCenter: () => {}, setZoom: () => {} } }),
+        Marker: vi.fn(function ({ title }: { title: string }) {
+          return { addListener: (_: string, then: () => void) => press.set(title, then), setMap: () => {}, setIcon: () => {}, setZIndex: () => {} }
+        }),
+        LatLngBounds: vi.fn(function () { return { extend: () => {} } }),
+        SymbolPath: { CIRCLE: 0 },
+      },
+    } as never
+    vi.mocked(loadPins).mockResolvedValueOnce([pin("Rome"), pin("Oslo")])
+    map()
+    await settle()
+    expect(button("Open trip")).toBeUndefined()
+    act(() => press.get("Oslo, Oslo")!())
+    expect(text()).toContain("Oslo")
+    expect(navigate).not.toHaveBeenCalled()
+    await click("Open trip")
+    expect(navigate).toHaveBeenCalledWith({ to: "/trips/$tripId", params: { tripId: "Oslo" } })
+    delete window.google
+  })
 })
 
 describe("Holidays and Countries (parts 15 and 16)", () => {
@@ -943,7 +979,7 @@ describe("Holidays and Countries (parts 15 and 16)", () => {
     }
     await on(5)
     expect(text()).not.toContain("Holiday 2")
-    expect(text()).toMatch(/Holiday 5Day 5 · [^H]* · TodayHoliday 9/)
+    expect(text()).toMatch(/Holiday 5Day 5 · [^H]*TodayHoliday 9/)
     expect(text().split("Today")).toHaveLength(2)
     await on(10)
     expect(text()).toContain("No more public holidays during Tokyo.")
@@ -1125,7 +1161,7 @@ describe("the trip in the right panel (parts 19 and 21)", () => {
   const pageOf = (name: string, title = `${name} tea`) =>
     ({ ...tripPage([card(title)], { id: name, name }) }) as TripPage
   const show = (row: TripListRow) =>
-    act(async () => root.render(<TooltipProvider><TripRecord key={row.id} trip={row} actions={[]} busy={false} /></TooltipProvider>))
+    act(async () => root.render(<TooltipProvider><TripRecord key={row.id} trip={row} actions={[]} /></TooltipProvider>))
   const nameBox = () => host.querySelector<HTMLInputElement>('h2 input[aria-label="Name"]')
 
   it("shows a trip opened before at once, and the new read once it lands", async () => {
@@ -1275,7 +1311,8 @@ describe("Places opens the next place (part 18)", () => {
 /** Opens a line of the picked place's details, or shuts it. */
 const openLine = async (name: string) => {
   const lines = [...host.querySelectorAll<HTMLElement>('[class*="@container/details"] > *')]
-  await act(async () => lines.find((each) => each.textContent?.startsWith(name))!.click())
+  const found = lines.find((each) => each.textContent?.startsWith(name))!
+  await act(async () => (found.querySelector("button") ?? found).click())
   await settle()
 }
 
@@ -1287,15 +1324,15 @@ describe("a place's one photo (Travel features 11, part 1)", () => {
     await settle()
   }
 
-  it("offers Upload, Unsplash and Remove, and shows whose it is", async () => {
+  it("offers Upload, Unsplash and Delete, and shows whose it is", async () => {
     services.unsplash = true
     await placesSection({ saved: [savedPlace("Tea", { photoUrl: photo, photoCredit: credit })] })
     // Once, with no copy behind the header.
     expect(host.querySelectorAll(`aside img[src="${photo}"]`)).toHaveLength(1)
     expect(host.querySelector("aside")!.textContent).toContain("Photo by Ana on Unsplash")
     await openMenu()
-    expect(menu()).toEqual(["Upload", "Unsplash", "Remove"])
-    await act(async () => item("Remove")!.click())
+    expect(menu()).toEqual(["Upload", "Unsplash", "Delete"])
+    await act(async () => item("Delete")!.click())
     await settle()
     expect(editSavedPlace).toHaveBeenLastCalledWith({ savedPlaceId: "Tea", photoUrl: null, photoCredit: null })
     expect(host.querySelector("aside")!.textContent).not.toContain("Photo by Ana")
@@ -1306,7 +1343,7 @@ describe("a place's one photo (Travel features 11, part 1)", () => {
   it("leaves Unsplash out with no key, and only shows the photo of a place from a trip", async () => {
     await placesSection({ saved: [savedPlace("Tea", { photoUrl: photo })] })
     await openMenu()
-    expect(menu()).toEqual(["Upload", "Remove"])
+    expect(menu()).toEqual(["Upload", "Delete"])
     act(() => root.render(null))
     await placesSection({ saved: [savedPlace("Tea")] })
     await openMenu()
@@ -1401,7 +1438,7 @@ describe("right-click in Places (part 23)", () => {
     // The menu goes as the box comes. Left behind, it took the focus back in a real browser and shut the box.
     expect(menu()).toEqual([])
     expect(field("add-to-trip-trip").textContent).toBe("Paris")
-    await click("Add to trip")
+    await sendForm()
     expect(addGoAgain).toHaveBeenLastCalledWith("Paris", "Sake", { day: null, startTime: null, nights: null, mustDo: false, city: null })
     expect(navigate).toHaveBeenLastCalledWith({ to: "/trips/$tripId", params: { tripId: "Paris" }, search: { open: "copy" } })
     expect(field("add-to-trip-trip")).toBeNull()
@@ -1431,10 +1468,10 @@ describe("Add to a trip starts on the last trip added to (part 25)", () => {
     expect(await startsOn()).toBe("Paris")
     await pickTrip("Rome")
     vi.mocked(addSavedPlace).mockRejectedValueOnce(new Error("no"))
-    await click("Add to trip")
+    await sendForm()
     expect(await startsOn()).toBe("Paris")
     await pickTrip("Rome")
-    await click("Add to trip")
+    await sendForm()
     expect(await startsOn()).toBe("Rome")
     expect(field("add-to-trip-day").textContent).toBe("Ideas")
     expect(await startsOn([trips[0], tripRow("Rome", { startDate: "2001-01-01" })])).toBe("Paris")
@@ -1448,7 +1485,7 @@ describe("Add to a trip starts on the last trip added to (part 25)", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("full")
     })
-    await click("Add to trip")
+    await sendForm()
     expect(navigate).toHaveBeenLastCalledWith({ to: "/trips/$tripId", params: { tripId: "Paris" }, search: { open: "copy" } })
     expect(field("add-to-trip-trip")).toBeNull()
   })
@@ -1461,7 +1498,7 @@ describe("Add to a trip starts on the last trip added to (part 25)", () => {
     await click("1 selected")
     await act(async () => button("Add to a trip", document.body.querySelector('[data-slot="popover-content"]')!)!.click())
     expect(field("add-many-to-trip-trip").textContent).toBe("Rome")
-    await click("Add to trip")
+    await sendForm()
     expect(addSavedPlace).toHaveBeenCalledWith("Rome", "Tea", { day: null, startTime: null, nights: null, mustDo: false, city: null })
   })
 })
@@ -1471,7 +1508,7 @@ describe("Places' types (part 26)", () => {
     savedPlace("Tea", { typeId: types[2].id }), savedPlace("Gone type", { typeId: "removed" }), savedPlace("Bare"),
   ]
   const typeOf = (name: string) => rowOf(name).querySelectorAll("td")[2].textContent
-  const folds = () => [...host.querySelectorAll("tbody td[colspan]")].map((cell) => cell.textContent)
+  const folds = () => [...host.querySelectorAll('tbody tr[class*="group/table-group"] td[colspan]')].map((cell) => cell.textContent)
 
   it("are blank and ungrouped when the read fails, which says so, and right once it lands", async () => {
     // Read once per tab of the browser, so this starts from none kept.
@@ -1489,7 +1526,7 @@ describe("Places' types (part 26)", () => {
     await click("Try again")
     await settle()
     expect(button("Try again")).toBeUndefined()
-    expect(["Tea", "Gone type", "Bare"].map(typeOf)).toEqual([types[2].name, "Other", "No type"])
+    expect(["Tea", "Gone type", "Bare"].map(typeOf)).toEqual([types[2].name, "Other", "None"])
     expect(folds()).toHaveLength(3)
   })
 })
@@ -1514,7 +1551,7 @@ describe("a Google place's photo (part 24)", () => {
     await placesSection({ saved: [savedPlace("Tea")] })
     await click("New place")
     await pickPlace("new-place-name")
-    await click("Create saved place")
+    await click("Create place")
     await settle()
     expect(makeSavedPlace).toHaveBeenCalledWith(expect.objectContaining({ title: "Ichiran" }))
     expect(fillSavedPhoto).toHaveBeenCalledWith("new-place", "places/ichiran/photos/1")
@@ -1522,7 +1559,7 @@ describe("a Google place's photo (part 24)", () => {
     await click("New place")
     typeInto(field("new-place-name"), "Corner cafe")
     await act(async () => void field("new-place-name").dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
-    await click("Create saved place")
+    await click("Create place")
     await settle()
     expect(makeSavedPlace).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Corner cafe" }))
     expect(fillSavedPhoto).not.toHaveBeenCalled()
@@ -1597,7 +1634,7 @@ describe("a Google place's photo (part 24)", () => {
       act(() => root.render(null))
       draw(
         tripPage([]),
-        <PasteBookingDialog open onClose={() => {}} tripId="trip-1" days={3} startDate={null} today={null} types={types} currency="JPY" onCreated={() => {}} />,
+        <PasteBooking open onClose={() => {}} tripId="trip-1" days={3} startDate={null} today={null} types={types} currency="JPY" onCreated={() => {}} />,
         { refresh }
       )
       typeInto(field("paste-booking-email"), "Your table")
@@ -1625,6 +1662,17 @@ describe("a Google place's photo (part 24)", () => {
   })
 })
 
+it("Quick notes is a card that folds, and Add tips opens it", async () => {
+  const notes = (writing: boolean) => act(() => root.render(<TooltipProvider><RecordNotes writing={writing}>Bring cash</RecordNotes></TooltipProvider>))
+  notes(false)
+  expect(text()).toContain("Bring cash")
+  await click("Quick notes")
+  expect(text()).not.toContain("Bring cash")
+  notes(true)
+  await settle()
+  expect(text()).toContain("Bring cash")
+})
+
 describe("a new type's colour (part 28)", () => {
   it("is one no type has, then the one used least", () => {
     let held = DEFAULT_TYPES.map(({ color }) => ({ color: color as string }))
@@ -1639,9 +1687,49 @@ describe("a new type's colour (part 28)", () => {
 
   it("is what Add type asks for", async () => {
     vi.mocked(addActivityType).mockResolvedValue({ ...types[0], id: "new", name: "New type", builtin: null } as never)
-    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
+    act(() => root.render(<TypesMenu />))
+    await showTypes()
     await settle()
     await click("Add type")
     expect(addActivityType).toHaveBeenCalledWith({ name: "New type", icon: "star", color: nextTypeColor(DEFAULT_TYPES) })
+  })
+})
+
+describe("the trip's tabs in Travel trips 4", () => {
+  const photo = "https://pictures.example/a.jpg"
+  const withPhotos = ["Tea", "Walk", "Temple"].map((title, index) => card(title, { photoUrl: photo, day: index < 2 ? 1 : 2 }))
+
+  it("the arrow keys go from photo to photo, through every day", () => {
+    draw(tripPage(withPhotos), <TripPhotosView activities={withPhotos} jump={null} />)
+    const pictures = [...host.querySelectorAll<HTMLElement>("[data-picture]")]
+    act(() => pictures[1].focus())
+    act(() => void pictures[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })))
+    expect(document.activeElement).toBe(pictures[2])
+    act(() => void pictures[2].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })))
+    expect(document.activeElement).toBe(pictures[2])
+  })
+
+  it("Show beside what the filter hides clears the filter, on Day, Map and Photos", async () => {
+    const cards = [card("Tea", { photoUrl: photo }), card("Walk", { photoUrl: photo })]
+    for (const view of ["day", "map", "photos"] as const) {
+      act(() => root.render(null))
+      const now = middle(cards, { view, q: "tea" }, { days: 1 })
+      await settle()
+      expect(text()).toContain("1 hidden by the filter")
+      await click("Show everything the filter hides")
+      expect(now.search.q).toBeUndefined()
+      expect(text()).not.toContain("hidden by the filter")
+    }
+  })
+
+  it("a day on the List has the Board's +, and a description written there saves", async () => {
+    middle([card("Tea")], { view: "list" }, { days: 1 })
+    await click("Add to Day 1")
+    await click("Add a description")
+    const box = document.body.querySelector<HTMLInputElement>('input[aria-label="Day 1\'s description"]')!
+    typeInto(box, "Old town")
+    await click("Save")
+    await settle()
+    expect(saveDayInfo).toHaveBeenCalledWith({ tripId: "trip-1", day: 1, note: "Old town" })
   })
 })

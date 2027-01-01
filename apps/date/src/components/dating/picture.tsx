@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ImageOffIcon, Loader2Icon, UserRoundIcon } from "lucide-react"
+import { ImageOffIcon, UserRoundIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -41,7 +41,7 @@ export function DatingPicture({
   alt: string
   className?: string
   fit?: "cover" | "contain"
-  /** Drawn instead of the grey box while the picture loads, or when there is none: a lead's letter. */
+  /** Drawn instead of the grey box, which holds its place while the picture loads, or when there is none: a lead's letter. */
   fallback?: React.ReactNode
 }) {
   const [loaded, setLoaded] = React.useState<{ id: string; src: string } | null>(null)
@@ -69,9 +69,7 @@ export function DatingPicture({
           <UserRoundIcon className="size-1/3 max-h-8 max-w-8" aria-hidden />
         ) : failed ? (
           <ImageOffIcon className="size-4" aria-hidden />
-        ) : (
-          <Loader2Icon className="size-4 animate-spin" aria-hidden />
-        )}
+        ) : null}
       </span>
     )
   }

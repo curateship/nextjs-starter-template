@@ -553,7 +553,7 @@ describe("the break buffer", () => {
   })
 })
 
-describe("the master switch in Settings", () => {
+describe("the master switch in the left ⋮", () => {
   it("fires nothing while paused, waits for the price to come back, then fires once", async () => {
     const userId = await person()
     const id = await armedLine(userId, 100)

@@ -94,8 +94,10 @@ export function nextOpening(lastClose: string) {
 
 /** "9:00 AM to 5:00 PM", "Closed", or two spans joined: one line per weekday that is set, for the right panel. `index` is 0 for Sunday. */
 export function hoursLines(hours: OpeningHours) {
-  return hours.flatMap((spans, weekday) =>
-    spans
+  // Stored Sunday first, and listed Monday first like every week in Travel.
+  return [1, 2, 3, 4, 5, 6, 0].flatMap((weekday) => {
+    const spans = hours[weekday]
+    return spans
       ? [
           {
             index: weekday,
@@ -113,5 +115,5 @@ export function hoursLines(hours: OpeningHours) {
           },
         ]
       : []
-  )
+  })
 }

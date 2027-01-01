@@ -26,7 +26,7 @@ export const lineAlertListSchema = z.object({
   armed: z.array(lineAlertSchema),
   fired: z.array(lineAlertSchema),
   /**
-   * The master switch in Settings is off: every line keeps its armed state
+   * The master switch in the left ⋮ is off: every line keeps its armed state
    * but none fires until it goes back on.
    */
   paused: z.boolean(),

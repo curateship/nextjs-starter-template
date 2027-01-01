@@ -1,13 +1,13 @@
-import { formatClockTime, formatDuration } from "@/lib/format/format-time"
-import { appName, isChatApp, type AnyApp, type SwipeDecision } from "@/lib/dating/options"
+import { formatClockTime, formatDuration, formatRecentDay, formatRecentDayAndTime } from "@/lib/format/format-time"
+import { appName, isChatApp, type AnyApp } from "@/lib/dating/options"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 
 type Moment = Date | string
 
 /**
- * What a sample's foot and reply box say, in place of a red error on each
- * click (task "features/08-dashboard-polish", part 35). The dashboard never
- * asks the server for a sample, and the server would refuse if it did.
+ * What a sample says by its reply box, and in the dropdown of a button that
+ * can't work on one. The dashboard never asks the server for a sample, and the
+ * server would refuse if it did.
  */
 export const SAMPLE_LINE = "This is a sample. Nothing reaches a phone."
 
@@ -15,20 +15,9 @@ function asDate(value: Moment): Date {
   return typeof value === "string" ? new Date(value) : value
 }
 
-/**
- * A day and month, such as "18 Oct", in the reader's own time zone. A day in
- * another year says which, "18 Oct 2026", so in January an October chat does
- * not read as ten months ahead.
- */
-export function dayWords(value: Moment, now: Date = new Date()): string {
-  const at = asDate(value)
-  return at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })
-}
-
-/** The same day in full inside a sentence, "December 3", with the year when it is not this one. */
-export function longDayWords(value: Moment, now: Date = new Date()): string {
-  const at = asDate(value)
-  return at.toLocaleDateString("en-US", { month: "long", day: "numeric", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })
+/** "Sat", in the reader's own time zone. */
+function weekDay(at: Date): string {
+  return at.toLocaleDateString("en-US", { weekday: "short" })
 }
 
 /** "YYYY-MM-DD" of a moment in the reader's own time zone. */
@@ -44,15 +33,17 @@ function dayOf(at: Date, now: Date): "today" | "yesterday" | "older" {
   return "older"
 }
 
-/** "Sat, 18 Oct", the day a message came, in the reader's own time zone, with the year when it is not this one. */
-export function chatDayWords(value: Moment): string {
+/** The day a message came, in the reader's own time zone: "Today", "Yesterday" or "Sat, Oct 18". */
+export function chatDayWords(value: Moment, now: Date = new Date()): string {
   const at = asDate(value)
-  return `${at.toLocaleDateString("en-GB", { weekday: "short" })}, ${dayWords(at)}`
+  const day = dayOf(at, now)
+  if (day === "older") return `${weekDay(at)}, ${formatRecentDay(at, now)}`
+  return day === "today" ? "Today" : "Yesterday"
 }
 
 /**
- * How the Dating screens say a time: the clock for today, "Yesterday" and the
- * clock, or the day and month, in the reader's own time zone.
+ * How the Dating dashboard says a time, in the reader's own time zone: the
+ * clock for today, "Yesterday 9:16 AM", or "Oct 22, 9:16 AM".
  */
 export function whenWords(value: Moment | null, now: Date = new Date()): string {
   if (!value) return ""
@@ -60,37 +51,26 @@ export function whenWords(value: Moment | null, now: Date = new Date()): string 
   const day = dayOf(at, now)
   if (day === "today") return formatClockTime(at)
   if (day === "yesterday") return `Yesterday ${formatClockTime(at)}`
-  return `${dayWords(at, now)} ${formatClockTime(at)}`
+  return formatRecentDayAndTime(at, now)
 }
 
-/** The same time inside a sentence: "today at 9:16 AM", "yesterday at 9:16 AM" or "on 22 Oct at 9:16 AM". */
-export function onDayWords(value: Moment, now: Date = new Date()): string {
-  const at = asDate(value)
-  const day = dayOf(at, now)
-  if (day === "older") return `on ${dayWords(at, now)} at ${formatClockTime(at)}`
-  return `${day} at ${formatClockTime(at)}`
+/** The same inside a sentence: "Away since yesterday 9:16 AM". A month keeps its capital. */
+export function whenSaid(value: Moment | null, now?: Date): string {
+  return whenWords(value, now).replace("Yesterday", "yesterday")
 }
 
 export function nameAndAge(name: string, age: number | null): string {
   return age ? `${name}, ${age}` : name
 }
 
-export function swipeWords(swipe: SwipeDecision, by: "member" | "ai" | null): string {
-  if (swipe === "none") return "Not swiped"
-  const done = swipe === "super" ? "Super Liked" : swipe === "like" ? "Liked" : "Passed"
-  return `${done} by ${by === "ai" ? "the AI" : "you"}`
-}
-
 export function dollars(value: number): string {
   return value < 10 ? `$${value.toFixed(2)}` : `$${Math.round(value)}`
 }
 
-/** A date's day and time, such as "Sat 3 Jan, 7:00 PM", in the reader's own time zone, with the year when it is not this one. */
+/** A date's day and time, "Sat, Jan 3, 7:00 PM", in the reader's own time zone, with the year when it is not this one. */
 export function dateTimeWords(value: Moment, now: Date = new Date()): string {
   const at = asDate(value)
-  // The weekday is asked for alone: with a year beside it, the browser puts a comma after it.
-  const weekday = at.toLocaleDateString("en-GB", { weekday: "short" })
-  return `${weekday} ${dayWords(at, now)}, ${formatClockTime(at)}`
+  return `${weekDay(at)}, ${formatRecentDayAndTime(at, now)}`
 }
 
 /** What the date window says of a day or time already gone, or null while it is ahead. It still saves: an old date may be written down. */
@@ -104,24 +84,24 @@ const WEEK_MS = 7 * 86_400_000
 
 /**
  * A date's day in a few words, for the list's Needs column and its grey line
- * (task "features/08-dashboard-polish", part 5): "Was 25 Oct" once it has
- * passed, "Date Sun 7:00 PM" in the coming week, and "Date 3 Jan" after that,
+ * (task "features/08-dashboard-polish", part 5): "Was Oct 25" once it has
+ * passed, "Date Sun 7:00 PM" in the coming week, and "Date Jan 3" after that,
  * so a weekday never stands for a day months away.
  */
 export function dateDayWords(value: Moment, now: Date = new Date()): string {
   const at = asDate(value)
-  if (at.getTime() < now.getTime()) return `Was ${dayWords(at, now)}`
-  if (at.getTime() - now.getTime() <= WEEK_MS) return `Date ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${formatClockTime(at)}`
-  return `Date ${dayWords(at, now)}`
+  if (at.getTime() < now.getTime()) return `Was ${formatRecentDay(at, now)}`
+  if (at.getTime() - now.getTime() <= WEEK_MS) return `Date ${weekDay(at)} ${formatClockTime(at)}`
+  return `Date ${formatRecentDay(at, now)}`
 }
 
-/** A moment still to come, inside a sentence: "at 9:40 PM" today, "tomorrow at 9:40 AM", or "on Fri 25 Dec at 9:40 AM". */
+/** A moment still to come, inside a sentence: "at 9:40 PM" today, "tomorrow at 9:40 AM", or "on Fri, Dec 25 at 9:40 AM". */
 export function comingWords(value: Moment, now: Date = new Date()): string {
   const at = asDate(value)
   const day = (from: Date, ahead: number) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + ahead).toDateString()
   if (at.toDateString() === day(now, 0)) return `at ${formatClockTime(at)}`
   if (at.toDateString() === day(now, 1)) return `tomorrow at ${formatClockTime(at)}`
-  return `on ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${dayWords(at, now)} at ${formatClockTime(at)}`
+  return `on ${weekDay(at)}, ${formatRecentDay(at, now)} at ${formatClockTime(at)}`
 }
 
 /** Where a read the member asked for stands: another walk may have the phone first. */
@@ -138,12 +118,11 @@ export function resumeWords(app: AnyApp, stopped: NonNullable<DatingDashboard["a
   return `Nothing runs on ${onApp} until you sort it out on the phone and click Resume.`
 }
 
-/** A moment lately: the clock for today, "Tue 9:40 PM" within the week, "3 Dec 9:40 PM" before that. */
+/** A moment lately: the clock for today, "Tue 9:40 PM" within the week, "Dec 3, 9:40 PM" before that. */
 export function lastWeekWords(value: Moment, now: Date = new Date()): string {
   const at = asDate(value)
   if (dayOf(at, now) === "today") return formatClockTime(at)
-  const day = now.getTime() - at.getTime() < WEEK_MS ? at.toLocaleDateString("en-GB", { weekday: "short" }) : dayWords(at, now)
-  return `${day} ${formatClockTime(at)}`
+  return now.getTime() - at.getTime() < WEEK_MS ? `${weekDay(at)} ${formatClockTime(at)}` : formatRecentDayAndTime(at, now)
 }
 
 /** How long something lasted: "for 3h", or "20m so far" while it still does. */

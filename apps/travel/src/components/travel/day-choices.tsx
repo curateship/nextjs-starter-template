@@ -33,6 +33,7 @@ export function DayChoices({
       <Calendar
         mode="single"
         autoFocus
+        weekStartsOn={1}
         selected={selected}
         defaultMonth={selected}
         disabled={[...(first ? [{ before: first }] : []), ...(last ? [{ after: last }] : [])]}

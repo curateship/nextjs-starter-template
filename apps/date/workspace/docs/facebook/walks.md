@@ -33,9 +33,9 @@ Facebook Dating has no Super Like, and Date does not read or change the member's
 
 Every word and label is in `src/server/facebook/screen-words.ts`, and the stop screens' words in `src/server/facebook/stop-screens.ts`. They were written on 22 Oct 2026 before any phone was read, from how Facebook's Android app is known to label itself. Facebook draws its own screens and gives few view ids, so these are words and spoken labels only, each with several candidates.
 
-**Until the first run on the real phone these are guesses.** When a walk cannot find something, it fails saying what, with a picture. For the buttons in `FACEBOOK_SCREENS`' `buttons` the member fixes it from the Phone panel with one click (`../tinder/stop-screens-and-limits.md`). For anything else:
+**Until the first run on the real phone these are guesses.** When a walk cannot find something, it fails saying what, with a picture. For the buttons in `FACEBOOK_SCREENS`' `buttons` the member fixes it in the open phone, under Phone and profile, with one click (`../tinder/stop-screens-and-limits.md`). For anything else:
 
-1. In the dashboard's phone panel, under What the phone did, open the failed step's picture.
+1. Under Phone and profile on the dashboard, open the phone, and under What the phone did open the failed step's picture.
 2. Look at the box's words or label on that screen, or let a walk read it.
 3. Change or add the line in `screen-words.ts`.
 4. The walks are tested against hand-made screens in `src/server/facebook/fixtures/fake-facebook.ts`. Swap a hand-made screen for a real one when a real one is read, and run `src/server/facebook/walks.test.ts`.

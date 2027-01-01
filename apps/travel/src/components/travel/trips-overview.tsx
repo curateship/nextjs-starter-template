@@ -1,22 +1,32 @@
 import * as React from "react"
-import { useNavigate } from "@tanstack/react-router"
-import { ArrowUpRightIcon, PlaneTakeoffIcon, PlusIcon } from "lucide-react"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { ArrowUpRightIcon, PlaneTakeoffIcon } from "lucide-react"
 
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
-import { RatingValue } from "@/components/travel/stars"
+import { CrmRowMenu } from "@/components/crm/crm-row"
+import { useRowActions } from "@/components/shared/three-panel/row-actions"
 import { CoverImage } from "@/components/travel/cover-image"
+import { DateBox } from "@/components/travel/date-box"
 import { DayWeatherLine, TypicalWeatherLine, useTripWeatherRead } from "@/components/travel/day-weather"
-import { NewTripDialog } from "@/components/travel/new-trip-dialog"
+import { HoldRows } from "@/components/travel/hold-rows"
+import { NewTrip } from "@/components/travel/new-trip"
+import { RatingValue } from "@/components/travel/stars"
+import { TodayChip } from "@/components/travel/today-chip"
+import { useTripActions, useTripWork } from "@/components/travel/trip-actions"
+import { useTripRows } from "@/components/travel/trip-cells"
 import { TripsMap } from "@/components/travel/trips-map"
 import { TripsYearView } from "@/components/travel/trips-year-view"
 import { TodaysRepeatRows } from "@/components/travel/todays-repeats-widget"
+import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
+import { useTypesRound } from "@/components/travel/use-types-round"
 import { WorldMap } from "@/components/travel/world-map"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { Meter } from "@/components/ui/meter"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import {
@@ -38,6 +48,7 @@ import { formatMoney } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { dayOfTripLine, mapStatesOf, nextTripOf, OVERVIEW_LIST_MAX, tabOf, undatedTripOf, usualCurrency, withMarkedBeen } from "@/lib/travel/trips-lists"
 import type { TripSearch } from "@/lib/travel/trip-search"
+import { sectionSearch } from "@/lib/travel/trips-search"
 import { findTripsWidget, TRIPS_WIDGET_OFFER, type TripsWidgetId } from "@/lib/travel/trips-widgets"
 
 /** The most rows a list widget shows; the rest are a scroll away in their section. */
@@ -63,17 +74,19 @@ export function TripsOverview({
   // Read only when a widget that needs them is on Overview.
   const needsFigures = wants("must-do", "ideas", "money", "next-money")
   const needsPlaces = wants("best-rated", "countries", "world-map")
+  // Their rows draw each type's icon, which the left ⋮ beside them changes.
+  const typesRound = useTypesRound()
   const figures = useLoad(
     () => (needsFigures ? loadTripsOverviewFigures() : Promise.resolve(null)),
     getTravelErrorMessage,
-    { keys: [needsFigures], remember: "trips-overview-figures" }
+    { keys: [needsFigures, typesRound], remember: "trips-overview-figures" }
   )
   // The best rated places and the countries been to, worked out on the server: a list of 50 and a few countries,
   // where every place done on any trip and every saved place used to be sent for them.
   // A trip put in the bin, or back, changes both, so they are read again then. What shows stays until they land.
   const outOfBin = trips.flatMap((trip) => (tabOf(trip) === "bin" ? [] : [trip.id])).join(" ")
   const places = useLoad(() => (needsPlaces ? loadOverviewPlaces() : Promise.resolve(null)), getTravelErrorMessage, {
-    keys: [needsPlaces, outOfBin],
+    keys: [needsPlaces, outOfBin, typesRound],
     remember: "trips-overview-places",
   })
   // The World map and Countries count the same countries from the same two reads.
@@ -123,11 +136,20 @@ export function TripsOverview({
           <WorldMapWidget places={places} marks={marks} trips={trips} onMark={readOnly ? null : markOne} />
         )
       case "year":
-        return <YearWidget trips={trips} />
+        return <YearWidget trips={trips} readOnly={readOnly} />
       case "must-do":
         return (
           <CardsWidget
             read={figures}
+            name="Must do"
+            seeAll={
+              nextTrip &&
+              ((words) => (
+                <Link to="/trips/$tripId" params={{ tripId: nextTrip.id }} search={{ view: "list", must: "yes" }}>
+                  {words}
+                </Link>
+              ))
+            }
             pick={(read) => read.mustDo.filter((card) => card.tripId === nextTrip?.id)}
             // Every row is on the next trip, so the line says the day and not the trip's name again.
             line={(card) => dayLine(card.day, nextTrip?.startDate ?? null)}
@@ -138,6 +160,7 @@ export function TripsOverview({
         return (
           <CardsWidget
             read={figures}
+            name="your ideas"
             pick={(read) => upcomingIdeas(read, trips)}
             line={(card) => card.tripName}
             empty="No ideas waiting on an upcoming trip."
@@ -196,7 +219,7 @@ function Quiet({ children }: { children: React.ReactNode }) {
 }
 
 /** Reading, failed with Try again, or the widget. A failed reload says so above the old figures (Travel polish 8, part 20). */
-function Loaded<T>({ read, children }: { read: Read<T>; children: (data: T) => React.ReactNode }) {
+function Loaded<T>({ read, name, children }: { read: Read<T>; /** What loads, as "Loading your ideas…" says it. */ name: string; children: (data: T) => React.ReactNode }) {
   if (read.data) {
     return (
       <>
@@ -206,7 +229,7 @@ function Loaded<T>({ read, children }: { read: Read<T>; children: (data: T) => R
     )
   }
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
-  return <LoadingRow label="Loading…" className="p-3" />
+  return <LoadingRow label={`Loading ${name}…`} className="p-3" />
 }
 
 /** The next trip's weather reading, as both weather widgets take it. */
@@ -233,18 +256,21 @@ function OpenButton({ tripId, on = {}, children }: { tripId: string; on?: OpensO
 function OpenRow({
   tripId,
   on,
+  icon,
   title,
   line,
   end,
 }: {
   tripId: string
   on?: OpensOn
+  icon?: React.ReactNode
   title: React.ReactNode
   line?: React.ReactNode
   end?: React.ReactNode
 }) {
   return (
     <OpenButton tripId={tripId} on={on}>
+      {icon}
       <span className="grid min-w-0 flex-1">
         <span className="truncate">{title}</span>
         {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
@@ -257,7 +283,8 @@ function OpenRow({
 /**
  * Next trip: the one on today, with its day and a way into today on its
  * board, or the soonest still to come with its countdown. With no dated trip
- * to come, it names the first one that needs a start date, or offers New trip.
+ * to come, it names the first one that needs a start date, with the date's box
+ * right there, or offers New trip.
  */
 function NextTripWidget({
   trip,
@@ -270,7 +297,7 @@ function NextTripWidget({
 }) {
   const navigate = useNavigate()
   const readOnly = useTravelOffline()
-  const [creating, setCreating] = React.useState(false)
+  const { save } = useTripRows()
   if (!trip) {
     return (
       <div className="grid justify-items-start gap-2 p-3">
@@ -278,17 +305,21 @@ function NextTripWidget({
           {undated ? `${undated.name} needs a start date` : "No trip coming up."}
         </p>
         {undated ? (
-          <Button type="button" size="sm" onClick={() => void navigate({ to: "/trips/$tripId", params: { tripId: undated.id } })}>
-            <ArrowUpRightIcon className="size-4" />
-            Open trip
-          </Button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {readOnly ? null : (
+              <DateBox value={null} placeholder="Add a start date" className="w-fit" onPick={(startDate) => (startDate ? void save(undated, { startDate }) : undefined)} />
+            )}
+            <Button type="button" onClick={() => void navigate({ to: "/trips/$tripId", params: { tripId: undated.id } })}>
+              <ArrowUpRightIcon className="size-4" />
+              Open trip
+            </Button>
+          </div>
         ) : readOnly ? null : (
-          <Button type="button" size="sm" onClick={() => setCreating(true)}>
-            <PlusIcon className="size-4" />
-            New trip
-          </Button>
+          // Nothing else is in the widget, so its button keeps its words however narrow it is.
+          <div className="[&_button>span]:not-sr-only">
+            <NewTrip usualCurrency={usualCurrency(trips)} />
+          </div>
         )}
-        <NewTripDialog open={creating} usualCurrency={usualCurrency(trips)} onClose={() => setCreating(false)} />
       </div>
     )
   }
@@ -301,7 +332,7 @@ function NextTripWidget({
       {/* As tall as the words while they fit, and scrolling once the widget is dragged shorter than they are. */}
       <ScrollArea className="flex min-h-0 flex-col" viewportClassName="h-auto min-h-0">
         <div className="grid gap-1 p-3">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <PlaneTakeoffIcon className="size-3.5" aria-hidden />
             {onDay ? "On now" : countdown(trip)}
           </span>
@@ -329,13 +360,32 @@ function NextTripWidget({
   )
 }
 
-function YearWidget({ trips }: { trips: readonly TripListRow[] }) {
-  const navigate = useNavigate()
+/** The year's trips. A right-click on one, or a press and hold, has the Trips table's own menu (Travel trips 4, part 24). */
+function YearWidget({ trips, readOnly }: { trips: readonly TripListRow[]; readOnly: boolean }) {
+  const actions = useTripActions(useTripWork())
+  const { items, asked } = useRowActions()
+  const [clicked, setClicked] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const trip = clicked ? trips.find((each) => each.id === clicked.id) : undefined
   const kept = React.useMemo(() => trips.filter((trip) => tabOf(trip) !== "bin"), [trips])
   return (
-    <ScrollArea className="min-h-0 flex-1">
-      <TripsYearView trips={kept} onOpen={(trip) => void navigate({ to: "/trips/$tripId", params: { tripId: trip.id } })} />
-    </ScrollArea>
+    <>
+      <ScrollArea className="min-h-0 flex-1">
+        <HoldRows rightClick={!readOnly} onHold={(at) => (readOnly ? undefined : setClicked(at))}>
+          <TripsYearView trips={kept} onOpen={actions.open} />
+        </HoldRows>
+      </ScrollArea>
+      {clicked && trip ? (
+        <CrmRowMenu
+          key={`${clicked.id}-${clicked.x}-${clicked.y}`}
+          at={clicked}
+          massSelect={null}
+          items={items(actions.actionsOf(trip))}
+          onClose={() => setClicked(null)}
+        />
+      ) : null}
+      {asked}
+      {actions.questions}
+    </>
   )
 }
 
@@ -359,20 +409,34 @@ function MoreLine({ total }: { total: number }) {
   ) : null
 }
 
+/** Under a list, the way to all of it where that is one list elsewhere (Travel trips 4, part 12). */
+function SeeAll({ total, link }: { total: number; link: (words: string) => React.ReactElement }) {
+  return (
+    <Button asChild variant="ghost" size="sm" className="mt-1 w-full text-muted-foreground">
+      {link(total > LIST_MAX ? `See all ${total.toLocaleString()}` : "See all")}
+    </Button>
+  )
+}
+
 /** Must do or Ideas: cards, each opening on its trip, with the grey line its widget gives. */
 function CardsWidget({
   read,
+  name,
+  seeAll,
   pick,
   line,
   empty,
 }: {
   read: Read<OverviewFigures>
+  name: string
+  /** Left out for Ideas, which are on several trips and in no one list. */
+  seeAll?: ((words: string) => React.ReactElement) | null
   pick: (read: OverviewFigures) => OverviewCard[]
   line: (card: OverviewCard) => string
   empty: string
 }) {
   return (
-    <Loaded read={read}>
+    <Loaded read={read} name={name}>
       {(figures) => {
         const cards = pick(figures)
         if (cards.length === 0) return <Quiet>{empty}</Quiet>
@@ -383,11 +447,12 @@ function CardsWidget({
                 key={card.activityId}
                 tripId={card.tripId}
                 on={{ open: card.activityId }}
+                icon={<ActivityTypeIcon type={card.type} />}
                 title={card.title}
                 line={line(card)}
               />
             ))}
-            <MoreLine total={cards.length} />
+            {seeAll ? <SeeAll total={cards.length} link={seeAll} /> : <MoreLine total={cards.length} />}
           </Scroll>
         )
       }}
@@ -398,7 +463,7 @@ function CardsWidget({
 /** What repeats today, each with its Done tick. The names open the trip's Board on today with the repeat open. */
 function TodaysRepeatsWidget({ read, readOnly }: { read: ReturnType<typeof useLoad<TodaysRepeats | null>>; readOnly: boolean }) {
   return (
-    <Loaded read={read}>
+    <Loaded read={read} name="today's repeats">
       {({ onTrip, repeats }) => {
         if (!onTrip) return <Quiet>No trip is on today.</Quiet>
         if (!repeats.length) return <Quiet>Nothing repeats today.</Quiet>
@@ -429,7 +494,7 @@ function TodaysRepeatsWidget({ read, readOnly }: { read: ReturnType<typeof useLo
  */
 function WeatherWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTrip: string; read: WeatherRead }) {
   if (!trip) return <Quiet>{noTrip}</Quiet>
-  if (!trip.destination) return <Quiet>Give {trip.name} a destination to see its weather.</Quiet>
+  if (!trip.destination) return <Quiet>{trip.name} has no destination, so there is no weather to show.</Quiet>
   const failed = <ErrorRow message={`The weather for ${trip.destination} didn't load.`} onRetry={read.retry} className="shrink-0 gap-2 p-3" />
   if (read.status === "failed") return failed
   if (read.status === "loading") return <LoadingRow label={`Loading the weather for ${trip.destination}…`} className="p-3" />
@@ -454,10 +519,12 @@ function WeatherWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTri
             tripId={trip.id}
             on={{ day: row.day, view: "board" }}
             title={
-              <span className="text-sm">
-                Day {row.day}
-                {row.date ? <span className="text-muted-foreground"> · {formatDayDate(row.date)}</span> : null}
-                {row.day === today ? " · Today" : null}
+              <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                <span className="truncate">
+                  Day {row.day}
+                  {row.date ? <span className="text-muted-foreground"> · {formatDayDate(row.date)}</span> : null}
+                </span>
+                {row.day === today ? <TodayChip /> : null}
               </span>
             }
             line={row.forecast ? <DayWeatherLine weather={row.forecast} /> : <TypicalWeatherLine typical={row.typical!} />}
@@ -492,7 +559,7 @@ function HolidaysWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTr
         <Quiet>
           {trip.destination
             ? `No country found for ${trip.destination}, so its public holidays can't be shown.`
-            : `Give ${trip.name} a destination to see its public holidays.`}
+            : `${trip.name} has no destination, so there are no public holidays to show.`}
         </Quiet>
       )
     }
@@ -511,7 +578,8 @@ function HolidaysWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTr
               tripId={trip.id}
               on={{ day: holiday.day, view: "board" }}
               title={<span className="text-sm">{holiday.name}</span>}
-              line={`Day ${holiday.day}${date ? ` · ${formatDayDate(date)}` : ""}${holiday.day === today ? " · Today" : ""}`}
+              end={holiday.day === today ? <TodayChip className="shrink-0" /> : null}
+              line={`Day ${holiday.day}${date ? ` · ${formatDayDate(date)}` : ""}`}
             />
           )
         })}
@@ -523,7 +591,7 @@ function HolidaysWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTr
 /** The places given the most stars, each opening its card on its trip. */
 function BestRatedWidget({ read }: { read: Read<OverviewPlaces> }) {
   return (
-    <Loaded read={read}>
+    <Loaded read={read} name="the best rated places">
       {({ rated, ratedCount }) => {
         if (rated.length === 0) return <Quiet>No places rated yet. Rate the trip, in a trip's ⋮, gives them stars.</Quiet>
         return (
@@ -533,6 +601,7 @@ function BestRatedWidget({ read }: { read: Read<OverviewPlaces> }) {
                 key={place.id}
                 tripId={place.tripId}
                 on={{ open: place.id }}
+                icon={<ActivityTypeIcon type={place.type} />}
                 title={place.title}
                 line={place.tripName}
                 end={
@@ -540,7 +609,14 @@ function BestRatedWidget({ read }: { read: Read<OverviewPlaces> }) {
                 }
               />
             ))}
-            <MoreLine total={ratedCount} />
+            <SeeAll
+              total={ratedCount}
+              link={(words) => (
+                <Link to="/trips" search={sectionSearch("places", { tab: "been", sort: "stars" })}>
+                  {words}
+                </Link>
+              )}
+            />
           </Scroll>
         )
       }}
@@ -569,7 +645,7 @@ function WorldMapWidget({
   ...reads
 }: BeenReads & { trips: readonly TripListRow[]; onMark: ((country: string, mark: CountryMark["mark"] | null) => void) | null }) {
   return (
-    <Loaded read={beenRead(reads)}>
+    <Loaded read={beenRead(reads)} name="the world map">
       {({ places, marks }) => {
         const been = withMarkedBeen(places.been, marks).countries
         return <WorldMap been={been} states={mapStatesOf(been, trips, marks)} marks={marks} trips={trips} onMark={onMark} />
@@ -587,10 +663,10 @@ function WorldMapWidget({
  */
 function CountriesWidget(reads: BeenReads) {
   return (
-    <Loaded read={beenRead(reads)}>
+    <Loaded read={beenRead(reads)} name="the countries">
       {({ places, marks }) => {
         const { countries, unknown } = withMarkedBeen(places.been, marks)
-        if (countries.length === 0) return <Quiet>Mark places Done on a trip, or tick Been here on a saved place, to count where you've been.</Quiet>
+        if (countries.length === 0) return <Quiet>No countries been to yet.</Quiet>
         const cityCount = countries.reduce((sum, country) => sum + country.cities.length, 0)
         return (
           <Scroll>
@@ -625,7 +701,7 @@ function MoneyThisYearWidget({ read, trips }: { read: Read<OverviewFigures>; tri
   const today = todayIn(null)
   const year = today.slice(0, 4)
   return (
-    <Loaded read={read}>
+    <Loaded read={read} name="this year's money">
       {(figures) => {
         const started = new Map(
           trips
@@ -660,12 +736,11 @@ function MoneyThisYearWidget({ read, trips }: { read: Read<OverviewFigures>; tri
 function NextMoneyWidget({ read, trip, noTrip }: { read: Read<OverviewFigures>; trip: TripListRow | null; noTrip: string }) {
   if (!trip) return <Quiet>{noTrip}</Quiet>
   return (
-    <Loaded read={read}>
+    <Loaded read={read} name="the trip's money">
       {(figures) => {
         const money = figures.money.find((each) => each.tripId === trip.id)
         const planned = money?.plannedCents ?? 0
         const budget = money?.budgetCents ?? null
-        const share = budget ? Math.min(1, planned / budget) : null
         return (
           <Scroll>
             <OpenButton tripId={trip.id}>
@@ -675,17 +750,14 @@ function NextMoneyWidget({ read, trip, noTrip }: { read: Read<OverviewFigures>; 
                   {formatMoney(planned, trip.currency)}
                   {budget ? <span className="text-sm font-normal text-muted-foreground"> of {formatMoney(budget, trip.currency)}</span> : null}
                 </span>
-                {share !== null ? (
-                  <div
-                    className="h-2 overflow-hidden rounded-full bg-muted"
-                    role="meter"
-                    aria-label="Budget planned"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(share * 100)}
-                  >
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
-                  </div>
+                {budget ? (
+                  <Meter
+                    value={planned}
+                    max={budget}
+                    label="Budget planned"
+                    valueText={`${formatMoney(planned, trip.currency)} of ${formatMoney(budget, trip.currency)}`}
+                    tone={planned > budget ? "critical" : "default"}
+                  />
                 ) : (
                   <span className="text-xs text-muted-foreground">No budget set. The Budget block in the trip's description sets one.</span>
                 )}

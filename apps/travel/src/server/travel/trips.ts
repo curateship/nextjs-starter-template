@@ -830,23 +830,25 @@ async function ownCards(userId: string, activityIds: string[], database: Pick<Cu
 }
 
 /**
- * Mass select's Mark done and Mark not done (More Travel features part 12;
- * Tyler: "Mark done / not done"): every ticked card in one request. Cards
- * that aren't the person's, or are in the bin, are skipped and not counted.
+ * Mass select's Mark done (More Travel features part 12), Must do and Change
+ * type (Travel trips 4, parts 19 and 20): every ticked card in one request.
+ * Cards that aren't the person's, or are in the bin, are skipped and not
+ * counted.
  */
-export async function markActivitiesDone(
+export async function changeActivities(
   userId: string,
-  input: { activityIds: string[]; done: boolean },
+  { activityIds, ...change }: { activityIds: string[]; done?: boolean; mustDo?: boolean; typeId?: string | null },
   database: CustomShellDb = db
 ) {
-  const asked = [...new Set(input.activityIds)]
+  await checkTypeId(userId, change.typeId, database)
+  const asked = [...new Set(activityIds)]
   // One read for every ticked card, kept only when it is on one of the person's trips and in no bin.
   const owned = await ownCards(userId, asked, database)
   const changed = owned.map((row) => row.id)
   if (changed.length) {
     await database
       .update(travelActivities)
-      .set({ done: input.done, updatedAt: now() })
+      .set({ ...change, updatedAt: now() })
       .where(inArray(travelActivities.id, changed))
   }
   for (const tripId of new Set(owned.map((row) => row.tripId))) await touchTrip(tripId, database)

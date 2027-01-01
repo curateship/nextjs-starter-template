@@ -8,8 +8,8 @@ repeat activity card").
 ## Making one
 
 - **New activity has a Repeat box.** It starts on Does not repeat. The others are
-  Every day, Weekdays, Pick weekdays with a tick box per day, Every few days and So
-  many times a week. A weekday repeat can run Every week or Every other week.
+  Every day, Monday to Friday, Pick weekdays with a tick box per day, Every few days and A few
+  times a week. A weekday repeat can run Every week or Every other week.
 - **Breakfast, Lunch, Gym and Work** under it are ready-made repeats that fill the form.
 - **"Every day 1pm-3pm Working on video editing"** in Name sets it too, and a time's
   right-click has New repeat ([The day board](the-day-board.md), "New activity").
@@ -26,14 +26,14 @@ repeat activity card").
   - **Let them overlap** keeps both.
   - It is asked again only when the repeat's time is changed for every day.
 - **Weekdays need dates.** A trip with no start date offers Every day, Every few days
-  and So many times a week.
+  and A few times a week, and says "This trip has no start date." with a box to pick one.
 - **A card becomes one** with Repeat on its right-click, or Repeat instead under Copy to
   days. It asks which days, then about a clash on any day but the card's own. The card
   turns into its day of the repeat with everything it had, Done included. A part of the
   day and Must do don't come along, since a repeat has neither. A stay has no Repeat.
 - **Copies become one** with Mass select: tick two or more activities of the same name
   and "2 selected" has Make one repeat. It is on exactly their days. One at another time
-  or with another note keeps it as that day's own. The window names what only one of can
+  or with another note keeps it as that day's own. The question names what only one of can
   be kept, such as two costs or places, before anything is saved.
 - **New trip lists the repeats of the trip you last made,** none ticked. The ticked ones
   run from the new trip's first day to its last. The place with its hours, links and
@@ -43,7 +43,7 @@ repeat activity card").
 ## On a day
 
 - **On the Board** it is one line, its icon, start time, length and name with a small repeat mark.
-  The Slim repeats button beside Compact cards shows them in full, and this browser
+  The Compact repeats button beside Compact cards shows them in full, and this browser
   remembers it.
 - **It isn't one of the day's activities.** It is left out of every count, out of
   Mass select and out of the 500 activities a trip can have. A day with only repeats
@@ -52,10 +52,10 @@ repeat activity card").
 - **Done is that day's alone.** Everything else belongs to the whole repeat.
 - **Dragging it to another time of its day** changes that day and asks nothing. It
   can't be dragged to another day.
-- **Its right-click** has Mark done, Skip this day, Make this day its own card, Lock
+- **Its right-click** has Mark done, Skip this day, Make this day its own activity, Lock
   time and Delete. The lock is for every day, and a locked repeat dropped on another time
   stays where it was.
-- **Make this day its own card** gives the card that day's time, notes and Done tick, and
+- **Make this day its own activity** gives the activity that day's time, notes and Done tick, and
   takes the repeat off the day. Put back in its panel brings the repeat back beside it. A
   cost counted Once stays with the repeat.
 - **One with no time** sits above the day's times, and its tick box always shows.
@@ -67,7 +67,7 @@ repeat activity card").
   into Bring repeats back. A changed time and a Done tick are there again when they
   return.
 
-## So many times a week
+## A few times a week
 
 - **It waits at the top of Ideas** and says "0 of 3 this week". A week starts on Monday.
   Before the trip it names the first week that isn't full, and a trip with no dates
@@ -78,6 +78,11 @@ repeat activity card").
 - **Nothing skips these days by itself,** since each was picked by hand.
 
 ## Its right panel
+
+It is drawn as an open activity is ([Activities](activities.md)): a dot for whether the open
+day is done, a Details and a Contact card, a Days card, the Quick notes card, and the footer with Mark
+done, Skip this day, Make this day its own activity, Add tips and Delete. Its right-click has the same
+list.
 
 - **Changes for** says which days a change is for: Every day, This day, From this day on,
   or Pick days.
@@ -91,7 +96,7 @@ repeat activity card").
 - **Time** can hold up to four a day with Add a time, each with its own Done tick. A
   new one takes the first free time after the last. A repeat on some weekdays has
   Different times, for another first time on each.
-- **Skips** has three switches, all on from the start (Tyler, 27 Dec 2026: "Skip
+- **Skips** has three ticks, all on from the start (Tyler, 27 Dec 2026: "Skip
   public holidays, Skip flight days, Skip closed days"), and a fourth that is off:
   - **Public holidays** of the country that day is in.
   - **Flight days,** any day with a card of the Flight type.
@@ -100,7 +105,7 @@ repeat activity card").
   - **Days with 70% rain or more,** off until it is turned on. The forecast decides for
     today and later. Today's is saved when the trip is opened, so the day still says
     "80% rain" once it is over.
-  - Holidays or a forecast that couldn't be read leave the repeat on. The switches that
+  - Holidays or a forecast that couldn't be read leave the repeat on. The ticks that
     need dates or hours are listed only when the trip or the place has them.
 - **Only in** keeps it to one of the places the trip's days are spent in, named by the
   town in that day's address. A day nobody knows the place of keeps the repeat. The line
@@ -115,10 +120,10 @@ repeat activity card").
 - **Switched on** off takes it off every day from today on, and says "Off since Day 20".
   The days before keep it. On again, the days it missed stay missed. Trip settings has the
   same switch beside each repeat.
-- **A day it was left out of** says why, such as "Not on Day 9: a public holiday",
-  with Show anyway, or Put back when it was skipped by hand.
+- **A day it was left out of** says why behind the dot in the header, such as "Not on Day 9: a
+  public holiday", with Show anyway, or Put back when it was skipped by hand.
 - **Phone calendar** off keeps it out of the phone's calendar.
-- **Its days** come under the lines:
+- **Its days** are a card of their own, "Days", with how many are done:
   - **What is done,** such as "Done on 12 of 94 days · 24h of 188h" and "This week: 10h of
     14h". Each day counts its own length. A repeat with no length has no hours,
     and a week it isn't in has no line.
@@ -127,12 +132,13 @@ repeat activity card").
     Clicking a day opens it and takes the Board there.
   - **Days that differ,** such as "Day 9 at 4:00 PM" or "Day 8 skipped, a public holiday",
     each with Put back, Show anyway or Skip. Past five the rest are under "7 more".
-- **Notes** are the same on every day. **Notes for this day,** under them, belong to the
-  open day.
+- **Quick notes** holds two. The top one is the same on every day, and "Day 2 only" under it
+  belongs to the open day. Empty, they say "Write something for every day" and "Write
+  something for Day 2 only".
 - **A checklist in its notes** starts unticked every day, and each day keeps its own ticks.
   Changing the list later leaves the ticks of older days alone.
 - **Cost** is counted Every day or Once.
-- **Delete repeat** asks first: every day, or from this day on. It goes to the trip's
+- **Delete** asks first: every day, or from this day on. It goes to the trip's
   Bin as one row, and Put back brings it with its Done ticks.
 
 ## Everywhere else
@@ -163,7 +169,7 @@ repeat activity card").
   dropped.
 - **Best order** needs nothing: it moves a day's activities, and a repeat is held by
   the clock.
-- **Copy trip** has Bring its repeats, ticked, on a trip that has some. The copy has
+- **Duplicate** on a trip has Bring its repeats, ticked, on a trip that has some. The copy has
   no Done ticks, stars or changed days. One put on its days by hand keeps those days.
 - **The phone calendar** gets one repeating event, described in [Phone
   calendar](phone-calendar.md).

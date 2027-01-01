@@ -1,4 +1,4 @@
-import { ActivityIcon, CopyIcon, TrophyIcon } from "lucide-react"
+import { ActivityIcon, CopyIcon, InboxIcon, TrophyIcon } from "lucide-react"
 
 import {
   cleanWidgetLayout,
@@ -8,9 +8,10 @@ import {
 } from "@/lib/admin-dashboard/overview-widgets"
 
 /** The Copy trade Overview's widgets, in the shell's rows. The layout is each admin's own. */
-export type CopyTradeWidgetId = "best-today" | "your-copies" | "latest-trades"
+export type CopyTradeWidgetId = "needs-you" | "best-today" | "your-copies" | "latest-trades"
 
 const COPY_TRADE_WIDGETS = [
+  { id: "needs-you", label: "Needs you", icon: InboxIcon },
   { id: "best-today", label: "Best today", icon: TrophyIcon },
   { id: "your-copies", label: "Your copies", icon: CopyIcon },
   { id: "latest-trades", label: "Latest trades", icon: ActivityIcon },
@@ -24,9 +25,9 @@ export function findCopyTradeWidget(id: string) {
   return COPY_TRADE_WIDGETS.find((widget) => widget.id === id)
 }
 
-/** Best today beside Your copies, with Latest trades under both. */
+/** Needs you first, then Best today and Your copies, with Latest trades under them. */
 const STARTING_LAYOUT: WidgetLayout = {
-  top: { columns: 2, spots: ["best-today", "your-copies"] },
+  top: { columns: 3, spots: ["needs-you", "best-today", "your-copies"] },
   bottom: { columns: 1, spots: ["latest-trades"] },
 }
 

@@ -17,7 +17,7 @@ export const HIDEABLE_COLUMN_LABEL: Record<HideableColumn, string> = {
   avatar: "Avatar",
   type: "Type",
   value: "Value",
-  pnl: "PnL",
+  pnl: "Making / losing",
 }
 
 /** Each trade block's hidden columns. A block left out hides none. */

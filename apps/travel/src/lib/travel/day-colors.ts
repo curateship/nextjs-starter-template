@@ -20,5 +20,8 @@ const PIN_COLOR: Record<TypeColor, string> = {
   pink: "#db2777",
 }
 
+/** A pin in the colour of a type, on the map of Places. Grey for one with no type. */
+export const typePinColor = (type: { color: TypeColor } | null | undefined) => PIN_COLOR[type?.color ?? "slate"]
+
 /** A repeat's pin, in the colour it was given (Travel features 9, part 132). */
 export const repeatPinColor = ({ color }: Pick<Repeat, "color">) => PIN_COLOR[readTypeColor(color ?? "slate")]

@@ -79,6 +79,9 @@ screen: anything not written there has not been agreed yet.
   what the chart, Positions and Journal tabs open in it, every grid sale read
   from the server, who placed a trade, the footer buttons, right-click and
   Mass select, and the Journal's Placed by filter and Hide practice switch.
+- `trade-window.md` — the big window a click on a trade opens: the list on the
+  left and that trade's chart on the right, from a trader, Latest trades, a copy
+  and the Journal (1 Jan 2027).
 - `dashboard-blocks.md` — the one Trade dashboard at `/trade` (8 Nov 2026):
   the left page with the fixed Protocols block (Overview and each exchange,
   with open positions counts, hidden from the ⋮), the trading blocks, Overview
@@ -91,11 +94,13 @@ screen: anything not written there has not been agreed yet.
   position, Grid and DCA badges), Close all, Long/Short badge columns, and
   where the navigation lives.
 - `trading-overview.md` — Overview's six widgets on the Trade dashboard: PnL
-  Graph's dates and figures, Active Trades, Running bots, Profit calendar and
+  graph's dates and figures, Active trades, Running bots, Profit calendar and
   All trades, their fifteen-second read, the shell's rows they sit in, and the
   header's Active trades menu.
-- `engine-settings.md` — the trading engine settings screen, 30-day outage history,
-  engine errors, and the health notices it raises.
+- `where-trades-settings-live.md` — Trade's settings in the left ⋮ of each dashboard,
+  not on the Settings page, and one cover photo for all three.
+- `engine-settings.md` — Trading engine in Trade's left ⋮, its two Overview widgets
+  Engine downtime and Engine errors, and the health notices it raises.
 - `market-list.md` — per-protocol market memory, remembered picker filters, the market list, compact three-column pinned picker,
   checkbox filters, labelled search input, narrow-screen Testnet warning and the Manual orders panel.
 - `panels-and-loading.md` — shared Reading labels and spinners; the trade-count row with Value and PnL sums under the Grid, DCA and Manual tables, how panels behave, narrow screens, stand-in

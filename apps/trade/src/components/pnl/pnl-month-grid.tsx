@@ -65,6 +65,7 @@ export function PnlMonthGrid({
   now,
   countsTrades = true,
   recordsSince,
+  inPanel = false,
 }: {
   days: ReadonlyMap<DayKey, DayResult>
   month: Month
@@ -77,6 +78,11 @@ export function PnlMonthGrid({
    * records begin.
    */
   recordsSince?: number
+  /**
+   * Inside a right panel's card, which has the icon and the title already: the
+   * month and its arrows are one line, and the month's total is the line under.
+   */
+  inPanel?: boolean
 }) {
   const latest = currentMonth(now)
   const earliest =
@@ -90,27 +96,22 @@ export function PnlMonthGrid({
       ? "20 August 2026"
       : formatDate(new Date(recordsSince))
 
-  return (
-    <>
-      <DashboardCardTitleHeader
-        icon={<CalendarDaysIcon />}
-        title={formatMonthAndYear(month.year, month.month)}
-        meta={
-          total.trades === 0 && total.unpriced === 0 && total.money === 0 ? (
-            "No trades"
-          ) : (
-            <>
-              <PnlAmount>{formatSignedUsd(total.money)}</PnlAmount>
-              {countsTrades
-                ? ` across ${total.trades} ${total.trades === 1 ? "trade" : "trades"}${total.unpriced ? `, ${total.unpriced} unpriced` : ""}`
-                : total.unpriced
-                  ? `, ${total.unpriced} unpriced`
-                  : ""}
-            </>
-          )
-        }
-        action={
-          <span className="flex items-center gap-1">
+  const title = formatMonthAndYear(month.year, month.month)
+  const summary =
+    total.trades === 0 && total.unpriced === 0 && total.money === 0 ? (
+      "No trades"
+    ) : (
+      <>
+        <PnlAmount>{formatSignedUsd(total.money)}</PnlAmount>
+        {countsTrades
+          ? ` across ${total.trades} ${total.trades === 1 ? "trade" : "trades"}${total.unpriced ? `, ${total.unpriced} unpriced` : ""}`
+          : total.unpriced
+            ? `, ${total.unpriced} unpriced`
+            : ""}
+      </>
+    )
+  const arrows = (
+          <span className="flex shrink-0 items-center gap-1">
             <Button
               type="button"
               size="icon-sm"
@@ -132,12 +133,25 @@ export function PnlMonthGrid({
               <ChevronRightIcon className="size-4" />
             </Button>
           </span>
-        }
-      />
+  )
+
+  return (
+    <>
+      {inPanel ? (
+        <div className="px-1">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="min-w-0 truncate text-sm font-medium">{title}</h3>
+            {arrows}
+          </div>
+          <p className="truncate text-sm text-muted-foreground">{summary}</p>
+        </div>
+      ) : (
+        <DashboardCardTitleHeader icon={<CalendarDaysIcon />} title={title} meta={summary} action={arrows} />
+      )}
       <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
         {/* The viewport forces its first child to a plain block, so the grid
             sits one box in. */}
-        <div className="@container/month p-3">
+        <div className={cn("@container/month", inPanel ? "px-1 pt-2" : "p-3")}>
           <div className="grid grid-cols-7 gap-1">
             {WEEKDAY_HEADS.map((head) => (
               <div

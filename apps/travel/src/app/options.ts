@@ -1,5 +1,7 @@
+import { MapPinnedIcon } from "lucide-react"
+
+import { defineAdminAddition } from "@/lib/admin-dashboard/admin-additions"
 import type { AppOptions } from "@/lib/app-options"
-import { defineSettingsTab } from "@/lib/settings-tab"
 
 /**
  * What this app changes about the shell.
@@ -17,19 +19,14 @@ import { defineSettingsTab } from "@/lib/settings-tab"
  * object still reads as the full shape. Both catch a misspelled option.
  */
 export const appOptions: AppOptions = {
-  settings: {
-    tabs: [
-      // Each person's own list of activity types (task part 19).
-      defineSettingsTab({
-        id: "activity-types",
-        label: "Activity types",
-        panel: () => import("@/components/travel/activity-types-settings"),
-      }),
+  admin: {
+    widgets: [
       // Google lookups today and this month, and who used the most (Travel features 4, part 4).
-      defineSettingsTab({
-        id: "google-use",
+      defineAdminAddition({
+        key: "google-use",
         label: "Google use",
-        panel: () => import("@/components/travel/google-use-settings"),
+        icon: MapPinnedIcon,
+        load: () => import("@/components/travel/google-use-widget"),
       }),
     ],
   },

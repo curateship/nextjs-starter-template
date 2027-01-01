@@ -32,6 +32,22 @@ export type DashboardPageApi = {
   message: (error: unknown) => string
 }
 
+/**
+ * For an app that holds the page's words when a save is refused, until they
+ * are in. The ones held are drawn in place of the saved ones, and a block
+ * moved or removed on a locked page is taken out of them.
+ */
+export type HeldWords = {
+  /** The words held now, or undefined when every one is in. */
+  body: string | undefined
+  /** Saves what was typed, holds it when that is refused, and says why itself. */
+  save: (body: string) => Promise<unknown>
+  /** A block's change was saved, which had every held word in it. */
+  onSaved: () => void
+  /** The keyboard left the page. */
+  onLeave: () => void
+}
+
 /** The header's side space, its collapse button, the + and the ⋮, with the gaps between them. */
 const HEADER_BUTTONS_PX = 116
 
@@ -48,6 +64,8 @@ const HEADER_BUTTONS_PX = 116
  * - **Page:** the site's own, written on like any page in the design, with the
  *   fixed Dashboards block and the "/" blocks. While it is read, or when it
  *   could not be, the Dashboards block stands alone.
+ * - **`readOnly`**, as with no signal: everything reads and nothing changes,
+ *   so the ⋮ and the + go and the page can't be written on.
  */
 export function DashboardPagePanel({
   title,
@@ -67,6 +85,8 @@ export function DashboardPagePanel({
   dashboards,
   appBlocks,
   blocks = (children) => children,
+  readOnly = false,
+  held,
 }: {
   title: string
   menuLabel?: string
@@ -96,6 +116,9 @@ export function DashboardPagePanel({
   appBlocks: readonly AppBlock[]
   /** Wraps the page in the provider of the dashboard's other blocks. */
   blocks?: (children: React.ReactNode) => React.ReactNode
+  /** Nothing here can be changed for now, such as with no signal. */
+  readOnly?: boolean
+  held?: HeldWords
 }) {
   const [busy, setBusy] = React.useState(false)
   const ownMenu = useTabbedMenuState()
@@ -114,26 +137,34 @@ export function DashboardPagePanel({
     }
   }
 
-  const lockedPage = page
+  // The page as it is on screen, with any words still held.
+  const written = held?.body ?? page?.body ?? ""
+  const saveBlocks = async (body: string) => {
+    await api.save(body)
+    held?.onSaved()
+  }
+  const shut = Boolean(page?.locked) || readOnly
+
+  const lockedPage = page && !readOnly
     ? {
         locked: page.locked,
         // Unlocked, then saved without the block (Tyler, 9 Nov 2026: "Ask, then unlock and delete").
         removeBlock: async (nodeName: string) => {
-          const body = pageWithoutBlock(page.body, nodeName)
+          const body = pageWithoutBlock(written, nodeName)
           await change({ locked: false, body }, async () => {
             await api.lock(false)
-            await api.save(body)
+            await saveBlocks(body)
           })
         },
         // Unlocked just long enough to save the new order, then locked again
         // (Tyler, 15 Nov 2026: "Every block should have this function").
         moveBlock: async (nodeName: string, direction: -1 | 1) => {
-          const body = pageWithBlockMoved(page.body, nodeName, direction)
-          if (body === page.body) return
+          const body = pageWithBlockMoved(written, nodeName, direction)
+          if (body === written) return
           await change({ body }, async () => {
             await api.lock(false)
             try {
-              await api.save(body)
+              await saveBlocks(body)
             } finally {
               await api.lock(true)
             }
@@ -144,7 +175,7 @@ export function DashboardPagePanel({
 
   const { rowRef, rulersRef, fit } = useRowFit(title)
   // Only once the ⋮ is there to hold it.
-  const addInMenu = Boolean(add && addLabel && page) && fit > 0
+  const addInMenu = Boolean(add && addLabel && page && !readOnly) && fit > 0
   const addRef = React.useRef<HTMLSpanElement>(null)
   // The ⋮ hands the keyboard over rather than taking it back, which would count
   // as a press outside the form it opens and shut it again.
@@ -168,9 +199,9 @@ export function DashboardPagePanel({
           </span>
           {/* Unseen, it keeps its place, so its form still hangs from the header. */}
           <span ref={addRef} className={addInMenu ? "invisible absolute top-3 right-3" : "contents"}>
-            {add}
+            {readOnly ? null : add}
           </span>
-          {page ? (
+          {page && !readOnly ? (
             <TabbedMenu
               flat
               label={menuLabel}
@@ -236,7 +267,13 @@ export function DashboardPagePanel({
       </div>
 
       <ScrollArea className="relative min-h-0 flex-1">
-        <div data-side-panel-body="" className={cn(PANEL_GUTTER, "grid grid-cols-[minmax(0,1fr)] pt-0")}>
+        <div
+          data-side-panel-body=""
+          className={cn(PANEL_GUTTER, "grid grid-cols-[minmax(0,1fr)] pt-0")}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) held?.onLeave()
+          }}
+        >
           <DashboardsBlockProvider value={dashboards}>
             {page ? (
               blocks(
@@ -244,15 +281,16 @@ export function DashboardPagePanel({
                   <SavingDocument
                     // A lock reads again from the start, so the editor and the
                     // lock always agree on what the page holds.
-                    key={page.locked ? "locked" : "open"}
-                    value={page.body}
-                    locked={page.locked}
+                    key={shut ? "locked" : "open"}
+                    value={written}
+                    locked={shut}
                     appBlocks={pageBlocks}
                     placeholder="Write something, or type / for blocks"
                     onSave={async (body) => {
                       // Kept before the save goes, so anything drawing the page
                       // afresh while it is on its way starts from what was typed.
                       onPageChange({ body })
+                      if (held) return held.save(body)
                       try {
                         await api.save(body)
                       } catch (failure) {

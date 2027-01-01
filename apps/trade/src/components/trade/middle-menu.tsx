@@ -4,7 +4,7 @@ import { ChevronRightIcon, EllipsisVerticalIcon } from "lucide-react"
 import {
   DropdownViews,
   DropdownViewsContent,
-} from "@/components/trade/dropdown-view"
+} from "@/components/shared/dropdown-view"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PopoverTrigger } from "@/components/ui/popover"
@@ -13,14 +13,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { dropdownRow } from "@/lib/layout/dropdown-look"
+import { focusRingInset } from "@/lib/layout/focus-ring"
+import { HOVER_ARROW } from "@/lib/layout/hover-arrow"
 import { cn } from "@/lib/utils"
 
 /**
  * One line in the middle panel's ⋮: a picture, a word, and sometimes a quiet
  * detail such as the wallet in use, or chips such as the market's folders. It
- * is also the trigger Close all is handed, which opens its own box. Rows are
- * 32px, one step tighter than the 36px they were (Tyler, 10 Nov 2026: "Reduce
- * the spacing a bit and give the folders label a chip design").
+ * is the height every dropdown's rows are, and an arrow shows only while it is pointed
+ * at (Tyler, 1 Jan 2027, picking "The chart header's ⋮").
  */
 export const MenuRow = React.forwardRef<
   HTMLButtonElement,
@@ -43,7 +45,9 @@ export const MenuRow = React.forwardRef<
     type="button"
     {...props}
     className={cn(
-      "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 aria-expanded:bg-muted",
+      dropdownRow,
+      focusRingInset,
+      "group/arrow gap-2 disabled:pointer-events-none disabled:opacity-50 aria-expanded:bg-accent",
       className
     )}
   >
@@ -69,7 +73,7 @@ export const MenuRow = React.forwardRef<
     ) : null}
     {opensView ? (
       <ChevronRightIcon
-        className="size-4 shrink-0 text-muted-foreground"
+        className={cn("size-4 shrink-0 text-muted-foreground", HOVER_ARROW)}
         aria-hidden
       />
     ) : null}
@@ -146,8 +150,6 @@ export function MiddleMenu({
       <DropdownViewsContent
         align="end"
         aria-label={view?.label ?? "More for this dashboard"}
-        // What a wallet's row needs: any narrower cuts its name to a letter.
-        className="w-96"
       >
         {view ? (
           view.content(() => {
@@ -155,7 +157,7 @@ export function MiddleMenu({
             setViewId(null)
           })
         ) : (
-          <div className="grid gap-0.5 p-1">
+          <div className="grid p-1.5">
             {views.map((one) => (
               <MenuRow
                 key={one.id}

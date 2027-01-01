@@ -12,6 +12,7 @@ import { TripPlacesPanel } from "@/components/travel/trip-places-panel"
 import { placesMayHaveChanged, useCaughtUp, type OpenTrip } from "@/components/travel/use-caught-up"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
+import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { ThreePanels } from "@/components/shared/three-panels"
 import type { TripPage } from "@/lib/api/travel/trips"
 import { boardColumns } from "@/lib/travel/board"
@@ -191,11 +192,16 @@ export function TripWorkspace({
               ? { label: "Places", content: <TripPlacesPanel key={listKey} /> }
               : { label: "Schedule", content: <SchedulePanel search={search} onSearch={onSearch} costsRef={schedule} /> }
           }
-          right={
-            listOpen
-              ? { label: "Place", showLabel: "Show the place", content: <TripPlacePanel /> }
-              : { label: "Activity", showLabel: "Show the activity", content: <ActivityPanel key={openId ?? "none"} activityId={openId} /> }
-          }
+          right={{
+            label: listOpen ? "Place" : "Activity",
+            showLabel: listOpen ? "Show the place" : "Show the activity",
+            content: (
+              // The trip's cover carries on here from the left, under an activity with no picture of its own.
+              <RightCoverProvider value={page.trip.coverUrl}>
+                {listOpen ? <TripPlacePanel /> : <ActivityPanel key={openId ?? "none"} activityId={openId} />}
+              </RightCoverProvider>
+            ),
+          }}
         />
       </CopyQuestions>
     </TripProvider>

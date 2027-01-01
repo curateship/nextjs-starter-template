@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { forgetPerson, forgottenToo, type ForgottenToo } from "@/server/dating/forget-person"
-import { markWrongCall, putLeadOff, starLead, type LeadRecord } from "@/server/dating/lead-marks"
+import { markWrongCall, nameLead, putLeadOff, scoreLead, starLead, type LeadRecord } from "@/server/dating/lead-marks"
 import { requestMember } from "@/server/dating/members"
 import { searchMessages, type FoundMessage } from "@/server/dating/search-messages"
 import { sendTickedDrafts, type SentDrafts } from "@/server/dating/send"
@@ -41,12 +41,32 @@ export function setLeadStar(lead: LeadRecord[], on: boolean) {
   return starFn({ data: { records: lead, on } })
 }
 
+const nameFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ records, name: z.string().max(500) }))
+  .handler(async ({ data, context }) => inWords(async () => nameLead(await requestMember(context.user.id), data.records, data.name)))
+
+/** The member's own name for a lead. Empty goes back to the app's. */
+export function renameLead(lead: LeadRecord[], name: string) {
+  return nameFn({ data: { records: lead, name } })
+}
+
+const scoreFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ records, score: z.number().int().min(0).max(100).nullable() }))
+  .handler(async ({ data, context }) => inWords(async () => scoreLead(await requestMember(context.user.id), data.records, data.score)))
+
+/** The member's own score for a lead. Null goes back to the AI's. */
+export function setLeadScore(lead: LeadRecord[], score: number | null) {
+  return scoreFn({ data: { records: lead, score } })
+}
+
 const wrongFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ cardId: id, wrong: z.boolean() }))
   .handler(async ({ data, context }) => inWords(async () => markWrongCall(await requestMember(context.user.id), data.cardId, data.wrong)))
 
-/** Wrong call on a card the AI swiped, or Right after all. */
+/** Wrong call on a card the AI swiped, or Undo wrong call. */
 export function setWrongCall(cardId: string, wrong: boolean) {
   return wrongFn({ data: { cardId, wrong } })
 }

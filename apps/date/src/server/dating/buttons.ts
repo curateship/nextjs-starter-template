@@ -110,7 +110,7 @@ export type AppButtons = {
   learned: Array<{ button: AppButton; name: string; words: string; at: Date | null }>
 }
 
-/** One app's missing and taught buttons, for the Phone panel. */
+/** One app's missing and taught buttons, for Phone and profile. */
 export async function appButtons(accountId: string, app: AppScreens | null, db: CustomShellDb = defaultDb): Promise<AppButtons> {
   const rows = await db.select().from(dateButtons).where(eq(dateButtons.accountId, accountId)).orderBy(asc(dateButtons.button))
   const nameOf = (button: AppButton) => app?.buttons[button]?.name ?? button

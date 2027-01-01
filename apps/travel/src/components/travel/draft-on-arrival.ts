@@ -1,9 +1,9 @@
 // A trip made from New trip with "Fill it with a first plan" opens with the
-// Draft a plan window (Tyler, 3 Nov 2026: "Both"), so the plan is still
+// Draft a plan open (Tyler, 3 Nov 2026: "Both"), so the plan is still
 // checked before anything is saved.
 let draftOnArrival: string | null = null
 
-/** Opens the Draft a plan window once the trip's page is up. */
+/** Opens Draft a plan once the trip's page is up. */
 export function draftWhenOpened(tripId: string) {
   draftOnArrival = tripId
 }
@@ -13,7 +13,7 @@ export function wantsDraftOnArrival(tripId: string) {
   return draftOnArrival === tripId
 }
 
-/** The window has closed, so coming back to the trip later doesn't open it again. */
+/** It was closed for good, so coming back to the trip later doesn't open it again. */
 export function forgetDraftOnArrival() {
   draftOnArrival = null
 }

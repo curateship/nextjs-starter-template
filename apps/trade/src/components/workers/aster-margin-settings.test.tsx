@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, type ReactNode } from "react"
+import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -14,36 +14,9 @@ vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: vi.fn(),
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }))
-vi.mock("@/components/ui/select", () => ({
-  Select: ({
-    value,
-    disabled,
-    onValueChange,
-    children,
-  }: {
-    value: string
-    disabled?: boolean
-    onValueChange: (value: string) => void
-    children: ReactNode
-  }) => (
-    <select
-      aria-label="Aster margin mode"
-      value={value}
-      disabled={disabled}
-      onChange={(event) => onValueChange(event.target.value)}
-    >
-      {children}
-    </select>
-  ),
-  SelectTrigger: ({ children }: { children: ReactNode }) => children,
-  SelectValue: () => null,
-  SelectContent: ({ children }: { children: ReactNode }) => children,
-  SelectItem: ({ value, children }: { value: string; children: ReactNode }) => (
-    <option value={value}>{children}</option>
-  ),
-}))
 
-import { AsterMarginSettings } from "@/components/workers/aster-margin-settings"
+import { pickAnswer, settingRow } from "@/components/trade/setting-rows-for-tests"
+import { AsterMarginRows } from "@/components/workers/aster-margin-settings"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   loadAsterMarginModes,
@@ -53,15 +26,6 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 let host: HTMLDivElement
 let root: Root
-
-function choose(select: HTMLSelectElement, value: string) {
-  const setValue = Object.getOwnPropertyDescriptor(
-    HTMLSelectElement.prototype,
-    "value"
-  )?.set
-  setValue?.call(select, value)
-  select.dispatchEvent(new Event("change", { bubbles: true }))
-}
 
 beforeEach(() => {
   ;(
@@ -78,14 +42,34 @@ afterEach(async () => {
   vi.clearAllMocks()
 })
 
+const reads = () => settingRow("Aster margin").getAttribute("aria-label")
+
 describe("Aster margin settings", () => {
+  it("names each wallet once there are two", async () => {
+    vi.mocked(loadAsterMarginModes).mockReturnValue(new Promise(() => {}))
+    await act(async () =>
+      root.render(
+        <TooltipProvider>
+          <AsterMarginRows
+            initialWallets={[
+              { walletId: "one", label: "Main", mode: "cross" },
+              { walletId: "two", label: "Spare", mode: "isolated" },
+            ]}
+          />
+        </TooltipProvider>
+      )
+    )
+    expect(settingRow("Aster, Main").getAttribute("aria-label")).toBe("Aster, Main, Cross")
+    expect(settingRow("Aster, Spare").getAttribute("aria-label")).toBe("Aster, Spare, Isolated")
+  })
+
   it("draws the remembered mode while Aster is checked", async () => {
     vi.mocked(loadAsterMarginModes).mockReturnValue(new Promise(() => {}))
 
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <AsterMarginSettings
+          <AsterMarginRows
             initialWallets={[
               { walletId: "wallet-1", label: "Aster live", mode: "cross" },
             ]}
@@ -94,8 +78,7 @@ describe("Aster margin settings", () => {
       )
     )
 
-    expect(host.textContent).not.toContain("Reading Aster's margin setting")
-    expect(host.querySelector<HTMLSelectElement>("select")?.value).toBe("cross")
+    expect(reads()).toBe("Aster margin, Cross")
   })
 
   it("shows the exchange mode and saves a new choice", async () => {
@@ -111,20 +94,19 @@ describe("Aster margin settings", () => {
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <AsterMarginSettings />
+          <AsterMarginRows />
         </TooltipProvider>
       )
     )
 
-    const select = host.querySelector<HTMLSelectElement>("select")!
-    expect(select.value).toBe("cross")
+    expect(reads()).toBe("Aster margin, Cross")
     expect(host.textContent).toContain("Isolated uses USDT only")
     expect(host.textContent).toContain("USDC")
 
-    await act(async () => choose(select, "isolated"))
+    await pickAnswer("Aster margin", "Isolated")
 
     expect(saveAsterMarginMode).toHaveBeenCalledWith("wallet-1", "isolated")
-    expect(select.value).toBe("isolated")
+    expect(reads()).toBe("Aster margin, Isolated")
   })
 
   it("restores the previous choice when Aster refuses the change", async () => {
@@ -138,14 +120,13 @@ describe("Aster margin settings", () => {
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <AsterMarginSettings />
+          <AsterMarginRows />
         </TooltipProvider>
       )
     )
-    const select = host.querySelector<HTMLSelectElement>("select")!
-    await act(async () => choose(select, "cross"))
+    await pickAnswer("Aster margin", "Cross")
 
-    expect(select.value).toBe("isolated")
+    expect(reads()).toBe("Aster margin, Isolated")
     expect(showErrorToast).toHaveBeenCalledWith("Could not save")
   })
 
@@ -157,17 +138,13 @@ describe("Aster margin settings", () => {
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <AsterMarginSettings />
+          <AsterMarginRows />
         </TooltipProvider>
       )
     )
-    expect(host.textContent).toContain(
-      "Aster's margin setting could not be loaded."
-    )
+    expect(reads()).toBe("Aster margin, Try again")
 
-    await act(async () => {
-      host.querySelector<HTMLButtonElement>("button")!.click()
-    })
+    await act(async () => settingRow("Aster margin").click())
 
     expect(loadAsterMarginModes).toHaveBeenCalledTimes(2)
     expect(host.textContent).toContain(

@@ -5,16 +5,13 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import type { FlowRunReport } from "@/lib/api/trade/flow-runs"
 
 const { loadCandles, loadFlowRun, loadFlowRunCoin } = vi.hoisted(() => ({
   loadCandles: vi.fn(),
   loadFlowRun: vi.fn(),
   loadFlowRunCoin: vi.fn(),
-}))
-
-vi.mock("@/components/bots/bots-record", () => ({
-  OpenRunPanel: ({ children }: { children: React.ReactNode }) => children,
 }))
 
 vi.mock("@/lib/api/trade/candles", () => ({
@@ -186,6 +183,7 @@ describe("a live run coin's chart", () => {
   it("reloads its rungs when the run changes from waiting to working", async () => {
     await act(async () => {
       root.render(
+        <TooltipProvider>
         <FlowRunPage
           initial={report(false)}
           openCoin={MARKET}
@@ -197,7 +195,9 @@ describe("a live run coin's chart", () => {
             hiddenTradeColumns: {}, journalView: { hidePractice: false, makers: [] }, narrowChartView: null,
           }}
           heading={null}
-          menu={null}
+          needsYou={false}
+          onOpenCanvas={vi.fn()}
+          onDelete={vi.fn()}
           onCoin={vi.fn()}
           onRunAgain={vi.fn()}
           // The Bots dashboard draws both panels; here they sit side by side.
@@ -208,6 +208,7 @@ describe("a live run coin's chart", () => {
             </>
           )}
         />
+        </TooltipProvider>
       )
     })
 

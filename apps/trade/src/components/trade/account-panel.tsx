@@ -4,14 +4,13 @@ import {
   CreditCardIcon,
   EllipsisVerticalIcon,
   InfoIcon,
-  LayersIcon,
   PlusIcon,
   SettingsIcon,
   BrushCleaningIcon,
   ListXIcon,
 } from "lucide-react"
 
-import { DropdownView } from "@/components/trade/dropdown-view"
+import { DropdownView } from "@/components/shared/dropdown-view"
 import { KeyPermissionNotice } from "@/components/trade/key-permission-notice"
 import { PanelPlaceholder } from "@/components/trade/panel-placeholder"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -22,10 +21,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Button } from "@/components/ui/button"
 import { SlideBar } from "@/components/shared/notes/side-rows"
 import { focusRingInset } from "@/lib/layout/focus-ring"
-import {
-  DashboardCardTab,
-  DashboardCardTabsHeader,
-} from "@/components/shared/dashboard-card-header"
+import { DropdownTab, DropdownTabsHeader } from "@/components/trade/dropdown-tabs"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
@@ -650,7 +646,7 @@ export function WalletDetailsView({
                       </button>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-64">
-                      Settled and Made or lost are short of{" "}
+                      Settled and Made / lost are short of{" "}
                       {figures.unpricedFills.toLocaleString()}{" "}
                       {figures.unpricedFills === 1 ? "trade" : "trades"}{" "}
                       whose profit the exchange has not stated.
@@ -662,7 +658,7 @@ export function WalletDetailsView({
           >
             <SignedUsd value={figures.settled} className="font-mono" />
           </FigureRow>
-          <FigureRow label="Made or lost">
+          <FigureRow label="Made / lost">
             <SignedUsd
               value={figures.madeOrLost}
               className="font-mono"
@@ -750,7 +746,7 @@ export function WalletMenuContent({
       onValueChange={(value) => onTabChange(value as WalletTab)}
       className="min-w-0 gap-0 overflow-hidden bg-popover"
     >
-      <DashboardCardTabsHeader
+      <DropdownTabsHeader
         action={
           <Tooltip>
             <TooltipTrigger asChild>
@@ -770,22 +766,10 @@ export function WalletMenuContent({
           </Tooltip>
         }
       >
-        <DashboardCardTab
-          value="active"
-          icon={<CreditCardIcon className="size-4" />}
-          label="Active"
-        />
-        <DashboardCardTab
-          value="all"
-          icon={<LayersIcon className="size-4" />}
-          label="All"
-        />
-        <DashboardCardTab
-          value="inactive"
-          icon={<ArchiveIcon className="size-4" />}
-          label="Inactive"
-        />
-      </DashboardCardTabsHeader>
+        <DropdownTab value="active" label="Active" />
+        <DropdownTab value="all" label="All" />
+        <DropdownTab value="inactive" label="Inactive" />
+      </DropdownTabsHeader>
       {failed && usingCache ? (
         <LoadFailed onRetry={() => void refresh()} />
       ) : null}

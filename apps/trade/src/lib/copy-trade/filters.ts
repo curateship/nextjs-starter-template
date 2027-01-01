@@ -12,7 +12,7 @@ import {
   type StyleKey,
 } from "@/lib/copy-trade/style-labels"
 import type { TraderRow } from "@/lib/copy-trade/trader"
-import { readOneOf, readSearchText } from "@/lib/nav/list-search"
+import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 import type { SavedViewValues } from "@/lib/saved-views"
 
 /**
@@ -21,21 +21,27 @@ import type { SavedViewValues } from "@/lib/saved-views"
  * the same rows.
  */
 
-/** Slices of the list. Each is a row under Filter, never a tab. */
-export const TRADER_SHOWS = [
-  "following",
-  "added",
-  "vaults",
-  "not-ranked",
-  "hidden",
-] as const
+/**
+ * The list's tabs (Tyler, 31 Dec 2026: "Add 3 tabs here, Winners, All,
+ * Favorites (all is to show all traders)"). Winners is who passes the ranking
+ * rules, All is every wallet read, Favorites is the ones with the star.
+ */
+export const TRADER_LISTS = ["winners", "all", "favorites"] as const
+export type TraderListKey = (typeof TRADER_LISTS)[number]
+
+export const TRADER_LIST_LABELS: Record<TraderListKey, string> = {
+  winners: "Winners",
+  all: "All",
+  favorites: "Favorites",
+}
+
+/** Slices of a tab, each a row under Filter. */
+export const TRADER_SHOWS = ["added", "vaults", "hidden"] as const
 export type TraderShow = (typeof TRADER_SHOWS)[number]
 
 export const TRADER_SHOW_LABELS: Record<TraderShow, string> = {
-  following: "Following",
   added: "Added by you",
   vaults: "Vaults",
-  "not-ranked": "Not ranked",
   hidden: "Hidden",
 }
 
@@ -52,6 +58,8 @@ export const TRADER_SORTS = [
 export type TraderSort = (typeof TRADER_SORTS)[number]
 
 export type TraderFilters = {
+  /** The tab, where it is not the one these filters open on (`traderListOf`). */
+  list?: TraderListKey
   period?: TraderPeriod
   show?: TraderShow
   /** A folder's id. */
@@ -66,6 +74,15 @@ export type TraderFilters = {
 }
 
 export type TraderOrder = { sort?: TraderSort; dir?: "asc" | "desc" }
+
+/** The heading the rows are sorted by, and the page, out of an address. */
+export function readTraderOrder(values: Record<string, unknown>): TraderOrder & { page?: number } {
+  return {
+    sort: readOneOf(values.sort, TRADER_SORTS),
+    dir: readDirection(values.dir),
+    page: readPage(values.page),
+  }
+}
 
 /** Best first on every heading's first click: highest, or for a fall the smallest. */
 export function firstDirection(sort: TraderSort): "asc" | "desc" {
@@ -89,11 +106,27 @@ export function readStyles(value: unknown): StyleKey[] {
   return STYLE_KEYS.filter((key) => named.includes(key))
 }
 
+/**
+ * The tab a set of filters opens on when it names none. A folder, a search and
+ * the wallets added by hand or hidden hold traders who are not ranked, as they
+ * did before there were tabs, so a view or a link from then shows the same rows.
+ */
+function usualList({ folder, q, show }: TraderFilters): TraderListKey {
+  return folder || q || show === "added" || show === "hidden" ? "all" : "winners"
+}
+
+export function traderListOf(filters: TraderFilters): TraderListKey {
+  return filters.list ?? usualList(filters)
+}
+
+/** What Filter's Show row held before the tabs. Old addresses, views and scans still say it. */
+const LIST_OF_OLD_SHOW: Record<string, TraderListKey> = { following: "favorites", "not-ranked": "all" }
+
 /** Every value checked. A default is left out, so one list has one address. */
 export function readTraderFilters(values: Record<string, unknown>): TraderFilters {
   const period = readOneOf(values.period, TRADER_PERIODS)
   const styles = readStyles(values.style)
-  return {
+  const filters: TraderFilters = {
     period: period === DEFAULT_TRADER_PERIOD ? undefined : period,
     show: readOneOf(values.show, TRADER_SHOWS),
     folder:
@@ -105,6 +138,10 @@ export function readTraderFilters(values: Record<string, unknown>): TraderFilter
     trades: readWhole(values.trades, 100_000),
     q: readSearchText(values.q),
   }
+  const list =
+    (typeof values.show === "string" ? LIST_OF_OLD_SHOW[values.show] : undefined) ??
+    readOneOf(values.list, TRADER_LISTS)
+  return list && list !== usualList(filters) ? { list, ...filters } : filters
 }
 
 /** Only the filters that are set, for a saved view or a scan. */
@@ -124,6 +161,7 @@ export function describeTraderFilters(
 ): string {
   const filters = readTraderFilters(values)
   const parts = [
+    filters.list ? TRADER_LIST_LABELS[filters.list] : null,
     filters.period ? TRADER_PERIOD_LABELS[filters.period] : null,
     filters.show ? TRADER_SHOW_LABELS[filters.show] : null,
     filters.folder ? (folderName ?? "A folder") : null,
@@ -134,7 +172,7 @@ export function describeTraderFilters(
     ...readStyles(filters.style).map((key) => styleLabel(key, rules)),
     filters.q ? `"${filters.q}"` : null,
   ].filter((part) => part !== null)
-  return parts.join(" · ") || "Every ranked trader"
+  return parts.join(" · ") || TRADER_LIST_LABELS.winners
 }
 
 const STYLE_GROUPS: readonly (readonly StyleKey[])[] = [
@@ -156,10 +194,9 @@ function matchesStyles(row: TraderRow, wanted: readonly StyleKey[]): boolean {
 }
 
 /**
- * Whether a row belongs in the list with these filters on. A plain list is
- * ranked wallets only. A slice somebody picked by hand, such as a folder or
- * the wallets they follow, shows everything in it, ranked or not, and each
- * row that is not ranked says why.
+ * Whether a row belongs in the tab with these filters on. Winners holds ranked
+ * wallets only. The other two hold everybody, ranked or not, and each row that
+ * is not ranked says why. A hidden wallet shows under Filter, Hidden alone.
  */
 export function matchesTraderFilters(
   row: TraderRow,
@@ -167,16 +204,12 @@ export function matchesTraderFilters(
   won100: number | null
 ): boolean {
   if (row.hidden !== (filters.show === "hidden")) return false
-  if (filters.show === "following" && !row.following) return false
+  const list = traderListOf(filters)
+  if (list === "favorites" && !row.following) return false
+  if (list === "winners" && row.whyNot !== null) return false
   if (filters.show === "added" && !row.added) return false
   if (filters.show === "vaults" && !row.vault) return false
-  if (filters.show === "not-ranked" && row.whyNot === null) return false
   if (filters.folder && row.folderId !== filters.folder) return false
-  const picked =
-    Boolean(filters.folder) ||
-    Boolean(filters.q) ||
-    (filters.show !== undefined && filters.show !== "vaults")
-  if (!picked && row.whyNot !== null) return false
   if (filters.win && (won100 === null || won100 < filters.win)) return false
   if (filters.trades && row.trades < filters.trades) return false
   if (filters.style && !matchesStyles(row, readStyles(filters.style))) return false

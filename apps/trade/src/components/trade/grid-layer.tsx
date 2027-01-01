@@ -41,6 +41,7 @@ import {
 import type { SmartGrid } from "@/lib/trade/smart-plan"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { CHART_TIP_DELAY, WithTip } from "@/components/trade/tip"
 
 /**
  * A placed grid, drawn over the candles — and, while the placement window is
@@ -62,7 +63,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
  * round trip finishes. A selling grid mirrors it: once rung 1 sells, its
  * buy-back is drawn at the bottom edge as "Rung 1 exit and move down"
  * (Tyler, 4 Sep 2026). Everything a grid draws is green when it buys the dips
- * and red when it shorts the rallies, and the End Grid line is orange so it
+ * and red when it shorts the rallies, and the End grid line is orange so it
  * cannot be read as a level.
  */
 
@@ -116,7 +117,7 @@ export const GridLayer = React.memo(function GridLayer({
   reverseDisabledReason: (grid: SmartGrid) => string | null
   onMoveRange: (grid: SmartGrid, move: GridRangeMove) => Promise<boolean>
   onRemoveStop?: (grid: SmartGrid) => Promise<boolean>
-  /** Switches End Grid off, leaving the grid running with no end line. */
+  /** Switches End grid off, leaving the grid running with no end line. */
   onRemoveEnd?: (grid: SmartGrid) => Promise<boolean>
   onMoveExit: (
     grid: SmartGrid,
@@ -782,24 +783,25 @@ function GridMoveKnob({
   return (
     // The grip lives INSIDE the grid's options bar, first thing on it —
     // Tyler, 3 Sep 2026 — styled like the bar's other icon buttons.
-    <button
-      type="button"
-      aria-label="Move the whole grid"
-      aria-disabled={disabled}
-      className={cn(
-        "rounded p-0.5 focus-visible:outline-none",
-        tone === "badge"
-          ? "hover:bg-current/20 focus-visible:bg-current/20"
-          : "hover:bg-accent focus-visible:bg-accent",
-        disabled ? "cursor-not-allowed opacity-50" : "cursor-ns-resize"
-      )}
-      style={{ touchAction: "none" }}
-      onPointerDown={disabled ? undefined : onPointerDown}
-      onKeyDown={disabled ? undefined : onKeyDown}
-      title={title}
-    >
-      <GripVerticalIcon className="size-3" />
-    </button>
+    <WithTip tip={title} delay={CHART_TIP_DELAY}>
+      <button
+        type="button"
+        aria-label="Move the whole grid"
+        aria-disabled={disabled}
+        className={cn(
+          "rounded p-0.5 focus-visible:outline-none",
+          tone === "badge"
+            ? "hover:bg-current/20 focus-visible:bg-current/20"
+            : "hover:bg-accent focus-visible:bg-accent",
+          disabled ? "cursor-not-allowed opacity-50" : "cursor-ns-resize"
+        )}
+        style={{ touchAction: "none" }}
+        onPointerDown={disabled ? undefined : onPointerDown}
+        onKeyDown={disabled ? undefined : onKeyDown}
+      >
+        <GripVerticalIcon className="size-3" />
+      </button>
+    </WithTip>
   )
 }
 
@@ -1388,13 +1390,13 @@ function GridLines({
     : sharesRow(targetY, lowerY)
       ? "lower"
       : null
-  // The × switches End Grid off: the line goes and the grid keeps running,
+  // The × switches End grid off: the line goes and the grid keeps running,
   // with nothing to end it but its stop or your hand (Tyler, 13 Sep 2026).
   const removeEnd =
     onRemoveEnd && target !== null
       ? {
           busy: removingEnd,
-          label: "End Grid",
+          label: "End grid",
           onClick: () => {
             if (removingEnd) return
             setRemovingEnd(true)
@@ -1461,82 +1463,82 @@ function GridLines({
     return lines.find((one) => sharesRow(one.y, badgeY))?.key ?? null
   })()
   const optionsBar = (
-    <span
-      // The options bar: the same fixed width as every name bar, with the
-      // whole-grid grip first — Tyler, 3 Sep 2026.
-      className={cn(
-        BAR_WIDTH,
-        "flex items-center justify-between gap-0.5 rounded-sm px-1 py-0.5 text-xs font-semibold"
-      )}
-      style={{
-        backgroundColor: rangeColour,
-        color: colors.badgeText,
-        pointerEvents: controls,
-      }}
-      // Says what the grid is doing rather than assuming a buy.
-      title={`${walletName(grid.walletId)}: ${GRID_DIRECTION_LABELS[direction].toLowerCase()}${plan.reversedFrom ? ", continuing a reversed grid on this range" : ""}. ${waiting} waiting, ${holding} holding${plan.cycles > 0 ? `, ${plan.cycles} round trips` : ""}.`}
-    >
-      <GridMoveKnob
-        tone="badge"
-        disabled={!wholeMovable}
-        onPointerDown={(event) => startDrag(event, "whole", (plan.topPx + plan.bottomPx) / 2)}
-        onKeyDown={moveWholeGridFromKey}
-        title={
-          wholeMovable
-            ? "Drag to move the whole grid. The gap between rungs stays the same percent."
-            : "The whole grid can move once it is holding no coin. An open entry stays at the price it actually paid."
-        }
-      />
-      <span>
-        {waiting}/{inPlay}
+    <WithTip tip={`${walletName(grid.walletId)}: ${GRID_DIRECTION_LABELS[direction].toLowerCase()}${plan.reversedFrom ? ", continuing a reversed grid on this range" : ""}. ${waiting} waiting, ${holding} holding${plan.cycles > 0 ? `, ${plan.cycles} round trips` : ""}.`} delay={CHART_TIP_DELAY}>
+      <span
+        // The options bar: the same fixed width as every name bar, with the
+        // whole-grid grip first — Tyler, 3 Sep 2026.
+        className={cn(
+          BAR_WIDTH,
+          "flex items-center justify-between gap-0.5 rounded-sm px-1 py-0.5 text-xs font-semibold"
+        )}
+        style={{
+          backgroundColor: rangeColour,
+          color: colors.badgeText,
+          pointerEvents: controls,
+        }}
+        // Says what the grid is doing rather than assuming a buy.
+      >
+        <GridMoveKnob
+          tone="badge"
+          disabled={!wholeMovable}
+          onPointerDown={(event) => startDrag(event, "whole", (plan.topPx + plan.bottomPx) / 2)}
+          onKeyDown={moveWholeGridFromKey}
+          title={
+            wholeMovable
+              ? "Drag to move the whole grid. The gap between rungs stays the same percent."
+              : "The whole grid can move once it is holding no coin. An open entry stays at the price it actually paid."
+          }
+        />
+        <span>
+          {waiting}/{inPlay}
+        </span>
+        {(() => {
+          const why = reverseDisabledReason(grid)
+          return (
+            <WithTip tip={why ??
+                "Reverse the grid: close what it holds at market and work the same range the other way round."} delay={CHART_TIP_DELAY}>
+              <button
+                type="button"
+                aria-label="Reverse the grid"
+                aria-disabled={why !== null}
+                className={cn(
+                  "rounded p-0.5 focus-visible:bg-current/20 focus-visible:outline-none",
+                  why === null
+                    ? "hover:bg-current/20"
+                    : "cursor-not-allowed opacity-50"
+                )}
+                // A greyed-out button says why, on hover — never a
+                // button that is simply missing.
+                onClick={() => {
+                  if (why === null) onReverseGrid(grid)
+                }}
+              >
+                <ArrowUpDownIcon className="size-3" />
+              </button>
+            </WithTip>
+          )
+        })()}
+        <button
+          type="button"
+          aria-label="Change the grid's exits"
+          className="rounded p-0.5 hover:bg-current/20 focus-visible:bg-current/20 focus-visible:outline-none"
+          onClick={(event) => onOpenSettings(grid, event.currentTarget)}
+        >
+          <SettingsIcon className="size-3" />
+        </button>
+        {/* On every grid, waiting levels or not. Ending a grid hands what it
+            holds over as manual orders, so a grid whose levels have all filled
+            still needs it (Tyler, 14 Oct 2026). */}
+        <button
+          type="button"
+          aria-label={`End the grid: cancel every waiting ${entryWord(direction)} and keep its sells as manual orders`}
+          className="rounded p-0.5 hover:bg-current/20 focus-visible:bg-current/20 focus-visible:outline-none"
+          onClick={() => onCancelGrid(grid)}
+        >
+          <XIcon className="size-3" />
+        </button>
       </span>
-      {(() => {
-        const why = reverseDisabledReason(grid)
-        return (
-          <button
-            type="button"
-            aria-label="Reverse the grid"
-            aria-disabled={why !== null}
-            className={cn(
-              "rounded p-0.5 focus-visible:bg-current/20 focus-visible:outline-none",
-              why === null
-                ? "hover:bg-current/20"
-                : "cursor-not-allowed opacity-50"
-            )}
-            // A greyed-out button says why, on hover — never a
-            // button that is simply missing.
-            title={
-              why ??
-              "Reverse the grid: close what it holds at market and work the same range the other way round."
-            }
-            onClick={() => {
-              if (why === null) onReverseGrid(grid)
-            }}
-          >
-            <ArrowUpDownIcon className="size-3" />
-          </button>
-        )
-      })()}
-      <button
-        type="button"
-        aria-label="Change the grid's exits"
-        className="rounded p-0.5 hover:bg-current/20 focus-visible:bg-current/20 focus-visible:outline-none"
-        onClick={(event) => onOpenSettings(grid, event.currentTarget)}
-      >
-        <SettingsIcon className="size-3" />
-      </button>
-      {/* On every grid, waiting levels or not. Ending a grid hands what it
-          holds over as manual orders, so a grid whose levels have all filled
-          still needs it (Tyler, 14 Oct 2026). */}
-      <button
-        type="button"
-        aria-label={`End the grid: cancel every waiting ${entryWord(direction)} and keep its sells as manual orders`}
-        className="rounded p-0.5 hover:bg-current/20 focus-visible:bg-current/20 focus-visible:outline-none"
-        onClick={() => onCancelGrid(grid)}
-      >
-        <XIcon className="size-3" />
-      </button>
-    </span>
+    </WithTip>
   )
   return (
     <>
@@ -1706,7 +1708,7 @@ function GridLines({
         />
       ) : null}
 
-      {/* End Grid may share a range row. The stop always has its own row,
+      {/* End grid may share a range row. The stop always has its own row,
           above the entry pills and grid controls. */}
       {targetY !== null && target !== null ? (
         <ChartLine
@@ -1964,7 +1966,7 @@ function usdChipWidth(usd: number): number {
 
 /**
  * A named line's white bar. Usually drawn by its own line; when two named
- * lines land on the same price — a stop 0% under the bottom, an End Grid on
+ * lines land on the same price — a stop 0% under the bottom, an End grid on
  * the top — the second bar would sit on top of the first and hide half of
  * it, so it is drawn on the first line's row instead, to the left, still
  * draggable.
@@ -1987,55 +1989,56 @@ function NameChip({
   title?: string
 }) {
   return (
-    <span
-      // One width for the four bars Tyler sets, so UPPER PRICE, LOWER PRICE,
-      // END GRID and SL all start and end on the same x. Rung 1's conditional
-      // exit passes its own width so its instruction is never cut short.
-      className={cn(
-        BAR_WIDTH,
-        "flex items-center gap-1 rounded-sm border bg-background px-1.5 py-0.5 text-xs font-semibold select-none",
-        grip && "cursor-ns-resize",
-        className
-      )}
-      style={{
-        borderColor: colour,
-        color: colour,
-        // The layer itself takes no pointer events, so a line that is meant
-        // to be dragged has to switch them back on for its own label. Without
-        // this the handle is drawn, shows a resize cursor, and does nothing
-        // at all when you press it.
-        pointerEvents: grip ? "auto" : "none",
-        touchAction: "none",
-      }}
-      onPointerDown={onGripDown}
-      title={title}
-    >
-      {grip ? (
-        <GripVerticalIcon className="size-3 shrink-0 opacity-70" />
-      ) : null}
-      <span className="min-w-0 flex-1 truncate">{name}</span>
-      {remove ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Remove ${remove.label}`}
-              disabled={remove.busy}
-              className="shrink-0 rounded hover:bg-muted focus-visible:outline focus-visible:outline-2 disabled:opacity-50"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={remove.onClick}
-            >
-              <XIcon className="size-3" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {remove.busy
-              ? `Removing ${remove.label}`
-              : `Remove ${remove.label}`}
-          </TooltipContent>
-        </Tooltip>
-      ) : null}
-    </span>
+    <WithTip tip={title} delay={CHART_TIP_DELAY}>
+      <span
+        // One width for the four bars Tyler sets, so UPPER PRICE, LOWER PRICE,
+        // END GRID and SL all start and end on the same x. Rung 1's conditional
+        // exit passes its own width so its instruction is never cut short.
+        className={cn(
+          BAR_WIDTH,
+          "flex items-center gap-1 rounded-sm border bg-background px-1.5 py-0.5 text-xs font-semibold select-none",
+          grip && "cursor-ns-resize",
+          className
+        )}
+        style={{
+          borderColor: colour,
+          color: colour,
+          // The layer itself takes no pointer events, so a line that is meant
+          // to be dragged has to switch them back on for its own label. Without
+          // this the handle is drawn, shows a resize cursor, and does nothing
+          // at all when you press it.
+          pointerEvents: grip ? "auto" : "none",
+          touchAction: "none",
+        }}
+        onPointerDown={onGripDown}
+      >
+        {grip ? (
+          <GripVerticalIcon className="size-3 shrink-0 opacity-70" />
+        ) : null}
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        {remove ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Remove ${remove.label}`}
+                disabled={remove.busy}
+                className="shrink-0 rounded hover:bg-muted focus-visible:outline focus-visible:outline-2 disabled:opacity-50"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={remove.onClick}
+              >
+                <XIcon className="size-3" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {remove.busy
+                ? `Removing ${remove.label}`
+                : `Remove ${remove.label}`}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
+      </span>
+    </WithTip>
   )
 }
 

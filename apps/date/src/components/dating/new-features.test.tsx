@@ -3,17 +3,32 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
-const teachAppButton = vi.hoisted(() => vi.fn(async (_app: string, _button: string, _box: number) => {}))
-vi.mock("@/lib/api/dating/phone", () => ({ teachAppButton }))
+const api = vi.hoisted(() => ({
+  teachAppButton: vi.fn(async (_app: string, _button: string, _box: number) => {}),
+  startSwiping: vi.fn(async () => {}),
+  saveDateOutcome: vi.fn(async () => ({ googleWords: "" })),
+  writeBriefAgain: vi.fn(async () => {}),
+  redraftWithTone: vi.fn(async () => {}),
+  sendDraftsNow: vi.fn(async () => ({ batchId: "b", sent: ["l1", "l2"], left: 0, skipped: 0, words: "" })),
+}))
+vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => vi.fn() }))
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
+vi.mock("@/lib/api/dating/phone", () => ({ teachAppButton: api.teachAppButton }))
+vi.mock("@/lib/api/dating/dashboard", async (original) => ({ ...(await original<object>()), startSwiping: api.startSwiping }))
+vi.mock("@/lib/api/dating/chats", async (original) => ({ ...(await original<object>()), saveDateOutcome: api.saveDateOutcome, writeBriefAgain: api.writeBriefAgain, redraftWithTone: api.redraftWithTone }))
+vi.mock("@/lib/api/dating/leads", async (original) => ({ ...(await original<object>()), sendDraftsNow: api.sendDraftsNow }))
 
-import { DateBriefCard } from "@/components/dating/chat-cards"
-import { drawnChat, drawnLead, drawnMatch, drawnReplyActions } from "@/components/dating/fixtures/drawn"
+import { DateCard } from "@/components/dating/date-card"
+import { drawnChat, drawnDashboard, drawnLead, drawnMatch, TINDER } from "@/components/dating/fixtures/drawn"
+import { drawnDating, InDating, WithQuestions } from "@/components/dating/fixtures/in-dating"
+import { leadBulk } from "@/components/dating/lead-bulk"
 import { MissingButtons } from "@/components/dating/missing-buttons"
-import { StopsCard } from "@/components/dating/phone-panel"
+import { StopsCard } from "@/components/dating/phone-cards"
 import { ReplyBox } from "@/components/dating/reply-box"
-import { NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "@/components/dating/swiping-dialogs"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { StartSwiping } from "@/components/dating/start-swiping"
+import type { Dating } from "@/components/dating/use-dating"
+import type { RecordAction } from "@/components/shared/record-footer"
+import type { RecordsListState } from "@/components/shared/three-panel/records-list"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
 import { asksHowItWent, draftsToSend, type LeadListItem } from "@/lib/dating/leads"
 
@@ -31,15 +46,19 @@ const ago = (hours: number) => new Date(Date.now() - hours * HOUR)
 
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
+let dating: Dating
+
+const draw = (element: React.ReactElement) => act(async () => root.render(<InDating dating={dating}>{element}</InDating>))
 
 async function mount(element: React.ReactElement) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root.render(<TooltipProvider>{element}</TooltipProvider>))
+  await draw(element)
 }
 
 beforeEach(() => {
+  dating = drawnDating()
   // The pictures are fetched by address; the test has none to give.
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })))
 })
@@ -64,17 +83,8 @@ function button(name: string): HTMLButtonElement {
 const click = (target: HTMLElement) => act(async () => target.click())
 
 describe("the date's card", () => {
-  const card = (over: Partial<MatchDetail>, on: { onOutcome?: () => Promise<boolean>; onWriteAgain?: () => void } = {}) => (
-    <DateBriefCard
-      match={drawnMatch({ dateAcceptedAt: ago(50), ...over })}
-      calendarConnected={false}
-      busy={null}
-      onPlan={vi.fn()}
-      onOpenPhoto={vi.fn()}
-      onOutcome={on.onOutcome ?? vi.fn(async () => true)}
-      onWriteAgain={on.onWriteAgain ?? vi.fn()}
-    />
-  )
+  const card = (over: Partial<MatchDetail>) => <DateCard match={drawnMatch({ dateAcceptedAt: ago(50), ...over })} asks={{ start: vi.fn(), move: vi.fn(), plan: vi.fn(), outcome: onChange, moved: vi.fn() }} />
+  const onChange = vi.fn()
 
   it("asks how it went from three hours after its time, with the three answers (part 1)", async () => {
     expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(2) }))).toBe(false)
@@ -83,49 +93,50 @@ describe("the date's card", () => {
     expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(4), unmatchedAt: ago(1), gone: true }))).toBe(false)
     expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(4), dateOutcome: "well" }))).toBe(false)
 
-    const answer = vi.fn(async () => true)
-    await mount(card({ dateAt: ago(4) }, { onOutcome: answer }))
+    await mount(card({ dateAt: ago(4) }))
     expect(text()).toContain("How did it go?")
     expect(buttons().map((item) => item.textContent?.trim())).toEqual(expect.arrayContaining(["Went well", "No spark", "Didn't happen"]))
     await click(button("No spark"))
-    expect(answer).toHaveBeenCalledWith("no_spark", "")
+    expect(api.saveDateOutcome).toHaveBeenCalledWith("m1", "no_spark", "")
   })
 
   it("is gone after No spark and Didn't happen", async () => {
     await mount(card({ dateAt: ago(40), dateOutcome: "no_spark" }))
     expect(host.textContent).toBe("")
-    await act(async () => root.render(<TooltipProvider>{card({ dateAt: ago(40), dateOutcome: "missed" })}</TooltipProvider>))
+    await draw(card({ dateAt: ago(40), dateOutcome: "missed" }))
     expect(host.textContent).toBe("")
   })
 
+  it("stays after one that went well, with when, where and Change (part 44 of \"Polish/01\")", async () => {
+    await mount(card({ dateAt: ago(40), dateOutcome: "well", datePlace: "Bar Luce", dateNote: "Likes jazz" }))
+    expect(text()).toContain('You said it went well. You noted: "Likes jazz"')
+    expect(text()).toContain("Bar Luce")
+    await click(button("Change"))
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
   it("says why the three lines failed, and writes them again on a click (part 4)", async () => {
-    const again = vi.fn()
-    await mount(card({ briefLines: ["Vera climbs."], briefMadeAt: ago(3), briefError: "The AI did not answer." }, { onWriteAgain: again }))
+    await mount(card({ briefLines: ["Vera climbs."], briefMadeAt: ago(3), briefError: "The AI did not answer." }))
     expect(text()).toContain("The AI did not answer.")
-    await click(button("Write it again"))
-    expect(again).toHaveBeenCalledTimes(1)
+    await click(button("Try again"))
+    expect(api.writeBriefAgain).toHaveBeenCalledWith("m1")
   })
 })
 
 describe("the draft in the reply box", () => {
+  const box = (match: MatchDetail) => <ReplyBox match={match} chat={drawnChat()} shown actions={[]} onMove={vi.fn()} onSend={async () => true} onChat={vi.fn()} />
+
   it("rewrites the draft it is showing in the tone clicked (part 7)", async () => {
-    const actions = drawnReplyActions()
-    await mount(<ReplyBox match={drawnMatch({ draft: "First draft.", draftChoices: ["Second draft."] })} chat={drawnChat()} busy={null} actions={actions} onChat={vi.fn()} />)
+    await mount(box(drawnMatch({ draft: "First draft.", draftChoices: ["Second draft."] })))
     await click(button("Next"))
     await click(button("Funnier"))
-    expect(actions.tone).toHaveBeenCalledWith("funnier", "Second draft.")
+    expect(api.redraftWithTone).toHaveBeenCalledWith("m1", "funnier", "Second draft.")
   })
 
   it("says why a draft waits for Send though automate is on (parts 2 and 3)", async () => {
-    await mount(<ReplyBox match={drawnMatch({ draft: "Thursday or Saturday?", draftHeld: true })} chat={drawnChat()} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} />)
+    await mount(box(drawnMatch({ draft: "Thursday or Saturday?", draftHeld: true })))
     expect(text()).toContain("This draft names a day. It waits for your Send.")
-    await act(async () =>
-      root.render(
-        <TooltipProvider>
-          <ReplyBox match={drawnMatch({ draft: "Still on for tonight?", draftHeld: true, draftKind: "confirm" })} chat={drawnChat()} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} />
-        </TooltipProvider>
-      )
-    )
+    await draw(box(drawnMatch({ draft: "Still on for tonight?", draftHeld: true, draftKind: "confirm" })))
     expect(text()).toContain("This draft confirms your date. It waits for your Send.")
   })
 })
@@ -149,44 +160,44 @@ describe("Send drafts (part 12)", () => {
   })
 
   it("shows every draft's words before the phone gets them", async () => {
-    const send = vi.fn()
-    await mount(<SendDraftsDialog ticked={[lead({ draft: "Hi Vera" }), lead({ id: "l2", matchId: "l2", name: "Ana", draft: "Hi Ana" })]} busy={false} onClose={vi.fn()} onSend={send} />)
-    expect(text()).toContain("Send these 2 drafts?")
-    expect(text()).toContain("Hi Vera")
-    expect(send).not.toHaveBeenCalled()
-    await click(button("Send drafts"))
-    expect(send.mock.calls[0][0]).toHaveLength(2)
+    const onSent = vi.fn()
+    const ticked = [lead({ draft: "Hi Vera", draftApp: "whatsapp" }), lead({ id: "l2", matchId: "l2", name: "Ana", draft: "Hi Ana", draftApp: "tinder" })]
+    const { picks } = leadBulk({ list: {} as RecordsListState, ticked, dating, leaves: false, onSent, run: vi.fn() })
+    await mount(<WithQuestions>{(start) => <button onClick={() => start(picks[0] as RecordAction)}>Ask</button>}</WithQuestions>)
+    await click(button("Ask"))
+    expect(text()).toContain("Send 2 drafts?")
+    // Where each goes, which is the chat it answers and not the app they are from.
+    expect(text()).toContain("Vera on WhatsAppHi Vera")
+    expect(text()).toContain("Ana on TinderHi Ana")
+    expect(api.sendDraftsNow).not.toHaveBeenCalled()
+    await click(button("Send 2 drafts"))
+    expect(api.sendDraftsNow).toHaveBeenCalledWith([{ matchId: "l1", text: "Hi Vera" }, { matchId: "l2", text: "Hi Ana" }])
+    expect(onSent).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b", count: 2, to: null }))
+  })
+
+  it("says so in the menu when none of the ticked has a draft to send", async () => {
+    const { picks } = leadBulk({ list: {} as RecordsListState, ticked: [lead({ draft: "" })], dating, leaves: false, onSent: vi.fn(), run: vi.fn() })
+    expect(picks[0].label).toBe("No drafts to send")
   })
 })
 
-describe("the small windows about swiping", () => {
-  it("pauses until Resume, or until the day picked (part 23)", async () => {
-    const pause = vi.fn()
-    await mount(<PauseDialog what="tinder" busy={false} onClose={vi.fn()} onPause={pause} />)
-    expect(text()).toContain("Pause Tinder until when?")
-    await click(button("Pause until I resume"))
-    expect(pause).toHaveBeenLastCalledWith("tinder", "")
-
-    const free = () => [...document.body.querySelectorAll<HTMLButtonElement>("[role=gridcell] button")].filter((item) => !item.disabled)
-    // On the last day of a month every day it has left is gone.
-    if (!free().length) await click(button("Go to the Next Month"))
-    await click(free().at(-1) as HTMLButtonElement)
-    await click(button("Pause until "))
-    expect(pause.mock.lastCall?.[1]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  })
+describe("Start swiping", () => {
+  const off = { ...TINDER, running: false, runningSince: null, startedBy: null }
 
   it("offers to fill About me in, and starts anyway on a click (part 17)", async () => {
-    const start = vi.fn()
-    await mount(<NoAboutMeDialog open onClose={vi.fn()} onFillIn={vi.fn()} onStart={start} />)
+    dating = drawnDating({ data: drawnDashboard({ apps: [off], filledIn: { lookingFor: true, aboutMe: false } }) })
+    await mount(<StartSwiping apps={dating.data.apps} app={undefined} />)
+    await click(button("Start swiping"))
+    expect(api.startSwiping).not.toHaveBeenCalled()
     expect(text()).toContain("Fill it in")
     await click(button("Start anyway"))
-    expect(start).toHaveBeenCalledTimes(1)
+    expect(api.startSwiping).toHaveBeenCalledWith("tinder")
   })
 })
 
-describe("the Phone panel", () => {
+describe("an open phone", () => {
   it("draws a missing button's screen, and asks before a clicked box is kept (part 32)", async () => {
-    const act = vi.fn(async (_key: string, work: () => Promise<unknown>) => {
+    const change = vi.fn(async (_key: string, work: () => Promise<unknown>) => {
       await work()
       return true
     })
@@ -206,7 +217,7 @@ describe("the Phone panel", () => {
         },
       },
     ]
-    await mount(<MissingButtons app="tinder" missing={missing} stopped acts={{ busy: null, act, pair: vi.fn(), code: null, openPicture: vi.fn() }} />)
+    await mount(<WithQuestions>{(start) => <MissingButtons app="tinder" missing={missing} stopped start={start} change={change} />}</WithQuestions>)
     expect(text()).toContain("Click Tinder's Send button on this picture")
     // A box with no words could not be found again, so it is not one to click.
     expect(host.querySelectorAll("button")).toHaveLength(2)
@@ -216,10 +227,10 @@ describe("the Phone panel", () => {
     await click(box)
     expect(text()).toContain("Use this as the Send button?")
     expect(text()).toContain('"send_btn"')
-    expect(teachAppButton).not.toHaveBeenCalled()
+    expect(api.teachAppButton).not.toHaveBeenCalled()
     await click(button("Use this"))
     // The box's own place in the picture's list, whatever order they are drawn in.
-    expect(teachAppButton).toHaveBeenCalledWith("tinder", "send", 0)
+    expect(api.teachAppButton).toHaveBeenCalledWith("tinder", "send", 0)
   })
 
   it("lists what stopped swiping and for how long (part 33)", async () => {
@@ -234,7 +245,7 @@ describe("the Phone panel", () => {
         ]}
       />
     )
-    expect(text()).toContain("Stops this week")
+    expect(text()).toContain("Stops in the last 7 days")
     expect(text()).toContain("so far")
     expect(text()).toMatch(/Update required.*, for 3h/)
   })

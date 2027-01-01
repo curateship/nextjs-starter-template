@@ -26,6 +26,7 @@ import {
   nodeOutputPorts,
   portOut,
 } from "./canvas-model"
+import { CutText } from "@/components/trade/tip"
 
 export function RecipeCanvasNode({
   node,
@@ -97,9 +98,9 @@ export function RecipeCanvasNode({
         </span>
         <span className="min-w-0 flex-1 overflow-hidden">
           <span className="flex items-center gap-1.5 text-xs font-semibold">
-            <span className="truncate" title={recipeNodeName(node)}>
+            <CutText full={recipeNodeName(node)} className="truncate">
               {recipeNodeName(node)}
-            </span>
+            </CutText>
             {invalid ? (
               <AlertCircleIcon
                 aria-label="Node has a validation error"
@@ -107,12 +108,12 @@ export function RecipeCanvasNode({
               />
             ) : null}
           </span>
-          <span
+          <CutText
+            full={recipeNodeDescription(node)}
             className="mt-0.5 line-clamp-2 text-xs leading-4 text-muted-foreground"
-            title={recipeNodeDescription(node)}
           >
             {recipeNodeDescription(node)}
-          </span>
+          </CutText>
         </span>
       </div>
 
@@ -145,7 +146,7 @@ export function RecipeCanvasNode({
           <React.Fragment key={port.id}>
             <span
               aria-hidden="true"
-              className="absolute right-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+              className="absolute right-4 text-xs font-semibold text-muted-foreground"
               style={{ top: centerY - 6 }}
             >
               {port.label}

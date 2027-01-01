@@ -3,8 +3,8 @@ import type { TraderRules } from "@/lib/copy-trade/rules"
 
 /**
  * How a wallet trades, in three grey chips worked out from its last 90 days.
- * The labels are fixed and the numbers behind them are in Settings, Copy
- * trade, so a filter saved by label keeps working when a number moves.
+ * The labels are fixed and the numbers behind them are in Copy trade's
+ * left ⋮, so a filter saved by label keeps working when a number moves.
  */
 const STYLE_LABELS = {
   minutes: "Holds for minutes",

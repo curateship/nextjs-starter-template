@@ -6,7 +6,7 @@ import { loadDatingDashboard } from "@/lib/api/dating/dashboard"
 import { readDatingPageForRoute } from "@/lib/api/dating/page"
 import { loadSavedViews } from "@/lib/api/saved-views"
 import { DATING_SAVED_VIEW_KIND } from "@/lib/dating/lead-views"
-import { readLeadView } from "@/lib/dating/leads"
+import { readDatingSearch } from "@/lib/dating/leads"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { GOOGLE_RETURNS } from "@/lib/dating/options"
 import { readOneOf } from "@/lib/nav/list-search"
@@ -19,18 +19,17 @@ function id(value: unknown): string | undefined {
 
 /**
  * The Dating dashboard: the summary, every lead and its status, and the open
- * lead's profile with the chat under it. In the address: the list's view
- * (`readLeadView`: the tab, the app, the search, the filters and the sort),
- * `?open=<id>`, what is open on the right, and `?google=`, how coming back
- * from Google Calendar's screen went, which opens the left ⋮ at General.
+ * lead's chat and profile. In the address: the list's view and the record open
+ * on the right (`readDatingSearch`, which also reads the addresses from before
+ * 31 Dec 2026), and `?google=`, how coming back from Google Calendar's screen
+ * went, which opens the left ⋮ at Settings.
  *
  * The left page loads with it, so the whole dashboard is drawn on the first
  * paint, and an app's tab narrows it with no page reload.
  */
 export const Route = createFileRoute("/_authenticated/admin/dating")({
   validateSearch: (search: Record<string, unknown>): DatingSearch => ({
-    ...readLeadView(search),
-    open: id(search.open),
+    ...readDatingSearch({ ...search, open: id(search.open) }),
     google: readOneOf(search.google, GOOGLE_RETURNS),
   }),
   loader: async () => {

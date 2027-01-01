@@ -587,7 +587,7 @@ async function activeCopies(address: string): Promise<ActiveCopy[]> {
   }))
 }
 
-/** Writes how the listening goes, for Settings, Copy trade. */
+/** Writes how the listening goes, for Copy trade's left ⋮. */
 async function sayState(hearing: Hearing, now: number): Promise<void> {
   hearing.saidAt = now
   const feed = tradesFeedState()

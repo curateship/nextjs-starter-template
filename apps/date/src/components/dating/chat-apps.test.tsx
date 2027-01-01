@@ -1,21 +1,39 @@
 // @vitest-environment jsdom
 import { act } from "react"
 import { createRoot } from "react-dom/client"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
+const api = vi.hoisted(() => ({
+  reactWithHeart: vi.fn(async () => {}),
+  regenerateDraft: vi.fn(async () => {}),
+  loadDatingMatch: vi.fn(),
+  answerStranger: vi.fn(async () => {}),
+  strangerIsNoLead: vi.fn(async () => {}),
+  keepLeadHere: vi.fn(async () => {}),
+  moveLeadBack: vi.fn(async () => {}),
+  moveLeadTo: vi.fn(async () => {}),
+  testChatAppNow: vi.fn(async () => {}),
+}))
+vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => vi.fn() }))
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
+vi.mock("@/lib/api/dating/dashboard", async (original) => ({ ...(await original<object>()), reactWithHeart: api.reactWithHeart, regenerateDraft: api.regenerateDraft, loadDatingMatch: api.loadDatingMatch }))
+vi.mock("@/lib/api/dating/moves", async (original) => {
+  const { answerStranger, strangerIsNoLead, keepLeadHere, moveLeadBack, moveLeadTo, testChatAppNow } = api
+  return { ...(await original<object>()), answerStranger, strangerIsNoLead, keepLeadHere, moveLeadBack, moveLeadTo, testChatAppNow }
+})
 
 import { draftLine } from "@/components/dating/draft-box"
-import { drawnChat, drawnLead, drawnMatch, drawnMessage, drawnReplyActions, drawnWhatsApp } from "@/components/dating/fixtures/drawn"
-import { laterPicks } from "@/components/dating/later-menu"
+import { drawnChat, drawnDashboard, drawnLead, drawnMatch, drawnMessage, drawnWhatsApp, WHATSAPP } from "@/components/dating/fixtures/drawn"
+import { drawnDating, InDating, WithQuestions } from "@/components/dating/fixtures/in-dating"
+import { laterPicks } from "@/components/dating/later-view"
 import { LeadChat } from "@/components/dating/lead-chat"
-import type { LeadActions } from "@/components/dating/lead-panel"
-import { MoveDialog, type ChatAppRow, type MovingLead } from "@/components/dating/move-dialog"
+import { MoveView } from "@/components/dating/move-view"
 import { slowerWords } from "@/components/dating/phone-apps"
 import { ReplyBox } from "@/components/dating/reply-box"
 import { SendingLine } from "@/components/dating/sending-line"
-import { TooltipProvider } from "@/components/ui/tooltip"
-import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import type { Dating } from "@/components/dating/use-dating"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import type { DatingDashboard, MatchDetail } from "@/lib/api/dating/dashboard"
 import { shownLeads } from "@/lib/dating/leads"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -30,7 +48,9 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 
-const draw = (element: React.ReactElement) => act(async () => root.render(<TooltipProvider>{element}</TooltipProvider>))
+let dating: Dating
+
+const draw = (element: React.ReactElement) => act(async () => root.render(<InDating dating={dating}>{element}</InDating>))
 
 async function mount(element: React.ReactElement) {
   host = document.createElement("div")
@@ -38,6 +58,10 @@ async function mount(element: React.ReactElement) {
   root = createRoot(host)
   await draw(element)
 }
+
+beforeEach(() => {
+  dating = drawnDating()
+})
 
 afterEach(() => {
   act(() => root.unmount())
@@ -64,27 +88,11 @@ async function type(box: HTMLTextAreaElement | HTMLInputElement, value: string) 
   })
 }
 
-const whatsapp: ChatAppRow = {
-  app: "whatsapp",
-  paused: false,
-  pausedUntil: "",
-  phoneId: "phone",
-  stopped: null,
-  testedAt: new Date("2098-12-24"),
-  testAddress: "+14165550100",
-  test: null,
-  version: "2.26",
-  buttonsOwed: false,
-  giveAddress: "+14165550100",
-  rules: { automate: false, messagesPerHour: 20, quietStart: 1, quietEnd: 7, timeZone: "UTC" },
-  messagesThisHour: 0,
-}
-
 const both = [drawnWhatsApp(), drawnChat()]
 
 describe("the reply box of a lead with two chats", () => {
   const box = (match: MatchDetail, chat = match.chats[0], over: Partial<React.ComponentProps<typeof ReplyBox>> = {}) => (
-    <ReplyBox key={chat.id} match={match} chat={chat} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} {...over} />
+    <ReplyBox key={chat.id} match={match} chat={chat} shown actions={[]} onMove={vi.fn()} onSend={async () => true} onChat={vi.fn()} {...over} />
   )
 
   it("says the app Send goes to, and keeps each chat's own words", async () => {
@@ -122,12 +130,11 @@ describe("the reply box of a lead with two chats", () => {
   })
 
   it("offers the heart with Write a reply beside it, and no tones", async () => {
-    const actions = drawnReplyActions()
-    await mount(box(drawnMatch({ chats: both, draft: "❤️", draftKind: "react", draftChatId: "wa" }), both[0], { actions }))
+    await mount(box(drawnMatch({ chats: both, draft: "❤️", draftKind: "react", draftChatId: "wa" })))
     await click("React with ❤️")
-    expect(actions.react).toHaveBeenCalledTimes(1)
+    expect(api.reactWithHeart).toHaveBeenCalledWith("m1")
     await click("Write a reply")
-    expect(actions.writeReply).toHaveBeenCalledTimes(1)
+    expect(api.regenerateDraft).toHaveBeenCalledWith("m1")
     expect(find("Funnier")).toBeUndefined()
   })
 
@@ -164,77 +171,78 @@ describe("when the draft goes", () => {
 })
 
 describe("a chat in a chat app", () => {
-  const actions = () => ({ answerStranger: vi.fn(), notALead: vi.fn(async () => true), moveTo: vi.fn(), stayHere: vi.fn(), backOnDatingApp: vi.fn(), sendNow: vi.fn(), undoSend: vi.fn(), startNow: vi.fn(), openPicture: vi.fn(), outcome: vi.fn(async () => true), itsThem: vi.fn(), block: vi.fn(async () => true) })
-  const chat = (match: MatchDetail, on = actions(), over: Partial<React.ComponentProps<typeof LeadChat>> = {}) => (
-    <LeadChat match={match} chat={match.chats[0]} strangers={[]} others={[]} busy={null} actions={on as unknown as LeadActions & React.ComponentProps<typeof LeadChat>["actions"]} onPutBack={vi.fn()} {...over} />
+  const onMove = vi.fn()
+  const chat = (match: MatchDetail) => (
+    <WithQuestions>
+      {(start) => <LeadChat match={match} chat={match.chats[0]} asks={{ start, move: onMove, plan: vi.fn(), outcome: vi.fn(), moved: vi.fn() }} onUndo={vi.fn()} onPutBack={vi.fn()} />}
+    </WithQuestions>
   )
 
   it("holds only its own messages, says when it moved, and goes back with one click", async () => {
-    const on = actions()
-    await mount(chat(drawnMatch({ chats: both, messages: [drawnMessage("1", { text: "On Tinder" }), drawnMessage("2", { text: "On WhatsApp", chatId: "wa" })] }), on))
+    await mount(chat(drawnMatch({ chats: both, messages: [drawnMessage("1", { text: "On Tinder" }), drawnMessage("2", { text: "On WhatsApp", chatId: "wa" })] })))
     expect(text()).toContain("Moved to WhatsApp")
     expect(text()).toContain("On WhatsApp")
     expect(text()).not.toContain("On Tinder")
     await click("Back on Tinder")
-    expect(on.backOnDatingApp).toHaveBeenCalledTimes(1)
+    expect(api.moveLeadBack).toHaveBeenCalledWith("m1")
   })
 
   it("asks where to go on when they want to move, with their words", async () => {
-    const on = actions()
-    await mount(chat(drawnMatch({ wantsMove: "Are you on WhatsApp?" }), on))
+    await mount(chat(drawnMatch({ wantsMove: "Are you on WhatsApp?" })))
     expect(text()).toContain("Vera wants to move")
     expect(text()).toContain("“Are you on WhatsApp?”")
     await click("Move to")
     await click("Stay on Tinder")
-    expect(on.moveTo).toHaveBeenCalledTimes(1)
-    expect(on.stayHere).toHaveBeenCalledTimes(1)
+    expect(onMove).toHaveBeenCalledTimes(1)
+    expect(api.keepLeadHere).toHaveBeenCalledWith("m1")
   })
 
   it("never joins a new number by itself, and asks for the number when only a name shows", async () => {
-    const on = actions()
     const stranger = (sender: string) => ({ id: "s1", app: "whatsapp" as const, sender, words: "Found you!", at: new Date(), couldBe: [{ matchId: "m1", name: "Vera", from: "Tinder" }] })
-    await mount(chat(drawnMatch(), on, { strangers: [stranger("~Vera")] }))
+    const withOne = (sender: string) => drawnDating({ data: drawnDashboard({ strangers: [stranger(sender)] }) })
+    dating = withOne("~Vera")
+    await mount(chat(drawnMatch()))
     expect(text()).toContain("Is this Vera from Tinder?")
     await click("Yes, it's Vera")
-    expect(on.answerStranger).not.toHaveBeenCalled()
+    expect(api.answerStranger).not.toHaveBeenCalled()
     expect(showErrorToast).toHaveBeenCalledWith("WhatsApp shows only a name. Type their number first, such as +1 416 555 0134.")
     await type(host.querySelector("input")!, "+1 416 555 0134")
     await click("Yes, it's Vera")
-    expect(on.answerStranger).toHaveBeenLastCalledWith("s1", "m1", "+1 416 555 0134")
-    await draw(chat(drawnMatch(), on, { strangers: [stranger("+1 416 555 0134")] }))
+    expect(api.answerStranger).toHaveBeenLastCalledWith("s1", "m1", "+1 416 555 0134")
+    dating = withOne("+1 416 555 0134")
+    await draw(chat(drawnMatch()))
     expect(host.querySelector("input")).toBeNull()
     await click("Yes, it's Vera")
-    expect(on.answerStranger).toHaveBeenLastCalledWith("s1", "m1", "")
+    expect(api.answerStranger).toHaveBeenLastCalledWith("s1", "m1", "")
     // It deletes their words for good, so it asks first, and Cancel leaves the question (features/13, part 1).
     await click("Not a lead")
-    expect(on.notALead).not.toHaveBeenCalled()
+    expect(api.strangerIsNoLead).not.toHaveBeenCalled()
     expect(document.querySelector("[role=dialog]")?.textContent).toContain("never asks about them again")
     await click("Cancel")
     expect(document.querySelector("[role=dialog]")).toBeNull()
     expect(find("Yes, it's Vera")).toBeDefined()
     await click("Not a lead")
     await act(async () => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((item) => item.textContent === "Not a lead")!.click())
-    expect(on.notALead).toHaveBeenCalledWith("s1")
+    expect(api.strangerIsNoLead).toHaveBeenCalledWith("s1")
   })
 })
 
 describe("Move to", () => {
-  const moving = (match: MatchDetail): MovingLead => ({ matchId: match.id, name: match.theirName, read: { value: match } })
-  const dialog = (apps: ChatAppRow[], over: Partial<React.ComponentProps<typeof MoveDialog>> = {}) => (
-    <MoveDialog lead={moving(drawnMatch({ reach: { whatsapp: "+14165550134" } }))} apps={apps} busy={null} onClose={vi.fn()} onMove={vi.fn(async () => true)} onTest={vi.fn(async () => true)} onSetUp={vi.fn()} {...over} />
-  )
+  const dropdown = (apps: DatingDashboard["chatApps"], match = drawnMatch({ reach: { whatsapp: "+14165550134" } })) => {
+    dating = drawnDating({ data: drawnDashboard({ chatApps: apps }) })
+    api.loadDatingMatch.mockResolvedValue(match)
+    return mount(<ViewDropdown label="Move to" onClose={vi.fn()} view={(view) => <MoveView {...view} name="Vera" matchId={match.id} onMoved={vi.fn()} />} />)
+  }
 
   it("moves them with the number Date has", async () => {
-    const move = vi.fn(async () => true)
-    await mount(dialog([whatsapp], { onMove: move }))
+    await dropdown([WHATSAPP])
     expect(document.querySelector<HTMLInputElement>("input")!.value).toBe("+14165550134")
     await click("Move to WhatsApp")
-    expect(move).toHaveBeenCalledWith("whatsapp", "+14165550134")
+    expect(api.moveLeadTo).toHaveBeenCalledWith("m1", "whatsapp", "+14165550134")
   })
 
   it("says what a corrected number takes with it, before the click", async () => {
-    const move = vi.fn(async () => true)
-    await mount(dialog([whatsapp], { lead: moving(drawnMatch({ chats: both, reach: { whatsapp: drawnWhatsApp().address } })), onMove: move }))
+    await dropdown([WHATSAPP], drawnMatch({ chats: both, reach: { whatsapp: drawnWhatsApp().address } }))
     expect(text()).toContain("Their chat is on WhatsApp with this number.")
     const input = document.querySelector<HTMLInputElement>("input")!
     await act(async () => {
@@ -243,23 +251,21 @@ describe("Move to", () => {
     })
     expect(text()).toContain("so do the messages you sent it if nobody ever wrote back")
     await click("Change the number")
-    expect(move).toHaveBeenCalledWith("whatsapp", "+14165550177")
+    expect(api.moveLeadTo).toHaveBeenCalledWith("m1", "whatsapp", "+14165550177")
   })
 
   it("offers Test it in place of Move to for an app that was never tested", async () => {
-    const test = vi.fn(async () => true)
-    await mount(dialog([{ ...whatsapp, testedAt: null }], { onTest: test }))
+    await dropdown([{ ...WHATSAPP, testedAt: null }])
     expect(text()).toContain("WhatsApp has not been tested.")
     expect(find("Move to WhatsApp")).toBeUndefined()
     await click("Test it")
-    expect(test).toHaveBeenCalledWith("whatsapp", "")
+    expect(api.testChatAppNow).toHaveBeenCalledWith("whatsapp", "")
   })
 
   it("opens Chat apps when none is set up", async () => {
-    const setUp = vi.fn()
-    await mount(dialog([], { onSetUp: setUp }))
+    await dropdown([])
     await click("Open Chat apps")
-    expect(setUp).toHaveBeenCalledTimes(1)
+    expect(dating.openAppSettings).toHaveBeenCalledWith("chat-apps")
   })
 })
 
@@ -286,8 +292,8 @@ describe("the list", () => {
 
   it("says why a chat app's messages come late, until the phone tells Date about them", () => {
     expect(slowerWords({ can: [] }, [])).toBeNull()
-    expect(slowerWords({ can: ["open-link", "notifications"] }, [whatsapp])).toBeNull()
-    expect(slowerWords({ can: ["open-link"] }, [whatsapp])).toContain("tap Allow beside Notifications")
-    expect(slowerWords({ can: [] }, [whatsapp])).toContain("Update the Date app")
+    expect(slowerWords({ can: ["open-link", "notifications"] }, [WHATSAPP])).toBeNull()
+    expect(slowerWords({ can: ["open-link"] }, [WHATSAPP])).toContain("tap Allow beside Notifications")
+    expect(slowerWords({ can: [] }, [WHATSAPP])).toContain("Update the Date app")
   })
 })

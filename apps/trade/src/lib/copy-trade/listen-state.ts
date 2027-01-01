@@ -61,7 +61,7 @@ export function hearingNow(
 export function hearingWords(hearing: Hearing): string | null {
   switch (hearing) {
     case "off":
-      return "Listen to every coin is off in Settings, Copy trade, so no trades are heard."
+      return "Listen to every coin is off in Copy trade's left ⋮, so no trades are heard."
     case "starting":
       return "Trade's engine is not listening yet. It starts within a minute while trading is on."
     case "down":

@@ -1,4 +1,4 @@
-import type { TraderSort } from "@/lib/copy-trade/filters"
+import { firstDirection, type TraderOrder, type TraderSort } from "@/lib/copy-trade/filters"
 import { compareByWinRate } from "@/lib/copy-trade/ranking"
 import { traderName } from "@/lib/copy-trade/trader-names"
 import type { TraderRow } from "@/lib/copy-trade/trader"
@@ -12,16 +12,20 @@ const FIGURE: Record<Exclude<TraderSort, "win" | "name">, (row: TraderRow) => nu
   stretch: (row) => row.worstStretch,
 }
 
+/** The order an address asks for: win rate, best first, where it says nothing. */
+export function firstTraderOrder(sort: TraderSort = "win", dir = firstDirection(sort)): Required<TraderOrder> {
+  return { sort, dir }
+}
+
 /**
- * The table's rows in the order picked. The rows are the highest win rates for
- * the period whatever the heading, and a heading only orders those. A trader
+ * The rows in the order picked. A trader
  * with nothing under it goes last both ways, and a tie falls back to win rate.
  */
-export function sortTraders(
-  rows: readonly TraderRow[],
+export function sortTraders<Row extends TraderRow>(
+  rows: readonly Row[],
   sort: TraderSort,
   direction: "asc" | "desc"
-): TraderRow[] {
+): Row[] {
   const way = direction === "asc" ? 1 : -1
   return [...rows].sort((left, right) => {
     if (sort === "win") return -way * compareByWinRate(left, right)

@@ -1,22 +1,18 @@
-import {
-  CandlestickChartIcon,
-  ChartLineIcon,
-  FlaskConicalIcon,
-  WorkflowIcon,
-} from "lucide-react"
+import { ChartLineIcon, FlaskConicalIcon } from "lucide-react"
 
+import { BacktestDetails, backtestStatus, type BacktestRecord } from "@/components/backtest/backtest-details"
 import type { BacktestCoinRow, BacktestRunView } from "@/components/backtest/backtest-run-page"
 import { BacktestStatsPanel } from "@/components/backtest/backtest-stats-panel"
 import { useBacktestFigures } from "@/components/backtest/use-backtest-figures"
-import { OpenRunPanel } from "@/components/bots/bots-record"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
-import { Button } from "@/components/ui/button"
+import { RecordFooter } from "@/components/shared/record-footer"
 import { backtestMeter } from "@/lib/trade/backtest/progress"
 import { resultSummary } from "@/lib/trade/backtest/result"
 
 /**
- * A line picked in the Backtests table: its Result card on the right, and
- * Open chart in the footer, which opens its chart and graph in the middle
+ * A line picked in the Backtests table: its Details and Result on the right,
+ * and Open chart in the footer, which opens its chart and graph in the middle
  * (Tyler, 10 Nov 2026: "clicking on the table item should open up the right
  * panel to show the results and in the footer have a button to click on to
  * show the chart and graph").
@@ -24,45 +20,38 @@ import { resultSummary } from "@/lib/trade/backtest/result"
 export function BacktestPreviewPanel({
   run,
   coins,
-  menu,
+  record,
   onOpen,
-  onOpenCanvas,
 }: {
   run: BacktestRunView
   coins: BacktestCoinRow[]
-  /** The backtest's ⋮. */
-  menu: React.ReactNode
+  record: BacktestRecord
   /** Opens the chart and graph in the middle. */
   onOpen: () => void
-  /** Opens the recipe this backtest ran, on its canvas. */
-  onOpenCanvas: () => void
 }) {
   const { window, graphStats } = useBacktestFigures(run)
   const done = run.finishedAt !== null
   const meter = backtestMeter(coins)
+  const status = backtestStatus(run)
   return (
-    <OpenRunPanel
-      title="Backtest"
-      icon={FlaskConicalIcon}
-      menu={menu}
+    <RecordFrame
+      avatar={<FlaskConicalIcon />}
+      title={record.title}
+      status={status}
       hideLabel="Hide the backtest"
       footer={
-        // The recipe's canvas beside the chart (Tyler, 11 Nov 2026: "Add
-        // another button called "Open canvas" here"). Side by side with room,
-        // one under the other at full width without, never one hanging off
-        // the other ("fix aligment").
-        <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
-          <Button type="button" variant="outline" onClick={onOpenCanvas}>
-            <WorkflowIcon className="size-4" />
-            Open canvas
-          </Button>
-          <Button type="button" onClick={onOpen}>
-            <CandlestickChartIcon className="size-4" />
-            Open chart
-          </Button>
-        </div>
+        <RecordFooter
+          kind="bots-backtest"
+          // The recipe's canvas beside the chart (Tyler, 11 Nov 2026: "Add
+          // another button called "Open canvas" here").
+          defaults={["canvas", "chart"]}
+          label="More for this backtest"
+          actions={record.actions({ onOpenChart: onOpen })}
+        />
       }
-    >
+      body={
+        <>
+      <BacktestDetails run={run} coins={coins} status={status} record={record} />
       <PanelCard storageId="backtest-result" icon={<ChartLineIcon />} title="Result">
         <BacktestStatsPanel
           summary={resultSummary(run.summary)}
@@ -76,6 +65,8 @@ export function BacktestPreviewPanel({
           running={!done}
         />
       </PanelCard>
-    </OpenRunPanel>
+        </>
+      }
+    />
   )
 }

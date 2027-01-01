@@ -41,7 +41,7 @@ describe("how a repeat reads", () => {
   const rule = { kind: "daily" as const, weekdays: [], everyOther: false, every: 2, perWeek: 3 }
   it("names its days and its stretch", () => {
     expect(kindWords(rule)).toBe("Every day")
-    expect(kindWords({ ...rule, kind: "weekdays", weekdays: [1, 2, 3, 4, 5] })).toBe("Weekdays")
+    expect(kindWords({ ...rule, kind: "weekdays", weekdays: [1, 2, 3, 4, 5] })).toBe("Monday to Friday")
     expect(kindWords({ ...rule, kind: "weekdays", weekdays: [0, 3, 1] })).toBe("Mon, Wed and Sun")
     expect(kindWords({ ...rule, kind: "weekdays", weekdays: [2], everyOther: true })).toBe("Every other Tue")
     expect(kindWords({ ...rule, kind: "every", every: 3 })).toBe("Every 3 days")

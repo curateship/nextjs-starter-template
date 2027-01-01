@@ -40,6 +40,7 @@ piece reaches every dashboard.
 | The note that goes with an answer | `useKeptNotes`, `NoteBackCard`, `answerActions` | `request-answer.tsx` |
 | Somebody who used a form on the site | `VisitorRecord`, `emailAction` | `visitor-record.tsx`, `email-them.tsx` |
 | Overview | `DashboardOverview`, `NumberCard`, `NeedsYouCard`, `OverviewList` | `overview.tsx`, `number-card.tsx` |
+| A big window over the dashboard | `BigWindow` | `shared/big-window.tsx` |
 | Saving while somebody types | `useFormAutoSave`, `PropertySaveRow` | `lib/hooks/use-auto-save.ts`, `shared/property-rows.tsx` |
 
 ## The left panel
@@ -47,6 +48,9 @@ piece reaches every dashboard.
 - **Header:** the button that hides the panel, the dashboard's name, a + that adds a
   record, and the ⋮. When the name and the + don't both fit, the + becomes the first
   row of the ⋮.
+- **The left page on the first paint** (`seed`): a route that reads the page itself hands it
+  to `useDashboard`, so the panel is drawn whole at once, also for somebody who was never
+  here. It is read again behind it. Without it, the panel shows the last visit's copy.
 - **The ⋮ is the same everywhere.** Its Settings tab holds the cover photo, whose view also
   has "Use on every dashboard", then the dashboard's own rows (`settings`) and
   any toggle of its own (`settingsToggles`), and Lock blocks at the foot. Widgets, always
@@ -55,13 +59,25 @@ piece reaches every dashboard.
 - **A form in it has the same toggles.** `MenuBand` with `form` gives boxes more room than
   rows need, and `openWhen` opens a folded one that holds a wrong box.
 - **Nothing in it leaves it** (Tyler, 31 Dec 2026: "Never put direct redirect links in this
-  3 dot dropdown"). Every row opens in the same box.
+  3 dot dropdown"). A row with a few choices drops them at its right edge
+  (`MenuChoiceRow`), and one with a lot in it, such as the cover photo, opens in the same
+  box under a back arrow (Tyler, 1 Jan 2027: "Those are reserved for settings with a lot
+  of options").
 - **The Dashboards block** has a row for each list and its count. Its ⋮ hides rows
   and drags them into order for the whole site. Overview is never hidden.
 - **A click on the row already showing** does nothing, unless the dashboard passes
   `onRepick`, such as to go back from something that took the list's place.
 - **The name on the narrow tabs is Menu,** so it never repeats the middle's name.
-- **Every dashboard drawn by this frame shares one saved width** for each side panel.
+- **Every dashboard drawn by this frame shares one saved width** for each side panel. One
+  that kept widths of its own before it moved here hands them over as `layoutKeys`.
+- **With no signal** a dashboard passes `readOnly`. The ⋮ and the + go, no block can be
+  moved or deleted, and the page only reads.
+- **Words whose save was refused** can be held by the app (`held`, a `HeldWords`). The panel
+  draws the held ones, and moving or deleting a block on a locked page keeps them.
+- **`countOverview={false}`** leaves out the number beside Overview, where it would read as
+  a number of records.
+- **A list that reads itself** calls `dash.setCounts` with the number it knows, such as after a
+  record is added. The row in the Dashboards block is then right before the next read.
 
 ## A list
 
@@ -76,14 +92,31 @@ piece reaches every dashboard.
   rearrange cols").
   - It is saved for the whole site, under the table's `name`. That name is never
     changed, or every site's choice is lost.
+  - A dashboard that members use as well goes inside an `ArrangedHereProvider`
+    (`shared/table-columns.tsx`). Its columns, and the footer buttons of its records, are
+    then kept for each person in their own browser, because only an admin can save
+    for the whole site. Its `storageKey` names the person and the site.
   - The name column is always first and can't be hidden.
   - Hiding the column the list is sorted by puts the list back in its usual order.
   - A column with no room keeps its tick and says "Needs more room".
   - A row must draw one cell for each column, in the same order. In development the
     console says when one doesn't.
+- **The × after a sorted heading's arrow** clears the sort (Tyler, 1 Jan 2027: "There is no
+  way to clear the sorting to go back to the default view"). It shows only while the list is
+  out of its usual order, which each list names in `usualSort`. A list that sorts and leaves
+  it out has no ×, so a merge has to add it to an app's own lists.
 - **A row's icons, its right-click menu and the record's footer** take the same list
   of actions, so they never offer different things. On a phone the icons hide,
   and the actions are in the open record's ⋮.
+- **Headings across the table** (`groups`) can each hold more headings, one step in, such as
+  the cities of a country. With `repeats`, a row stands under every heading that
+  takes it.
+- **Something else in the table's place** is `body`, such as the same rows as pictures or on
+  a map. The header stays, and a right-click opens the same menu through `list.setMenuAt`.
+- **A record with a page of its own** passes `onOpenAgain`, what a click on the row already
+  open does. The first click always shows the record: behind a shut right panel, or on
+  a phone, it takes one more.
+- **`rowButtons={false}`** leaves out the icons at a row's end.
 - **The keyboard:** Tab stops once in the list. Up and down move between rows, and
   Enter opens one.
 - **Shift and a click** while Select is on ticks every row in between.
@@ -91,6 +124,19 @@ piece reaches every dashboard.
   names each one with its reason. After Delete, the row below opens.
 - **A search or filter that finds nothing** says so, with Clear filters, in the list
   and in the right panel.
+- **Headings that stay folded.** A folded heading opens again on the next visit, unless
+  the dashboard keeps the folds itself and passes them (`folds`). It then hands
+  `useRecordsList` the rows in sight (`shownIds`, from `shownRowIds`), so a folded row
+  is never the one that opens first. A list with `repeats` tells `shownRowIds` so too.
+- **Something beside the table** (`around`), such as the month over Dating's dates. It is
+  handed the table and draws it, so a handle between the two can be dragged.
+
+## The open record's header
+
+- **What it starts with** (`avatar`): initials in a circle, an icon with none, or the
+  person's own picture at the same 32px (`{ picture }`).
+- **Tabs** (`tabs`) are a row of their own under the header, for a record with more than
+  one page. The body is the page picked. Without them there is no row.
 
 ## What a list can ask for
 
@@ -110,7 +156,8 @@ Each is off unless the list asks, so a dashboard that doesn't is unchanged.
 - **More icons on a row (`rowIcons`).** Copy stands before the bin as it is. A list names
   other actions by their `tick`.
 - **Something in place of the rows (`instead`),** such as a board of the same records.
-  Select and the pages go while it shows.
+  Select and the pages go while it shows. Where the same rows are drawn another way and can
+  still be ticked, such as on a map, it is `body`, which keeps Select.
 - **A line under the header (`notice`)** about the whole list: why nothing new comes in.
 - **No record opened on arrival (`openFirst: false`),** for a list whose right panel shows
   something of its own until a row is clicked.
@@ -154,6 +201,8 @@ Each is off unless the list asks, so a dashboard that doesn't is unchanged.
 
 ## Overview
 
+- **How a widget counts is behind an "i"** after its title, never a line under its figures.
+  It is the `tip` of the widget in the dashboard's list (`WidgetChoice`).
 - **A number card is a button** that opens the list it counts. Without a list behind
   it, it isn't one.
 - **"See all" stays in sight** while a widget's rows scroll.
@@ -161,10 +210,24 @@ Each is off unless the list asks, so a dashboard that doesn't is unchanged.
   arranged its Overview.
 - **A widget's id is saved** in every site's layout, so only its title is ever changed.
 
+## The big window
+
+`BigWindow` is the frame for a window that fills most of the page. Only windows Tyler
+asked for use it: Directory's window for writing a post, and Trade's list of trades
+beside a chart.
+
+- **It draws** the header with the name, its dot, one grey line and the ×, up to three
+  columns, and a footer.
+- **The side columns** are `left` and `right`. Each needs a `label` for screen readers.
+- **On a phone** `narrowShows` picks the one column that shows. The dashboard draws the
+  button that switches.
+- **Escape and the ×** put the keyboard back on what opened it. Tell it with `.focus()`
+  when that thing doesn't take the keyboard on a click.
+
 ## Rules for using them
 
 - **Never draw a second one.** No `ThreePanels`, `CrmTable`, ⋮ or window in a
-  dashboard's own file. Directory has a test that fails and names the file:
+  dashboard's own file. A big window is a `BigWindow`. Directory has a test that fails and names the file:
   `src/components/directory/dashboards-share-their-ui.test.ts`. Content's is
   `src/components/content-app/dashboards-share-their-ui.test.ts`.
 - **A gap in a piece is fixed in the shell,** so every dashboard gets it.

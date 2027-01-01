@@ -132,7 +132,7 @@ export function GridSettingsWindow({
   anchor?: HTMLElement | null
   wide?: boolean
   wallet: string
-  /** Today's price, used to preview End Grid at the same place as the server. */
+  /** Today's price, used to preview End grid at the same place as the server. */
   mark: number | null
   busy: boolean
   /** A paired DCA ladder fixes the borrowing for their shared position. */
@@ -878,8 +878,8 @@ function StopForm({
 
           <OptionCard
             id="grid-end-on"
-            title="End Grid"
-            hint={`Reaching End Grid closes the grid and ${exitSide(plan.direction)}s back anything it still holds.`}
+            title="End grid"
+            hint={`Reaching End grid closes the grid and ${exitSide(plan.direction)}s back anything it still holds.`}
             summary={
               endOn
                 ? `${plan.direction === "long" ? "+" : "−"}${endPct}%`
@@ -953,7 +953,7 @@ function StopForm({
                 htmlFor="grid-follow-on"
                 hint={
                   plan.direction === "long"
-                    ? "When price climbs past the top of the range, the whole range slides up behind it and the grid carries on instead of waiting above its range. It costs nothing, because by the time price is up there every level has already sold. The stop under the range slides up with it. The End Grid line stays fixed and closes the grid when price reaches it."
+                    ? "When price climbs past the top of the range, the whole range slides up behind it and the grid carries on instead of waiting above its range. It costs nothing, because by the time price is up there every level has already sold. The stop under the range slides up with it. The End grid line stays fixed and closes the grid when price reaches it."
                     : "Careful: this walks a selling grid towards its loss. When price climbs past the top, the range adds one new higher sell per pass. Levels already sold keep their original buy-back prices, and the stop stays where it is."
                 }
               >
@@ -975,7 +975,7 @@ function StopForm({
                 hint={
                   plan.direction === "long"
                     ? "Careful: this walks a buying grid towards its loss. When price falls through the bottom, the range adds one new lower buy per pass. Filled levels above it keep their original sell prices, and the stop stays where it is."
-                    : "When price falls past the bottom of the range, the whole range slides down behind it and the grid carries on instead of waiting below its range. It costs nothing, because by the time price is down there every level has already bought back. The stop above the range slides down with it. The End Grid line stays fixed and closes the grid when price reaches it."
+                    : "When price falls past the bottom of the range, the whole range slides down behind it and the grid carries on instead of waiting below its range. It costs nothing, because by the time price is down there every level has already bought back. The stop above the range slides down with it. The End grid line stays fixed and closes the grid when price reaches it."
                 }
               >
                 Follow price down
@@ -1051,7 +1051,7 @@ function StopForm({
                 />
                 <FieldLabel
                   htmlFor="grid-stop-reverse"
-                  hint="When the stop fires, a grid running the other way is placed over the same range: its stop on the End Grid line, its End Grid the same distance past the fired stop as the stop sits past the range. The new grid starts with this switch off. Needs End Grid switched on."
+                  hint="When the stop fires, a grid running the other way is placed over the same range: its stop on the End grid line, its End grid the same distance past the fired stop as the stop sits past the range. The new grid starts with this switch off. Needs End grid switched on."
                 >
                   Reverse on stop loss
                 </FieldLabel>

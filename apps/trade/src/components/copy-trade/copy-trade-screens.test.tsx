@@ -4,6 +4,7 @@ import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { pickAnswer, settingRow } from "@/components/trade/setting-rows-for-tests"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { CopyListRow } from "@/lib/copy-trade/copies"
 import { COPY_DEFAULTS } from "@/lib/copy-trade/copy-defaults"
@@ -17,6 +18,8 @@ const api = vi.hoisted(() => ({
   loadMyCopies: vi.fn(),
   loadTradesOfCopy: vi.fn(),
   stopCopy: vi.fn(),
+  pauseCopy: vi.fn(),
+  resumeCopy: vi.fn(),
   loadSettings: vi.fn(),
   saveListRules: vi.fn(),
   saveNewCopyChoices: vi.fn(),
@@ -39,10 +42,11 @@ vi.mock("@/components/shell/shell-layout", () => ({
   useShellRuntime: () => ({ reportSaveStatus: () => undefined }),
   useOptionalShellRuntime: () => null,
 }))
-vi.mock("@/app/page-title", () => ({ useTradePageTitle: () => undefined }))
 
 const { CopyingSection } = await import("@/components/copy-trade/copying-section")
-const { default: CopyTradeSettings } = await import("@/components/copy-trade/copy-trade-settings")
+const { CopyTradeListening } = await import("@/components/copy-trade/copy-trade-listening")
+const { CopyTradeSettingsRows } = await import("@/components/copy-trade/copy-trade-settings")
+const { TabbedMenu } = await import("@/components/shared/notes/tabbed-menu")
 
 const SETTINGS = {
   walletId: "w",
@@ -92,6 +96,7 @@ beforeEach(() => {
     },
   })
   Element.prototype.scrollIntoView = () => undefined
+  Element.prototype.scrollTo = () => undefined
   for (const one of Object.values(api)) one.mockReset()
   go.mockReset()
   host = document.createElement("div")
@@ -126,12 +131,12 @@ const section = (copies: CopyListRow[], search: CopyTradeSearch = { view: "copyi
       copies={copies}
       hearing="hearing"
       search={search}
-      heading={<span>Copying</span>}
       headingEnd={null}
       frame={(view) => (
         <>
           {view.header}
           {view.middle}
+          {view.windows}
         </>
       )}
       go={go}
@@ -176,21 +181,50 @@ describe("the Copying table", () => {
     expect(document.body.textContent).toContain("Ben")
     expect(document.body.textContent).toContain("Hyperliquid did not answer.")
   })
+
+  it("pauses, resumes and stops the ticked copies, each only where it fits", async () => {
+    const all = [copy({}), copy({ id: "two", name: "Ben", status: "paused" }), copy({ id: "three", name: "Cat" })]
+    for (const one of [api.pauseCopy, api.resumeCopy, api.stopCopy]) one.mockResolvedValue(undefined)
+    await section(all)
+    await click(button("Mass select"))
+    const tick = async (row: number) => click(host.querySelectorAll("tbody tr")[row].querySelector("[role=checkbox]")!)
+    await tick(0)
+    await tick(1)
+    await tick(2)
+    await click(button("3 selected"))
+    await click(button("Pause 2"))
+    expect(api.pauseCopy.mock.calls.flat().sort()).toEqual(["one", "three"])
+    await click(button("3 selected"))
+    await click(button("Resume 1"))
+    expect(api.resumeCopy.mock.calls).toEqual([["two"]])
+    await click(button("3 selected"))
+    await click(button("Stop copying 3"))
+    expect(api.stopCopy).not.toHaveBeenCalled()
+    await click(button("Close them now"))
+    expect(api.stopCopy.mock.calls.map(([id]) => id).sort()).toEqual(["one", "three", "two"])
+  })
 })
 
-describe("Settings, Copy trade", () => {
-  const settings = (realMoney = false) => {
+describe("the Settings of Copy trade's left ⋮", () => {
+  const settings = async (row?: string, realMoney = false) => {
     api.loadSettings.mockResolvedValue({
       rules: DEFAULT_TRADER_RULES,
       copies: COPY_DEFAULTS,
       realMoney,
-      listening: { listen: false, state: readListenState(null) },
     })
-    return draw(<CopyTradeSettings />)
+    await draw(
+      <TabbedMenu
+        flat
+        open
+        label="Copy trade settings"
+        tabs={[{ value: "settings", label: "Settings", content: <CopyTradeSettingsRows /> }]}
+      />
+    )
+    if (row) await click([...document.querySelectorAll("button")].find((one) => one.textContent?.includes(row))!)
   }
   const type = (label: string, text: string) =>
     act(async () => {
-      const name = [...host.querySelectorAll("label")].find((one) => one.textContent?.includes(label))
+      const name = [...document.querySelectorAll("label")].find((one) => one.textContent?.includes(label))
       const input = document.getElementById(name?.htmlFor ?? "") as HTMLInputElement
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text)
       input.dispatchEvent(new Event("input", { bubbles: true }))
@@ -198,9 +232,9 @@ describe("Settings, Copy trade", () => {
     })
 
   it("saves the one number that changed, and nothing while it is out of range", async () => {
-    await settings()
+    await settings("The list")
     await type("Finished trades", "0")
-    expect(host.textContent).toContain("A whole number from 1 to 10,000.")
+    expect(document.body.textContent).toContain("A whole number from 1 to 10,000.")
     expect(api.saveListRules).not.toHaveBeenCalled()
     await type("Finished trades", "150")
     expect(api.saveListRules.mock.calls).toEqual([[{ tradesNeeded: 150 }]])
@@ -208,11 +242,24 @@ describe("Settings, Copy trade", () => {
 
   it("asks before real money goes on, and not before it goes off", async () => {
     await settings()
-    await click(document.getElementById("copy-trade-real-money")!)
+    await pickAnswer("Real-money copying", "On")
     expect(api.switchRealMoney).not.toHaveBeenCalled()
     await click(button("Switch on"))
     expect(api.switchRealMoney).toHaveBeenLastCalledWith(true)
-    await click(document.getElementById("copy-trade-real-money")!)
+    expect(settingRow("Real-money copying").getAttribute("aria-label")).toBe("Real-money copying, On")
+    await pickAnswer("Real-money copying", "Off")
     expect(api.switchRealMoney).toHaveBeenLastCalledWith(false)
+  })
+
+  it("shows what is heard only while listening is on", async () => {
+    const now = Date.now()
+    const on = readListenState({ at: now, startedAt: now - 600_000, openSince: now - 600_000, trades: 6_000, coins: 177 })
+    api.loadListenState.mockResolvedValue({ listen: true, state: on })
+    await draw(<CopyTradeListening />)
+    expect(document.body.textContent).toContain("About 10")
+    api.loadListenState.mockResolvedValue({ listen: false, state: readListenState(null) })
+    await pickAnswer("Listen to every coin", "Off")
+    expect(api.switchListening).toHaveBeenLastCalledWith(false)
+    expect(document.body.textContent).not.toContain("About 10")
   })
 })

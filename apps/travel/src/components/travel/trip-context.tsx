@@ -37,6 +37,8 @@ export type TripContextValue = {
   openActivityId: string | undefined
   /** What Board, List and Calendar open on. Only the trip page has them, so the Trips dashboard leaves it out. */
   landOn?: LandOn
+  /** The Trips dashboard, where opening an activity leaves for the trip's page, so one just copied stays shut. */
+  onDashboard?: boolean
   /** No signal: the page is the kept copy, and every change is off (Travel features part 10). */
   readOnly: boolean
   /** Each day's forecast, what far-off days are usually like, and holidays, loaded once for both panels. */

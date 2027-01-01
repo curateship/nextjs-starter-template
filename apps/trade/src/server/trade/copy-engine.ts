@@ -1072,7 +1072,7 @@ async function workingOrders(
 }
 
 /**
- * The most money in all copies at once, from Settings, Copy trade. Practice
+ * The most money in all copies at once, from Copy trade's left ⋮. Practice
  * money and real money are counted apart, each against the same number, so a
  * practice copy never keeps a real one from buying.
  */

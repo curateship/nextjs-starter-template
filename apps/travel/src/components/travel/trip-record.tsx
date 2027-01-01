@@ -1,24 +1,49 @@
 import * as React from "react"
-import { Link, useNavigate, useRouter } from "@tanstack/react-router"
-import { ArrowUpRightIcon, CalendarDaysIcon, ChevronRightIcon, ImagesIcon, InfoIcon, NotebookPenIcon, PinIcon, PlaneTakeoffIcon } from "lucide-react"
+import { useNavigate, useRouter } from "@tanstack/react-router"
+import {
+  CalendarClockIcon,
+  CalendarDaysIcon,
+  ChevronRightIcon,
+  CircleDotIcon,
+  Clock3Icon,
+  HourglassIcon,
+  ImagesIcon,
+  LockIcon,
+  LockOpenIcon,
+  MapPinIcon,
+  NotebookPenIcon,
+  PinIcon,
+  PlaneTakeoffIcon,
+  StarIcon,
+  TagIcon,
+  Trash2Icon,
+} from "lucide-react"
 
-import type { RowMenuItem } from "@/components/crm/crm-row"
-import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
+import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
+import { RecordStatusDot, RecordStatusProvider } from "@/components/shared/record-status"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { RepeatMark } from "@/components/travel/activity-card"
 import { RatingValue, STAR_ON } from "@/components/travel/stars"
+import { FewRows } from "@/components/travel/few-rows"
+import { holdMark } from "@/components/travel/hold-rows"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { CoverImage } from "@/components/travel/cover-image"
+import { RateTrip } from "@/components/travel/rate-trip"
+import { NoteRowsMenu } from "@/components/travel/note-menu"
 import { NameInPlace } from "@/components/travel/saving-fields"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { TripProvider, typeOf, useTrip, type TripContextValue } from "@/components/travel/trip-context"
+import { FieldLine, StatusWords, useTripFields } from "@/components/travel/trip-fields"
 import { TripItinerary } from "@/components/travel/trip-itinerary"
-import { TripMenu } from "@/components/travel/trip-menu"
+import { useLockBlocks } from "@/components/travel/trip-menu"
 import { TripPlacesCard } from "@/components/travel/trip-places-card"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
-import { Button } from "@/components/ui/button"
+import { useTypesRound } from "@/components/travel/use-types-round"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -45,47 +70,44 @@ const NO_WEATHER: TripContextValue["weather"] = { forecast: [], typical: [], hol
 const NO_TYPES: TripContextValue["typesById"] = new Map()
 
 /**
- * The trip picked on the Trips dashboard, in the right panel, drawn from
- * Tyler's picture of 12 Nov 2026 ("redesign the right trip panel").
+ * The trip picked on the Trips dashboard, in the right panel (Tyler's picture
+ * of 12 Nov 2026, "redesign the right trip panel", then the 3 panel design,
+ * Travel trips 4, part 4).
  *
- * - **Header:** a soft sky band with the trip's cover as a small rounded
- *   picture, its name, which is written in place, and destination, then its
- *   ⋮ and the collapse button.
- *   The ⋮ is the trip page's Trip settings, so the trip changes here without
- *   opening it, with Copy and Archive added above Rate the trip.
- * - **Cards:** the standard side panel card, one under the next, each folding
- *   from its heading (Tyler, 19 Dec 2026: "the blocks for the right panel trip
- *   should use the standard block ui"). Details holds the dates, status, tags
- *   and rating; Itinerary the days a week at a time (`trip-itinerary.tsx`);
- *   Places how many of each type it has (`trip-places-card.tsx`); then Photos
- *   and Notes. They took the place of a row of tabs. An activity,
- *   Open day plan, a photo or a note opens the trip there.
- * - **Foot:** Open trip, a button across the panel that goes to the trip.
+ * - **Header:** a soft sky with the trip's cover as a small rounded picture,
+ *   its name, which is written in place, the dot that says its status, and its
+ *   destination, then the two buttons every record has. It is Travel's own, for
+ *   the sky and the picture, so it brings what `RecordFrame` would.
+ * - **Cards:** Details, Dates and Hours hold everything Trip settings does, a
+ *   line each, which changes there. Then Itinerary, a week at a time
+ *   (`trip-itinerary.tsx`), Places, Photos and Notes. An activity, Open day
+ *   plan, a photo or a note opens the trip there.
+ * - **Foot:** the shell's: Open trip, and a ⋮ with everything else.
  *
  * A trip in the Bin doesn't open until it is put back, so it shows its Details
- * with no foot, and its ⋮ holds Put back and Delete for good.
+ * alone, and its foot holds Put back and Delete for good.
  */
 export function TripRecord({
   trip,
   actions,
-  busy,
   readFor = "",
 }: {
   trip: TripListRow
-  /** The table's own: Open trip, Copy, Archive and Delete, or Put back and Delete for good. */
-  actions: RowMenuItem[]
-  busy: boolean
-  /** Every tag in use. The trip is read again when they change, or its Trip settings would offer a tag just renamed. */
+  /** What the table can do with it, its right-click menu's own. */
+  actions: RecordAction[]
+  /** Every tag in use. The trip is read again when they change, or its Tags would offer one just renamed. */
   readFor?: string
 }) {
   const router = useRouter()
   const navigate = useNavigate()
   const readOnly = useTravelOffline()
   const binned = trip.deletedAt !== null
+  // Its cards draw the types the left ⋮ changes.
+  const typesRound = useTypesRound()
   // A trip opened before starts from its last read and reads again behind it (Travel polish 7, part 19). One in
   // the Bin starts from nothing, or its cards would show there for a moment.
   const read = useLoad(() => (binned ? Promise.resolve(null) : loadTrip(trip.id)), getTravelErrorMessage, {
-    keys: [trip.id, binned, readFor],
+    keys: [trip.id, binned, readFor, typesRound],
     remember: binned ? undefined : `trip-record:${trip.id}`,
   })
   // Beside it, for the Places card. The trip shows whether or not they can be read.
@@ -117,6 +139,7 @@ export function TripRecord({
       refresh,
       openActivity: (activityId) => openAt(openSearch(activityId)),
       openActivityId: undefined,
+      onDashboard: true,
       readOnly,
       weather: NO_WEATHER,
       openTripNote: (noteId) => openAt(noteId ? { note: noteId } : {}),
@@ -129,123 +152,129 @@ export function TripRecord({
   const typesById = context?.typesById ?? NO_TYPES
   const cover = page?.trip.coverUrl ?? trip.coverUrl
   const name = page?.trip.name ?? trip.name
-  const [binMenuOpen, setBinMenuOpen] = React.useState(false)
-  const runFromBinMenu = (action: RowMenuItem) => () => {
-    setBinMenuOpen(false)
-    action.onSelect()
-  }
 
-  const menu = readOnly ? null : binned ? (
-    <FoldingMenu label={`More for ${name}`} fit busy={busy} open={binMenuOpen} onOpenChange={setBinMenuOpen}>
-      {actions
-        .filter((action) => !action.destructive)
-        .map((action) => (
-          <MenuAction key={action.label} icon={action.icon} onClick={runFromBinMenu(action)}>
-            {action.label}
-          </MenuAction>
-        ))}
-      <MenuLine />
-      {actions
-        .filter((action) => action.destructive)
-        .map((action) => (
-          <MenuAction key={action.label} icon={action.icon} destructive onClick={runFromBinMenu(action)}>
-            {action.label}
-          </MenuAction>
-        ))}
-    </FoldingMenu>
-  ) : context ? (
-    // Delete is Trip settings' own Delete trip, and Open trip is the foot's
-    // button, so both of the table's are left out here.
-    <TripMenu actions={actions.filter((action) => !action.destructive && action.label !== "Open trip")} />
-  ) : null
+  const status = page?.trip.status ?? trip.status
+  const destination = page ? page.trip.destination : trip.destination
+  const foot = readOnly ? actions.filter((action) => action.tick === "open") : actions
 
   const panel = (
-    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      {/* The picture's soft sky behind the header, with no line under it,
-          fading out behind the first card (Tyler, 12 Nov 2026: "remove the
-          border here and make that part transparent so we can see the sky
-          background blended in"). */}
-      <div
-        aria-hidden
-        className="absolute inset-x-0 top-0 -z-10 h-56 bg-gradient-to-b from-sky-100 via-sky-50/70 to-card dark:from-sky-950/50 dark:via-sky-950/20"
-      />
-      <div className="flex shrink-0 items-center gap-3 py-4 pr-3 pl-4">
-        <CoverImage
-          url={cover}
-          small
-          className="size-11 shrink-0 rounded-lg object-cover"
-          fallback={
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-card/70 text-muted-foreground">
-              <PlaneTakeoffIcon className="size-5" aria-hidden />
+    <RecordCollapseAll>
+      <RecordStatusProvider>
+        <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
+          {/* The picture's soft sky behind the header, with no line under it,
+              fading out behind the first card (Tyler, 12 Nov 2026: "remove the
+              border here and make that part transparent so we can see the sky
+              background blended in"). */}
+          <div
+            aria-hidden
+            className="absolute inset-x-0 top-0 -z-10 h-56 bg-gradient-to-b from-sky-100 via-sky-50/70 to-card dark:from-sky-950/50 dark:via-sky-950/20"
+          />
+          <div className="@container">
+          <div className="flex shrink-0 items-center gap-3 py-4 pr-3 pl-4 @max-[12.5rem]:gap-2">
+            <CoverImage
+              url={cover}
+              small
+              className="size-11 shrink-0 rounded-lg object-cover @max-[12.5rem]:size-8"
+              fallback={
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-card/70 text-muted-foreground @max-[12.5rem]:size-8">
+                  <PlaneTakeoffIcon className="size-5" aria-hidden />
+                </span>
+              }
+            />
+            <span className="grid min-w-0 flex-1 leading-tight">
+              <span className="flex min-w-0 items-center gap-1">
+                {context && !readOnly ? (
+                  <TripName />
+                ) : (
+                  <h2 className="font-heading truncate text-[0.825rem] font-semibold">{name}</h2>
+                )}
+                <RecordStatusDot status={{ label: TRIP_STATUS_LABEL[status], dot: TRIP_STATUS_DOT[status] }} />
+              </span>
+              {destination ? <span className="truncate text-xs text-muted-foreground">{destination}</span> : null}
             </span>
-          }
-        />
-        <span className="grid min-w-0 flex-1 leading-tight">
-          {context && !readOnly ? (
-            <TripName />
-          ) : (
-            <h2 className="font-heading truncate text-[0.825rem] font-semibold">{name}</h2>
-          )}
-          {trip.destination ? <span className="truncate text-xs text-muted-foreground">{trip.destination}</span> : null}
-        </span>
-        <span className="flex shrink-0 items-center">
-          {menu}
-          <SidePanelCollapseButton side="right" label="Hide the trip" />
-        </span>
-      </div>
+            <span className="flex shrink-0 items-center">
+              {/* First to go where the name needs the room, as on every record. */}
+              <span className="contents @max-[12.5rem]:hidden">
+                <RecordCollapseAllButton />
+              </span>
+              <SidePanelCollapseButton side="right" label="Hide the trip" />
+            </span>
+          </div>
+          </div>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER)}>
-          <PanelCard icon={<InfoIcon />} storageId="trip-record-details" title="Details">
-            <TripDetails trip={trip} />
-          </PanelCard>
-          {read.error && !binned ? <ErrorRow message={read.error} onRetry={retry} className="p-4" /> : null}
-          {contents ? (
-            <>
-              <PanelCard
-                className="@container/card"
-                icon={<CalendarDaysIcon />}
-                storageId="trip-record-itinerary"
-                title="Itinerary"
-                badge={
-                  // Left off where it would cut the title short.
-                  <span className="hidden text-sm text-muted-foreground @[11.5rem]/card:inline">
-                    {contents.days.length} {contents.days.length === 1 ? "day" : "days"}
-                  </span>
-                }
-              >
-                <RepeatRows />
-                {/* Drawn afresh when today's day changes, so the last read's dates never leave another day picked. */}
-                <TripItinerary key={today} days={contents.days} startDate={contents.startDate} today={today} onOpen={openAt} />
-              </PanelCard>
-              {/* His places come a moment after the trip, and a number that is about to change is no answer. */}
-              {yours.data || yours.error ? <TripPlacesCard row={ROW} onOpen={(list) => openAt({ list })} /> : null}
-              <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
-                <Photos photos={contents.photos} typesById={typesById} onOpen={openAt} />
-              </PanelCard>
-              <PanelCard icon={<NotebookPenIcon />} storageId="trip-record-notes" title="Notes" meta={contents.notes.length}>
-                <Notes notes={contents.notes} onOpen={openAt} />
-              </PanelCard>
-            </>
-          ) : binned || read.error ? null : (
-            <LoadingRow label="Loading the trip…" />
-          )}
+          <ScrollArea className="min-h-0 flex-1">
+            <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER)}>
+              {context && !readOnly ? <TripLines rating={trip.rating} /> : <TripFacts trip={trip} />}
+              {read.error && !binned ? <ErrorRow message={read.error} onRetry={retry} className="p-4" /> : null}
+              {contents ? (
+                <>
+                  <PanelCard
+                    className="@container/card"
+                    icon={<CalendarDaysIcon />}
+                    storageId="trip-record-itinerary"
+                    title="Itinerary"
+                    badge={
+                      // Left off where it would cut the title short.
+                      <span className="hidden text-sm text-muted-foreground @[11.5rem]/card:inline">
+                        {contents.days.length} {contents.days.length === 1 ? "day" : "days"}
+                      </span>
+                    }
+                  >
+                    <RepeatRows />
+                    {/* Drawn afresh when today's day changes, so the last read's dates never leave another day picked. */}
+                    <TripItinerary key={today} days={contents.days} startDate={contents.startDate} today={today} onOpen={openAt} />
+                  </PanelCard>
+                  {/* His places come a moment after the trip, and a number that is about to change is no answer. */}
+                  {yours.data || yours.error ? <TripPlacesCard row={ROW} onOpen={(list) => openAt({ list })} /> : null}
+                  <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
+                    <Photos photos={contents.photos} typesById={typesById} onOpen={openAt} />
+                  </PanelCard>
+                  <PanelCard icon={<NotebookPenIcon />} storageId="trip-record-notes" title="Notes" meta={contents.notes.length}>
+                    <Notes notes={contents.notes} onOpen={openAt} />
+                  </PanelCard>
+                </>
+              ) : binned || read.error ? null : (
+                <LoadingRow label="Loading the trip…" />
+              )}
+            </div>
+          </ScrollArea>
+          {foot.length ? (
+            <div className={cn("shrink-0 border-t bg-muted/50", PANEL_FOOTER_PADDING)}>
+              {context && !readOnly ? <TripFooter actions={foot} /> : <Footer actions={foot} />}
+            </div>
+          ) : null}
         </div>
-      </ScrollArea>
-      {binned ? null : (
-        // Open trip, at the foot (Tyler, 12 Nov 2026: "add a footer button link to the trip").
-        <div className={cn("shrink-0 border-t", PANEL_FOOTER_PADDING)}>
-          <Button asChild className="w-full">
-            <Link to="/trips/$tripId" params={{ tripId: trip.id }}>
-              <ArrowUpRightIcon className="size-4" />
-              Open trip
-            </Link>
-          </Button>
-        </div>
-      )}
-    </div>
+      </RecordStatusProvider>
+    </RecordCollapseAll>
   )
   return context ? <TripProvider value={context}>{panel}</TripProvider> : panel
+}
+
+/** The foot's buttons. Put back and Delete for good are both out for a trip in the Bin; otherwise Open trip is. */
+const Footer = ({ actions }: { actions: RecordAction[] }) => (
+  <RecordFooter kind="travel-trip" defaults={["open", "restore", "purge"]} label="More for this trip" actions={actions} />
+)
+
+/** The same with what needs the whole trip read: Rate the trip and Lock blocks, over Delete. */
+function TripFooter({ actions }: { actions: RecordAction[] }) {
+  const lock = useLockBlocks()
+  return (
+    <Footer
+      actions={[
+        ...actions.filter((action) => !action.destructive),
+        { tick: "rate", label: "Rate the trip", short: "Rate", icon: StarIcon, width: "20.4rem", view: (dropdown) => <RateTrip {...dropdown} /> },
+        {
+          tick: "lock",
+          label: lock.locked ? "Unlock blocks" : "Lock blocks",
+          short: lock.locked ? "Unlock" : "Lock",
+          icon: lock.locked ? LockOpenIcon : LockIcon,
+          busy: lock.busy,
+          act: () => lock.set(!lock.locked),
+        },
+        ...actions.filter((action) => action.destructive),
+      ]}
+    />
+  )
 }
 
 /** The trip's name, written in place in the header as it is on the trip's own page (Travel polish 7, part 21). */
@@ -260,44 +289,62 @@ function TripName() {
   )
 }
 
-/** One line of Details, as every record's card draws one: the name grey on the left, what it holds on the right. */
-function DetailRow({ label, value, under }: { label: string; value: React.ReactNode; under?: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-0.5">
-      <dt className="min-w-0 text-sm text-muted-foreground">{label}</dt>
-      <dd className="ml-auto grid max-w-full min-w-0 justify-items-end text-right text-sm font-medium">
-        <span className="max-w-full">{value}</span>
-        {under ? <span className="text-xs font-normal text-muted-foreground">{under}</span> : null}
-      </dd>
-    </div>
-  )
-}
-
-/** The trip's dates with the countdown, its status, tags and rating. In the Bin, when it goes and how to bring it back. */
-function TripDetails({ trip }: { trip: TripListRow }) {
-  const under = trip.deletedAt ? <BinGoesLine deletedAt={trip.deletedAt} /> : trip.startDate ? countdown(trip) : null
+/** Everything about the trip that can be changed, a line each, in the cards Trip settings folds them in. */
+function TripLines({ rating }: { rating: number | null }) {
+  const { trip } = useTrip().page
+  const fields = useTripFields()
+  const repeats = fields.repeats()
   return (
     <>
-      {trip.deletedAt ? (
-        <p className="text-sm text-muted-foreground">In the Bin. Put it back from the ⋮ to open it again.</p>
-      ) : null}
-      <dl className="grid gap-2">
-        <DetailRow label="Dates" value={formatTripDates(trip.startDate, trip.days) ?? "No dates yet"} under={under} />
-        <DetailRow
-          label="Status"
-          value={
-            <span className="flex items-center gap-2">
-              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TRIP_STATUS_DOT[trip.status])} />
-              {TRIP_STATUS_LABEL[trip.status]}
-            </span>
-          }
-        />
-        <DetailRow label="Tags" value={trip.tags.length ? trip.tags.join(", ") : "None"} />
-        <DetailRow label="Rating" value={<RatingValue rating={trip.rating} />} />
-      </dl>
+      <RecordDetails storageId="trip-record-details">
+        <PropertyRows>
+          {[fields.status, fields.destination, fields.tags, fields.currency, fields.travelMode, ...(repeats ? [repeats] : [])].map((field) => (
+            <FieldLine key={field.id} field={field} />
+          ))}
+          <RatingLine rating={rating} />
+          <FieldLine field={fields.cover} />
+        </PropertyRows>
+      </RecordDetails>
+      <RecordGroup storageId="trip-record-dates" icon={<CalendarClockIcon />} title="Dates">
+        {fields.dates.map((field) => (
+          <FieldLine key={field.id} field={field} />
+        ))}
+        {trip.startDate ? <PropertyFact icon={<HourglassIcon />} label="Countdown" value={countdown(trip) ?? "None"} /> : null}
+      </RecordGroup>
+      <RecordGroup storageId="trip-record-hours" icon={<Clock3Icon />} title="Hours">
+        {fields.hours.map((field) => (
+          <FieldLine key={field.id} field={field} />
+        ))}
+      </RecordGroup>
     </>
   )
 }
+
+/** The same trip where it only reads: in the Bin, with no signal, and until the whole trip is read. */
+function TripFacts({ trip }: { trip: TripListRow }) {
+  const dates = formatTripDates(trip.startDate, trip.days)
+  return (
+    <RecordDetails storageId="trip-record-details">
+      <PropertyRows>
+        <PropertyFact icon={<CircleDotIcon />} label="Status" value={<StatusWords status={trip.status} />} />
+        <PropertyFact icon={<MapPinIcon />} label="Destination" value={trip.destination || "None"} tone={trip.destination ? "plain" : "empty"} />
+        <PropertyFact icon={<TagIcon />} label="Tags" value={trip.tags.join(", ") || "None"} tone={trip.tags.length ? "plain" : "empty"} />
+        <PropertyFact icon={<CalendarDaysIcon />} label="Dates" value={dates ?? "None"} tone={dates ? "plain" : "empty"} />
+        {trip.deletedAt ? (
+          <PropertyFact icon={<Trash2Icon />} label="Bin" value={<BinGoesLine deletedAt={trip.deletedAt} />} />
+        ) : trip.startDate ? (
+          <PropertyFact icon={<HourglassIcon />} label="Countdown" value={countdown(trip) ?? "None"} />
+        ) : null}
+        <RatingLine rating={trip.rating} />
+      </PropertyRows>
+    </RecordDetails>
+  )
+}
+
+/** The average of the stars on its activities, so there is nothing here to change. */
+const RatingLine = ({ rating }: { rating: number | null }) => (
+  <PropertyFact icon={<StarIcon />} label="Rating" value={<RatingValue rating={rating} />} tone={rating === null ? "empty" : "plain"} />
+)
 
 type Contents = ReturnType<typeof tripContents>
 
@@ -350,6 +397,7 @@ function RepeatRows() {
               </span>
               <span className="truncate text-xs text-muted-foreground">{repeatLine(seriesOf(repeatsOf(page), card.repeat))}</span>
             </span>
+            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         </li>
       ))}
@@ -369,45 +417,57 @@ function Photos({
 }) {
   if (photos.length === 0) return <p className="text-sm text-muted-foreground">No photos on this trip yet.</p>
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5 [&>*]:min-w-0">
-      {photos.map((photo) => (
-        <button
-          key={photo.url}
-          type="button"
-          aria-label={`Open ${photo.title}`}
-          className="aspect-square overflow-hidden rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          onClick={() => onOpen({ open: photo.activityId })}
-        >
-          <CoverImage
-            url={smallPhoto(photo.url)}
-            lazy
-            className="size-full object-cover"
-            fallback={
-              <span className="flex size-full items-center justify-center bg-muted">
-                <ActivityTypeIcon type={photo.typeId ? typesById.get(photo.typeId) : null} />
-              </span>
-            }
-          />
-        </button>
-      ))}
-    </div>
+    <FewRows rows={photos} few={6}>
+      {(shown) => (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5 [&>*]:min-w-0">
+          {shown.map((photo) => (
+            <button
+              key={photo.url}
+              type="button"
+              aria-label={`Open ${photo.title}`}
+              className="aspect-square overflow-hidden rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={() => onOpen({ open: photo.activityId })}
+            >
+              <CoverImage
+                url={smallPhoto(photo.url)}
+                lazy
+                className="size-full object-cover"
+                fallback={
+                  <span className="flex size-full items-center justify-center bg-muted">
+                    <ActivityTypeIcon type={photo.typeId ? typesById.get(photo.typeId) : null} />
+                  </span>
+                }
+              />
+            </button>
+          ))}
+        </div>
+      )}
+    </FewRows>
   )
 }
 
-/** The trip's notes, pinned first as the trip keeps them; one opens in the trip's left panel. */
+/** The trip's notes, pinned first as the trip keeps them; one opens in the trip's left panel, and a right-click has its menu. */
 function Notes({ notes, onOpen }: { notes: TripPage["notes"]; onOpen: (search: { note?: string }) => void }) {
   if (notes.length === 0) return <p className="text-sm text-muted-foreground">No notes on this trip yet.</p>
   return (
-    <ul className="-mx-4 grid grid-cols-[minmax(0,1fr)]">
-      {notes.map((note) => (
-        <li key={note.id}>
-          <button type="button" className={ROW} onClick={() => onOpen({ note: note.id })}>
-            {note.pinned ? <PinIcon className={cn("size-4 shrink-0", STAR_ON)} aria-label="Pinned" /> : null}
-            <span className="min-w-0 flex-1 truncate">{noteFirstLine(note.body)}</span>
-            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <NoteRowsMenu>
+      <FewRows rows={notes} few={5}>
+        {(shown) => (
+          <ul className="-mx-4 grid grid-cols-[minmax(0,1fr)]">
+            {shown.map((note) => (
+              <li key={note.id}>
+                <button type="button" className={ROW} onClick={() => onOpen({ note: note.id })}>
+                  {note.pinned ? <PinIcon className={cn("size-4 shrink-0", STAR_ON)} aria-label="Pinned" /> : null}
+                  <span {...holdMark(note.id)} className="min-w-0 flex-1 truncate">
+                    {noteFirstLine(note.body)}
+                  </span>
+                  <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </FewRows>
+    </NoteRowsMenu>
   )
 }

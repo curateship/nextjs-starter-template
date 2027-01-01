@@ -473,7 +473,7 @@ export function MarketFoldersManager({
         open={deleting !== null}
         onOpenChange={(next) => !next && setDeleting(null)}
         title={`Delete ${deleting?.name ?? "folder"}?`}
-        description="The folder and its saved coins will be removed. Any flow using it will refuse to start."
+        description="The folder and its saved coins will be removed. Any bot using it will refuse to start."
         confirmLabel="Delete folder"
         loading={busy}
         onConfirm={() => {

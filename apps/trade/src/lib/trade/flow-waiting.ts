@@ -184,7 +184,7 @@ const NEEDS_A_PERSON: Record<string, string> = {
   SMART_GRID_RUNG_COUNT:
     "The custom rung shares no longer match the number of rungs. Open Grid and set the rungs again",
   SMART_GRID_TARGET_PASSED:
-    "End Grid is already behind the current price. Move the line farther away",
+    "End grid is already behind the current price. Move the line farther away",
   LIVE_GRID_STOP_CANCEL:
     "The grid's separate stop could not be cancelled, so the EMA left the grid and its coins alone. Check the open stop order before trying again",
   PAPER_ORDER_LIMIT: "The wallet has too many orders open already",

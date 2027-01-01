@@ -1,21 +1,27 @@
 import * as React from "react"
-
-import { PageCardFolds } from "@/components/trade/card-folds"
-import { OptionCard } from "@/components/trade/option-card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardFooter,
-  CardGroup,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
+  ActivityIcon,
+  BanknoteIcon,
+  CirclePlayIcon,
+  CpuIcon,
+  HeartPulseIcon,
+  HourglassIcon,
+  InfoIcon,
+  LayersIcon,
+  ListChecksIcon,
+  PackageIcon,
+  RadioIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  UsersIcon,
+} from "lucide-react"
+
+import { DropdownView, QuestionView } from "@/components/shared/dropdown-view"
+import { MenuBand } from "@/components/shared/notes/menu-views"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { BoxRow, ChoiceRow, FactRow, OnOffRow } from "@/components/trade/setting-rows"
+import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import {
   changeRealMoneySwitch,
@@ -25,18 +31,14 @@ import {
   restartWorker,
 } from "@/lib/api/trade/workers"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  getTradingEngineSettingsErrorMessage,
+  loadTradingEngineSettingsPage,
+  type TradingEngineSettingsPage,
+} from "@/lib/api/trade/trading-engine-settings"
+import { useLoad } from "@/lib/hooks/use-load"
 import { formatRelativeTime } from "@/lib/format/format-time"
-import {
-  loadRememberedOrderStyle,
-  saveRememberedOrderStyle,
-} from "@/lib/api/trade/quick-order"
-import { DEFAULT_ORDER_STYLE, type OrderStyle } from "@/lib/trade/order-style"
+import { saveRememberedOrderStyle } from "@/lib/api/trade/quick-order"
+import type { OrderStyle } from "@/lib/trade/order-style"
 import { WARNING } from "@/lib/trade/money-tone"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import {
@@ -46,11 +48,8 @@ import {
   type WorkerStatus,
 } from "@/lib/trade/workers"
 import { cn } from "@/lib/utils"
-import { EngineUptimeCard } from "@/components/workers/engine-uptime-card"
-import { EngineErrorsCard } from "@/components/workers/engine-errors-card"
-import { LiquidationWarningSettings } from "@/components/workers/liquidation-warning-settings"
-import { AsterMarginSettings } from "@/components/workers/aster-margin-settings"
-import { useTradingEngineSettingsBootstrap } from "@/components/workers/trading-engine-settings-context"
+import { LiquidationWarningRow } from "@/components/workers/liquidation-warning-settings"
+import { AsterMarginRows } from "@/components/workers/aster-margin-settings"
 
 /**
  * Is the trading engine running, the two switches for it, and the real-money
@@ -62,23 +61,15 @@ import { useTradingEngineSettingsBootstrap } from "@/components/workers/trading-
  * copy that has died stops writing, and this says so rather than leaving you to
  * notice that a trade did not happen.
  *
- * A Settings tab rather than a page of its own, because that is where somebody
- * goes to change how the app behaves. The route provides the first answer and
- * the browser refreshes it while the page stays open.
+ * A row of Trade's left ⋮ (Tyler, 1 Jan 2027: "move settings from settings page
+ * into 3 panels dashboard 3 dot dropdown"). It is read as it opens, and the
+ * switches and the engine's state are read again while it stays open. Each
+ * question takes the view's place in the same box. When the engine was down and
+ * what it got wrong are Overview widgets (`engine-log-widgets.tsx`).
  */
 
 /** Often enough that a stopped engine is noticed, rarely enough to be cheap. */
 const REFRESH_MS = 5_000
-
-const STATE_TONE: Record<WorkerState, string> = {
-  running:
-    "border-emerald-600/20 bg-emerald-600/5 text-emerald-700 dark:text-emerald-400",
-  idle: "text-muted-foreground",
-  paused:
-    "border-amber-500/20 bg-amber-500/5 text-amber-700 dark:text-amber-400",
-  off: "text-muted-foreground",
-  offline: "border-destructive/20 bg-destructive/5 text-destructive",
-}
 
 const STATE_DOT: Record<WorkerState, string> = {
   running: "bg-emerald-600 dark:bg-emerald-400",
@@ -88,43 +79,42 @@ const STATE_DOT: Record<WorkerState, string> = {
   offline: "bg-destructive",
 }
 
-export default function WorkersSettings() {
+export function TradingEngineView({ onLeave }: { onLeave: () => void }) {
+  const { data, error, retry } = useLoad(
+    loadTradingEngineSettingsPage,
+    getTradingEngineSettingsErrorMessage
+  )
+  if (data) return <EngineSettings start={data} onLeave={onLeave} />
   return (
-    <PageCardFolds>
-      <EngineSettings />
-    </PageCardFolds>
+    <DropdownView title="Trading engine" onLeave={onLeave}>
+      {error ? (
+        <ErrorRow message={error} onRetry={retry} />
+      ) : (
+        <LoadingRow label="Reading the trading engine" />
+      )}
+    </DropdownView>
   )
 }
 
-function EngineSettings() {
-  const bootstrap = useTradingEngineSettingsBootstrap()
-  const [data, setData] = React.useState<WorkersDashboard | null>(
-    bootstrap?.workers ?? null
-  )
+function EngineSettings({
+  start,
+  onLeave,
+}: {
+  start: TradingEngineSettingsPage
+  onLeave: () => void
+}) {
+  const [data, setData] = React.useState<WorkersDashboard>(start.workers)
   const [busy, setBusy] = React.useState(false)
   const [orderStyle, setOrderStyle] = React.useState<OrderStyle>(
-    bootstrap?.orderStyle ?? DEFAULT_ORDER_STYLE
+    start.orderStyle
   )
+  // Kept here, because a question takes the boxes' place and they come back
+  // afterwards from this.
+  const [warning, setWarning] = React.useState(start.liquidationWarning)
   const [styleBusy, setStyleBusy] = React.useState(false)
   const [dismissedError, setDismissedError] = React.useState<string | null>(
     null
   )
-
-  React.useEffect(() => {
-    if (bootstrap) return
-    let stopped = false
-    void loadRememberedOrderStyle()
-      .then((answer) => {
-        if (!stopped) setOrderStyle(answer.orderStyle)
-      })
-      // Keep the default already on screen if the fallback route cannot read
-      // the saved choice. A failed read must not move the control underneath
-      // somebody.
-      .catch(() => {})
-    return () => {
-      stopped = true
-    }
-  }, [bootstrap])
 
   const changeStyle = async (next: OrderStyle) => {
     const was = orderStyle
@@ -148,16 +138,15 @@ function EngineSettings() {
           if (!stopped) setData(next)
         })
         // A refresh that fails is not worth interrupting anybody for — the next
-        // is five seconds away, and the card says when it was last read.
+        // is five seconds away, and Status says when the engine was last heard from.
         .catch(() => {})
 
-    if (!bootstrap) read()
     const timer = window.setInterval(read, REFRESH_MS)
     return () => {
       stopped = true
       window.clearInterval(timer)
     }
-  }, [bootstrap])
+  }, [])
 
   const flip = async (
     worker: WorkerStatus,
@@ -174,9 +163,9 @@ function EngineSettings() {
   }
 
   // Which worker the Restart question is open for, and whether the request
-  // is on its way. The dialog owns the consequence sentence; the card's
-  // "Doing now" line then says "Restart requested" until the engine picks the
-  // mark up at the top of its next pass.
+  // is on its way. The question owns the consequence sentence. Status then
+  // says "Restarting" until the engine picks the mark up at the top of its
+  // next pass.
   const [restartAsking, setRestartAsking] = React.useState<WorkerStatus | null>(
     null
   )
@@ -214,14 +203,6 @@ function EngineSettings() {
     null
   )
   const [switchBusy, setSwitchBusy] = React.useState(false)
-  // The words stay on the window while it fades out after closing, instead
-  // of going blank for that moment.
-  const [shownQuestion, setShownQuestion] =
-    React.useState<SwitchQuestion["kind"]>("engine-off")
-  const askSwitch = (question: SwitchQuestion) => {
-    setShownQuestion(question.kind)
-    setSwitchAsking(question)
-  }
 
   const confirmSwitch = async () => {
     if (!switchAsking) return
@@ -241,262 +222,202 @@ function EngineSettings() {
     }
   }
 
-  if (!data) {
+  if (restartAsking) {
     return (
-      <CardGroup>
-        {(["Engine", "Safety", "Orders"] as const).map((title) => (
-          <Card key={title} className="gap-0 py-0">
-            <CardHeader className="border-b p-4">
-              <CardTitle>{title}</CardTitle>
-            </CardHeader>
-            <CardContent className="p-4">
-              <LoadingRow label={`Reading ${title.toLowerCase()}`} />
-            </CardContent>
-          </Card>
-        ))}
-      </CardGroup>
+      <QuestionView
+        title={`Restart ${restartAsking.label}?`}
+        description="The engine will finish its current pass, stop, and be started again by the server. Watched orders are not worked for a few seconds."
+        confirmLabel="Restart"
+        destructive={false}
+        busy={restartBusy}
+        onLeave={() => setRestartAsking(null)}
+        onConfirm={() => void confirmRestart()}
+      />
+    )
+  }
+  if (switchAsking) {
+    return (
+      <QuestionView
+        {...SWITCH_QUESTIONS[switchAsking.kind]}
+        busy={switchBusy}
+        onLeave={() => setSwitchAsking(null)}
+        onConfirm={() => void confirmSwitch()}
+      />
     )
   }
 
+  // `WORKER_KINDS` has the one, and the server always answers for it.
+  const worker = data.workers[0]
+  const figures = Object.fromEntries(worker.figures.map((figure) => [figure.label, figure.value]))
+  const feeds = priceFeeds(figures.Prices ?? "Not reported")
+  const errorKey = `${worker.kind}:${worker.startedAt}:${worker.latestErrorAt}`
+
   return (
-    <CardGroup>
-      {data.workers.map((worker) => {
-        const figures = Object.fromEntries(
-          worker.figures.map((figure) => [figure.label, figure.value])
-        )
-        const errorKey = `${worker.kind}:${worker.startedAt}:${worker.latestErrorAt}`
-        const showError = worker.latestError && errorKey !== dismissedError
-
-        return (
-          <Card key={worker.kind} className="gap-0 py-0">
-            <CardHeader className="border-b px-4 pt-3 [.border-b]:pb-3">
-              <CardTitle>{worker.label}</CardTitle>
-              <CardAction className="row-span-1">
-                <Badge variant="outline" className={STATE_TONE[worker.state]}>
-                  <span
-                    className={cn(
-                      "size-1.5 rounded-full",
-                      STATE_DOT[worker.state]
-                    )}
-                    aria-hidden="true"
-                  />
-                  {WORKER_STATE_LABELS[worker.state]}
-                </Badge>
-              </CardAction>
-            </CardHeader>
-
-            <CardContent className="grid gap-5 p-4 pt-3">
-              {worker.state === "offline" && worker.enabled ? (
-                <Notice>
-                  {worker.lastSeenAt
-                    ? `Nothing has run since ${formatRelativeTime(worker.lastSeenAt)}. Ladders are not being worked. No rung will buy and no stop will fire until the engine starts again.`
-                    : "The engine has never run. Ladders are not being worked. No rung will buy and no stop will fire until the engine starts."}
-                </Notice>
-              ) : null}
-
-              {showError ? (
-                <Notice
-                  action={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      className="shrink-0"
-                      onClick={() => setDismissedError(errorKey)}
-                    >
-                      Dismiss
-                    </Button>
-                  }
-                >
-                  Last error · {worker.latestError}
-                </Notice>
-              ) : null}
-
-              <OptionCard
-                id="engine-details"
-                title="Details"
-                defaultOpen={false}
-                summary={engineSummary(worker, figures.Prices)}
-              >
-                <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
-                  <Line label="Doing now" value={doingNow(worker)} />
-                  <Line
-                    label="Running since"
-                    value={
-                      worker.startedAt
-                        ? formatRelativeTime(worker.startedAt)
-                        : "-"
-                    }
-                  />
-                  <Line
-                    label="Ladders working"
-                    value={figures["Ladders working"] ?? "-"}
-                  />
-                  <Line label="Last heard from" value={lastHeard(worker)} />
-                  <Line label="Where" value={worker.host ?? "-"} />
-                  <Line label="Build" value={figures.Build ?? "Not reported"} />
-                  <Line
-                    label="Copies alive"
-                    value={figures["Copies alive"] ?? "-"}
-                  />
-                </dl>
-
-                <PriceFeeds value={figures.Prices ?? "Not reported"} />
-              </OptionCard>
-            </CardContent>
-
-            <CardFooter className="flex flex-wrap gap-x-8 gap-y-3 p-4">
-              <SwitchRow
-                id={`${worker.kind}-enabled`}
-                label="Engine"
-                checked={worker.enabled}
-                disabled={busy}
-                onChange={(on) =>
-                  on
-                    ? void flip(worker, { enabled: true })
-                    : askSwitch({ kind: "engine-off", worker })
-                }
-              />
-              <SwitchRow
-                id={`${worker.kind}-trading`}
-                label="Trading"
-                checked={worker.enabled && !worker.paused}
-                disabled={busy || !worker.enabled}
-                onChange={(on) =>
-                  on
-                    ? void flip(worker, { paused: false })
-                    : askSwitch({ kind: "trading-off", worker })
-                }
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="ml-auto"
-                disabled={busy}
-                onClick={() => setRestartAsking(worker)}
-              >
-                Restart
-              </Button>
-            </CardFooter>
-          </Card>
-        )
-      })}
-
-      <Card className="gap-0 py-0">
-        <CardHeader className="border-b p-4">
-          <CardTitle>Safety</CardTitle>
-        </CardHeader>
-
-        <CardContent className="px-0">
-          <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-            <div>
-              <h3 id="real-money-title" className="font-medium">
-                Real money
-              </h3>
-              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                Off refuses every real order. Practice and testnet always work.
-                Only ever on in one place at a time.
-              </p>
-            </div>
-            {data.realMoney.masterAllowed ? (
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="real-money"
-                  aria-labelledby="real-money-title"
-                  checked={data.realMoney.enabled}
-                  disabled={busy}
-                  onCheckedChange={(on) =>
-                    on
-                      ? askSwitch({ kind: "real-money-on" })
-                      : void flipRealMoney(false)
-                  }
-                />
-                <span
-                  className={cn(
-                    "text-sm font-medium",
-                    data.realMoney.enabled
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {data.realMoney.enabled ? "On" : "Off"}
-                </span>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                The server has locked real money off.
-              </p>
-            )}
-          </div>
-          <LiquidationWarningSettings
-            initialValue={bootstrap?.liquidationWarning}
+    <DropdownView
+      title="Trading engine"
+      flush
+      onLeave={onLeave}
+      footer={
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setRestartAsking(worker)}>
+          Restart
+        </Button>
+      }
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)] p-1.5">
+        <StatusRow
+          worker={worker}
+          downFeeds={feeds.filter((feed) => feed.detail && !feed.live).map((feed) => feed.name)}
+          error={errorKey === dismissedError ? null : worker.latestError}
+          onDismiss={() => setDismissedError(errorKey)}
+        />
+        <OnOffRow
+          icon={<CpuIcon />}
+          label="Engine"
+          tip="The program that buys the rungs, fires the stops and places the exits, whether or not the app is open."
+          on={worker.enabled}
+          busy={busy}
+          onChange={(on) => (on ? void flip(worker, { enabled: true }) : setSwitchAsking({ kind: "engine-off", worker }))}
+        />
+        {worker.enabled ? (
+          <OnOffRow
+            icon={<CirclePlayIcon />}
+            label="Trading"
+            tip="Off keeps the engine running but places no orders. Stops drawn as lines on the chart still close their positions."
+            on={!worker.paused}
+            busy={busy}
+            onChange={(on) => (on ? void flip(worker, { paused: false }) : setSwitchAsking({ kind: "trading-off", worker }))}
           />
-        </CardContent>
-      </Card>
+        ) : (
+          <FactRow icon={<CirclePlayIcon />} label="Trading" value="Off" empty tip="Switch the engine on first." />
+        )}
+      </div>
 
-      <Card className="gap-0 py-0">
-        <CardHeader className="border-b p-4">
-          <CardTitle>Orders</CardTitle>
-        </CardHeader>
+      <MenuBand storageId="trade-engine-safety" icon={<ShieldCheckIcon />} title="Safety">
+        {data.realMoney.masterAllowed ? (
+          <OnOffRow
+            icon={<BanknoteIcon />}
+            label="Real money"
+            tip="Off refuses every real order. Practice and testnet always work. Only ever on in one place at a time."
+            on={data.realMoney.enabled}
+            busy={busy}
+            onChange={(on) => (on ? setSwitchAsking({ kind: "real-money-on" }) : void flipRealMoney(false))}
+          />
+        ) : (
+          <FactRow icon={<BanknoteIcon />} label="Real money" value="Locked off" empty tip="The server has locked real money off." />
+        )}
+        <LiquidationWarningRow saved={warning} onSaved={setWarning} />
+      </MenuBand>
 
-        <CardContent className="px-0">
-          <AsterMarginSettings initialWallets={bootstrap?.asterMargins} />
+      <MenuBand storageId="trade-engine-orders" icon={<ListChecksIcon />} title="Orders">
+        <ChoiceRow
+          icon={<HourglassIcon />}
+          label="Plain orders"
+          tip="A right-clicked buy or sell either sits on the exchange until it fills, or waits here until the price is reached. Ladders and grids are always watched."
+          options={ORDER_STYLES}
+          selected={orderStyle}
+          busy={styleBusy}
+          onPick={(next) => void changeStyle(next)}
+        />
+        <AsterMarginRows initialWallets={start.asterMargins} />
+      </MenuBand>
 
-          <div className="grid gap-4 border-t p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-            <div>
-              <h3 className="font-medium">How a plain order waits</h3>
-              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                A right-clicked buy or sell either sits on the exchange until it
-                fills, or waits here until the price is reached. Ladders and
-                grids are unaffected. They have always been watched.
-              </p>
-            </div>
-            <Select
-              value={orderStyle}
-              disabled={styleBusy}
-              onValueChange={(next) => void changeStyle(next as OrderStyle)}
-            >
-              <SelectTrigger aria-label="How a plain order waits">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="rest">Rests on the exchange</SelectItem>
-                <SelectItem value="watch">Watched by the engine</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
-
-      {bootstrap ? <EngineUptimeCard uptime={bootstrap.engineUptime} /> : null}
-      {bootstrap ? <EngineErrorsCard errors={bootstrap.engineErrors} /> : null}
-
-      <ConfirmDialog
-        open={restartAsking !== null}
-        onOpenChange={(open) => {
-          if (!open) setRestartAsking(null)
-        }}
-        title={`Restart ${restartAsking?.label ?? "the engine"}?`}
-        description="The engine will finish its current pass, stop, and be started again by the server. Watched orders are not worked for a few seconds."
-        confirmLabel={`Restart ${restartAsking?.label ?? "the engine"}`}
-        destructive={false}
-        loading={restartBusy}
-        onConfirm={() => void confirmRestart()}
-      />
-
-      <ConfirmDialog
-        open={switchAsking !== null}
-        onOpenChange={(open) => {
-          if (!open) setSwitchAsking(null)
-        }}
-        title={SWITCH_QUESTIONS[shownQuestion].title}
-        description={SWITCH_QUESTIONS[shownQuestion].description}
-        confirmLabel={SWITCH_QUESTIONS[shownQuestion].confirmLabel}
-        loading={switchBusy}
-        onConfirm={() => void confirmSwitch()}
-      />
-    </CardGroup>
+      <MenuBand storageId="trade-engine-details" icon={<InfoIcon />} title="Details">
+        <div className="px-2">
+          <PropertyRows>
+            <PropertyFact icon={<ActivityIcon />} label="Doing now" value={doingNow(worker)} />
+            <PropertyFact
+              icon={<HourglassIcon />}
+              label="Running since"
+              value={worker.startedAt ? formatRelativeTime(worker.startedAt) : "None"}
+            />
+            <PropertyFact icon={<LayersIcon />} label="Ladders" value={figures["Ladders working"] ?? "None"} />
+            <PropertyFact icon={<HeartPulseIcon />} label="Last heard" value={lastHeard(worker)} />
+            <PropertyFact icon={<ServerIcon />} label="Where" value={worker.host ?? "None"} />
+            <PropertyFact icon={<PackageIcon />} label="Build" value={figures.Build ?? "Not reported"} />
+            <PropertyFact icon={<UsersIcon />} label="Copies alive" value={figures["Copies alive"] ?? "None"} />
+            {feeds.map((feed) => (
+              <PropertyFact
+                key={feed.name}
+                icon={<RadioIcon />}
+                label={feed.detail ? feed.name : "Prices"}
+                value={feed.detail || feed.name}
+                tone={feed.detail && !feed.live ? "missing" : "plain"}
+              />
+            ))}
+          </PropertyRows>
+        </div>
+      </MenuBand>
+    </DropdownView>
   )
+}
+
+const ORDER_STYLES: readonly { value: OrderStyle; label: string; short: string }[] = [
+  { value: "rest", label: "Rests on the exchange", short: "On exchange" },
+  { value: "watch", label: "Watched by the engine", short: "Watched" },
+]
+
+/**
+ * How the engine stands, as one coloured dot and a word, the way an open
+ * record does. What it means, and anything wrong, is in the small box it drops
+ * (Tyler, 1 Jan 2027, of the badge and the red box: "This needs better
+ * placement").
+ */
+function StatusRow({
+  worker,
+  downFeeds,
+  error,
+  onDismiss,
+}: {
+  worker: WorkerStatus
+  downFeeds: readonly string[]
+  error: string | null
+  onDismiss: () => void
+}) {
+  // Red stays red: orange is for an engine that runs with something wrong.
+  const running = worker.state !== "offline" && worker.state !== "off"
+  const needsLook = running && (downFeeds.length > 0 || error !== null)
+  const words = worker.restartRequested ? "Restarting" : WORKER_STATE_LABELS[worker.state]
+  return (
+    <BoxRow
+      icon={<ActivityIcon />}
+      label="Status"
+      value={needsLook ? `${words}, needs a look` : words}
+      dot={needsLook ? "bg-amber-500" : STATE_DOT[worker.state]}
+    >
+      <p className="text-sm">{stateWords(worker)}</p>
+      {downFeeds.length > 0 ? (
+        <p className={cn("text-sm", WARNING)}>
+          {downFeeds.join(", ")} prices are not live.
+        </p>
+      ) : null}
+      {error ? (
+        <div className="grid gap-2 border-t pt-3">
+          <p className="text-sm wrap-anywhere text-destructive">Last error: {error}</p>
+          <Button type="button" variant="outline" size="sm" className="justify-self-end" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
+    </BoxRow>
+  )
+}
+
+function stateWords(worker: WorkerStatus): string {
+  const heard = worker.lastSeenAt ? ` Last heard from ${lastHeard(worker)}.` : ""
+  switch (worker.state) {
+    case "offline":
+      return worker.lastSeenAt
+        ? `Nothing has run since ${lastHeard(worker)}. Ladders are not being worked. No rung will buy and no stop will fire until the engine starts again.`
+        : "The engine has never run. Ladders are not being worked. No rung will buy and no stop will fire until the engine starts."
+    case "off":
+      return "Switched off. It stays off until you switch it back on."
+    case "paused":
+      return `Running, but placing no orders.${heard}`
+    case "idle":
+      return `Running, with nothing to work right now.${heard}`
+    case "running":
+      return `Running and working your orders.${heard}`
+  }
 }
 
 type SwitchQuestion =
@@ -533,87 +454,12 @@ const SWITCH_QUESTIONS: Record<
   },
 }
 
-function SwitchRow({
-  id,
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  id: string
-  label: string
-  checked: boolean
-  disabled: boolean
-  onChange: (on: boolean) => void
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <Switch
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-      />
-      <Label htmlFor={id}>{label}</Label>
-    </div>
-  )
-}
-
-/** A state worth reading on the card itself, rather than a passing toast. */
-function Notice({
-  children,
-  action,
-}: {
-  children: React.ReactNode
-  action?: React.ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-      <p>{children}</p>
-      {action}
-    </div>
-  )
-}
-
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {label}
-      </dt>
-      <dd className="mt-1 font-medium tabular-nums">
-        {value}
-      </dd>
-    </div>
-  )
-}
-
 function doingNow(worker: WorkerStatus): string {
   return worker.restartRequested ? "Restart requested" : worker.activity
 }
 
 function lastHeard(worker: WorkerStatus): string {
   return worker.lastSeenAt ? formatRelativeTime(worker.lastSeenAt) : "Never"
-}
-
-/** What the folded card still says: a feed that is down before anything else. */
-function engineSummary(worker: WorkerStatus, prices: string | undefined) {
-  const down = priceFeeds(prices ?? "").filter(
-    (feed) => feed.detail && !feed.live
-  )
-  if (down.length > 0) {
-    return (
-      <span className={WARNING}>
-        {down.length === 1
-          ? `${down[0].name} prices are not live`
-          : `${down.length} price feeds are not live`}
-      </span>
-    )
-  }
-  if (worker.restartRequested) return doingNow(worker)
-  return worker.lastSeenAt
-    ? `Last heard from ${lastHeard(worker)}`
-    : "Never heard from"
 }
 
 function priceFeeds(value: string) {
@@ -624,39 +470,4 @@ function priceFeeds(value: string) {
       rest.join(": ") || (!name || name === "Not reported" ? "" : "Not reported")
     return { name, detail, live: detail.startsWith("live") }
   })
-}
-
-function PriceFeeds({ value }: { value: string }) {
-  return (
-    <div>
-      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        Prices
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {priceFeeds(value).map((feed) => {
-          return (
-            <Badge
-              key={`${feed.name}-${feed.detail}`}
-              variant="outline"
-              className="h-7 gap-2 px-3 text-sm"
-            >
-              <span
-                className={cn(
-                  "size-1.5 rounded-full",
-                  feed.live ? "bg-emerald-600" : "bg-amber-500"
-                )}
-                aria-hidden="true"
-              />
-              <span>{feed.name}</span>
-              {feed.detail ? (
-                <span className="font-normal text-muted-foreground">
-                  {feed.detail}
-                </span>
-              ) : null}
-            </Badge>
-          )
-        })}
-      </div>
-    </div>
-  )
 }

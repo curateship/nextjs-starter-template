@@ -6,7 +6,7 @@ import {
   DropdownView,
   DropdownViews,
   DropdownViewsContent,
-} from "@/components/trade/dropdown-view"
+} from "@/components/shared/dropdown-view"
 import { OptionCard } from "@/components/trade/option-card"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"

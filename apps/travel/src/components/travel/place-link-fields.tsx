@@ -47,7 +47,7 @@ export function LinkField({
           inputMode="url"
           value={value ?? ""}
           maxLength={500}
-          placeholder="https://"
+          placeholder="example.com"
           onSave={async (next) => {
             const text = next.trim()
             if (!text) return onSave(null)

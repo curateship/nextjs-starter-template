@@ -1,3 +1,5 @@
+import { plural } from "@/lib/format/plural"
+
 import type { ChatApp, DatingApp } from "./options"
 import { BAND_NEEDS_LIKES } from "./options"
 
@@ -140,7 +142,7 @@ export function likeLineHint(app: DatingApp, likeAbove: number, bands: readonly 
   if (!low || !high || low.likes < BAND_NEEDS_LIKES || high.likes < BAND_NEEDS_LIKES) return null
   const [lowRate, highRate] = [(low.matches / low.likes) * 100, (high.matches / high.likes) * 100]
   if (highRate < lowRate * RAISE_TIMES || highRate < lowRate + RAISE_MORE) return null
-  const matched = `${low.matches === 0 ? "no matches" : low.matches === 1 ? "1 match" : `${low.matches} matches`} from ${low.likes} likes`
+  const matched = `${low.matches || "no"} ${plural(low.matches, "match", "matches")} from ${low.likes} ${plural(low.likes, "like")}`
   return { app, words: `${named ? `${named}, ` : ""}${low.from} to ${low.to}: ${matched}. Raise the like line to ${high.from}?` }
 }
 
@@ -169,7 +171,7 @@ export function capPace(spent: number, cap: number, now: Date): string {
   const reached = Math.ceil((cap * day) / spent)
   if (reached > days) return `At this pace the month ends at $${Math.round((spent * days) / day)} of $${cap}.`
   const on = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), reached))
-  return `At this pace the cap is reached on ${on.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}.`
+  return `At this pace the cap is reached on ${on.toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "UTC" })}.`
 }
 
 // ---------------------------------------------------- Did the change help? --
@@ -184,6 +186,6 @@ const EFFECT_NEEDS_LIKES = 20
 /** "Before: 4 matches per 100 likes (2 of 50). After: 7 per 100 (3 of 43)." */
 export function effectWords({ before, after }: ChangeEffect): string {
   const side = ({ likes, matches }: LikeCounts, unit: string) =>
-    likes < EFFECT_NEEDS_LIKES ? `${likes} ${likes === 1 ? "like" : "likes"}, not enough yet` : `${perHundredLikes(likes, matches)} ${unit} (${matches} of ${likes})`
+    likes < EFFECT_NEEDS_LIKES ? `${likes} ${plural(likes, "like")}, not enough yet` : `${perHundredLikes(likes, matches)} ${unit} (${matches} of ${likes})`
   return `Before: ${side(before, "matches per 100 likes")}. After: ${side(after, before.likes < EFFECT_NEEDS_LIKES ? "matches per 100 likes" : "per 100")}.`
 }

@@ -65,6 +65,7 @@ describe("Copy day to, with tick boxes (part 148)", () => {
   it("copies to every day ticked in one save, and says to tick one first", async () => {
     openPanel([card("Tea", 1)], { trip: { days: 6 } })
     await click("More for Day 1")
+    await click("Move or copy")
     await click("Copy day to")
     await click("Copy")
     expect(said()).toBe("Tick the days to copy to first.")

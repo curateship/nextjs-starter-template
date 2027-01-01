@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/trade/drawings"
 import type { CandleInterval } from "@/lib/protocols/contracts"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { onDrawingsCleared } from "@/lib/trade/drawings-cleared"
 import { priceAlertDirection } from "@/lib/trade/price-alerts"
 import {
   bufferedAlert,
@@ -104,6 +105,18 @@ export function useChartDrawings(
   // When each line was last changed on this screen, so a read that was
   // already on its way when the change was made cannot put the old copy back.
   const touchedAt = React.useRef(new Map<string, number>())
+  // When the left ⋮ last cleared every market, 0 for never.
+  const clearedAt = React.useRef(0)
+
+  React.useEffect(
+    () =>
+      onDrawingsCleared(() => {
+        clearedAt.current = Date.now()
+        setSelectedId(null)
+        setAttempt((count) => count + 1)
+      }),
+    []
+  )
 
   const drawings = answer && answer.key === marketKey ? answer.drawings : NONE
 
@@ -148,7 +161,9 @@ export function useChartDrawings(
           })
           const drawnMeanwhile = local.filter(
             (candidate) =>
-              !result.drawings.some((saved) => saved.id === candidate.id)
+              !result.drawings.some((saved) => saved.id === candidate.id) &&
+              // After a clear, a line left from before it is one that went.
+              (touchedAt.current.get(candidate.id) ?? 0) >= clearedAt.current
           )
           return {
             key: marketKey,

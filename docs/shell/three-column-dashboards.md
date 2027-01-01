@@ -56,7 +56,10 @@ All of them are in `src/components/shared/`.
   (`src/lib/layout/wide-screen.ts`) holds its answer while anything is full
   screen: a video in a narrow window made the page as wide as the screen, was
   thrown away with its panel, and full screen ended at once (Tyler, 28 Dec
-  2026: "this wont open fullscreen"). `showRightFor` switches a
+  2026: "this wont open fullscreen"). The width is remembered in a cookie, which
+  the first part of the page to measure the window rewrites. A part that starts
+  later begins with the cookie as the server read it, or a phone's first visit
+  would draw the page twice. `showRightFor` switches a
   narrow screen to the right panel when a record opens; `showMiddleFor` does
   the same for the middle. Leaving `right` out makes two panels, the middle
   taking the right one's room, and `middle.bare` draws the middle with no

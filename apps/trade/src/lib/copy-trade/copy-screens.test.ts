@@ -23,6 +23,8 @@ const copy = (over: Partial<CopyListRow>): CopyListRow =>
     name: null,
     status: "active",
     why: null,
+    pausedItself: false,
+    traderLeft: null,
     walletLabel: "Main",
     money: "real",
     copied: 1,
@@ -74,10 +76,23 @@ describe("the Copying table", () => {
   })
 
   it("filters by one choice and by words", () => {
-    expect(filterCopies(rows, "practice", undefined).map((row) => row.id)).toEqual(["b"])
-    expect(filterCopies(rows, "stopped", undefined).map((row) => row.id)).toEqual(["c"])
-    expect(filterCopies(rows, undefined, "zed").map((row) => row.id)).toEqual(["a"])
-    expect(filterCopies(rows, "active", "amy")).toEqual([])
+    const ids = (filters: Parameters<typeof filterCopies>[1]) => filterCopies(rows, filters).map((row) => row.id)
+    expect(ids({ show: "practice" })).toEqual(["b"])
+    expect(ids({ show: "stopped" })).toEqual(["c"])
+    expect(ids({ q: "zed" })).toEqual(["a"])
+    expect(ids({ show: "active", q: "amy" })).toEqual([])
+  })
+
+  it("opens on the copies still running or paused, and shows stopped ones when asked", () => {
+    const ids = (filters: Parameters<typeof filterCopies>[1]) => filterCopies(rows, filters).map((row) => row.id)
+    expect(ids({})).toEqual(["a", "b"])
+    expect(ids({ show: "real" })).toEqual(["a"])
+    expect(ids({ show: "every" })).toEqual(["a", "b", "c"])
+  })
+
+  it("lists only the copies that paused themselves under Needs you", () => {
+    const paused = [...rows, copy({ id: "d", status: "paused", pausedItself: true })]
+    expect(filterCopies(paused, { needs: true }).map((row) => row.id)).toEqual(["d"])
   })
 
   it("says how late and how far, and a dash for neither", () => {

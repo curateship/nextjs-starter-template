@@ -5,7 +5,6 @@ import {
   ChartLineIcon,
   CircleSlashIcon,
   FlaskConicalIcon,
-  Loader2Icon,
 } from "lucide-react"
 
 import { BacktestChartPanel } from "@/components/backtest/backtest-chart-panel"
@@ -15,14 +14,13 @@ import { BacktestStatsPanel } from "@/components/backtest/backtest-stats-panel"
 import { BacktestTradesPanel } from "@/components/backtest/backtest-trades-panel"
 import { useBacktestFigures } from "@/components/backtest/use-backtest-figures"
 import { useMarketIcons } from "@/components/backtest/use-market-icons"
-import { OpenRunPanel } from "@/components/bots/bots-record"
+import { BacktestDetails, backtestStatus, type BacktestRecord } from "@/components/backtest/backtest-details"
+import { RecordFooter } from "@/components/shared/record-footer"
 import { TradeColumnsMenu } from "@/components/bots/trade-columns-menu"
 import { TRADES_POPOVER_LIST_MAX, TradesPopover } from "@/components/bots/trades-popover"
-import { FooterState } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
 import { useTradePanelLayouts } from "@/components/trade/use-panel-layouts"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   getBacktestErrorMessage,
   loadBacktestCoin,
@@ -100,7 +98,7 @@ export function BacktestRunPage({
   chartView,
   initialPanelLayouts,
   heading,
-  menu,
+  record,
   onCoin,
   frame,
 }: {
@@ -113,8 +111,7 @@ export function BacktestRunPage({
   initialPanelLayouts: TradePanelLayouts
   /** The end of the middle's header: the button that reopens a shut right panel. */
   heading: React.ReactNode
-  /** The backtest's ⋮, in the right panel's header. */
-  menu: React.ReactNode
+  record: BacktestRecord
   /** Puts the coin on the chart in the address; `push` when somebody picked it. */
   onCoin: (marketKey: string, push: boolean) => void
   /** The Bots dashboard's frame: the middle and the right panel. */
@@ -265,9 +262,6 @@ export function BacktestRunPage({
    * reads as a press that did nothing.
    */
   const [stopping, setStopping] = React.useState(false)
-  // Stopping throws away the rest of the walk, so it asks first, as a bot's
-  // Stop does (Tyler's polish pick, 10 Nov 2026).
-  const [stopAsked, setStopAsked] = React.useState(false)
   const askToStop = () => {
     setStopping(true)
     void stopBacktest(run.id)
@@ -452,35 +446,26 @@ export function BacktestRunPage({
     </PanelCard>
   )
 
+  const status = backtestStatus(run, stopping)
   const right = (
-    <OpenRunPanel
-      title="Backtest"
-      icon={FlaskConicalIcon}
-      menu={menu}
+    <RecordFrame
+      avatar={<FlaskConicalIcon />}
+      title={record.title}
+      status={status}
       hideLabel="Hide the backtest"
       footer={
-        <>
-          <FooterState>{done ? "Finished" : run.stopRequested || stopping ? "Stopping" : "Running"}</FooterState>
-          {!done ? (
-            <Button type="button" variant="outline" disabled={run.stopRequested || stopping} onClick={() => setStopAsked(true)}>
-              {run.stopRequested || stopping ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-              Stop
-            </Button>
-          ) : null}
-          <ConfirmDialog
-            open={stopAsked}
-            onOpenChange={setStopAsked}
-            title="Stop this backtest?"
-            description="The coins it has not reached yet are left untested. What it has worked out so far stays."
-            confirmLabel="Stop"
-            onConfirm={() => {
-              setStopAsked(false)
-              askToStop()
-            }}
-          />
-        </>
+        <RecordFooter
+          kind="bots-backtest"
+          defaults={["canvas", "chart"]}
+          label="More for this backtest"
+          actions={record.actions({
+            stop: done ? undefined : { busy: run.stopRequested || stopping, onStop: askToStop },
+          })}
+        />
       }
-    >
+      body={
+        <>
+      <BacktestDetails run={run} coins={coins} status={status} record={record} />
       <PanelCard storageId="backtest-result" icon={<ChartLineIcon />} title="Result">
         {statsPanel}
       </PanelCard>
@@ -513,7 +498,9 @@ export function BacktestRunPage({
         )}
       </TradesPopover>
       {skippedCard}
-    </OpenRunPanel>
+        </>
+      }
+    />
   )
 
   return frame({ header: null, middle, right: { label: "Backtest", content: right } })

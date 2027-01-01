@@ -10,12 +10,13 @@ import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity } from "@/server/travel/access"
 import { meteredAi, type AskAi } from "@/server/travel/ai"
+import { requireRepeat, updateRepeat } from "@/server/travel/repeats"
 import { requireSavedPlace } from "@/server/travel/saved-places"
 import { travelActivities, travelActivityTypes, travelSavedPlaces } from "@/server/travel/schema"
 
 /**
  * Tips for a place, by AI (More Travel features part 5; Tyler: "Into the
- * card's notes"). Add tips in a card's ⋮ menu asks for three to five short
+ * card's notes"). Add tips under the notes, and on a card's right-click, asks for three to five short
  * tips, such as the best time to go or what to order, and adds them after
  * what the notes already hold, under a "Tips" heading, as a list the person
  * can change like any other note. Pressing it again adds a second list; it
@@ -133,4 +134,17 @@ export async function addPlaceTips(
     .set({ notes, updatedAt: now() })
     .where(eq(travelActivities.id, activity.id))
   return { tips: tips.length }
+}
+
+/** Tips on a repeat, in the notes it has on every day (Travel trips 4, part 17). */
+export async function addRepeatPlaceTips(
+  userId: string,
+  input: { repeatId: string },
+  { database = db, ask = tipsAi(userId) }: { database?: CustomShellDb; ask?: AskAi } = {}
+) {
+  const { repeat, trip } = await requireRepeat(userId, input.repeatId, database)
+  const tips = await askForTips(ask, { ...repeat, where: trip.destination ? `The trip is to ${trip.destination}.` : null }, database)
+  // Read again after the AI's wait, so words saved meanwhile are kept.
+  const notes = withRoom((await requireRepeat(userId, repeat.id, database)).repeat.notes, tips)
+  await updateRepeat(userId, { repeatId: repeat.id, fromDay: null, patch: { notes } }, database)
 }

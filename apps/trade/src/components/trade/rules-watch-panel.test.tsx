@@ -3,13 +3,9 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
-    <a href={to}>{children}</a>
-  ),
-}))
 vi.mock("@/lib/trade/live-market", () => ({ useLiveFigures: () => null }))
 
+import { OpenTradeSettings } from "@/components/trade/notes/open-trade-settings"
 import { RulesChartCard, RulesWatchPanel } from "./rules-watch-panel"
 import {
   DEFAULT_TRADING_RULES,
@@ -37,25 +33,30 @@ const factsFor = () => ({}) as RuleFacts
  * on screen with nothing to check, saying why.
  */
 it("says why nothing is checked", async () => {
+  const openSettings = vi.fn()
   const draw = (idleNote: string | null) =>
     act(async () =>
       root.render(
-        <RulesWatchPanel
-          marketKey="hyperliquid:mainnet:BTC"
-          rules={DEFAULT_TRADING_RULES}
-          holdings={[]}
-          factsFor={factsFor}
-          idleNote={idleNote}
-        />
+        <OpenTradeSettings.Provider value={openSettings}>
+          <RulesWatchPanel
+            marketKey="hyperliquid:mainnet:BTC"
+            rules={DEFAULT_TRADING_RULES}
+            holdings={[]}
+            factsFor={factsFor}
+            idleNote={idleNote}
+          />
+        </OpenTradeSettings.Provider>
       )
     )
 
   await draw(null)
   expect(host.textContent).toContain("Rules")
   expect(host.textContent).toContain("You have no trading rules yet")
-  expect(host.querySelector("a")?.getAttribute("href")).toBe(
-    "/admin/settings/trading-rules"
-  )
+  const make = [...host.querySelectorAll("button")].find(
+    (one) => one.textContent === "New rule"
+  )!
+  await act(async () => make.click())
+  expect(openSettings).toHaveBeenCalledWith({ view: "trading-rules", newRule: true })
 
   await draw("Rules only check trades in a real-money wallet.")
   expect(host.textContent).toContain(

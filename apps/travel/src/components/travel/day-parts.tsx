@@ -97,10 +97,10 @@ export function usePartMenu({ isPartFolded, foldEveryPart }: Pick<BoardLayout, "
         <DropdownMenuTrigger asChild>
           <PointAnchor x={menu.at.x} y={menu.at.y} />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-48" onCloseAutoFocus={(event) => event.preventDefault()}>
+        <DropdownMenuContent align="start" className="w-52" onCloseAutoFocus={(event) => event.preventDefault()}>
           <DropdownMenuItem onSelect={() => foldEveryPart(menu.part, !folded)}>
             {folded ? <ChevronsUpDownIcon className="size-4" /> : <ChevronsDownUpIcon className="size-4" />}
-            {folded ? "Open" : "Fold"} every {menu.part}
+            {folded ? "Unfold" : "Fold"} every {menu.part}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

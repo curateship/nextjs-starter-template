@@ -47,7 +47,8 @@ import {
   MarketFoldersMenu,
 } from "@/components/trade/market-folders-menu"
 import { PriceAlertsMenu } from "@/components/trade/price-alerts-menu"
-import { TradingRuleEditor } from "@/components/trade/trading-rules-settings"
+import { OpenTradeSettings } from "@/components/trade/notes/open-trade-settings"
+import type { PageMenuParts } from "@/components/trade/notes/settings-rows"
 import { ActiveTradesPanelBody } from "@/components/trade/active-trades-panel"
 import {
   NarrowPanelBar,
@@ -332,10 +333,10 @@ export function TradeWorkspace({
    */
   page: TradePage
   /**
-   * The ⋮ over the left page: General, Widgets and Alerts. Handed the alerts
+   * The ⋮ over the left page: Settings, Alerts and Widgets. Handed the alerts
    * list, which this workspace reads.
    */
-  pageMenu: (parts: { alerts: React.ReactNode }) => React.ReactNode
+  pageMenu: (parts: PageMenuParts) => React.ReactNode
   /**
    * What the Protocols block draws: Overview and the exchanges. Handed
    * `onPicked`, which a row calls once it is pressed, so a phone's Left panel
@@ -922,7 +923,7 @@ export function TradeWorkspace({
   // The Rules box is drawn by the chart into every Rules block on screen, on
   // the exchange's page and on the market's (the Admin 3 panel design, 7 Nov
   // 2026). With none on screen, the card over the chart sums the rules up
-  // instead, unless Settings, Trading rules switched it off.
+  // instead, unless Trading rules in the left ⋮ switched it off.
   const [rulesSlots, setRulesSlots] = React.useState<readonly HTMLElement[]>([])
   const addRulesSlot = React.useCallback((element: HTMLElement) => {
     setRulesSlots((slots) => [...slots, element])
@@ -950,7 +951,16 @@ export function TradeWorkspace({
     },
     [tradingRules]
   )
-  const [editingRuleId, setEditingRuleId] = React.useState<string | null>(null)
+  // The cog on the Rules block, and Edit rule on the card over the chart. The
+  // rule opens in the left ⋮, so a shut left panel opens first.
+  const openTradeSettings = React.useContext(OpenTradeSettings)
+  const editRule = React.useCallback(
+    (ruleId: string) => {
+      showBlocks()
+      openTradeSettings?.({ view: "trading-rules", ruleId })
+    },
+    [openTradeSettings, showBlocks]
+  )
 
   // Memoised for the same reason: a new array here re-sorted the whole
   // market picker on every render, with the picker closed.
@@ -1126,7 +1136,9 @@ export function TradeWorkspace({
   const blocksColumn = (
     <WorkspacePanel
       onDoubleClick={blocksDoubleClick}
-      className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col"
+      // Named, so the blocks know when the panel is at its narrowest and give
+      // their names the room.
+      className="@container/left-panel relative flex min-h-0 w-full min-w-0 flex-1 flex-col"
     >
       {/* Wrapped so the shell's header-over-a-table rule never matches: the
           tables inside the blocks below set it off, and the header then drew
@@ -1149,14 +1161,14 @@ export function TradeWorkspace({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Hide the blocks"
+                  aria-label="Hide the page"
                   className="-ml-1 shrink-0 rounded-lg"
                   onClick={toggleBlocks}
                 >
                   <PanelLeftCloseIcon className="size-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Hide the blocks</TooltipContent>
+              <TooltipContent>Hide the page</TooltipContent>
             </Tooltip>
           ) : (
             // Under 1280px there is nothing to collapse, so the header shows a
@@ -1170,7 +1182,10 @@ export function TradeWorkspace({
           <span className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>
             Trade
           </span>
-          {pageMenu({ alerts: alertsArchive })}
+          {pageMenu({
+            alerts: alertsArchive,
+            tradingRules: { rules: tradingRules, onChange: setTradingRules },
+          })}
         </DashboardCardHeader>
       </div>
       <ScrollArea className="relative min-h-0 flex-1">
@@ -1187,7 +1202,7 @@ export function TradeWorkspace({
   // tabs (Tyler, 7 Nov 2026: "There should only be one middle header"): the
   // Browse market, the timeframe, Indicators and View options. The wallet is a row
   // in that header's ⋮. Narrow, the timeframe shows only the one picked.
-  const chartControls = (narrowHeader: boolean, tableIcons: React.ReactNode) => (
+  const chartControls = (narrowHeader: boolean, tableIcons: React.ReactNode, onChart: boolean) => (
     <>
       {/* The primary Browse market button, on the header's right just before
           the timeframes (Tyler, 8 Nov 2026: "move the brwose market button
@@ -1206,17 +1221,22 @@ export function TradeWorkspace({
           onSearchBeyond={onSearchMarkets}
         />
       ) : null}
-      <IntervalPicker
-        phone={narrowHeader}
-        value={interval}
-        onChange={setInterval}
-      />
+      {/* These two change only the chart, so they go on a tab without one. */}
+      {onChart ? (
+        <IntervalPicker
+          phone={narrowHeader}
+          value={interval}
+          onChange={setInterval}
+        />
+      ) : null}
       {tableIcons}
-      <IndicatorsMenu
-        indicators={indicators}
-        context={{ zone: chartOptions.options.zone, interval }}
-        marketKey={selection.kind === "market" ? selection.row.key : null}
-      />
+      {onChart ? (
+        <IndicatorsMenu
+          indicators={indicators}
+          context={{ zone: chartOptions.options.zone, interval }}
+          marketKey={selection.kind === "market" ? selection.row.key : null}
+        />
+      ) : null}
       <ChartOptionsMenu
         control={chartOptions}
         trendLines={{
@@ -1278,7 +1298,7 @@ export function TradeWorkspace({
             recentOrderScope={user.id}
             options={chartOptions.options}
             tradingRules={tradingRules}
-            onEditRule={setEditingRuleId}
+            onEditRule={editRule}
             onSwitchRuleOn={switchRuleOn}
             indicators={indicators.settings}
             savedTrendLines={indicators.saved[TREND_LINES]}
@@ -1494,7 +1514,7 @@ export function TradeWorkspace({
         <div data-trade-overview="" className="flex min-h-0 min-w-0 flex-1 flex-col">
           {overview}
           {desktop && blocksCollapsed ? (
-            <PanelReopenTab side="left" label="Show blocks" onClick={toggleBlocks} />
+            <PanelReopenTab side="left" label="Show the page" onClick={toggleBlocks} />
           ) : null}
         </div>
       ) : null}
@@ -1671,15 +1691,6 @@ export function TradeWorkspace({
           )}
         >
           {panels}
-
-        {editingRuleId ? (
-          <TradingRuleEditor
-            rules={tradingRules}
-            ruleId={editingRuleId}
-            onRulesChange={setTradingRules}
-            onClose={() => setEditingRuleId(null)}
-          />
-        ) : null}
 
         </div>
       </TradeBlocksProvider>

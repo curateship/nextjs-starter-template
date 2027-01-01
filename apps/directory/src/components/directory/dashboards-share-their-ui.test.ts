@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs"
-import { basename, dirname, join, relative } from "node:path"
+import { dirname, join, relative } from "node:path"
 import { expect, it } from "vitest"
 
 /**
@@ -25,15 +25,14 @@ const files = own.filter(
   ({ path }) => SHARED_FOLDERS.some((folder) => path.startsWith(`${folder}/`)) || dashboards.some((folder) => !relative(folder, path).startsWith(".."))
 )
 
-const RULES: { draws: RegExp; instead: string; except?: string[] }[] = [
+const RULES: { draws: RegExp; instead: string }[] = [
   { draws: /<ThreePanels\b|<CrmPagePanel\b/, instead: "ThreePanelDashboard for the frame and the left panel" },
   { draws: /<CrmTable\b|<CrmListHeader\b|<CrmRowMenu\b|<SelectedMenu\b/, instead: "RecordsList for the table, its header and its ⋮" },
   { draws: /EllipsisVertical|MoreVertical|MoreHorizontal/, instead: "RecordFooter or RecordsList, which draw the ⋮" },
   {
     draws: /ui\/dialog"|confirm-dialog"/,
+    // The big window for writing a post in, which Tyler kept, is the shell's BigWindow.
     instead: "a dropdown: QuestionDropdown, FormDropdown or ActionQuestion",
-    // The big window for writing a post in, which Tyler kept.
-    except: ["post-window.tsx"],
   },
 ]
 
@@ -41,8 +40,8 @@ it("finds every dashboard", () => {
   expect(dashboards.length).toBeGreaterThanOrEqual(8)
 })
 
-it.each(RULES)("use $instead", ({ draws, except = [] }) => {
-  expect(files.filter(({ path, code }) => draws.test(code) && !except.includes(basename(path))).map(({ path }) => path)).toEqual([])
+it.each(RULES)("use $instead", ({ draws }) => {
+  expect(files.filter(({ code }) => draws.test(code)).map(({ path }) => path)).toEqual([])
 })
 
 it("gives every open record the shared footer", () => {

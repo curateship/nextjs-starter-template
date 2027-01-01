@@ -48,6 +48,7 @@ import {
 } from "@/lib/trade/watched-cache"
 import { cn } from "@/lib/utils"
 import { SlideBar } from "@/components/shared/notes/side-rows"
+import { WithTip } from "@/components/trade/tip"
 
 /**
  * Every hand-placed price you are waiting on, shown in Manual orders.
@@ -420,7 +421,7 @@ export function WatchedOrdersList({
                       so the two panels line up when they sit one over the
                       other. */}
                   <TableHead className="w-[34%] px-1">
-                    {heading("ticker", "Ticker")}
+                    {heading("ticker", "Market")}
                   </TableHead>
                   {shows("type") ? (
                     <TableHead className="w-[22%] px-1">
@@ -434,94 +435,93 @@ export function WatchedOrdersList({
                   ) : null}
                   {shows("pnl") ? (
                     <TableHead className="w-[24%] px-1">
-                      {heading("pnl", "PnL")}
+                      {heading("pnl", "Making / losing")}
                     </TableHead>
                   ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {tableRows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    title={row.title}
-                    rowAction={() => onSelectMarket(row.marketKey)}
-                    // The market on the chart is marked by the small dark bar
-                    // before its ticker, as every block's picked row is, not
-                    // by shading (Tyler, 12 Nov 2026: "for the blocks. make a
-                    // the selected styling to use this").
-                    aria-current={
-                      row.marketKey === selectedKey ? "true" : undefined
-                    }
-                  >
-                    {/* Cell for cell, the Smart orders row above: coin art
-                        then ticker, the side as a toned badge, Held quiet in
-                        mono, PnL in the money colours (Tyler, 14 Sep 2026). */}
-                    <TableCell className="py-2 pr-2 pl-1">
-                      <div className="grid min-w-0 gap-1">
-                        <div className="flex min-w-0 items-center">
-                          <SlideBar on={row.marketKey === selectedKey} />
-                          <div className="flex min-w-0 flex-1 items-center gap-1">
-                            {shows("avatar") ? (
-                              <MarketIcon
-                                symbol={row.symbol}
-                                iconUrl={row.iconUrl}
-                              />
-                            ) : null}
-                            <span
-                              className="min-w-0 flex-1 truncate text-xs font-semibold sm:text-sm"
-                              title={row.symbol}
-                            >
-                              {row.symbol}
-                            </span>
+                  <WithTip key={row.id} tip={row.title}>
+                    <TableRow
+                      rowAction={() => onSelectMarket(row.marketKey)}
+                      // The market on the chart is marked by the small dark bar
+                      // before its ticker, as every block's picked row is, not
+                      // by shading (Tyler, 12 Nov 2026: "for the blocks. make a
+                      // the selected styling to use this").
+                      aria-current={
+                        row.marketKey === selectedKey ? "true" : undefined
+                      }
+                    >
+                      {/* Cell for cell, the Smart orders row above: coin art
+                          then ticker, the side as a toned badge, Held quiet in
+                          mono, PnL in the money colours (Tyler, 14 Sep 2026). */}
+                      <TableCell className="py-2 pr-2 pl-1">
+                        <div className="grid min-w-0 gap-1">
+                          <div className="flex min-w-0 items-center">
+                            <SlideBar on={row.marketKey === selectedKey} />
+                            <div className="flex min-w-0 flex-1 items-center gap-1">
+                              {shows("avatar") ? (
+                                <MarketIcon
+                                  symbol={row.symbol}
+                                  iconUrl={row.iconUrl}
+                                />
+                              ) : null}
+                              <span
+                                className="min-w-0 flex-1 truncate text-xs font-semibold sm:text-sm"
+                              >
+                                {row.symbol}
+                              </span>
+                            </div>
                           </div>
+                          {row.refusal ? (
+                            <RefusalNote refusal={row.refusal} />
+                          ) : null}
                         </div>
-                        {row.refusal ? (
-                          <RefusalNote refusal={row.refusal} />
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    {shows("type") ? (
-                      <TableCell className="px-1 py-2">
-                        <TradeBadge tone={row.winningSide ? "made" : "lost"}>
-                          {row.type}
-                        </TradeBadge>
                       </TableCell>
-                    ) : null}
-                    {shows("value") ? (
+                      {shows("type") ? (
+                        <TableCell className="px-1 py-2">
+                          <TradeBadge tone={row.winningSide ? "made" : "lost"}>
+                            {row.type}
+                          </TradeBadge>
+                        </TableCell>
+                      ) : null}
+                      {shows("value") ? (
+                        <TableCell className="px-1 py-2 font-mono text-xs tabular-nums">
+                          <span className="text-muted-foreground">
+                            {row.money === null ? "-" : formatWholeUsd(row.money)}
+                          </span>
+                        </TableCell>
+                      ) : null}
+                      {/* **A waiting level borrows the PnL column for its
+                          distance** (Tyler, 14 Sep 2026). It is not a profit and
+                          must never read as one, so it takes the muted colour
+                          every other "nothing here" in this table wears, while a
+                          real profit keeps the money colour and the weight. */}
+                      {shows("pnl") ? (
                       <TableCell className="px-1 py-2 font-mono text-xs tabular-nums">
-                        <span className="text-muted-foreground">
-                          {row.money === null ? "-" : formatWholeUsd(row.money)}
-                        </span>
+                        {row.profit !== null ? (
+                          <PnlAmount
+                            className={cn("font-medium", moneyTone(row.profit))}
+                          >
+                            {formatSignedUsd(row.profit)}
+                          </PnlAmount>
+                        ) : (
+                          // Smaller than the figures around it (Tyler, 14 Sep
+                          // 2026), so the eye reads the column as money first
+                          // and the distance as the aside it is. 10px is as
+                          // small as a whole phrase goes here — half of 12px
+                          // would be 6px, which nobody can read.
+                          <span className="text-[10px] text-muted-foreground">
+                            {row.distance === null
+                              ? "-"
+                              : orderDistanceLabel(row.distance)}
+                          </span>
+                        )}
                       </TableCell>
-                    ) : null}
-                    {/* **A waiting level borrows the PnL column for its
-                        distance** (Tyler, 14 Sep 2026). It is not a profit and
-                        must never read as one, so it takes the muted colour
-                        every other "nothing here" in this table wears, while a
-                        real profit keeps the money colour and the weight. */}
-                    {shows("pnl") ? (
-                    <TableCell className="px-1 py-2 font-mono text-xs tabular-nums">
-                      {row.profit !== null ? (
-                        <PnlAmount
-                          className={cn("font-medium", moneyTone(row.profit))}
-                        >
-                          {formatSignedUsd(row.profit)}
-                        </PnlAmount>
-                      ) : (
-                        // Smaller than the figures around it (Tyler, 14 Sep
-                        // 2026), so the eye reads the column as money first
-                        // and the distance as the aside it is. 10px is as
-                        // small as a whole phrase goes here — half of 12px
-                        // would be 6px, which nobody can read.
-                        <span className="text-[10px] text-muted-foreground">
-                          {row.distance === null
-                            ? "-"
-                            : orderDistanceLabel(row.distance)}
-                        </span>
-                      )}
-                    </TableCell>
-                    ) : null}
-                  </TableRow>
+                      ) : null}
+                    </TableRow>
+                  </WithTip>
                 ))}
               </TableBody>
               <OrderPanelTotals
@@ -686,19 +686,20 @@ function StaleAfterFailureNote({ onRetry }: { onRetry: () => void }) {
 function RefusalNote({ refusal }: { refusal: LiveRefusal }) {
   const Icon = refusal.retrying ? InfoIcon : TriangleAlertIcon
   return (
-    <span
-      title={refusal.note}
-      className={`mt-0.5 flex items-start gap-1 text-xs leading-4 ${refusal.retrying ? "text-muted-foreground" : "text-destructive"}`}
-    >
-      <Icon aria-hidden className="mt-0.5 size-3 shrink-0" />
-      {/* `anywhere` rather than plain wrapping: an exchange's own code comes
-          through as one unbroken token — `PHEMEX_11150:TE_OI_LIMIT_REDUCE_ONLY`
-          — and a word longer than the panel runs off the edge instead of
-          wrapping. Seen on the real panel at 296px on 21 Aug 2026. Ordinary
-          sentences are unaffected, because it only breaks where it must. */}
-      <span className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {refusal.note}
+    <WithTip tip={refusal.note}>
+      <span
+        className={`mt-0.5 flex items-start gap-1 text-xs leading-4 ${refusal.retrying ? "text-muted-foreground" : "text-destructive"}`}
+      >
+        <Icon aria-hidden className="mt-0.5 size-3 shrink-0" />
+        {/* `anywhere` rather than plain wrapping: an exchange's own code comes
+            through as one unbroken token — `PHEMEX_11150:TE_OI_LIMIT_REDUCE_ONLY`
+            — and a word longer than the panel runs off the edge instead of
+            wrapping. Seen on the real panel at 296px on 21 Aug 2026. Ordinary
+            sentences are unaffected, because it only breaks where it must. */}
+        <span className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">
+          {refusal.note}
+        </span>
       </span>
-    </span>
+    </WithTip>
   )
 }

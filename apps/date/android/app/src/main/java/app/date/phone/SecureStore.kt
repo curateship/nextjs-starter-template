@@ -33,7 +33,7 @@ class SecureStore(context: Context) {
             prefs.edit().putString(SERVER, value).apply()
         }
 
-    /** The switch on this phone. On by default, the same as the one on the Phone screen. */
+    /** The switch on this phone. On by default, the same as the one under Phone and profile on the dashboard. */
     var switchOn: Boolean
         get() = prefs.getBoolean(SWITCH_ON, true)
         set(value) {

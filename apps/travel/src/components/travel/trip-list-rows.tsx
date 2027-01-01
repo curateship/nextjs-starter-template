@@ -1,28 +1,22 @@
 import * as React from "react"
 import { useDroppable } from "@dnd-kit/core"
 import { useSortable } from "@dnd-kit/sortable"
-import { CheckIcon, ChevronDownIcon, CircleCheckIcon, CircleIcon, GripVerticalIcon, RepeatIcon } from "lucide-react"
+import { ChevronDownIcon, GripVerticalIcon, RepeatIcon } from "lucide-react"
 
-import { LockedMark, MustDoMark, onDaysWords, RepeatMark } from "@/components/travel/activity-card"
-import { TimeItems } from "@/components/travel/card-menu"
-import { typeOf, useTrip } from "@/components/travel/trip-context"
-import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { MustDoMark, onDaysWords, RepeatMark } from "@/components/travel/activity-card"
+import { ActivityNameCell, ActivityTypeCell, CostCell, TimeCell } from "@/components/travel/activity-cells"
+import { DoneTick } from "@/components/travel/done-tick"
+import { useTrip } from "@/components/travel/trip-context"
 import { useDoneTick } from "@/components/travel/use-done-tick"
 import { useLongPress } from "@/components/travel/use-long-press"
-import { useSaveActivity } from "@/components/travel/use-save-activity"
-import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { TableCell, TableRow } from "@/components/ui/table"
 import type { Activity } from "@/lib/api/travel/trips"
-import { formatTime, formatWhen } from "@/lib/travel/board"
+import { formatTime } from "@/lib/travel/board"
 import { timeOfMinutes } from "@/lib/travel/day-hours"
 import type { Span } from "@/lib/travel/day-times"
-import { isRepeatCard, type RepeatCard } from "@/lib/travel/repeat-cards"
-import { formatMoney } from "@/lib/travel/rules"
+import type { RepeatCard } from "@/lib/travel/repeat-cards"
 import { cn } from "@/lib/utils"
-
-const NO_TYPE = "none"
 
 /** What a row let go on a free row is over, such as "free:3|630". */
 const FREE_DROP = "free:"
@@ -102,7 +96,17 @@ export function RepeatsRow({ label, count, open, colSpan, onToggle }: { label: s
   )
 }
 
+/** The columns after the name, by the keys they are saved and sorted under. */
+const CELLS = {
+  order: { className: "tabular-nums", cell: (props: CellOf) => <TimeCell {...props} /> },
+  type: { className: undefined, cell: (props: CellOf) => <ActivityTypeCell {...props} /> },
+  cost: { className: "tabular-nums", cell: (props: CellOf) => <CostCell {...props} /> },
+}
+type CellOf = { activity: Activity | RepeatCard; readOnly: boolean }
+export type ListCell = keyof typeof CELLS
+
 export function ActivityRow({
+  cells,
   dragId,
   activity,
   open,
@@ -116,6 +120,8 @@ export function ActivityRow({
   onMenu,
   inset = false,
 }: {
+  /** The columns after the name, as they are arranged. */
+  cells: readonly ListCell[]
   dragId: string
   /** Under the row it opened from. */
   inset?: boolean
@@ -132,8 +138,7 @@ export function ActivityRow({
   onDone: () => Promise<unknown>
   onMenu?: (at: { x: number; y: number }) => void
 }) {
-  const { page, typesById, readOnly } = useTrip()
-  const type = typeOf(activity, typesById)
+  const { readOnly } = useTrip()
   const onDays = onDaysWords(activity)
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: dragId,
@@ -166,11 +171,12 @@ export function ActivityRow({
         </TableCell>
       ) : null}
       {/* Takes the width the other columns leave and cuts a long name short, so the row never runs past the panel. */}
-      <TableCell column="main" className="w-full min-w-24 max-w-0">
+      <TableCell column="main" className="w-full min-w-44 max-w-0">
         <span className={cn("flex min-w-0 items-center gap-2", inset && "pl-4")}>
           {canDrag ? (
             <button
               type="button"
+              data-drag-grip=""
               ref={setActivatorNodeRef}
               {...listeners}
               {...attributes}
@@ -180,32 +186,7 @@ export function ActivityRow({
               <GripVerticalIcon className="size-4" aria-hidden />
             </button>
           ) : null}
-          {/* The circle as it was, green once done (Tyler, 6 Nov 2026: "make the checkbox green color", then
-              "it was eaasier to see, just chanbge the color"). */}
-          {readOnly ? (
-            activity.done ? (
-              <CircleCheckIcon className="size-4 shrink-0 text-green-600" aria-label="Done" />
-            ) : (
-              <CircleIcon className="size-4 shrink-0 text-muted-foreground" aria-label="Not done" />
-            )
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={done ? `Mark ${activity.title} not done` : `Mark ${activity.title} done`}
-              aria-pressed={done}
-              aria-busy={saving}
-              className="shrink-0"
-              onClick={press}
-            >
-              {done ? (
-                <CircleCheckIcon className="size-4 text-green-600" />
-              ) : (
-                <CircleIcon className="size-4 text-muted-foreground" />
-              )}
-            </Button>
-          )}
+          <DoneTick title={activity.title} done={done} saving={saving} readOnly={readOnly} onPress={press} />
           <span className={cn("truncate font-medium", done && "line-through")}>{activity.title}</span>
           {activity.mustDo ? <MustDoMark /> : null}
           <RepeatMark card={activity} />
@@ -213,99 +194,16 @@ export function ActivityRow({
           {activity.nights && activity.nights > 1 ? (
             <span className="shrink-0 text-xs text-muted-foreground">{activity.nights} nights</span>
           ) : null}
+          {readOnly ? null : <ActivityNameCell activity={activity} />}
         </span>
       </TableCell>
-      <TableCell column="preview" className="tabular-nums">
-        {/* A repeat's time is set in its panel, which asks for which days. */}
-        {readOnly || isRepeatCard(activity) ? (formatWhen(activity) ?? "") : <TimeCellMenu activity={activity} />}
-      </TableCell>
-      <TableCell column="preview">
-        {/* A repeat's type is the same on every day, so it changes in its panel and not from one day's row. */}
-        {readOnly || isRepeatCard(activity) ? (
-          <span className="flex h-7 items-center gap-1.5">
-            <ActivityTypeIcon type={type} />
-            <span className={cn(!type && "text-muted-foreground")}>{type?.name ?? "No type"}</span>
-          </span>
-        ) : (
-          <TypeCellMenu activity={activity} />
-        )}
-      </TableCell>
-      <TableCell column="preview" className="tabular-nums">
-        {activity.costCents !== null ? formatMoney(activity.costCents, page.trip.currency) : ""}
-      </TableCell>
+      {cells.map((key) => (
+        <TableCell key={key} column="mutedMeta" className={CELLS[key].className}>
+          {CELLS[key].cell({ activity, readOnly })}
+        </TableCell>
+      ))}
+      {/* Under the columns' ⋮. */}
+      <TableCell column="meta" className="w-8 p-0" />
     </TableRow>
-  )
-}
-
-/** The Time cell, the day's times to pick from (Travel features 9, part 58). The row goes to its new place as it saves. */
-function TimeCellMenu({ activity }: { activity: Activity }) {
-  const [save, busy] = useSaveActivity(activity.id)
-  const when = formatWhen(activity)
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          aria-label={`Time of ${activity.title}: ${when ?? "No time"}. Change it`}
-          className="-ml-2 h-7 gap-1.5 px-2 text-sm font-normal tabular-nums"
-        >
-          {when ?? <span className="text-muted-foreground">No time</span>}
-          <LockedMark card={activity} />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-[min(60vh,24rem)] min-w-40">
-        <TimeItems activity={activity} onPick={(startTime) => (startTime === activity.startTime ? undefined : void save({ startTime }))} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-/** The Type cell, a dropdown of the person's types that saves on a pick, as Project's cells are. */
-function TypeCellMenu({ activity }: { activity: Activity }) {
-  const { page, typesById } = useTrip()
-  const [save, busy] = useSaveActivity(activity.id)
-  const type = typeOf(activity, typesById)
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          aria-label={`Type: ${type?.name ?? "No type"}. Change it`}
-          className="-ml-2 h-7 gap-1.5 px-2 text-sm font-normal"
-        >
-          <ActivityTypeIcon type={type} />
-          <span className={cn(!type && "text-muted-foreground")}>{type?.name ?? "No type"}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-[min(60vh,24rem)] min-w-48">
-        {[{ id: NO_TYPE, name: "No type" }, ...page.types].map((each) => {
-          const picked = (activity.typeId ?? NO_TYPE) === each.id
-          return (
-            <DropdownMenuItem
-              key={each.id}
-              onSelect={() => {
-                if (!picked) void save({ typeId: each.id === NO_TYPE ? null : each.id })
-              }}
-            >
-              {each.id === NO_TYPE ? (
-                <span className="text-muted-foreground">No type</span>
-              ) : (
-                <>
-                  <ActivityTypeIcon type={typesById.get(each.id)} />
-                  {each.name}
-                </>
-              )}
-              {picked ? <CheckIcon className="ml-auto size-4" aria-label="Picked" /> : null}
-            </DropdownMenuItem>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }

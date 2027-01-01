@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { describeLeadView } from "./lead-views"
-import { buildLeads, findLead, halfToSwipe, leadAppCounts, leadCard, leadGroupCounts, leadHalves, overMatches, readLeadView, shownLeads, type LeadCard, type LeadChat, type LeadListItem } from "./leads"
+import { buildLeads, findLead, halfToSwipe, leadAppCounts, leadCard, leadHalves, needsYouCount, overMatches, readDatingSearch, readLeadView, shownLeads, statusChoices, waitStarted, type LeadCard, type LeadChat, type LeadListItem } from "./leads"
 
 const day = (n: number) => new Date(Date.UTC(2099, 0, n, 12))
 
@@ -109,7 +109,7 @@ describe("buildLeads", () => {
     expect(by.Lena).toMatchObject({ status: "passed", waiting: "second-look", canPutOff: true, secondLook: true })
     expect(by.Later).toMatchObject({ waiting: null, canPutOff: false, secondLook: true, laterUntil: day(4) })
     expect(by.Elle).toMatchObject({ waiting: null, secondLook: false })
-    expect(leadGroupCounts(leads)).toMatchObject({ waiting: 1, passed: 3 })
+    expect(needsYouCount(leads)).toBe(1)
     expect(shownLeads(leads, { group: "waiting" }).map((lead) => lead.name)).toEqual(["Lena"])
   })
 })
@@ -149,7 +149,7 @@ describe("one person on two apps", () => {
     for (const [patch, status] of [[{ ended: true }, "over"], [{ dateAccepted: true, dateAt: day(9) }, "date"]] as const) {
       const leads = buildLeads([card("t-ruth", { swipe: "like" }), near], [chat("m", { profileId: "t-ruth", ...patch })], [["f-ruth", "t-ruth"]], day(3))
       expect(leads).toMatchObject([{ status, waiting: null, canPutOff: false, secondLook: true }])
-      expect(leadGroupCounts(leads).waiting).toBe(0)
+      expect(needsYouCount(leads)).toBe(0)
     }
     // Facebook's weekly match is a match already, never swiped.
     expect(halfToSwipe(buildLeads([card("w", { app: "facebook", source: "weekly" })], [])[0])).toBeUndefined()
@@ -157,7 +157,7 @@ describe("one person on two apps", () => {
 
   it("counts once under All and once under each of their apps", () => {
     expect(leadAppCounts(joined, {})).toMatchObject({ all: 3, tinder: 2, facebook: 2 })
-    expect(leadAppCounts(joined, { app: "facebook", tab: "matches" })).toMatchObject({ all: 1, tinder: 1, facebook: 1 })
+    expect(leadAppCounts(joined, { app: "facebook", matches: true })).toMatchObject({ all: 1, tinder: 1, facebook: 1 })
     expect(shownLeads(joined, { app: "facebook" }).map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth"])
   })
 
@@ -183,8 +183,8 @@ describe("shownLeads", () => {
   )
   const names = (view: Parameters<typeof shownLeads>[1]) => shownLeads(leads, view).map((lead) => lead.name)
 
-  it("puts leads waiting on the member first, then the newest change, and hides over leads", () => {
-    expect(names({})).toEqual(["waiting", "yes", "sample", "swiped", "old"])
+  it("puts the newest change first and hides over leads", () => {
+    expect(names({})).toEqual(["yes", "sample", "swiped", "waiting", "old"])
   })
 
   it("shows over leads with Show over or the Over group", () => {
@@ -193,7 +193,7 @@ describe("shownLeads", () => {
   })
 
   it("narrows by tab, group, who swiped, score, samples and search", () => {
-    expect(names({ tab: "matches" })).toEqual(["waiting", "yes"])
+    expect(names({ matches: true })).toEqual(["yes", "waiting"])
     expect(names({ tab: "dates" })).toEqual(["yes"])
     expect(names({ group: "waiting" })).toEqual(["waiting"])
     expect(names({ by: "member" })).toEqual(["swiped"])
@@ -208,8 +208,96 @@ describe("shownLeads", () => {
     expect(names({ sort: "name", direction: "desc" })).toEqual(["yes", "waiting", "swiped", "sample", "old"])
   })
 
-  it("counts each group for the left panel", () => {
-    expect(leadGroupCounts(leads)).toMatchObject({ waiting: 1, new: 2, liked: 1, matched: 1, date: 1, over: 1 })
+  it("gives every app's tab the filters but Needs you, which is a tab of its own", () => {
+    expect(leadAppCounts(leads, { group: "waiting" }).all).toBe(5)
+    expect(leadAppCounts(leads, { group: "waiting", by: "member" }).all).toBe(1)
+  })
+})
+
+describe("Needs you", () => {
+  const near = { app: "facebook", swipe: "pass", swipedBy: "ai", secondLook: true } as const
+  const leads = buildLeads(
+    [card("call", { yourCall: true, readAt: day(4) }), card("near", { ...near, swipedAt: day(1) }), card("calm")],
+    [
+      chat("draft", { draft: "Hi", matchedAt: day(6) }),
+      chat("date", { dateAccepted: true, dateAt: day(2) }),
+      chat("star", { flagged: "scam", lastMessageAt: day(8), starred: true }),
+      chat("stranger", { ended: true, stranger: true, lastMessageAt: day(7) }),
+      chat("sample", { flagged: "missing_fact", sample: true, lastMessageAt: day(5) }),
+    ],
+    [],
+    day(9)
+  )
+
+  it("holds every lead waiting, samples and cards with no chat too, and its number is its rows", () => {
+    const rows = shownLeads(leads, { group: "waiting" }, day(9))
+    expect(rows).toHaveLength(needsYouCount(leads))
+    // Starred first, then the longest wait, and Second Look last, since nobody is waiting for an answer.
+    expect(rows.map((lead) => lead.name)).toEqual(["star", "date", "call", "sample", "draft", "stranger", "near"])
+  })
+
+  it("narrows by app, and a column sorts it as anywhere", () => {
+    expect(shownLeads(leads, { group: "waiting", app: "facebook" }).map((lead) => lead.name)).toEqual(["near"])
+    expect(shownLeads(leads, { group: "waiting", direction: "asc" }).map((lead) => lead.name).slice(0, 2)).toEqual(["star", "near"])
+  })
+
+  it("says when a wait started", () => {
+    expect(waitStarted(null, { readAt: day(1) })).toBeNull()
+    expect(waitStarted("after", { dateAt: day(2), lastMessageAt: day(1) })).toEqual(new Date(day(2).getTime() + 3 * 3_600_000))
+    expect(waitStarted("draft", { dateAt: day(9), lastMessageAt: day(3) })).toEqual(day(3))
+    expect(waitStarted("decide", { readAt: day(4), swipedAt: day(6) })).toEqual(day(4))
+    expect(waitStarted("second-look", { readAt: day(4), swipedAt: day(6) })).toEqual(day(6))
+  })
+})
+
+describe("the member's own name and score", () => {
+  it("show, sort and filter in place of the app's, which stay beside them", () => {
+    const leads = buildLeads([card("Ana", { ownName: "Ana climbing", ownScore: 95 }), card("Bea", { score: 80 })], [])
+    expect(leads.find((lead) => lead.nameOnApp === "Ana")).toMatchObject({ name: "Ana climbing", score: 95, aiScore: 70 })
+    expect(shownLeads(leads, { sort: "score" }).map((lead) => lead.nameOnApp)).toEqual(["Ana", "Bea"])
+    expect(shownLeads(leads, { score: 90 }).map((lead) => lead.nameOnApp)).toEqual(["Ana"])
+    for (const q of ["climbing", "ana"]) expect(shownLeads(leads, { q }).map((lead) => lead.nameOnApp)).toEqual(["Ana"])
+  })
+
+  it("stay when the card gets a chat, and are both halves' of a joined person", () => {
+    expect(buildLeads([card("Ana", { ownName: "Annie", ownScore: 12 })], [chat("m", { profileId: "Ana", theirName: "Ana" })])[0]).toMatchObject({ name: "Annie", score: 12, aiScore: 70 })
+    const [joined] = buildLeads([card("t", { name: "Ruth", ownName: "Ruthie" }), card("f", { app: "facebook", name: "Ruth A", readAt: day(5) })], [], [["t", "f"]])
+    expect(joined).toMatchObject({ name: "Ruthie", nameOnApp: "Ruth A" })
+    expect(joined.halves.map((half) => half.name)).toEqual(["Ruthie", "Ruthie"])
+    expect(shownLeads([joined], { q: "ruth a" })).toHaveLength(1)
+  })
+})
+
+describe("what Status can be changed to", () => {
+  const now = day(9)
+  const offers = (cards: LeadCard[], chats: LeadChat[]) => statusChoices(buildLeads(cards, chats, [], now)[0], now).map((choice) => choice.to)
+
+  it("likes or passes a new card, likes one on Second Look, and nothing once it is swiped or on its way", () => {
+    expect(offers([card("a")], [])).toEqual(["liked", "passed"])
+    expect(offers([card("a", { swipe: "pass", secondLook: true })], [])).toEqual(["liked"])
+    for (const patch of [{ swipe: "like" }, { swipe: "pass" }, { swipeOnWay: true }, { swipe: "pass", secondLook: true, swipeOnWay: true }, { sample: true }, { source: "weekly" }] as const) expect(offers([card("a", patch)], [])).toEqual([])
+  })
+
+  it("sets a date or ends a chat, and answers for a date once its time came", () => {
+    expect(offers([], [chat("a")])).toEqual(["date", "over"])
+    expect(offers([], [chat("a", { messagesFromThem: 1 })])).toEqual(["date", "over"])
+    expect(offers([], [chat("a", { dateAccepted: true })])).toEqual(["date", "over"])
+    expect(offers([], [chat("a", { dateAccepted: true, dateAt: day(10) })])).toEqual(["date", "over"])
+    expect(offers([], [chat("a", { dateAccepted: true, dateAt: day(8) })])).toEqual(["date", "dated", "over"])
+    expect(offers([], [chat("a", { dateAccepted: true, dateAt: day(8), dateOutcome: "well" })])).toEqual(["dated", "date", "over"])
+  })
+
+  it("takes an end back, and offers nothing for one that can't be", () => {
+    expect(offers([], [chat("a", { ended: true })])).toEqual(["not-over"])
+    expect(offers([], [chat("a", { ended: true, endedByMember: true })])).toEqual(["not-over"])
+    expect(offers([], [chat("a", { dateAccepted: true, dateAt: day(8), dateOutcome: "no_spark" })])).toEqual(["dated"])
+    for (const patch of [{ unmatchedBy: "them" }, { unmatchedBy: "member" }, { ended: true, blocked: true }, { movedToText: true }] as const) expect(offers([], [chat("a", patch)])).toEqual([])
+  })
+
+  it("acts on the half whose status shows", () => {
+    const [lead] = buildLeads([card("t", { swipe: "like" }), card("f", { app: "facebook", swipe: "like" })], [chat("older", { profileId: "t", dateAccepted: true, lastMessageAt: day(3) }), chat("newer", { profileId: "f", messagesFromThem: 1, lastMessageAt: day(8) })], [["t", "f"]], now)
+    expect(lead).toMatchObject({ status: "date", matchId: "newer" })
+    expect(statusChoices(lead, now).map((choice) => choice.half.matchId)).toEqual(["older", "older"])
   })
 })
 
@@ -226,10 +314,10 @@ describe("what the list leaves out", () => {
 describe("readLeadView", () => {
   it("keeps checked values and leaves the defaults out, so one view is one address", () => {
     expect(readLeadView({ tab: "all", sort: "changed", direction: "desc", over: false })).toEqual({})
-    expect(readLeadView({ tab: "dates", q: "  hiking ", group: "waiting", by: "ai", score: "80", over: "true", real: true, sort: "name", direction: "asc" })).toEqual({
+    expect(readLeadView({ tab: "dates", q: "  hiking ", group: "date", by: "ai", score: "80", over: "true", real: true, sort: "name", direction: "asc" })).toEqual({
       tab: "dates",
       q: "hiking",
-      group: "waiting",
+      group: "date",
       by: "ai",
       score: 80,
       over: true,
@@ -244,12 +332,22 @@ describe("readLeadView", () => {
     expect(describeLeadView({ app: "facebook", group: "waiting" })).toContain("Facebook Dating")
   })
 
+  it("opens the rows an old address named in their new places", () => {
+    expect(readLeadView({ tab: "matches" })).toEqual({ matches: true })
+    expect(readLeadView({ tab: "matches", app: "tinder", score: 80 })).toEqual({ matches: true, app: "tinder", score: 80 })
+    expect(readLeadView({ tab: "dates", group: "waiting" })).toEqual({ group: "waiting" })
+    expect(readDatingSearch({ open: "phone", q: "hi" })).toEqual({ tab: "devices", open: "phone" })
+    expect(readDatingSearch({ open: "me" })).toEqual({ tab: "devices", open: "me" })
+    expect(readDatingSearch({ tab: "devices", open: "phone-2" })).toEqual({ tab: "devices", open: "phone-2" })
+    expect(readDatingSearch({ open: "card-1", group: "waiting", app: "tinder" })).toEqual({ group: "waiting", app: "tinder", open: "card-1" })
+  })
+
   it("drops values it does not know", () => {
     expect(readLeadView({ tab: "profiles", group: "everyone", by: "them", score: 75, sort: "age", direction: "up" })).toEqual({})
   })
 
   it("describes a view in words for the Views menu", () => {
-    expect(describeLeadView({ tab: "matches", group: "waiting", score: 80, sort: "score" })).toBe("Matches · Waiting on you · 80 or more · Sort: Score")
+    expect(describeLeadView({ group: "waiting", matches: true, score: 80, sort: "score" })).toBe("Needs you · Matches · 80 or more · Sort: Score")
     expect(describeLeadView({})).toBe("Every lead")
   })
 })

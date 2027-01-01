@@ -28,7 +28,7 @@ import { builtinTypeId, checkTypeId } from "@/server/travel/types"
  * Draft a trip with AI (Travel features part 7; Tyler, 3 Nov 2026: "Sights
  * and food, timed"). The AI writes 3 to 5 sights and meals for each empty day,
  * with start times and lengths, for the trip's destination. Nothing is saved
- * when the plan is drafted: it goes back to the window to be checked, changed
+ * when the plan is drafted: it goes back to be checked, changed
  * or unticked, and only what is left ticked is made.
  *
  * A day that already has a card is left alone, so a draft never adds to or
@@ -162,7 +162,7 @@ export async function tripToPlan(userId: string, tripId: string, database: Custo
   return { trip, destination, live, repeats, days: daysToFill(trip, live, repeats) }
 }
 
-/** The days ticked in the window that can still be filled, 14 at most (Travel features 9, part 155). */
+/** The days ticked in the list that can still be filled, 14 at most (Travel features 9, part 155). */
 function pickedDays<T extends { day: number; windows: unknown[] }>(open: readonly T[], picked: readonly number[], none: string) {
   if (new Set(picked).size > DRAFT_DAYS_MAX) throw new Error(TRAVEL_ERRORS.fillTooManyDays)
   const days = open.filter((day) => picked.includes(day.day) && day.windows.length > 0)
@@ -221,7 +221,7 @@ const howMany = (count: number | null) => ({
  * hours, its Must do cards and where the night is spent, and answers
  * with timed sights and meals for the gaps only. Each idea is checked: one
  * outside a gap is dropped, one running past its gap is cut to fit, and none
- * overlap. Nothing is saved here; the same window as Draft a plan shows them.
+ * overlap. Nothing is saved here; the same dropdown as Draft a plan shows them.
  */
 export async function fillTripDay(
   userId: string,
@@ -511,7 +511,7 @@ const IDEAS_PROMPT = [
  * Suggest Ideas (Travel features 3, part 9; Tyler, 5 Nov 2026: "+ Add,
  * checked first"): AI names 10 places in the trip's destination for its
  * Ideas column, never one already on the trip. Nothing is saved here; the
- * window shows them ticked to check, and only what stays ticked goes into
+ * dropdown shows them ticked to check, and only what stays ticked goes into
  * Ideas, never onto a day.
  */
 export async function suggestTripIdeas(

@@ -82,8 +82,8 @@ is about a metre, so the same place always finds its saved time.
 ## 100 Google lookups a day
 
 Tyler, 6 Nov 2026: "100 a day", then "Travel's App settings tab" for the
-count. Google bills every lookup and anyone can sign up, so each person gets
-100 a day, counted from midnight UTC.
+count, which is a widget since 1 Jan 2027. Google bills every lookup and anyone
+can sign up, so each person gets 100 a day, counted from midnight UTC.
 
 - **What counts as one:** picking a place from the search, in an activity, a saved place, New
   place or Paste a booking (Google bills the typing and the pick as one), filling a card or a saved place from a Maps link (its search,
@@ -106,16 +106,20 @@ count. Google bills every lookup and anyone can sign up, so each person gets
 - **The count and the check are one statement**, so two lookups at once can't
   both take the hundredth. One row per person per day is kept in
   `travel_google_lookups` (`drizzle/0106_travel_google_lookups.sql`).
-- **Settings → App settings → Google use** (admins only) shows the lookups
-  today, this month, and the five people who used the most this month. Its
+- **Google use is a widget on the Admin dashboard's Overview** (Tyler, 1 Jan 2027:
+  "convert this in settings to a widget"). It is there and not on Trips because it
+  counts everyone on the site and shows their emails, which only admins may see. It
+  shows the lookups today, this month, and the five people who used the most this
+  month, whatever range Overview is on. An admin adds it from the left ⋮'s Widgets
+  tab, since a saved Overview never gets a widget by itself. Its
   first line says when the count starts over, on the reader's own clock:
   "Each person gets 100 Google lookups a day. The count starts again at 7:00
   PM." On a
   server with no key it says nothing is looked up yet. When the numbers don't
   load it says so with Try again.
 - The code is `spendGoogleLookup` and `loadGoogleUse` in
-  `src/server/travel/google-usage.ts`; the tab is
-  `src/components/travel/google-use-settings.tsx`.
+  `src/server/travel/google-usage.ts`; the widget is
+  `src/components/travel/google-use-widget.tsx`, offered in `src/app/options.ts`.
 
 ## Unsplash
 
@@ -176,8 +180,8 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
   "40% rain at 2:30 PM" (see [The day board](the-day-board.md)). It adds no
   request of its own.
 - **What far-off days are usually like** (Tyler, 4 Nov 2026: "Usual high,
-  low, rain"). A day past the 14-day forecast shows "Usually 24° / 15° · rain
-  on 8 of 30 days" in the same Weather row, from Open-Meteo's historical archive
+  low, rain"). A day past the 14-day forecast shows "Usually 24° / 15° · rain 8 of 30 days" in the
+  same Weather row, from Open-Meteo's historical archive
   (`archive-api.open-meteo.com`), for the same places. One request covers every
   such day in an area: the same dates in each of the last 10 years whose
   dates, and the 15 days either side, are a week or more in the past. The high

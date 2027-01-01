@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { copyHref, readCopyTradeSearch, readCopyTradeSections, traderHref } from "@/lib/copy-trade/copy-trade-search"
-import { describeTraderFilters, keptTraderFilters, matchesTraderFilters, readTraderFilters } from "@/lib/copy-trade/filters"
+import { describeTraderFilters, keptTraderFilters, matchesTraderFilters, readTraderFilters, traderListOf } from "@/lib/copy-trade/filters"
 import { DEFAULT_TRADER_RULES } from "@/lib/copy-trade/rules"
 import { sortTraders } from "@/lib/copy-trade/sort-traders"
 import { tradeInterval, tradeView, tradeWindow } from "@/lib/copy-trade/trade-window"
@@ -39,11 +39,22 @@ describe("the dashboard's address", () => {
     expect(read(copyHref("a-copy_1"))).toMatchObject({ view: "copying", open: "a-copy_1", full: true })
   })
 
+  it("opens a trade in the big window only over the list it is in", () => {
+    const trade = "xyz:SILVER:123"
+    // An old link to the Chart tab opens the same trade.
+    expect(readCopyTradeSearch({ open: ADDRESS, full: "1", tab: "chart", trade })).toMatchObject({ trade })
+    expect(readCopyTradeSearch({ view: "copying", open: "one", full: "1", trade: "wallet-1:0xab" })).toMatchObject({
+      trade: "wallet-1:0xab",
+    })
+    expect(readCopyTradeSearch({ view: "copying", open: "one", full: "1", tab: "skipped", trade }).trade).toBeUndefined()
+    expect(readCopyTradeSearch({ open: ADDRESS, trade }).trade).toBeUndefined()
+  })
+
   it("drops what is not an address, a tab or a known choice", () => {
-    expect(readCopyTradeSearch({ view: "traders", open: "0x12", full: "1", tab: "chart" })).toMatchObject({
+    expect(readCopyTradeSearch({ view: "traders", open: "0x12", full: "1", trade: "a b" })).toMatchObject({
       open: undefined,
       full: undefined,
-      tab: undefined,
+      trade: undefined,
     })
     expect(readCopyTradeSearch({ view: "copying", copies: "all", win: "70" })).toEqual({
       view: "copying",
@@ -85,7 +96,9 @@ describe("the filters", () => {
     expect(passes({ whyNot: "41 of 100 trades" }, {})).toBe(false)
     expect(passes({ whyNot: "41 of 100 trades", following: true }, { show: "following" })).toBe(true)
     expect(passes({ whyNot: "41 of 100 trades", folderId: "f" }, { folder: "f" })).toBe(true)
-    expect(passes({}, { show: "not-ranked" })).toBe(false)
+    expect(passes({ whyNot: "41 of 100 trades" }, { list: "all" })).toBe(true)
+    expect(passes({ whyNot: "41 of 100 trades", folderId: "f" }, { folder: "f", list: "winners" })).toBe(false)
+    expect(passes({ following: false }, { list: "favorites" })).toBe(false)
   })
 
   it("shows a hidden trader under Hidden and nowhere else", () => {
@@ -105,11 +118,25 @@ describe("the filters", () => {
     expect(passes({}, { trades: 101 })).toBe(false)
   })
 
+  it("opens a view saved before the tabs on the tab that holds its rows", () => {
+    expect(readTraderFilters({ show: "following", win: 65 })).toMatchObject({ list: "favorites", show: undefined, win: 65 })
+    expect(readTraderFilters({ show: "not-ranked" })).toMatchObject({ list: "all", show: undefined })
+    expect(traderListOf(readTraderFilters({ folder: "f" }))).toBe("all")
+    expect(traderListOf(readTraderFilters({ show: "vaults" }))).toBe("winners")
+  })
+
+  it("leaves a tab out of the address when the filters open on it anyway", () => {
+    expect(keptTraderFilters({ list: "winners" })).toEqual({})
+    expect(keptTraderFilters({ list: "all", q: "sam" })).toEqual({ q: "sam" })
+    expect(keptTraderFilters({ list: "winners", q: "sam" })).toEqual({ list: "winners", q: "sam" })
+    expect(keptTraderFilters({ list: "nonsense" })).toEqual({})
+  })
+
   it("says a view in words", () => {
     expect(describeTraderFilters({ win: 65, trades: 1_200 }, DEFAULT_TRADER_RULES)).toBe(
       "Win rate 65 or more · 1,200 trades or more"
     )
-    expect(describeTraderFilters({}, DEFAULT_TRADER_RULES)).toBe("Every ranked trader")
+    expect(describeTraderFilters({}, DEFAULT_TRADER_RULES)).toBe("Winners")
   })
 })
 

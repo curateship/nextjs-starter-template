@@ -27,6 +27,9 @@ const plain = (text: string) => text.toLowerCase().replace(/[^\da-z]/g, "")
  */
 export function StartTimeField({
   id,
+  label = "Start time",
+  labelHidden = false,
+  clears = true,
   value,
   times = NO_TIMES,
   hours = spanOfHours(DEFAULT_TRIP_HOURS),
@@ -34,6 +37,11 @@ export function StartTimeField({
   onCommit,
 }: {
   id: string
+  label?: string
+  /** For one whose row already names it. */
+  labelHidden?: boolean
+  /** Off for a time there always is, such as when a place opens. Left empty it still hands over "". */
+  clears?: boolean
   /** "09:15", or "" for none. */
   value: string
   /** The day's times to pick from. */
@@ -41,7 +49,7 @@ export function StartTimeField({
   /** The day's hours, which tell a typed "3:00" is 3 PM. */
   hours?: Span
   /** Each time read as it is typed or picked. */
-  onChange: (next: string) => void
+  onChange?: (next: string) => void
   /** A time picked from the list, cleared, or left in the box, for a field that saves by itself. */
   onCommit?: (next: string) => void
 }) {
@@ -74,7 +82,7 @@ export function StartTimeField({
   function pick(time: string) {
     setText(null)
     setOpen(false)
-    onChange(time)
+    onChange?.(time)
     onCommit?.(time)
   }
   function leave() {
@@ -83,9 +91,9 @@ export function StartTimeField({
     setText(null)
     const read = parseClock(text, hours)
     if (read) onCommit?.(read)
-    else if (text.trim()) showErrorToast("Type the start time as hours and minutes, such as 9:15 AM.")
+    else if (text.trim()) showErrorToast("Type the time as hours and minutes, such as 9:15 AM.")
     else {
-      onChange("")
+      onChange?.("")
       onCommit?.("")
     }
   }
@@ -93,7 +101,9 @@ export function StartTimeField({
   const keys = boxProps((index) => pick(rows[index].time))
   return (
     <div className="grid content-start gap-2">
-      <Label htmlFor={id}>Start time</Label>
+      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
+        {label}
+      </Label>
       <div className="flex items-center gap-1">
         <Popover open={shown > 0} onOpenChange={setOpen}>
           <PopoverAnchor asChild>
@@ -112,7 +122,7 @@ export function StartTimeField({
                 setStepped(false)
                 searched(event.target.value)
                 const read = parseClock(event.target.value, hours)
-                if (read && read !== value) onChange(read)
+                if (read && read !== value) onChange?.(read)
               }}
               onKeyDown={(event) => {
                 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -165,7 +175,7 @@ export function StartTimeField({
             </ScrollArea>
           </PopoverContent>
         </Popover>
-        {value ? (
+        {value && clears ? (
           <Button
             type="button"
             variant="ghost"

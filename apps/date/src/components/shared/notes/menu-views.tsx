@@ -2,10 +2,10 @@ import * as React from "react"
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 import { createPortal } from "react-dom"
 
-import { DropdownView } from "@/components/shared/dropdown-view"
 import { MenuViewsContext } from "@/components/shared/notes/menu-views-context"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { InfoTip } from "@/components/ui/field-label"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { dropdownAction, dropdownRow } from "@/lib/layout/dropdown-look"
@@ -17,8 +17,8 @@ import { cn } from "@/lib/utils"
 /**
  * The flat look of a tabbed ⋮ (Tyler, 30 Dec 2026, drawing the left panel's:
  * grey headings edge to edge that fold, then plain rows with their
- * value), and rows that open inside the same box under a back arrow, in
- * place of a second box beside it.
+ * value). A row with a few choices drops them. One with a lot in it opens
+ * inside the same box under a back arrow.
  *
  * A ⋮ asks for it by using these in place of `PickGroup` and `PickMenuRow`.
  * One that doesn't, in an app that has not moved yet, keeps the boxed look.
@@ -126,18 +126,30 @@ export function MenuPanelRow({
   )
 }
 
-/** A plain row in a dropdown: its icon, its name, and its value (Tyler, 31 Dec 2026: "Add icon to label", then "remove arrow"). */
-const MenuRow = React.forwardRef<
+/**
+ * A plain row in a dropdown: its icon, its name, and its value (Tyler, 31 Dec
+ * 2026: "Add icon to label", then "remove arrow"). On its own it is the trigger
+ * of a small box that drops from it, such as a name to type, and stays grey
+ * while that is open.
+ */
+export const MenuRow = React.forwardRef<
   HTMLButtonElement,
-  { icon: React.ReactNode; label: React.ReactNode; value?: React.ReactNode; empty?: boolean } & Omit<React.ComponentProps<"button">, "value">
->(function MenuRow({ icon, label, value, empty = false, className, ...props }, ref) {
+  {
+    icon: React.ReactNode
+    label: React.ReactNode
+    value?: React.ReactNode
+    empty?: boolean
+    /** Keeps room after the name for an "i" laid over it. */
+    tipRoom?: boolean
+  } & Omit<React.ComponentProps<"button">, "value">
+>(function MenuRow({ icon, label, value, empty = false, tipRoom = false, className, ...props }, ref) {
   return (
     <button
       ref={ref}
       type="button"
       className={cn(
         dropdownRow,
-        "gap-3 disabled:cursor-default disabled:opacity-60",
+        "gap-3 disabled:cursor-default disabled:opacity-60 data-[state=open]:bg-accent",
         focusRingInset,
         className
       )}
@@ -148,6 +160,7 @@ const MenuRow = React.forwardRef<
           {icon}
         </span>
         {label}
+        {tipRoom ? <span aria-hidden className="size-3.5 shrink-0" /> : null}
       </span>
       <span className={cn("min-w-0 flex-1 truncate text-right text-muted-foreground", empty && "text-muted-foreground/70")}>
         {value}
@@ -264,7 +277,13 @@ export function MenuViewIconButton({
   )
 }
 
-/** A row whose choices open in the same box: one click picks and goes back. */
+/**
+ * A row with a few choices. They drop under its value, at the row's right edge,
+ * with the ⋮ still there, and one click picks (Tyler, 1 Jan 2027: "Simple
+ * fields in the 3 dot dropdown does not need open its own panel. Those are
+ * reserved for settings with a lot of options", then "should appear on the
+ * right side").
+ */
 export function MenuChoiceRow({
   id,
   icon,
@@ -279,7 +298,7 @@ export function MenuChoiceRow({
   id: string
   icon: React.ReactNode
   label: string
-  /** Behind an "i" beside its name, over the choices. */
+  /** Behind an "i" after its name. */
   tip?: React.ReactNode
   value: React.ReactNode
   empty?: boolean
@@ -287,38 +306,32 @@ export function MenuChoiceRow({
   selected: string
   onPick: (value: string) => void
 }) {
+  const row = (
+    // Not modal, or a small box another row has open would never hear the click and would stay open behind this one.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <MenuRow data-menu-row={id} icon={icon} label={label} value={value} empty={empty} tipRoom={Boolean(tip)} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" collisionPadding={16} className="w-max max-w-64 min-w-40">
+        {options.map((option) => (
+          <DropdownMenuItem key={option.value} onSelect={() => (option.value === selected ? undefined : onPick(option.value))}>
+            <span className="truncate">{option.label}</span>
+            {option.value === selected ? <CheckIcon className="ml-auto size-4" aria-label="Picked" /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  if (!tip) return row
   return (
-    <MenuViewRow
-      id={id}
-      icon={icon}
-      label={label}
-      value={value}
-      empty={empty}
-      view={(leave) => (
-        <DropdownView title={label} tip={tip} flush onLeave={leave}>
-          <div role="radiogroup" aria-label={label} className="grid p-1.5">
-            {options.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={option.value === selected}
-                className={cn(
-                  dropdownRow,
-                  focusRingInset
-                )}
-                onClick={() => {
-                  if (option.value !== selected) onPick(option.value)
-                  leave()
-                }}
-              >
-                <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                {option.value === selected ? <CheckIcon aria-hidden className="size-4 shrink-0" /> : null}
-              </button>
-            ))}
-          </div>
-        </DropdownView>
-      )}
-    />
+    <div className="relative">
+      {row}
+      {/* A button can't hold another, so the "i" lies over the row, after the name's own width. */}
+      <div className="pointer-events-none absolute inset-y-0 left-1.5 flex items-center gap-2 text-sm">
+        <span aria-hidden className="size-4 shrink-0" />
+        <span aria-hidden data-name={label} className="invisible before:content-[attr(data-name)]" />
+        <InfoTip about={label} tip={tip} className="pointer-events-auto" />
+      </div>
+    </div>
   )
 }

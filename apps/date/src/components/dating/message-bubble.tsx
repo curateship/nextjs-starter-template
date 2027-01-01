@@ -1,11 +1,15 @@
 import * as React from "react"
-import { CopyIcon, ImageIcon, Loader2Icon, MessageCircleQuestionIcon, Undo2Icon } from "lucide-react"
+import { ChevronDownIcon, CopyIcon, ImageIcon, Loader2Icon, MessageCircleQuestionIcon, Undo2Icon } from "lucide-react"
 
+import { ActionQuestion } from "@/components/shared/action-question"
+import type { RecordAction } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import { askWhatTheyMeant } from "@/lib/api/dating/chats"
+import { sendItNow, type MatchDetail } from "@/lib/api/dating/dashboard"
+import { takeBackMessage } from "@/lib/api/dating/moves"
 import { goesNow } from "@/lib/dating/chat-words"
+import { datingErrorMessage } from "@/lib/dating/errors"
 import { appName, HEART, MESSAGE_STATUS_WORDS, REACTION_ON_ITS_WAY, type AnyApp } from "@/lib/dating/options"
 import { formatClockTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -13,61 +17,53 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import { DatingPicture } from "./picture"
+import { useDating } from "./use-dating"
 import { useSecondsLeft } from "./use-seconds-left"
 import { comingWords } from "./words"
 
 export type Message = MatchDetail["messages"][number]
 
-export type MessageActions = {
-  /** Undo in the ten seconds, or Cancel on one that waits for its time: its words and photo go back in the box. */
-  undoSend: (batchId: string) => void
-  /** Send now, and Send it anyway. */
-  sendNow: (batchId: string) => void
-  /** Take it back, after the confirm. Resolves true when it was put on the phone's list. */
-  takeBack: (messageId: string) => Promise<boolean>
-  /** What did they mean? The answer is kept with the message. */
-  meaning: (messageId: string) => void
-}
-
 /**
  * One message of the chat, as Tyler's mock of 20 Oct 2026 draws it: theirs on
  * the left with the time under it, ours on the right with "You" or "AI" and
- * the time. Task "features/12" adds its English, a photo, our heart, "Seen",
- * and one that waits: "Sending in 10" with Undo, or its time with Send now and
- * Cancel. A click on a message offers Copy, with What did they mean? on one of
- * theirs, and Take it back on one of ours where the app can.
+ * the time. Short messages sent together share that one line under the last of
+ * them (part 46 of "Polish/01"), and one that failed still says so itself.
+ * Task "features/12" adds its English, a photo, our heart, "Seen", and one
+ * that waits: "Sending in 10" with Undo, or its time with Send now and Cancel.
+ * A click on a message offers Copy, with What did they mean? on one of theirs,
+ * and Take it back on one of ours where the app can.
  */
 export function MessageBubble({
+  match,
   message,
   app,
-  theirName,
-  sample,
-  busy,
-  /** The last of the short messages sent together carries their one row of buttons. */
   lastOfBatch,
   canPutBack,
   marked = false,
-  actions,
+  start,
+  onUndo,
   onOpenPhoto,
   onPutBack,
 }: {
+  match: MatchDetail
   message: Message
   /** The app this message is in. */
   app: AnyApp
-  theirName: string
-  sample: boolean
-  busy: string | null
+  /** The last of the short messages sent together carries their one line and its buttons. */
   lastOfBatch: boolean
   /** Its chat still goes on, so a message that did not go may be tried again. */
   canPutBack: boolean
   /** The search found it, so it stands out. */
   marked?: boolean
-  actions: MessageActions
+  start: (action: RecordAction) => void
+  /** Undo in the ten seconds, or Cancel on one that waits for its time: its words and photo go back in the box. */
+  onUndo: (batchId: string) => void
   onOpenPhoto: (photoId: string) => void
   /** Puts one that did not go back in the reply box. */
   onPutBack: () => void
 }) {
-  const [confirming, setConfirming] = React.useState(false)
+  const { busy, act } = useDating()
+  const { theirName, sample } = match
   const ours = message.direction === "out"
   const later = message.status === "later"
   // Nothing about a sample is asked of the AI or the phone.
@@ -92,17 +88,40 @@ export function MessageBubble({
       </span>
     )
   const { photoId } = message
+  const takeBack: RecordAction = {
+    tick: "take-back",
+    label: "Take it back",
+    icon: Undo2Icon,
+    destructive: true,
+    view: (dropdown) => (
+      <ActionQuestion
+        {...dropdown}
+        title="Take this message back?"
+        description={`The phone deletes it on ${appName(app)} for both of you. ${theirName} may have read it already, and ${appName(app)} may show that a message was deleted.`}
+        confirmLabel="Take it back"
+        destructive
+        describeError={datingErrorMessage}
+        work={() => act("take-back", () => takeBackMessage(match.id, message.id))}
+      />
+    ),
+  }
+  const wrong = ours && message.status !== "sent" && !later ? `${MESSAGE_STATUS_WORDS[message.status]}${message.error ? `. ${message.error}` : ""}` : ""
+  const line = [
+    ...(lastOfBatch ? [...(ours ? [message.sentBy === "ai" ? "AI" : "You"] : []), formatClockTime(message.sentAt ?? message.createdAt)] : []),
+    ...(message.takenBackAt ? ["you took it back"] : message.seenWords ? [message.seenWords] : []),
+  ].join(", ")
   return (
     <div data-message-id={message.id} className={cn("flex flex-col gap-1", ours ? "items-end" : "items-start")}>
       <div className={cn("flex max-w-[85%] flex-col", ours ? "items-end" : "items-start")}>
         {photoId ? (
           <button
             type="button"
-            className={cn("overflow-hidden rounded-xl border", focusRing, ours && message.status !== "sent" && "opacity-70", marked && "ring-2 ring-amber-400")}
+            className={cn("max-w-full overflow-hidden rounded-xl border", focusRing, ours && message.status !== "sent" && "opacity-70", marked && "ring-2 ring-amber-400")}
             aria-label={ours ? "Open the photo you sent full size" : `Open ${theirName}'s photo full size`}
             onClick={() => onOpenPhoto(photoId)}
           >
-            <DatingPicture pictureId={photoId} alt="" className="h-48 w-36" />
+            {/* One height whether it has loaded or not, so the chat never jumps, and the photo's own width. */}
+            <DatingPicture pictureId={photoId} alt="" fit="contain" className="h-48 w-auto max-w-full min-w-24" />
           </button>
         ) : copies || takesBack ? (
           <DropdownMenu>
@@ -118,12 +137,12 @@ export function MessageBubble({
                 </DropdownMenuItem>
               ) : null}
               {asks ? (
-                <DropdownMenuItem disabled={busy === `meaning:${message.id}`} onSelect={() => actions.meaning(message.id)}>
+                <DropdownMenuItem disabled={busy === `meaning:${message.id}`} onSelect={() => void act(`meaning:${message.id}`, () => askWhatTheyMeant(match.id, message.id))}>
                   <MessageCircleQuestionIcon /> What did they mean?
                 </DropdownMenuItem>
               ) : null}
               {takesBack ? (
-                <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+                <DropdownMenuItem variant="destructive" onSelect={() => start(takeBack)}>
                   <Undo2Icon /> Take it back
                 </DropdownMenuItem>
               ) : null}
@@ -141,32 +160,20 @@ export function MessageBubble({
       {message.english ? <p className="max-w-[85%] text-xs leading-relaxed wrap-anywhere whitespace-pre-line text-muted-foreground">In English: {message.english}</p> : null}
       {later ? (
         lastOfBatch ? (
-          <WaitingLine message={message} theirName={theirName} busy={busy} actions={actions} />
+          <WaitingLine match={match} message={message} onUndo={onUndo} />
         ) : null
-      ) : (
-        <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-          <span>
-            {ours ? `${message.sentBy === "ai" ? "AI" : "You"} · ` : ""}
-            {formatClockTime(message.sentAt ?? message.createdAt)}
-          </span>
-          {ours && message.status !== "sent" ? (
-            <span className={cn(message.status === "failed" && "text-destructive")}>
-              · {MESSAGE_STATUS_WORDS[message.status]}
-              {message.error ? `. ${message.error}` : ""}
-            </span>
-          ) : null}
-          {message.takenBackAt ? <span>· You took it back</span> : message.seenWords ? <span>· {message.seenWords}</span> : null}
+      ) : line || wrong ? (
+        <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+          {line ? <span>{line}</span> : null}
+          {wrong ? <span className={cn(message.status === "failed" && "text-destructive")}>{wrong}</span> : null}
         </div>
-      )}
+      ) : null}
       {busy === `meaning:${message.id}` ? (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Loader2Icon className="size-3 animate-spin" /> The AI is reading it.
         </p>
       ) : message.meaning ? (
-        <p className="max-w-[85%] rounded-md border px-2.5 py-1.5 text-xs leading-relaxed text-muted-foreground">
-          <span className="font-medium text-foreground">What did they mean? </span>
-          {message.meaning}
-        </p>
+        <Meaning words={message.meaning} />
       ) : null}
       {/* Never on one that may have gone: sending it again would write to them twice. */}
       {ours && message.status === "failed" && (copies || photoId) && canPutBack ? (
@@ -174,27 +181,33 @@ export function MessageBubble({
           <Undo2Icon /> Put it back in the box
         </Button>
       ) : null}
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title="Take this message back?"
-        description={`The phone deletes it on ${appName(app)} for both of you. ${theirName} may have read it already, and ${appName(app)} may show that a message was deleted.`}
-        confirmLabel="Take it back"
-        loading={busy === "take-back"}
-        onConfirm={() => void actions.takeBack(message.id).then((ok) => ok && setConfirming(false))}
-      />
+    </div>
+  )
+}
+
+/** What the AI said they meant. It is kept with the message, so folding it away and opening it again asks nothing (part 48 of "Polish/01"). */
+function Meaning({ words }: { words: string }) {
+  const [open, setOpen] = React.useState(true)
+  return (
+    <div className="max-w-[85%] rounded-md border px-2.5 py-1.5 text-xs leading-relaxed text-muted-foreground">
+      <button type="button" aria-expanded={open} className={cn("flex cursor-pointer items-center gap-1 rounded-sm text-left font-medium text-foreground", focusRing)} onClick={() => setOpen(!open)}>
+        What did they mean?
+        <ChevronDownIcon aria-hidden className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? <p className="wrap-anywhere">{words}</p> : null}
     </div>
   )
 }
 
 /** Under a message that has not gone yet: "Sending in 10" with Undo, its time with Send now and Cancel, or that they wrote ahead of it. */
-function WaitingLine({ message, theirName, busy, actions }: { message: Message; theirName: string; busy: string | null; actions: MessageActions }) {
+function WaitingLine({ match, message, onUndo }: { match: MatchDetail; message: Message; onUndo: (batchId: string) => void }) {
+  const { busy, act } = useDating()
   const now = goesNow(message)
   const seconds = useSecondsLeft(now ? message.sendAt : null)
   const { batchId, sendAt } = message
   if (!batchId || !sendAt) return null
   const words = message.heldAt
-    ? `${theirName} wrote first, so it waits. Send it anyway?`
+    ? `${match.theirName} wrote first, so it waits. Send it anyway?`
     : now
       ? seconds
         ? `Sending in ${seconds}`
@@ -209,13 +222,13 @@ function WaitingLine({ message, theirName, busy, actions }: { message: Message; 
     <div className="flex flex-wrap items-center justify-end gap-1 text-xs text-muted-foreground" aria-live={now ? "off" : undefined}>
       <span className="tabular-nums">{words}</span>
       {waits ? (
-        <Button type="button" variant="outline" size="xs" disabled={busy === `send-now:${batchId}`} onClick={() => actions.sendNow(batchId)}>
+        <Button type="button" variant="outline" size="xs" disabled={busy === `send-now:${batchId}`} onClick={() => void act(`send-now:${batchId}`, () => sendItNow(match.id, batchId))}>
           {busy === `send-now:${batchId}` ? <Loader2Icon className="animate-spin" /> : null}
           {message.heldAt ? "Send it anyway" : "Send now"}
         </Button>
       ) : null}
       {waits || seconds ? (
-        <Button type="button" variant="ghost" size="xs" className="text-foreground" disabled={busy === `undo:${batchId}`} onClick={() => actions.undoSend(batchId)}>
+        <Button type="button" variant="ghost" size="xs" className="text-foreground" disabled={busy === `undo:${batchId}`} onClick={() => onUndo(batchId)}>
           {busy === `undo:${batchId}` ? <Loader2Icon className="animate-spin" /> : waits ? null : <Undo2Icon />}
           {waits ? "Cancel" : "Undo"}
         </Button>

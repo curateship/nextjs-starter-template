@@ -79,6 +79,7 @@ function show(on: string, shownOverview = overview) {
     root.render(
       <TooltipProvider>
         <TradingOverviewGrid
+          admin={false}
           overview={shownOverview}
           layout={only("equity")}
           onChange={vi.fn()}
@@ -110,11 +111,11 @@ beforeEach(() => {
 })
 
 /**
- * Opens PnL Graph's ⋮, where its period and dates are (Tyler, 10 Nov 2026:
+ * Opens PnL graph's ⋮, where its period and dates are (Tyler, 10 Nov 2026:
  * "also move this into the dotted dropdown"), and hands back the menu.
  */
 async function openGraphMenu() {
-  const more = host.querySelector<HTMLButtonElement>('button[aria-label="More for PnL Graph"]')
+  const more = host.querySelector<HTMLButtonElement>('button[aria-label="More for PnL graph"]')
   expect(more).not.toBeNull()
   await act(async () => more?.click())
   const menu = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
@@ -123,7 +124,7 @@ async function openGraphMenu() {
 }
 
 /**
- * Opens PnL Graph's wallet dropdown at the header's top right (Tyler, 15 Nov
+ * Opens PnL graph's wallet dropdown at the header's top right (Tyler, 15 Nov
  * 2026: "Move the wallets here as a dropdown") and hands back its list.
  */
 function openWallets() {
@@ -215,8 +216,8 @@ describe("what the widgets say about when they started", () => {
     )
     // Named once, on the shell's widget card heading that holds its ⋮ (8 Nov
     // 2026: "like how shell does it"), and never inside the card again.
-    expect(host.querySelector('section[aria-label="PnL Graph"] h2')?.textContent).toBe("PnL Graph")
-    expect(shown.split("PnL Graph")).toHaveLength(2)
+    expect(host.querySelector('section[aria-label="PnL graph"] h2')?.textContent).toBe("PnL graph")
+    expect(shown.split("PnL graph")).toHaveLength(2)
     expect(shown).not.toContain("1 wallet")
     // The period and dates are in the widget's ⋮, not on the card.
     expect(shown).not.toContain("1D1W1M3M6MAll")
@@ -476,6 +477,7 @@ describe("what the widgets say about when they started", () => {
       root.render(
         <TooltipProvider>
           <TradingOverviewGrid
+          admin={false}
             overview={{ ...overview, fills }}
             layout={only("trades")}
             onChange={vi.fn()}
@@ -506,7 +508,7 @@ describe("what the widgets say about when they started", () => {
 function Live() {
   const read = useTradingOverview(true)
   return read.overview ? (
-    <TradingOverviewGrid overview={read.overview} layout={only("equity")} onChange={vi.fn()} />
+    <TradingOverviewGrid admin={false} overview={read.overview} layout={only("equity")} onChange={vi.fn()} />
   ) : (
     <p>{read.error ?? "Reading"}</p>
   )

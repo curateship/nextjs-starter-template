@@ -676,7 +676,7 @@ export const PaintLayer = React.memo(function PaintLayer({
   onAlertOpen?: () => void
   /** The shell's 1280-pixel layout answer. Narrow puts the window in a sheet. */
   wide?: boolean
-  /** The master switch in Settings is off, which the window says. */
+  /** The master switch in the left ⋮ is off, which the window says. */
   gridStopDrawingIds?: ReadonlySet<string>
   lineAlertsPaused?: boolean
   onResumeLineAlerts?: () => void

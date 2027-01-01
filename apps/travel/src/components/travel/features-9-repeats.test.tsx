@@ -4,13 +4,13 @@ import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ActivityPanel } from "@/components/travel/activity-panel"
-import { BinDialog } from "@/components/travel/bin-dialog"
-import { CalendarLinkDialog } from "@/components/travel/calendar-link-dialog"
-import { CopyTripDialog } from "@/components/travel/copy-trip-dialog"
+import { BinDropdown } from "@/components/travel/bin-dropdown"
+import { CalendarLinkDropdown } from "@/components/travel/calendar-link"
+import { DuplicateTrip } from "@/components/travel/duplicate-trip"
 import {
   button, card, cardRow, click, column, drag, lines, middle, openPanel, panel, repeat, repeatDay, screenIs, settle, startPanel, stopPanel, timeRow, type PanelOptions,
 } from "@/components/travel/panel-test-support"
-import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
+import { RateTrip } from "@/components/travel/rate-trip"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { TripMenu } from "@/components/travel/trip-menu"
 import { getCalendarLink } from "@/lib/api/travel/calendar"
@@ -164,6 +164,7 @@ describe("its panel (parts 13, 14 and 16)", () => {
 
   it("says why it isn't on a day, and shows it anyway", async () => {
     openOn("Video~2~0", VIDEO, { value: { weather: { forecast: [], typical: [], holidays: [{ day: 2, name: "Christmas Day" }] } } })
+    await act(async () => document.body.querySelector<HTMLElement>('[data-slot="record-status"]')!.click())
     expect(text()).toContain("Not on Day 2: a public holiday")
     await click("Show anyway")
     expect(savedDays()).toMatchObject([{ days: [{ day: 2, slot: 0 }], patch: { shown: true } }])
@@ -171,17 +172,25 @@ describe("its panel (parts 13, 14 and 16)", () => {
 
   it("asks before deleting: every day, or from this day on, and on its first day only the whole of it", async () => {
     openOn("Video~2~0")
-    await click("More for this repeat")
-    await click("Delete repeat")
-    await click("From Day 2 on")
+    const ask = async () => {
+      await click("More for this repeat")
+      await click("Delete", document.body.querySelector('[data-slot="popover-content"]')!)
+    }
+    const confirm = () => act(async () => [...document.body.querySelectorAll<HTMLButtonElement>("button")].filter((each) => each.textContent === "Delete").at(-1)!.click())
+    await ask()
+    await act(async () => void document.body.querySelector('[role="combobox"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    await settle()
+    await act(async () => void [...document.body.querySelectorAll('[role="option"]')].at(-1)!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    await settle()
+    await confirm()
     expect(vi.mocked(deleteRepeat).mock.calls).toEqual([["Video", 2]])
     stopPanel()
     startPanel()
     openOn("Video~1~0")
-    await click("More for this repeat")
-    await click("Delete repeat")
-    expect(button("From Day 1 on")).toBeUndefined()
-    await click("Delete repeat", document.body.querySelector('[role="dialog"]')!)
+    await ask()
+    // Its first day, so there is no "from this day on" to offer.
+    expect(document.body.querySelector('[role="combobox"]')).toBeNull()
+    await confirm()
     expect(vi.mocked(deleteRepeat).mock.calls).toEqual([["Video", null]])
   })
 })
@@ -233,7 +242,7 @@ describe("once wherever something counts once", () => {
   })
 
   it("comes up once in Rate the trip, last, and its stars are the whole repeat's (part 31)", async () => {
-    openPanel([card("Museum", 1)], withRepeats([VIDEO], { trip: { startDate: addDays(today, -5) } }), <RateTripDialog open onClose={() => {}} />)
+    openPanel([card("Museum", 1)], withRepeats([VIDEO], { trip: { startDate: addDays(today, -5) } }), <RateTrip back={false} onLeave={() => {}} onClose={() => {}} />)
     await settle()
     expect(text()).toContain("1 of 2")
     await click("Skip")
@@ -248,7 +257,7 @@ describe("once wherever something counts once", () => {
       activities: [], notes: [], repeats: [{ id: "Gym", title: "Gym", typeId: null, deletedAt: new Date().toISOString() }],
     })
     const onPutBack = vi.fn()
-    const now = openPanel([], withRepeats([]), <BinDialog open onClose={() => {}} onPutBack={onPutBack} />)
+    const now = openPanel([], withRepeats([]), <BinDropdown open onClose={() => {}} onPutBack={onPutBack} />)
     await settle()
     expect(text()).toContain("Repeat · deleted today")
     await click("Put back")
@@ -259,9 +268,9 @@ describe("once wherever something counts once", () => {
   })
 })
 
-describe("the phone calendar and Copy trip (parts 25 and 34)", () => {
+describe("the phone calendar and Duplicate (parts 25 and 34)", () => {
   it("counts a repeat once, and the count changes as Repeats is unticked", async () => {
-    openPanel([LUNCH], withRepeats([VIDEO], { trip: { startDate: "2027-02-01", repeatsOnPhone: true } }), <CalendarLinkDialog open onClose={() => {}} />)
+    openPanel([LUNCH], withRepeats([VIDEO], { trip: { startDate: "2027-02-01", repeatsOnPhone: true } }), <CalendarLinkDropdown open onClose={() => {}} />)
     await settle()
     // Still saving: the count follows the tick, not the save.
     vi.mocked(saveTrip).mockReturnValueOnce(new Promise(() => {}))
@@ -274,14 +283,14 @@ describe("the phone calendar and Copy trip (parts 25 and 34)", () => {
 
   it("asks to bring the repeats, ticked, and only on a trip that has some", async () => {
     const trip = (hasRepeats: boolean) => ({ id: "trip-1", name: "Kyoto", hasRepeats }) as never
-    openPanel([], {}, <CopyTripDialog trip={trip(false)} onClose={() => {}} />)
+    openPanel([], {}, <DuplicateTrip trip={trip(false)} onClose={() => {}} />)
     expect(text()).not.toContain("Bring its repeats")
     stopPanel()
     startPanel()
-    openPanel([], {}, <CopyTripDialog trip={trip(true)} onClose={() => {}} />)
-    await click("Copy trip")
+    openPanel([], {}, <DuplicateTrip trip={trip(true)} onClose={() => {}} />)
+    await click("Duplicate")
     await act(async () => document.body.querySelector<HTMLElement>("#copy-trip-repeats")!.click())
-    await click("Copy trip")
+    await click("Duplicate")
     expect(vi.mocked(copyTripAs).mock.calls.map((call) => call[2])).toEqual([true, false])
   })
 })

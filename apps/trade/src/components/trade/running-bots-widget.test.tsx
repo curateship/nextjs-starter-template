@@ -65,10 +65,10 @@ describe("the running bots widget", () => {
       <RunningBotsWidget bots={bots} className="" />
     )
 
-    expect(html).toContain("Automation")
+    expect(html).toContain("Bot")
     expect(html).toContain("Markets")
     expect(html).toContain("Positions")
-    expect(html).toContain("Made or lost")
+    expect(html).toContain("Made / lost")
     expect(html).toContain("Running")
     expect(html).toContain(">12<")
     expect(html).toContain(">3<")

@@ -35,7 +35,9 @@ vi.mock("@/components/trade/positions-table", () => ({
   PositionsTable: ({ positions, onFlip }: { positions: TradePosition[]; onFlip: (position: TradePosition) => void }) => (
     <div>Positions table{positions.map((position) => <button key={position.id} onClick={() => onFlip(position)}>Flip position</button>)}</div>
   ),
-  OpenOrdersTable: () => <div>Open orders table</div>,
+  OpenOrdersTable: ({ orders, ticks }: { orders: { id: string }[]; ticks: { toggle: (id: string) => void } | null }) => (
+    <div>Open orders table{ticks ? orders.map((order) => <button key={order.id} onClick={() => ticks.toggle(order.id)}>{`Tick ${order.id}`}</button>) : null}</div>
+  ),
   TradesTable: ({
     unmatchedHistory,
   }: {
@@ -291,11 +293,11 @@ describe("the Positions tab glance", () => {
     const popover = document.body.querySelector<HTMLElement>(
       '[data-slot="popover-content"]'
     )
-    expect(popover?.textContent).toContain("Ticker")
+    expect(popover?.textContent).toContain("Market")
     expect(popover?.textContent).toContain("Type")
     expect(popover?.textContent).toContain("Long")
     expect(popover?.textContent).toContain("Value")
-    expect(popover?.textContent).toContain("Current P&L")
+    expect(popover?.textContent).toContain("Making / losing")
     expect(popover?.textContent).toContain("BTC")
     expect(popover?.textContent).toContain("$220.00")
     expect(popover?.textContent).toContain("+$20.00")
@@ -349,15 +351,15 @@ describe("the Positions tab glance", () => {
       )
 
     expect(tickers()).toEqual(["SOL", "BTC", "ETH"])
-    await act(async () => heading("Ticker")?.click())
+    await act(async () => heading("Market")?.click())
     expect(tickers()).toEqual(["BTC", "ETH", "SOL"])
-    await act(async () => heading("Ticker")?.click())
+    await act(async () => heading("Market")?.click())
     expect(tickers()).toEqual(["SOL", "ETH", "BTC"])
     await act(async () => heading("Value")?.click())
     expect(tickers()).toEqual(["SOL", "BTC", "ETH"])
     await act(async () => heading("Value")?.click())
     expect(tickers()).toEqual(["ETH", "BTC", "SOL"])
-    await act(async () => heading("Current P&L")?.click())
+    await act(async () => heading("Making / losing")?.click())
     expect(tickers()).toEqual(["SOL", "BTC", "ETH"])
   })
 
@@ -596,7 +598,7 @@ describe("the Positions tab glance", () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(popover.textContent).toContain("The other exchanges could not be read.")
+    expect(popover.textContent).toContain("The other protocols could not be read.")
 
     everywhere.read.mockResolvedValue({ positions: [], marks: {}, unavailable: [] })
     await act(async () => {
@@ -623,5 +625,28 @@ describe("flip confirmation", () => {
     expect(state.flip).not.toHaveBeenCalled()
     await act(async () => Array.from(document.body.querySelectorAll("button")).find((button) => button.textContent === "Flip trade")!.click())
     expect(state.flip).toHaveBeenCalledExactlyOnceWith(position.walletId, position.marketKey, position.szi)
+  })
+
+  it("cancels only the ticked orders, one by one, and only after the question", async () => {
+    const order = (id: string) => ({ id, walletId: "practice", marketKey: market.key, side: "buy", px: 90, sz: 1, createdAt: 1, updatedAt: 1 })
+    const cancel = vi.fn(async () => true)
+    const state = { ...trading([]), orders: [order("a"), order("b"), order("c")], cancel } as unknown as Trading
+    await drawActivity([], () => {}, "orders", state)
+    const press = (named: string) =>
+      act(async () => {
+        const found = [...document.body.querySelectorAll("button")].find(
+          (button) => button.getAttribute("aria-label") === named || button.textContent === named
+        )
+        if (!found) throw new Error(`No button called ${named}.`)
+        found.click()
+      })
+    await press("Mass select")
+    await press("Tick a")
+    await press("Tick c")
+    await press("Cancel 2 ticked orders")
+    expect(document.body.textContent).toContain("Cancel 2 orders?")
+    expect(cancel).not.toHaveBeenCalled()
+    await press("Cancel them")
+    expect(cancel.mock.calls).toEqual([[expect.objectContaining({ id: "a" })], [expect.objectContaining({ id: "c" })]])
   })
 })

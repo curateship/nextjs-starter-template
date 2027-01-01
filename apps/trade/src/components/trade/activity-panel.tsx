@@ -6,8 +6,7 @@ import {
   ChartCandlestickIcon,
   ListChecksIcon,
   Loader2Icon,
-  PlusIcon,
-  SettingsIcon,
+  PlayIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
@@ -16,6 +15,8 @@ import { CrmRowMenu } from "@/components/crm/crm-row"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { CountedFilterPopover } from "@/components/trade/counted-filter-popover"
 import {
+  sharePosition,
+  shareTrade,
   TradeDetailsPanel,
   type DetailsSubject,
 } from "@/components/trade/details/trade-details-panel"
@@ -32,12 +33,17 @@ import {
 
 import { BracketsView } from "@/components/trade/brackets-dialog"
 import { ClosePositionView } from "@/components/trade/close-position-dialog"
-import { DropdownAt } from "@/components/trade/dropdown-view"
+import { DropdownAt } from "@/components/shared/dropdown-view"
 import {
   useDropdownAt,
   type DropdownSpot,
-} from "@/components/trade/use-dropdown-at"
-import { CloseAllMenu } from "@/components/trade/close-all-menu"
+} from "@/components/shared/use-dropdown-at"
+import { lastClickSpot } from "@/lib/last-click"
+import { useHidePnl } from "@/lib/trade/hide-pnl"
+import { JournalWindow } from "@/components/trade/trade-window/journal-window"
+import { journalActions, positionActions, WAITING_ON_EXCHANGE } from "@/components/trade/trade-actions"
+import { useRowActions } from "@/components/shared/three-panel/row-actions"
+import { CloseAllBox } from "@/components/trade/close-all-menu"
 import {
   MenuRow,
   MiddleMenu,
@@ -101,7 +107,7 @@ import { useSelection } from "@/lib/hooks/use-selection"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { PnlAmount } from "@/components/trade/pnl-amount"
 import { formatSignedUsd, formatUsd } from "@/lib/trade/format"
-import { useLiveMarks } from "@/lib/trade/live-market"
+import { liveMarkOf, useLiveMarks } from "@/lib/trade/live-market"
 import { moneyTone } from "@/lib/trade/money-tone"
 import type { PanelFit } from "@/lib/trade/panel-fit"
 import {
@@ -113,6 +119,7 @@ import { laddersAndGridsYouPlaced } from "@/lib/trade/smart-plan"
 import { venueLabel, type TradeWallet } from "@/lib/trade/wallets"
 import {
   positionProfit,
+  type TradeOrder,
   positionValue,
   type TradePosition,
 } from "@/lib/trade/paper"
@@ -362,7 +369,7 @@ export function ActivityPanel({
    * timeframe can draw its short form. `tableIcons` is the open table's
    * Filter and Mass select, drawn just before Indicators.
    */
-  controls?: (narrow: boolean, tableIcons: React.ReactNode) => React.ReactNode
+  controls?: (narrow: boolean, tableIcons: React.ReactNode, onChart: boolean) => React.ReactNode
   /**
    * The first tab: the market's chart under its header row, named after the
    * market ("BTC-USD chart").
@@ -457,7 +464,7 @@ export function ActivityPanel({
   )
 
   // What the Journal lists right now, so a tick never outlives its row being
-  // filtered away and Remove (n) only ever means rows on screen.
+  // filtered away and Delete (n) only ever means rows on screen.
   const removableHistory = React.useMemo(
     () => [
       ...journalTrades,
@@ -465,7 +472,7 @@ export function ActivityPanel({
     ],
     [journalTrades, journalHistory]
   )
-  // The bin on a row and the Remove button over ticked rows both ask first.
+  // The bin on a row and the Delete button over ticked rows both ask first.
   // Nothing here can be put back from the screen, and the two lists sit under
   // a chart people click around on all day. One row or many, it is the same
   // question, so one dialog holds whichever list is being asked about.
@@ -483,7 +490,7 @@ export function ActivityPanel({
   )
 
   // A tick never outlives its row. A poll that removes a trade — or a mass
-  // remove that just went through — takes the tick with it, so Remove (n)
+  // remove that just went through — takes the tick with it, so Delete (n)
   // can only ever mean rows that are on screen right now.
   React.useEffect(() => {
     const listed = new Set(removableHistory.map((trade) => trade.id))
@@ -550,6 +557,8 @@ export function ActivityPanel({
   const [openJournalId, setOpenJournalId] = useRememberedId("trade-details-open-journal")
   const [positionRows, setPositionRows] = React.useState<string[]>([])
   const [journalRows, setJournalRows] = React.useState<string[]>([])
+  /** The Journal trade in the big window. The right panel follows it, so it is still there once the window shuts. */
+  const [journalWindow, setJournalWindow] = React.useState<string | null>(null)
   // The remembered record, or the first row when it has gone or none was
   // picked yet, so the panel is never empty while the list has rows.
   const shownPositionId =
@@ -576,10 +585,16 @@ export function ActivityPanel({
   const openJournalRow = (row: JournalOpenRow) => {
     const id = row.kind === "finished" ? row.trade.id : row.history.id
     setOpenJournalId(id)
-    // Drawn on the chart under the tab, which stays where it is: the chart
-    // tab is one press away, and Show on chart is that press.
-    if (row.kind === "finished") onShowTrade(row.trade)
+    setJournalWindow(id)
     onDetailsOpened?.()
+  }
+  const closeJournalWindow = () => {
+    // The last trade looked at is drawn on the chart under the tab, which
+    // stays where it is. Not each one on the way: that would move the chart,
+    // and the market picked on the left, at every press of an arrow key.
+    const trade = journalTrades.find((one) => one.id === journalWindow)
+    if (trade) onShowTrade(trade)
+    setJournalWindow(null)
   }
   const openPosition = (position: TradePosition) => {
     setOpenPositionId(position.id)
@@ -613,6 +628,28 @@ export function ActivityPanel({
     x: number
     y: number
   } | null>(null)
+  // ----- Open orders: Mass select, and what a right-click offers -----------
+  const waitingOrders = React.useMemo(
+    () => [...trading.orders, ...trading.watchOrders],
+    [trading.orders, trading.watchOrders]
+  )
+  const [orderMass, setOrderMass] = React.useState(false)
+  const orderTicks = useSelection()
+  const { setSelected: setOrderTicks } = orderTicks
+  const tickedOrders = waitingOrders.filter((one) => orderTicks.selected.has(one.id))
+  React.useEffect(() => {
+    const listed = new Set(waitingOrders.map((one) => one.id))
+    setOrderTicks((current) => {
+      const next = new Set([...current].filter((id) => listed.has(id)))
+      return next.size === current.size ? current : next
+    })
+  }, [waitingOrders, setOrderTicks])
+  const [cancellingTicked, setCancellingTicked] = React.useState<TradeOrder[] | null>(null)
+  const [orderMenu, setOrderMenu] = React.useState<{ order: TradeOrder; x: number; y: number } | null>(null)
+  const toggleOrderMass = (startWith?: string) => {
+    setOrderMass(!orderMass)
+    setOrderTicks(orderMass || !startWith ? new Set() : new Set([startWith]))
+  }
   const togglePositionMass = (startWith?: string) => {
     setPositionMass(!positionMass)
     setPositionTicks(positionMass || !startWith ? new Set() : new Set([startWith]))
@@ -628,30 +665,22 @@ export function ActivityPanel({
   const askedAbout =
     trading.positions.find((one) => one.id === positionAsk?.what.id) ?? null
 
-  /**
-   * The Close all list, opened from whatever is handed in: the middle
-   * header's ⋮ row, or the details panel's Close all trades button.
-   */
-  const closeAllMenu = (trigger: React.ReactElement) => (
-    <CloseAllMenu
-      trigger={trigger}
-      positions={trading.positions}
-      watched={trading.watchOrders}
-      smart={standing}
-      restingOrders={trading.orders.length}
-      markets={markets}
-      realWallets={realWallets}
-      onConfirm={(picked) => {
-        // Started together, never queued behind each other. This is
-        // the press somebody makes because the market is moving, so
-        // a stuck watch must never be the reason real money stayed
-        // open. Each call reports its own refusals.
-        if (picked.positions) void trading.closeAll()
-        if (picked.watched) void trading.cancelAllWatchedOrders()
-        if (picked.smart) void trading.cancelAllSmartOrders()
-      }}
-    />
-  )
+  /** The Close all list, under whatever was clicked: the ⋮'s row or the right panel's button. */
+  const closeAllAsk = useDropdownAt<true>()
+  const askCloseAll = () => closeAllAsk.show(true, lastClickSpot())
+  const rowActions = useRowActions()
+  const hideMoney = useHidePnl()
+  const fillsOn = (position: TradePosition) =>
+    trading.journalFills.filter(
+      (fill) => fill.walletId === position.walletId && fill.marketKey === position.marketKey
+    )
+  const priceOf = (position: TradePosition) =>
+    liveMarkOf(position.marketKey) ?? markets.get(position.marketKey)?.price ?? position.entryPx
+
+  const finishedActions = (trade: LiveTrade) => ({
+    onShowOnChart: () => onShowOnChart?.(trade),
+    onShare: () => shareTrade(marketSymbol(trade.marketKey), trade, hideMoney),
+  })
 
   // A count that is not known yet shows nothing rather than a zero — before
   // the first read, and after a first read that failed, "0" would be claiming
@@ -814,18 +843,30 @@ export function ActivityPanel({
           {tickedPositions.length})
         </Button>
       ) : null}
-      {/* Removes every ticked Journal row at once, through the same confirm
+      {tab === "orders" && orderMass && tickedOrders.length > 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={trading.busy}
+          aria-label={`Cancel ${tickedOrders.length} ticked ${tickedOrders.length === 1 ? "order" : "orders"}`}
+          onClick={() => setCancellingTicked(tickedOrders)}
+        >
+          <XIcon className="size-4" />
+          <span className="max-sm:sr-only">Cancel </span>({tickedOrders.length})
+        </Button>
+      ) : null}
+      {/* Deletes every ticked Journal row at once, through the same confirm
           the bin on one row uses. */}
       {tab === "journal" && journalMass && tickedTrades.length > 0 ? (
         <Button
           type="button"
           variant="outline"
           disabled={trading.busy}
-          aria-label={`Remove ${tickedTrades.length} ticked trades`}
+          aria-label={`Delete ${tickedTrades.length} ticked trades`}
           onClick={() => setRemovingTrades(tickedTrades)}
         >
           <Trash2Icon className="size-4" />
-          <span className="max-sm:sr-only">Remove </span>(
+          <span className="max-sm:sr-only">Delete </span>(
           {tickedTrades.length})
         </Button>
       ) : null}
@@ -836,10 +877,30 @@ export function ActivityPanel({
   // before Indicators (Tyler, 15 Nov 2026: "for journal, move the filter
   // button here" and "add mass select here"). Mass select is one press to
   // show the tick boxes and the same press to hide them and clear the ticks.
-  const massOn = tab === "positions" ? positionMass : tab === "journal" ? journalMass : false
+  const massOn = tab === "positions" ? positionMass : tab === "orders" ? orderMass : journalMass
   const tableIcons =
-    tab === "positions" || tab === "journal" ? (
+    tab === "positions" || tab === "orders" || tab === "journal" ? (
       <>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant={massOn ? "secondary" : "ghost"}
+              size="icon"
+              aria-pressed={massOn}
+              aria-label={massOn ? "Hide select" : "Mass select"}
+              className="rounded-lg"
+              onClick={() => {
+                if (tab === "positions") togglePositionMass()
+                else if (tab === "orders") toggleOrderMass()
+                else toggleJournalMass()
+              }}
+            >
+              <ListChecksIcon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{massOn ? "Hide select" : "Mass select"}</TooltipContent>
+        </Tooltip>
         {tab === "journal" && onJournalViewChange ? (
           <CountedFilterPopover
             icon
@@ -870,29 +931,13 @@ export function ActivityPanel({
             onClear={() => onJournalViewChange({ hidePractice: false, makers: [] })}
           />
         ) : null}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant={massOn ? "secondary" : "ghost"}
-              size="icon"
-              aria-pressed={massOn}
-              aria-label={massOn ? "Hide select" : "Mass select"}
-              className="rounded-lg"
-              onClick={() => (tab === "positions" ? togglePositionMass() : toggleJournalMass())}
-            >
-              <ListChecksIcon className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{massOn ? "Hide select" : "Mass select"}</TooltipContent>
-        </Tooltip>
       </>
     ) : null
 
   const tableContents = (
     <>
       <TabsContent value="positions" className="min-h-0 flex-1">
-        <ScrollArea className="h-full">
+        <ScrollArea className="@container h-full">
           <PositionsTable
             positions={visible}
             pendingAdditions={trading.pendingAdditions}
@@ -931,12 +976,23 @@ export function ActivityPanel({
       </TabsContent>
 
       <TabsContent value="orders" className="min-h-0 flex-1">
-        <ScrollArea className="h-full">
+        <ScrollArea className="@container h-full">
           <OpenOrdersTable
             // Real, practice and watched in one list — a watched price IS an
             // open order to the person who placed it, wherever it happens to
             // be held.
-            orders={[...trading.orders, ...trading.watchOrders]}
+            orders={waitingOrders}
+            onRightClick={(order, x, y) => setOrderMenu({ order, x, y })}
+            ticks={
+              orderMass
+                ? {
+                    ticked: orderTicks.selected,
+                    toggle: orderTicks.toggle,
+                    toggleVisible: orderTicks.toggleVisible,
+                    state: orderTicks.selectAllState,
+                  }
+                : null
+            }
             markets={markets}
             walletName={walletName}
             realWallets={realWallets}
@@ -953,7 +1009,7 @@ export function ActivityPanel({
       </TabsContent>
 
       <TabsContent value="journal" className="min-h-0 flex-1">
-        <ScrollArea className="h-full">
+        <ScrollArea className="@container h-full">
           <TradesTable
             trades={journalTrades}
             unmatchedHistory={journalHistory}
@@ -1021,7 +1077,7 @@ export function ActivityPanel({
           <>
             {chartOnly ? null : tableActions}
             {controls
-              ? controls(narrow, chartOnly ? null : tableIcons)
+              ? controls(narrow, chartOnly ? null : tableIcons, shownTab === "chart")
               : chartOnly
                 ? null
                 : tableIcons}
@@ -1034,11 +1090,12 @@ export function ActivityPanel({
                 two different decisions, and a fast market is exactly when
                 somebody wants one without the other. */}
             {closable > 0
-              ? closeAllMenu(
+              ? (
                   <MenuRow
                     icon={<XIcon />}
                     label="Close all"
                     disabled={trading.busy}
+                    onClick={askCloseAll}
                   />
                 )
               : null}
@@ -1082,32 +1139,67 @@ export function ActivityPanel({
             on: positionMass,
             onToggle: () => togglePositionMass(positionMenu.position.id),
           }}
-          items={[
-            {
-              label: "Add to position",
-              icon: <PlusIcon className="size-4" />,
-              onSelect: () => onAddToPosition(positionMenu.position),
-            },
-            ...(positionMenu.position.owned
-              ? []
-              : [
-                  {
-                    label: "Stop and exit",
-                    icon: <SettingsIcon className="size-4" />,
-                    // Where the menu was, which is where the pointer is.
-                    onSelect: () => askExits(positionMenu.position, positionMenu),
-                  },
-                ]),
-            {
-              label: positionMenu.position.owned ? "Sell all" : "Close position",
-              icon: <XIcon className="size-4" />,
-              destructive: true,
-              onSelect: () => askClose(positionMenu.position, positionMenu),
-            },
-          ]}
+          items={rowActions.items(
+            positionActions({
+              owned: positionMenu.position.owned !== undefined,
+              busy: trading.busy,
+              // Where the menu was, which is where the pointer is.
+              onClose: () => askClose(positionMenu.position, positionMenu),
+              onCloseAll: () => closeAllAsk.show(true, positionMenu),
+              onAdd: () => onAddToPosition(positionMenu.position),
+              onExits: () => askExits(positionMenu.position, positionMenu),
+              onShare: () =>
+                sharePosition(
+                  marketSymbol(positionMenu.position.marketKey),
+                  positionMenu.position,
+                  positionProfit(positionMenu.position, priceOf(positionMenu.position)),
+                  fillsOn(positionMenu.position),
+                  hideMoney
+                ),
+            })
+          )}
           onClose={() => setPositionMenu(null)}
         />
       ) : null}
+      {orderMenu ? (
+        <CrmRowMenu
+          at={orderMenu}
+          massSelect={{ on: orderMass, onToggle: () => toggleOrderMass(orderMenu.order.id) }}
+          items={rowActions.items([
+            ...(orderMenu.order.paused
+              ? [
+                  {
+                    tick: "resume",
+                    label: "Resume",
+                    icon: PlayIcon,
+                    act: () => void trading.resumeSmartOrder(orderMenu.order),
+                  },
+                ]
+              : []),
+            {
+              tick: "cancel",
+              label: "Cancel order",
+              icon: XIcon,
+              destructive: true,
+              refusal: trading.busy ? WAITING_ON_EXCHANGE : null,
+              act: () => void trading.cancel(orderMenu.order),
+            },
+          ])}
+          onClose={() => setOrderMenu(null)}
+        />
+      ) : null}
+      <JournalWindow
+        ids={journalRows}
+        trades={journalTrades}
+        histories={journalHistory}
+        walletName={walletName}
+        picked={journalWindow}
+        onPick={(id) => {
+          setJournalWindow(id)
+          setOpenJournalId(id)
+        }}
+        onClose={closeJournalWindow}
+      />
       {journalMenu ? (
         <CrmRowMenu
           at={journalMenu}
@@ -1125,23 +1217,48 @@ export function ActivityPanel({
           items={
             journalMenu.row.kind === "unmatched" && journalMenu.row.history.open
               ? []
-              : [
-                  {
-                    label: "Delete",
-                    icon: <Trash2Icon className="size-4" />,
-                    destructive: true,
-                    onSelect: () =>
+              : rowActions.items(
+                  journalActions({
+                    busy: trading.busy,
+                    ...(journalMenu.row.kind === "finished"
+                      ? finishedActions(journalMenu.row.trade)
+                      : {}),
+                    onDelete: () =>
                       setRemovingTrades([
                         journalMenu.row.kind === "finished"
                           ? journalMenu.row.trade
                           : journalMenu.row.history,
                       ]),
-                  },
-                ]
+                  })
+                )
           }
           onClose={() => setJournalMenu(null)}
         />
       ) : null}
+      <ConfirmDialog
+        open={cancellingTicked !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancellingTicked(null)
+        }}
+        title={
+          cancellingTicked?.length === 1
+            ? `Cancel the ${marketSymbol(cancellingTicked[0].marketKey)} order?`
+            : `Cancel ${cancellingTicked?.length ?? 0} orders?`
+        }
+        description="Only the ticked orders are called off. What you already hold stays as it is."
+        confirmLabel={cancellingTicked?.length === 1 ? "Cancel it" : "Cancel them"}
+        cancelLabel="Keep"
+        onConfirm={() => {
+          const picked = cancellingTicked ?? []
+          setCancellingTicked(null)
+          toggleOrderMass()
+          // One after another: real orders on one wallet are signed in turn.
+          // Each one says for itself when it is refused.
+          void (async () => {
+            for (const order of picked) await trading.cancel(order)
+          })()
+        }}
+      />
       <ConfirmDialog
         open={closingTicked !== null}
         onOpenChange={(open) => {
@@ -1179,12 +1296,13 @@ export function ActivityPanel({
                 smartOrders: trading.smartOrders,
                 walletName,
                 busy: trading.busy,
+                settled: trading.settled && !trading.failed,
               }}
               actions={{
-                onClose: askClose,
-                closeAll: closeAllMenu,
+                onClose: (position) => askClose(position, lastClickSpot()),
+                onCloseAll: askCloseAll,
                 onAdd: onAddToPosition,
-                onEdit: askExits,
+                onExits: (position) => askExits(position, lastClickSpot()),
                 onShowOnChart: (trade) => onShowOnChart?.(trade),
                 onRemove: (trade) => setRemovingTrades([trade]),
                 onOpenTrade: (trade) => {
@@ -1204,8 +1322,8 @@ export function ActivityPanel({
         }}
         title={
           removingTrades && removingTrades.length > 1
-            ? `Remove ${removingTrades.length} trades from the Journal?`
-            : "Remove this trade from the Journal?"
+            ? `Delete ${removingTrades.length} trades from the Journal?`
+            : "Delete this trade from the Journal?"
         }
         description={
           removingTrades && removingTrades.length > 1
@@ -1214,8 +1332,8 @@ export function ActivityPanel({
         }
         confirmLabel={
           removingTrades && removingTrades.length > 1
-            ? "Remove them"
-            : "Remove it"
+            ? "Delete them"
+            : "Delete it"
         }
         onConfirm={() => {
           if (removingTrades) {
@@ -1230,6 +1348,35 @@ export function ActivityPanel({
           setRemovingTrades(null)
         }}
       />
+
+      {closeAllAsk.shown ? (
+        <DropdownAt
+          key={`all-${closeAllAsk.shown.nth}`}
+          spot={closeAllAsk.shown.spot}
+          viewRef={closeAllAsk.viewRef}
+          label="Close all"
+          onClose={closeAllAsk.shown.close}
+        >
+          <CloseAllBox
+            positions={trading.positions}
+            watched={trading.watchOrders}
+            smart={standing}
+            restingOrders={trading.orders.length}
+            markets={markets}
+            realWallets={realWallets}
+            onConfirm={(picked) => {
+              closeAllAsk.shown?.close()
+              // Started together, never queued behind each other. This is
+              // the click somebody makes because the market is moving, so
+              // a stuck watch must never be the reason real money stayed
+              // open. Each call reports its own refusals.
+              if (picked.positions) void trading.closeAll()
+              if (picked.watched) void trading.cancelAllWatchedOrders()
+              if (picked.smart) void trading.cancelAllSmartOrders()
+            }}
+          />
+        </DropdownAt>
+      ) : null}
 
       {/* One dropdown for every row, drawn out here: a row is redrawn on every
           price, and a click in a dropdown inside it would also be a click on
@@ -1662,19 +1809,19 @@ function PositionsGlance({
             </SelectContent>
           </Select>
         </DashboardCardHeader>
-        <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem_6rem] gap-3 border-b px-3 text-xs text-muted-foreground">
+        <div className="grid grid-cols-[minmax(0,1fr)_4rem_5rem_7.5rem] gap-3 border-b px-3 text-sm text-muted-foreground">
           <TableSortButton
             active={sort === "market"}
             direction={direction}
-            className="gap-1 text-xs sm:text-xs"
+            className="gap-1 text-sm"
             onClick={() => toggleSort("market")}
           >
-            Ticker
+            Market
           </TableSortButton>
           <TableSortButton
             active={sort === "type"}
             direction={direction}
-            className="gap-1 text-xs sm:text-xs"
+            className="gap-1 text-sm"
             onClick={() => toggleSort("type")}
           >
             Type
@@ -1682,7 +1829,7 @@ function PositionsGlance({
           <TableSortButton
             active={sort === "value"}
             direction={direction}
-            className="justify-end gap-1 text-xs sm:text-xs"
+            className="justify-end gap-1 text-sm"
             onClick={() => toggleSort("value")}
           >
             Value
@@ -1690,10 +1837,10 @@ function PositionsGlance({
           <TableSortButton
             active={sort === "profit"}
             direction={direction}
-            className="justify-end gap-1 text-xs sm:text-xs"
+            className="justify-end gap-1 text-sm"
             onClick={() => toggleSort("profit")}
           >
-            Current P&amp;L
+            Making / losing
           </TableSortButton>
         </div>
         <ScrollArea viewportClassName="max-h-[calc(var(--radix-popover-content-available-height)-8.5rem)]">
@@ -1702,7 +1849,7 @@ function PositionsGlance({
               key={position.id}
               type="button"
               aria-label={`Open ${symbol} market${venue ? ` on ${venue}` : ""}, ${type}, ${valueLabel} value, ${profitLabel} current profit and loss`}
-              className={cn("grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_5rem_5rem_6rem] items-center gap-3 px-3 py-2 text-left text-xs tabular-nums transition-colors hover:bg-muted focus-visible:bg-muted", focusRing)}
+              className={cn("grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_4rem_5rem_7.5rem] items-center gap-3 px-3 py-2 text-left text-xs tabular-nums transition-colors hover:bg-muted focus-visible:bg-muted", focusRing)}
               onClick={() => pick(position)}
             >
               <span className="flex min-w-0 items-baseline gap-1.5">
@@ -1725,11 +1872,11 @@ function PositionsGlance({
           {reading ? (
             <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
               <Loader2Icon className="size-3.5 animate-spin" />
-              Reading the other exchanges
+              Reading the other protocols
             </div>
           ) : tab === "all" && everywhere.failed ? (
             <ErrorRow
-              message="The other exchanges could not be read."
+              message="The other protocols could not be read."
               onRetry={everywhere.retry}
               className="px-3 py-2 text-xs"
             />
@@ -1737,7 +1884,7 @@ function PositionsGlance({
             <p className="px-3 py-3 text-xs text-muted-foreground">
               {tab === "here"
                 ? `No open positions on ${here}.`
-                : "No open positions on any exchange."}
+                : "No open positions on any protocol."}
             </p>
           ) : null}
           {short ? (
@@ -1753,7 +1900,7 @@ function PositionsGlance({
           <div
             data-positions-glance-total
             className={cn(
-              "grid grid-cols-[minmax(0,1fr)_5rem_5rem_6rem] items-center gap-3 px-3 py-2 text-xs tabular-nums",
+              "grid grid-cols-[minmax(0,1fr)_4rem_5rem_7.5rem] items-center gap-3 px-3 py-2 text-xs tabular-nums",
               // The panel's own footer fill; only the line above it, since the
               // popover's edge is the line below.
               stickyPanelSectionBarClassName,

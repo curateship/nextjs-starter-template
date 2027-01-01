@@ -7,7 +7,7 @@ import { NamePlaces } from "@/components/travel/name-places"
 import type { NewActivity, OpenWith } from "@/components/travel/new-activity"
 import { CHOICE_CLASS, CHOICES_CLASS, ChoicesHeading, NightsField, TickRow } from "@/components/travel/place-choices"
 import { SearchPlaces } from "@/components/travel/search-places"
-import type { SuggestAt } from "@/components/travel/suggest-time-dialog"
+import type { SuggestAt } from "@/components/travel/suggest-time"
 import { takeClickedOpen, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
 import { useAddPlaces } from "@/components/travel/use-add-places"
@@ -33,8 +33,8 @@ type Step = { at: "choices" } | { at: "search" } | { at: "new"; words: string }
 
 /**
  * The dropdown a free time opens (Travel features 11, part 5; Tyler, 29 Dec
- * 2026: "Clicking on here open 2 options in a dropdown"): Search your Places,
- * and Add a new one. It hangs from the time, and closing it gives the keyboard
+ * 2026: "Clicking on here open 2 options in a dropdown"): Your Places,
+ * and New activity. It hangs from the time, and closing it gives the keyboard
  * back to that time, or to the day's next free one once something was added.
  */
 export function TimeChoices({
@@ -99,11 +99,11 @@ export function TimeChoices({
             </ChoicesHeading>
             <button type="button" className={CHOICE_CLASS} onClick={() => setStep({ at: "search" })}>
               <BookmarkIcon className="size-4 shrink-0" aria-hidden />
-              Search your Places
+              Your Places
             </button>
             <button type="button" className={CHOICE_CLASS} onClick={() => setStep({ at: "new", words: "" })}>
               <PlusIcon className="size-4 shrink-0" aria-hidden />
-              Add a new one
+              New activity
             </button>
           </>
         )}
@@ -173,14 +173,14 @@ function AddNew({
 
   return (
     <form
-      aria-label="Add a new one"
+      aria-label="New activity"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
       }}
     >
       <ChoicesHeading onBack={onBack}>
-        {hotel ? hotel.title : "Add a new one"}, Day {day} at {formatTime(at)}
+        {hotel ? hotel.title : "New activity"}, Day {day} at {formatTime(at)}
       </ChoicesHeading>
       <div className="grid gap-4 p-2 text-sm">
         {hotel ? null : (
@@ -220,7 +220,7 @@ function AddNew({
           <NightsField id={`${id}-nights`} days={page.trip.days} day={day} value={nights} hotels={hotels} onChange={setNights} />
         ) : null}
         <TickRow label="Must do" checked={mustDo} onChange={setMustDo} />
-        {hotel ? null : <TickRow label="Save it to Places too" checked={save} onChange={setSave} />}
+        {hotel ? null : <TickRow label="Save to Places" checked={save} onChange={setSave} />}
         <Button type="submit" className="justify-self-end" disabled={busy}>
           {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
           Add to Day {day}
@@ -251,7 +251,7 @@ export function TimeMenu({ times, onSuggest }: { times: DayTimes; onSuggest?: (a
           <RepeatIcon className="size-4" />
           New repeat
         </DropdownMenuItem>
-        {/* Without an AI key the window says so. */}
+        {/* Without an AI key it says so. */}
         {onSuggest ? (
           <DropdownMenuItem onSelect={() => onSuggest({ day: menu.day, startTime: timeOfMinutes(menu.minutes) })}>
             <SparklesIcon className="size-4" />

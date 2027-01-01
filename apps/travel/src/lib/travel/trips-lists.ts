@@ -1,6 +1,7 @@
 import type { SavedPlace } from "@/lib/api/travel/saved-places"
 import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import type { TripListRow } from "@/lib/api/travel/trips"
+import type { ActivityType, TypeLook } from "@/lib/travel/activity-types"
 import { cityRecordOf, whereIs, type Country } from "@/lib/travel/city"
 import { countryName, flagAndName, type CountryMark } from "@/lib/travel/countries"
 import { addDays, countdown, daysBetween, todayIn, tripHasEnded } from "@/lib/travel/dates"
@@ -44,7 +45,7 @@ export function tabOf(
 }
 
 /** What the Tags block and the Trips table's Filter both say while no trip has a tag (Travel polish 4, part 28). */
-export const NO_TAGS_LINE = "No tags yet. Trip settings in a trip's ⋮ gives it some."
+export const NO_TAGS_LINE = "No tags yet. A trip's Tags line gives it some."
 
 /** Upcoming's folds (Tyler, 12 Nov 2026: "Upcoming by month"), in their order. */
 export const MONTH_GROUPS = ["This month", "Next month", "Later", "No dates"] as const
@@ -340,7 +341,7 @@ export function withMarkedBeen(been: BeenPlaces, marks: readonly CountryMark[]):
 export const OVERVIEW_LIST_MAX = 50
 
 /** One of Overview's best rated places, as far as its row goes. */
-export type RatedPlace = { id: string; title: string; tripId: string; tripName: string; rating: number }
+export type RatedPlace = { id: string; title: string; type: TypeLook | null; tripId: string; tripName: string; rating: number }
 
 /** What Overview's Best rated, Countries and World map draw. */
 export type OverviewPlaces = {
@@ -355,14 +356,19 @@ export type OverviewPlaces = {
 /**
  * Overview's three widgets about places, from every place done on a trip not
  * in the bin and every saved place. The server works this out
- * (`overview-places.ts`) and sends the answer alone.
+ * (`overview-places.ts`) and sends the answer alone. `types` is for the icon
+ * beside each of the best rated.
  */
-export function overviewPlacesOf(places: readonly TripPlace[], saved: readonly SavedPlace[]): OverviewPlaces {
+export function overviewPlacesOf(places: readonly TripPlace[], saved: readonly SavedPlace[], types: readonly ActivityType[] = []): OverviewPlaces {
+  const lookOf = (typeId: string | null): TypeLook | null => {
+    const type = types.find((each) => each.id === typeId)
+    return type ? { icon: type.icon, color: type.color } : null
+  }
   const rated = places
     .filter((place) => place.rating !== null)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title))
   return {
-    rated: rated.slice(0, OVERVIEW_LIST_MAX).map(({ id, title, tripId, tripName, rating }) => ({ id, title, tripId, tripName, rating: rating ?? 0 })),
+    rated: rated.slice(0, OVERVIEW_LIST_MAX).map(({ id, title, typeId, tripId, tripName, rating }) => ({ id, title, type: lookOf(typeId), tripId, tripName, rating: rating ?? 0 })),
     ratedCount: rated.length,
     been: beenFromPlaces(places, saved),
   }

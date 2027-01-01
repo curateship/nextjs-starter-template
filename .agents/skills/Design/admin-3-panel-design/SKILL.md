@@ -121,7 +121,8 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
   the left side as a block"), its types too.
 - **The ⋮ never holds a link that leaves it** (Tyler, 31 Dec 2026: "Never put direct
   redirect links in this 3 dot dropdown"). What somebody sets up once is a row in its
-  Settings tab (`settings`) and opens in the same box. Three or more that belong
+  Settings tab (`settings`). A few choices drop from the row (`MenuChoiceRow`), and only a
+  setting with a lot in it opens in the same box. Three or more that belong
   together, such as its plans, are a toggle there (`settingsToggles`).
 - **Each row in the ⋮ has an icon** and no arrow. One or two odd rows get no toggle over
   them (Tyler, 31 Dec 2026: "1 or 2 off fields should not be in a toggle").
@@ -224,7 +225,9 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
 ## What stays a window
 
 A dashboard opens no windows. The exceptions are ones Tyler asked to keep, such as
-Directory's big window for writing a post. Ask before adding one.
+Directory's big window for writing a post and Trade's window with a trade list beside its
+chart. Ask before adding one. A big one is the shell's `BigWindow`
+(`shared/big-window.tsx`), never a frame of its own.
 
 ## An app that keeps a frame of its own
 

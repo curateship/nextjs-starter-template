@@ -10,13 +10,14 @@ import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
 export const TRAVEL_ERRORS = {
   tripNotFound: "That trip doesn't exist or you can't see it.",
   activityNotFound: "That activity doesn't exist or you can't see it.",
-  activityInBin: "That activity is in the trip's bin. Put it back from the Bin to open it.",
+  activityInBin: "That activity is in the trip's Bin. Put it back from the Bin to open it.",
   dayOutOfRange: "That day isn't on this trip. Add a day first.",
   tripsPageLocked: "The page is locked. Unlock it from the ⋮ at the top first.",
   tripsPageTooLong: "The page is too long to save. Take something off it first.",
   tooManyDays: `A trip can have at most ${MAX_TRIP_DAYS} days.`,
   lastDay: "A trip needs at least one day.",
-  noStartDate: "Give the trip a start date first.",
+  daysNotNumber: `Type how many days as a number from 1 to ${MAX_TRIP_DAYS}.`,
+  noStartDate: "Add a start date to the trip first.",
   endBeforeStart: "A trip can't end before it starts.",
   hoursEndFirst: "A day has to end after it starts, by 6:00 AM the next morning at the latest.",
   tooManyActivities: "A trip can hold at most 500 activities.",
@@ -35,15 +36,12 @@ export const TRAVEL_ERRORS = {
   savedPlaceNotFound: "That saved place no longer exists.",
   blocksLocked: "The trip's blocks are locked. Unlock them from the trip's ⋮ first.",
   tooManySavedPlaces: "You can keep at most 500 saved places.",
-  needsStartDate: "Add a start date to the trip first.",
   googleOff: "Google Maps isn't set up on this server yet. Add GOOGLE_MAPS_API_KEY to the app's settings.",
   googleFailed: "Google Maps didn't answer. Try again in a minute.",
   googleLimit: "You've used today's 100 Google lookups. Try again tomorrow.",
   linkNotAddress: "That isn't a web address. Type one like example.com.",
   linkNotHttps: "That isn't a web page's address. Type one like example.com.",
   linkTooLong: "That address is too long to keep in a note.",
-  linkPrivate: "That address points inside a private network, so it can't be shown.",
-  linkNotFound: "That website couldn't be found. Check the address.",
   unsplashOff: "Unsplash isn't set up on this server yet. Add UNSPLASH_ACCESS_KEY to the app's settings.",
   unsplashFailed: "Unsplash didn't answer. Try again in a minute.",
   unsplashBadLink: "That photo didn't come from Unsplash's search. Pick it again from the search.",
@@ -73,13 +71,14 @@ export const TRAVEL_ERRORS = {
   tooManyNotes: "A trip can hold at most 200 notes. Delete one to write another.",
   notMapsLink: "That isn't a Google Maps link. Copy the link from Share in Google Maps, then paste it.",
   mapsLinkNoPlace: "Google couldn't find a place from that link. Open the place itself in Google Maps and copy its link.",
-  tooManyPhotos: "A card can hold at most 30 photos. Remove one to add another.",
+  tooManyPhotos: "An activity can have at most 30 photos. Delete one to add another.",
+  costNotNumber: "Type the cost as a number, such as 1200 or 12.50.",
   ideasFailed: "The AI didn't send back places it could use. Try again in a minute.",
   suggestedNoneNew: "You already have every place the AI suggested. Try again for others.",
   ideasNoneNew: "Every place the AI suggested is already on the trip. Try again for others.",
 } as const
 
-/** What the AI windows can be told that asking again can't change: the trip, or the server's setup, has to change first. */
+/** What the AI can answer that asking again can't change: the trip, or the server's setup, has to change first. */
 const ASKING_AGAIN_WONT_HELP = new Set<string>([
   TRAVEL_ERRORS.draftNeedsDestination,
   TRAVEL_ERRORS.draftNoEmptyDays,
@@ -93,7 +92,7 @@ const ASKING_AGAIN_WONT_HELP = new Set<string>([
   TRAVEL_ERRORS.aiLimit,
 ])
 
-/** Whether Try again belongs under an error in an AI window (Travel polish 2, part 10). */
+/** Whether Try again belongs under an error in an AI dropdown (Travel polish 2, part 10). */
 export function canAskAgain(message: string) {
   return !ASKING_AGAIN_WONT_HELP.has(message)
 }

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import { act } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { FloatingOrderWindow } from "@/components/trade/floating-order-window"
+import { createRoot } from "@/components/trade/render-with-tooltips"
 
 let host: HTMLDivElement
 let root: Root

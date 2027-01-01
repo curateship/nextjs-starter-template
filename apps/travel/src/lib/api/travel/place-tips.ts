@@ -5,7 +5,7 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { id } from "@/lib/travel/rules"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userPost } from "@/server/guards"
-import { addPlaceTips, addSavedPlaceTips } from "@/server/travel/place-tips"
+import { addPlaceTips, addRepeatPlaceTips, addSavedPlaceTips } from "@/server/travel/place-tips"
 
 async function limitTips(userId: string) {
   try {
@@ -31,6 +31,19 @@ const addTipsFn = createServerFn({ method: "POST" })
     await limitTips(context.user.id)
     return addPlaceTips(context.user.id, data)
   })
+
+const addRepeatTipsFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ repeatId: id }))
+  .handler(async ({ data, context }) => {
+    await limitTips(context.user.id)
+    return addRepeatPlaceTips(context.user.id, data)
+  })
+
+/** The same for a repeat, in the notes it has on every day. */
+export function addRepeatTips(repeatId: string) {
+  return addRepeatTipsFn({ data: { repeatId } })
+}
 
 /** The same for a saved place. Answers with its notes, the tips after what was there. */
 export function addSavedTips(savedPlaceId: string) {

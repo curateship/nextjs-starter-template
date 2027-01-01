@@ -16,7 +16,9 @@ import {
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { pickUnsplashPhoto, searchUnsplash, type UnsplashPhoto } from "@/lib/api/travel/services"
+import { focusRing } from "@/lib/layout/focus-ring"
 import { getTravelErrorMessage, UNKNOWN_ERROR } from "@/lib/travel/errors"
 import type { PhotoCredit } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -223,9 +225,7 @@ function UnsplashSearch({
             </form>
 
             {firstLoad ? (
-              <div className="flex justify-center py-10">
-                <Loader2Icon aria-label="Loading photos" className="size-5 animate-spin text-muted-foreground" />
-              </div>
+              <LoadingRow label="Loading the photos…" className="justify-center py-10" />
             ) : failed && photos.length === 0 ? (
               <ErrorRow message={failed} onRetry={() => void run(query.trim() || searched || startQuery, 1, 0)} className="py-10" />
             ) : photos.length === 0 ? (
@@ -241,7 +241,7 @@ function UnsplashSearch({
                       aria-label={`Use this photo by ${photo.credit.name}`}
                       disabled={picking !== null}
                       onClick={() => void pick(photo)}
-                      className="relative aspect-[4/3] cursor-pointer overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-wait"
+                      className={cn("relative aspect-[4/3] cursor-pointer overflow-hidden rounded-md bg-muted disabled:cursor-wait", focusRing)}
                     >
                       <img
                         src={photo.thumbUrl}
