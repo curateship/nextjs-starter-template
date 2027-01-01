@@ -66,7 +66,7 @@ it("Been has the latest stars, a tick with no trip has none, and two branches sh
       visit("New", "Kyoto", { done: false, goAgain: true, rating: 3 }),
     ]
   )
-  expect([...been]).toEqual([["Omen", { rating: 5 }], ["Ticked", { rating: null }]])
+  expect([...been].map(([id, { rating, card }]) => [id, rating, card?.id ?? null])).toEqual([["Omen", 5, "new"], ["Ticked", null, null]])
 })
 
 describe("your places for a new trip (part 33)", () => {

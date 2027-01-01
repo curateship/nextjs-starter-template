@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { DATING_LEADS_NODE, DATING_SECTIONS_NODE, DEFAULT_DATING_WIDGET_LAYOUT } from "@/lib/dating/dating-page"
+import { DATING_SECTIONS_NODE, DEFAULT_DATING_WIDGET_LAYOUT } from "@/lib/dating/dating-page"
 import type { CustomShellDb } from "@/server/db"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
 
@@ -43,18 +43,22 @@ describe("the Dating dashboard's page", () => {
     await client.close()
   })
 
-  it("starts a page nobody wrote on with Dashboards and Leads", async () => {
-    expect(blockTypes((await getDatingPage(member, db)).body)).toEqual([DATING_SECTIONS_NODE, DATING_LEADS_NODE, "paragraph"])
+  it("starts a page nobody wrote on with Dashboards", async () => {
+    expect(blockTypes((await getDatingPage(member, db)).body)).toEqual([DATING_SECTIONS_NODE, "paragraph"])
   })
 
-  it("drops the blocks that went on 24 Dec 2026 from a page saved with them, and keeps the rest", async () => {
+  it("drops the blocks that went from a page saved with them, Leads too, and keeps every word around them, locked or not", async () => {
     const gone = ["noteDatingNeedsYou", "noteDatingPhone", "noteDatingApps", "noteDatingSecondLook", "noteDatingMyProfile"]
-    const words = { type: "paragraph", content: [{ type: "text", text: "My notes" }] }
-    const body = JSON.stringify({ type: "doc", content: [{ type: DATING_SECTIONS_NODE }, ...gone.map((type) => ({ type })), { type: DATING_LEADS_NODE }, words] })
+    const words = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] })
+    const body = JSON.stringify({ type: "doc", content: [{ type: DATING_SECTIONS_NODE }, words("Above"), ...gone.map((type) => ({ type })), { type: "noteDatingLeads" }, words("Below")] })
     await db.insert(datePages).values({ userId: member.userId, workspaceId: member.workspaceId, body, updatedAt: T0 })
-    const page = (await getDatingPage(member, db)).body
-    expect(blockTypes(page)).toEqual([DATING_SECTIONS_NODE, DATING_LEADS_NODE, "paragraph"])
-    expect(page).toContain("My notes")
+    for (const locked of [false, true]) {
+      await setDatingPageLock(member, locked, db, T0)
+      const page = (await getDatingPage(member, db)).body
+      expect(blockTypes(page)).toEqual([DATING_SECTIONS_NODE, "paragraph", "paragraph"])
+      expect(page).toContain("Above")
+      expect(page).toContain("Below")
+    }
   })
 
   it("keeps the page to one member on one site", async () => {
@@ -75,10 +79,10 @@ describe("the Dating dashboard's page", () => {
   })
 
   it("puts the Dashboards block back on a page saved without it", async () => {
-    await saveDatingPageBody(member, JSON.stringify({ type: "doc", content: [{ type: DATING_LEADS_NODE }] }), db, T0)
-    const types = blockTypes((await getDatingPage(member, db)).body)
-    expect(types.filter((type) => type === DATING_SECTIONS_NODE)).toHaveLength(1)
-    expect(types).toContain(DATING_LEADS_NODE)
+    await saveDatingPageBody(member, JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Kept" }] }] }), db, T0)
+    const { body } = await getDatingPage(member, db)
+    expect(blockTypes(body).filter((type) => type === DATING_SECTIONS_NODE)).toHaveLength(1)
+    expect(body).toContain("Kept")
   })
 
   it("refuses to save a locked page, and saves again once it is unlocked", async () => {
@@ -125,7 +129,10 @@ describe("the Dashboards block's rows", () => {
   it("keeps hidden rows and order, never Overview and never a row Date does not have", async () => {
     expect(await getDatingSections(member, db)).toEqual({ hidden: [], order: [] })
     await saveDatingHiddenSections(member, ["dates", "overview", "nope", "dates"], db, T0)
-    await saveDatingSectionOrder(member, ["matches", "all"], db, T0)
-    expect(await getDatingSections(member, db)).toEqual({ hidden: ["dates"], order: ["matches", "all"] })
+    await saveDatingSectionOrder(member, ["devices", "all"], db, T0)
+    expect(await getDatingSections(member, db)).toEqual({ hidden: ["dates"], order: ["devices", "all"] })
+    // Matches was a row until 31 Dec 2026, and a page saved then may still name it.
+    await db.update(datePages).set({ hiddenSections: ["matches", "dates"], sectionOrder: ["dates", "matches", "all"] })
+    expect(await getDatingSections(member, db)).toEqual({ hidden: ["dates"], order: ["dates", "all"] })
   })
 })

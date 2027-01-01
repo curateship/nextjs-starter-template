@@ -24,12 +24,12 @@ import { findTripOnToday } from "@/server/travel/trip-today"
 import { markEndedTripsDone } from "@/server/travel/trip-admin"
 import {
   binActivities,
+  changeActivities,
   binTrip,
   createActivity,
   emptyTripBin,
   loadTripPage,
   loadTripsPage,
-  markActivitiesDone,
   moveActivity,
   purgeTrip,
   restoreTrip,
@@ -151,10 +151,17 @@ const binActivitiesFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ activityIds: z.array(id).min(1).max(500) }))
   .handler(async ({ data, context }) => binActivities(context.user.id, data.activityIds))
 
-const markDoneFn = createServerFn({ method: "POST" })
+const changeActivitiesFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ activityIds: z.array(id).min(1).max(500), done: z.boolean() }))
-  .handler(async ({ data, context }) => markActivitiesDone(context.user.id, data))
+  .inputValidator(
+    z.object({
+      activityIds: z.array(id).min(1).max(500),
+      done: z.boolean().optional(),
+      mustDo: z.boolean().optional(),
+      typeId: updateActivitySchema.shape.typeId,
+    })
+  )
+  .handler(async ({ data, context }) => changeActivities(context.user.id, data))
 
 const tripOnTodayFn = createServerFn({ method: "GET" })
   .middleware([userGet])
@@ -218,9 +225,9 @@ export function saveActivity(data: z.input<typeof updateActivitySchema>) {
 export function placeActivity(data: z.input<typeof moveActivitySchema>) {
   return moveActivityFn({ data })
 }
-/** Mass select's Mark done or not done, in one request (More Travel features part 12). */
-export function markActivityListDone(activityIds: string[], done: boolean) {
-  return markDoneFn({ data: { activityIds, done } })
+/** Mass select's Mark done, Must do and Change type, in one request. */
+export function changeActivityList(activityIds: string[], change: { done?: boolean; mustDo?: boolean; typeId?: string | null }) {
+  return changeActivitiesFn({ data: { activityIds, ...change } })
 }
 export async function binActivityList(activityIds: string[]) {
   const answer = await binActivitiesFn({ data: { activityIds } })

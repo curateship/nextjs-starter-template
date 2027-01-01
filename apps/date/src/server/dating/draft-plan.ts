@@ -36,11 +36,11 @@ const JOKE_REST_MS = 7 * DAY_MS
  * "Only after they say yes"): the first app in the member's order with a
  * number to give, or the question which one they use. Only once they said
  * yes, at or above Move at score, and once for a lead: ignored or turned
- * down, it never comes back by itself.
+ * down, it never comes back by itself. Never on a yes the member set by hand.
  */
 export async function moveToOffer(match: MatchRow, conversation: Pick<Conversation, "place" | "chats" | "card">, settings: DatingSettings, db: CustomShellDb): Promise<MoveForAi | null> {
   const { place, chats, card } = conversation
-  if (place.chat || chats.length || !match.dateAcceptedAt || match.dateOutcome || match.moveSuggestedAt || match.stayHereAt) return null
+  if (place.chat || chats.length || !match.dateAcceptedAt || match.yesByHand || match.dateOutcome || match.moveSuggestedAt || match.stayHereAt) return null
   if (card?.aiScore === null || card?.aiScore === undefined || card.aiScore < settings.moveAtScore) return null
   const ready = await readyChatApps(match, db)
   if (!ready.length) return null

@@ -1,21 +1,21 @@
 import * as React from "react"
-import { BookmarkIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon, MapPinPlusIcon, PinIcon, PinOffIcon, PlusIcon, TextIcon } from "lucide-react"
+import { BookmarkIcon, Loader2Icon, MapPinPlusIcon, PinIcon, PinOffIcon, PlusIcon, TextIcon } from "lucide-react"
 
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { DayCount, useAddDays } from "@/components/travel/add-days"
 import { MenuButtonCover, type NewActivity } from "@/components/travel/new-activity"
 import { SearchPlacesAt } from "@/components/travel/search-places"
+import { StepArrow } from "@/components/travel/step-arrow"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { GAP_ROW } from "@/components/travel/use-day-times"
-import { WeekArrow } from "@/components/travel/week-arrows"
 import { Button } from "@/components/ui/button"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatMinutes, formatTime } from "@/lib/travel/board"
 import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
 import { timeOfMinutes } from "@/lib/travel/day-hours"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
+import { cn } from "@/lib/utils"
 
 /**
  * "Closed on Mondays" with "Move to Tue", along the foot of a card whose
@@ -94,7 +94,7 @@ export function GapLine({
 }
 
 /**
- * A column's "+" (Tyler, 27 Dec 2026: "Clicking on the + should give me 3 options"): New activity without its Google Maps
+ * A day's "+" on the Board, the List and the Calendar (Tyler, 27 Dec 2026: "Clicking on the + should give me 3 options"): New activity without its Google Maps
  * link box, that box by itself, and the day's description, written in its own place. Ideas has no description. Search
  * your Places is second in both (Travel features 11, part 11). It has no tooltip (Tyler, the same day: "Remove the tooltip").
  */
@@ -105,6 +105,8 @@ export function AddToDayMenu({
   newActivity,
   described,
   onDescribe,
+  size = "icon-sm",
+  className,
 }: {
   columnKey: string
   /** Null is Ideas. */
@@ -114,6 +116,8 @@ export function AddToDayMenu({
   /** The day has a description already. */
   described: boolean
   onDescribe: () => void
+  size?: "icon-sm" | "icon-xs"
+  className?: string
 }) {
   const [open, setOpen] = React.useState(false)
   const [searching, setSearching] = React.useState(false)
@@ -125,7 +129,7 @@ export function AddToDayMenu({
     then()
   }
   return (
-    <div className="relative">
+    <div className={cn("relative", className)}>
       <FoldingMenu
         label={`Add to ${label}`}
         fit
@@ -136,8 +140,8 @@ export function AddToDayMenu({
           handingOff.current = false
         }}
         trigger={
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Add to ${label}`}>
-            <PlusIcon className="size-4" />
+          <Button type="button" variant="ghost" size={size} aria-label={`Add to ${label}`}>
+            <PlusIcon className={size === "icon-xs" ? "size-3.5" : "size-4"} />
           </Button>
         }
       >
@@ -145,7 +149,7 @@ export function AddToDayMenu({
           New activity
         </MenuAction>
         <MenuAction icon={<BookmarkIcon className="size-4" />} onClick={pick(() => setSearching(true))}>
-          Search your Places
+          Your Places
         </MenuAction>
         <MenuAction icon={<MapPinPlusIcon className="size-4" />} onClick={pick(() => newActivity.open(columnKey, day, undefined, { boxes: "link" }))}>
           Google Maps link
@@ -156,7 +160,7 @@ export function AddToDayMenu({
           </MenuAction>
         )}
       </FoldingMenu>
-      {/* New activity and Search your Places hang from the "+" too, as on "+ Add". */}
+      {/* New activity and Your Places hang from the "+" too, as on "+ Add". */}
       {newActivity(columnKey, day, <MenuButtonCover />)}
       <SearchPlacesAt open={searching} day={day} onClose={() => setSearching(false)}>
         <MenuButtonCover />
@@ -196,45 +200,23 @@ export function PhoneDayPager({
 }) {
   return (
     <div className="flex items-center gap-1.5 border-b px-3 py-2">
-      <WeekArrow way="back" disabled={first} onStep={onStepWeek} />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button type="button" variant="outline" size="icon" aria-label="Day before" disabled={first} onClick={() => onStep(-1)}>
-            <ChevronLeftIcon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Day before</TooltipContent>
-      </Tooltip>
+      <StepArrow by={-1} unit="week" ended={first} onStep={onStepWeek} />
+      <StepArrow by={-1} unit="day" ended={first} onStep={onStep} />
       <span className="min-w-0 flex-1 text-center text-sm font-medium" aria-live="polite">
         {label}
       </span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button type="button" variant="outline" size="icon" aria-label="Day after" disabled={last} onClick={() => onStep(1)}>
-            <ChevronRightIcon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Day after</TooltipContent>
-      </Tooltip>
-      <WeekArrow way="on" disabled={last} onStep={onStepWeek} />
+      <StepArrow by={1} unit="day" ended={last} onStep={onStep} />
+      <StepArrow by={1} unit="week" ended={last} onStep={onStepWeek} />
     </div>
   )
 }
 
-/** The "+" after the last day's column: adds days at the end of the trip, as many as the number under it, up to 365, when it says why it's off. */
+/** The "+" after the last day's column: adds days at the end of the trip, as many as the number under it. At 365 a click says it can add no more. */
 export function AddDayButton() {
   const { trip } = useTrip().page
   const days = useAddDays(trip.days)
-  if (trip.days >= MAX_TRIP_DAYS) {
-    return (
-      <DisabledReason disabled reason={`A trip can have at most ${MAX_TRIP_DAYS} days`} className="h-fit shrink-0">
-        <Button type="button" variant="ghost" size="icon" aria-label="Add a day" disabled>
-          <PlusIcon className="size-4" />
-        </Button>
-      </DisabledReason>
-    )
-  }
-  const words = `Add ${days.words === "a day" ? `Day ${trip.days + 1}` : days.words}`
+  const full = trip.days >= MAX_TRIP_DAYS
+  const words = `Add ${full || days.words !== "a day" ? days.words : `Day ${trip.days + 1}`}`
   return (
     <div className="grid shrink-0 justify-items-center gap-1">
       <Tooltip>
@@ -245,7 +227,7 @@ export function AddDayButton() {
         </TooltipTrigger>
         <TooltipContent>{words}</TooltipContent>
       </Tooltip>
-      <DayCount days={days} onAdd={() => void days.add()} />
+      {full ? null : <DayCount days={days} onAdd={() => void days.add()} />}
     </div>
   )
 }

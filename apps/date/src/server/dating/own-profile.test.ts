@@ -335,7 +335,7 @@ describe("your profile", () => {
       await db.update(datePhones).set({ inControl: false })
       await pass()
       const [first] = await rows()
-      expect(first.moveError).toBe("Date is switched off for Pixel 8a. Switch it on in the dashboard's Phone panel first.")
+      expect(first.moveError).toBe("Date is switched off for Pixel 8a. Switch it on under Phone and profile on the dashboard first.")
       await db.update(datePhones).set({ inControl: true })
       await pass()
       expect((await rows())[0].startedAt).toBeNull()

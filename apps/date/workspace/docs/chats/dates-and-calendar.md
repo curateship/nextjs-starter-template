@@ -20,9 +20,9 @@ His answers of 25 Dec 2026:
 The AI's notes call after new messages (`chats-and-replies.md`) also asks whether the member offered to meet and whether they clearly said yes. The offer counts whether the AI's draft made it or the member did in their own words. A maybe, a question back or a change of subject is not a yes. A yes keeps their line and the time it was noticed.
 
 - **They ask you out.** The same call notices them suggesting to meet, and "We should hang out sometime" is not that unless it asks for an answer. Needs says "They asked you out", and the draft is warm and names no day. **Yes, let's meet** on the lead counts as the yes, and so does a yes you send yourself.
-- **They want another day**, or can't make it: Needs says "Wants another day". A click opens the window that sets the time, and the draft that confirmed the old time is dropped. The AI may offer other days ("When they can't make it" below), and never agrees one.
+- **They want another day**, or can't make it: Needs says "Wants another day". A click opens the form that sets the time, and the draft that confirmed the old time is dropped. The AI may offer other days ("When they can't make it" below), and never agrees one.
 - **Their number** is kept when they sent one in the chat. A number counts only when its digits are in one of their own messages, so the AI can never make one up or hand back the member's own.
-- **Dates**, a row of the Dashboards block on the dashboard's left page beside Leads and Matches, lists every lead who said yes, with the time and place once set.
+- **Dates**, a row of the Dashboards block on the dashboard's left page, lists every lead who said yes, with the time and place once set.
 
 ## Free times and usual places
 
@@ -35,16 +35,16 @@ Rows under Dates in the You tab: **Free evenings**, a tick for each day of the w
 - **Dates a week**, a row under You, has no limit until you set one. With that many dates in the next 7 days the AI suggests no new one, and the line under the draft says why. A yes already given goes on.
 - **They are offered once for each yes**, unless they can't make it (below). After that the AI is told to offer and agree nothing, so "Thursday works" gets no time back from the AI. The lead then waits on the member, and Needs says "Set the time".
 - **A draft that names a day never goes out by itself**, whatever automate says. Under it: "This draft names a day. It waits for your Send." Date reads the draft for a day itself (`src/lib/dating/date-talk.ts`) and never takes the AI's word for it. It counts in every chat with a date on, so a draft that names a day nobody asked it to is held too.
-- **The window that sets the time** shows the usual places as buttons under Place.
+- **The form that sets the time** shows the usual places as buttons under Place.
 
 ## Days off
 
-On the month under Dates, the number of today or a later day opens a menu: **Not free this day** or **Away this week**, Monday to Sunday, and **Free again** or **Back this week** to undo it. The day turns grey and reads "Not free". It covers every app.
+On the month under Dates, the number of today or a later day opens a menu: **Not free** or **Not free this week**, Monday to Sunday, and **Free** or **Free this week** to undo it. The day turns grey and reads "Not free". It covers every app.
 
 - **It stops only the offers.** Swiping and replies go on. The AI is not told that you are away, because it would tell them.
 - **A date already set on the day stays**, and so does its event in Google Calendar.
 - **A waiting draft that offers the day is dropped**, and the next pass writes it again with other times. One that already went out is not taken back.
-- **The window that sets a time** says "You marked this day not free." and still saves.
+- **The form that sets a time** says "You marked this day not free." and still saves.
 
 Kept in `date_members` beside You and not in it, because You is saved whole from settings that may have been open since before. Days that have passed are dropped at the next change (`src/server/dating/days-off.ts`).
 
@@ -62,7 +62,7 @@ They write that they can't do the day that is set, or any of the ones offered. T
 
 ## The time they picked
 
-When they pick one of the offered times, or name another day, the notes call says which, with their line. The window that sets the time then opens with the day, the time and the place filled in, their line at its top, and "Nothing is set until you save it." (Tyler, 25 Dec 2026: "Answer fills the date").
+When they pick one of the offered times, or name another day, the notes call says which, with their line. The form that sets the time then opens with the day, the time and the place filled in, their line at its top, and "Nothing is set until you save it." (Tyler, 25 Dec 2026: "Answer fills the date").
 
 - **The time** is the hour in their line, or else the one that was offered, or else 7:00 PM for an evening and 3:00 PM for an afternoon. An hour the AI gives counts only when their own line has it.
 - **The place** is the usual place your offer named, or else the one already set.
@@ -71,7 +71,7 @@ When they pick one of the offered times, or name another day, the notes call say
 
 ## Before your date
 
-A card at the top of the dashboard's right panel on a lead with a yes: their line, their photos, when and where, their number, and three lines from the chat worth remembering. What they told you sits just below it, as tags under the profile. The three lines come from one small AI call, made when the yes is noticed and again on the day (below). **Write it again**, at the foot of the card, makes them from the whole chat on a click. A call that fails leaves the lines there were, says why on the card, and is not tried again by itself. The button under it opens the window that sets the time, with the line they said yes with at its top, the one asking for another day, or the one picking a time. It says **Add to calendar** once Google Calendar is connected, since saving then writes the event, and **Set the time and place** until then. Clicking their number copies it.
+**Before your date**, or **Your date** once its time came, a card at the top of the Profile tab of a lead with a yes: their line, their photos, when and where, their number, and three lines from the chat worth remembering. What they told you is further down the same tab. The three lines come from one small AI call, made when the yes is noticed and again on the day (below). **Write it again**, at the foot of the card, makes them from the whole chat on a click. A call that fails leaves the lines there were, says why on the card, and is not tried again by itself. The button under it opens the form that sets the time, with the line they said yes with at its top, the one asking for another day, or the one picking a time. It says **Add to calendar** once Google Calendar is connected, since saving then writes the event, and **Set the time and place** until then. Clicking their number copies it.
 
 **Three things to ask in person** sit under the three lines, written by the same call.
 
@@ -81,7 +81,7 @@ At 9:00 AM on the phone's clock on the day of a date with a time, Date does two 
 
 - **The brief is written again** from the whole chat, so what they said after the yes is in it. One made since that hour is left as it is.
 - **The AI writes one draft that confirms the date**, with the time and place the member set. It is headed "AI message to confirm the date" and always waits for Send: "This draft confirms your date. It waits for your Send." It takes the place of any draft that was waiting, and answers their newest message in the same words.
-- **In a chat app it ends with a map link** to the place, never on a dating app, where a link can look like spam. The window that sets the time shows the link first, made from the place, so a wrong spot is caught.
+- **In a chat app it ends with a map link** to the place, never on a dating app, where a link can look like spam. The form that sets the time shows the link first, made from the place, so a wrong spot is caught.
 - **None is written** for a chat that is over, moved to text the old way, flagged, or with AI drafts off, nor when their newest message already confirms the date.
 - **A date moved to another day** gets both again on that day. A confirming draft nobody sent goes once the date's time has passed.
 
@@ -96,17 +96,17 @@ Three hours after a date's time the lead waits on the member. Needs says "How di
 - **Went well**: the lead moves under **Dated**, a heading of its own after Date set. The AI goes on drafting, told that the date went well. It writes a short message about the evening, which waits for your Send, unless either of you wrote since the date. Three days on, with no new date, one draft suggests meeting again. The card on the Profile tab becomes "Your date", with when, where and their number.
 - **No spark**: the lead becomes Over, "No spark after the date", and the AI stops there. Unmatching stays by hand.
 - **Didn't happen**: the time and place are cleared, Date's event leaves Google Calendar, and the lead goes back to Chatting.
-- **Changing the answer**: **The date** in the lead's ⋮.
+- **Changing the answer**: **The date** in the lead's Details, its Status cell, or **Not right?** on the line that says how it went.
 - **Another yes** after Went well or Didn't happen is a new date. The lead is Date set again, and its time, place, brief and confirming draft start over. Only a yes in a message that came after the answer counts, so the old one is never read twice.
 - **What's working** on Overview counts, for each band of scores, how many dates went well (`../ai/swiping-and-scoring.md`).
 
 ## Add to calendar
 
-A window with the day, the time and the place, typed by the member or filled in from the time they picked. Its button has the same words as the one that opened it, or **Save changes** for a date that already has a time. **Clear the time** takes the place with it. It asks first, naming the time, the place and, when there is one, the event it deletes from Google Calendar. A day or a time that has passed says "That day has passed. Date will ask how it went." and still saves, so an old date can be written down. A sample says nothing was saved.
+A form with the day, the time and the place, in a dropdown where it was clicked, typed by the member or filled in from the time they picked. Its button has the same words as the one that opened it, or **Save changes** for a date that already has a time. **Delete the time** takes the place with it. It asks first, naming the time, the place and, when there is one, the event it deletes from Google Calendar. A day or a time that has passed says "That day has passed. Date will ask how it went." and still saves, so an old date can be written down. A sample says nothing was saved.
 
 ## The month on Dates
 
-The Calendar screen until 20 Oct 2026, when Tyler folded every Dating page into the dashboard. Dates shows a full-width month with each date that has a time written in its day, "7:00 PM Sofia", opening on the month of the next date, or of the latest date when every one has passed (`src/components/dating/dates-month.tsx`). It turns to the month of a date you just set, and stays put when the AI or the phone changes one. Clicking a date opens that lead. One whose time has passed is grey. Dates still waiting for a time are the rows under it. A day's number marks it as not free (Days off above). Google Calendar's connection is in the General tab of the ⋮ in the left panel's header.
+Dates shows a full-width month over its list, with each date that has a time written in its day, "7:00 PM Sofia", opening on the month of the next date, or of the latest date when every one has passed (`src/components/dating/dates-month.tsx`). It turns to the month of a date you just set, and stays put when the AI or the phone changes one. Clicking a date opens that lead. One whose time has passed is grey. Dates still waiting for a time are the rows under it. A day's number marks it as not free (Days off above). Google Calendar's connection is in the Settings tab of the left ⋮.
 
 ## Google Calendar
 
@@ -122,4 +122,4 @@ Optional, in the Dating settings under Google Calendar. There is one for the who
 
 - `src/server/dating/google-calendar.ts`, and the two addresses `src/routes/api/dating/google-calendar.ts` and `google-calendar_.callback.ts`, which check the session themselves because the guard test does not walk them.
 - `src/server/dating/dates.ts`: the day of the date and how it went. The offer is `dateForAi` in `src/server/dating/ai.ts`, with the times and places still free in `draft-plan.ts` beside it, and what a time, an offer, a pick and a round of other days are in `src/lib/dating/date-slots.ts`. An offer counts once its message goes out (`offerWent` in `src/server/tinder/store.ts`). Columns: `drizzle/0155_date_after_the_date.sql` to `0158_date_brief_again.sql`, and `0174_date_offers_and_repeats.sql`. Tests: `src/server/dating/dates-and-drafts.test.ts` and `agreeing-a-time.test.ts`.
-- `setDatePlan` and `agreedDates` in `src/server/dating/chats.ts`; the window is `src/components/dating/date-plan-dialog.tsx`; the screen is `src/components/dating/dating-calendar.tsx`.
+- `setDatePlan` and `agreedDates` in `src/server/dating/chats.ts`; the form is `src/components/dating/date-views.tsx`; the month is `src/components/dating/dates-month.tsx`.

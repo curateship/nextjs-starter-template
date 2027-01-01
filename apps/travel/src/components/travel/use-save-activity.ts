@@ -63,3 +63,11 @@ export function useSaveActivity(activityId: string) {
   )
   return [save, busy] as const
 }
+
+/** Renames from the panel's header. Throws once the reason is said, which keeps the name's box open. */
+export function useRename(activityId: string) {
+  const [save] = useSaveActivity(activityId)
+  return async (title: string) => {
+    if (!(await save({ title: title.replace(/\s+/g, " ") }))) throw new Error("The name was not saved.")
+  }
+}

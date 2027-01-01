@@ -1,6 +1,6 @@
 # Your profile
 
-Date reads your own Tinder profile, the AI suggests a better photo order, bio and prompt answers, and the phone makes a change only when you press Apply on it. The first-photo test puts each of your top 3 photos first for a week and keeps the one that brought the most matches per 100 likes. All of it is on the My profile panel, `?open=me` on the Dating dashboard (`src/components/dating/my-profile-panel.tsx`).
+Date reads your own Tinder profile, the AI suggests a better photo order, bio and prompt answers, and the phone makes a change only when you click Apply on it. The first-photo test puts each of your top 3 photos first for a week and keeps the one that brought the most matches per 100 likes. All of it is under **Phone and profile** on the Dating dashboard, in the **My Tinder profile** row (`?tab=devices&open=me`, `src/components/dating/my-profile-panel.tsx`).
 
 ## Tyler's rules
 
@@ -13,12 +13,12 @@ From the task `../tasks/features/03-your-profile.md`, 18 Oct 2026. They outrank 
 
 ## The suggestions
 
-- **Photo order, bio and each prompt** are their own block on the panel, each with Before and After.
+- **Photo order, bio and each prompt** are each their own part of **What the AI suggests**, with Before and After.
 - **Every photo opens full size** on a click, with next and previous through the row it is in, so After steps through the AI's order.
 - **Apply** puts one walk on the phone's list (`src/server/dating/own-profile.ts`, `applySuggestion`). While it runs, the block says "Applying on the phone".
 - **Every change is read back.** The walk saves on Tinder, reads the whole profile again, and fails if the profile does not show the change (`src/server/tinder/walks/account.ts`). A failed change says why in its own block, until the profile is read again, and nothing is recorded as applied.
 - **What a change replaces is kept just before the phone presses Done.** So Undo is there even when a walk fails after Tinder saved.
-- **After it works**, the block says "Applied 22 Oct". The AI's suggestions stay on the panel. Only Read it again clears them, because that asks the AI to look again.
+- **After it works**, the block says "Applied 22 Oct". The AI's suggestions stay there. Only Read it again clears them, because that asks the AI to look again.
 - **Did it help**: under an applied bio, prompt answer or photo order, the two weeks before it and the two weeks after it, "Before: 4 matches per 100 likes (2 of 50). After: 7 per 100 (3 of 43)." Fewer than 20 likes on a side says "not enough yet". While a first-photo test runs it says so and shows no numbers, because the test changes the profile too.
 - **Undo** sits on the block of the last Apply and puts back what that Apply replaced (`before` on `date_own_profile`). Once Undo has worked, Apply is offered again. After Read it again clears the suggestions, Undo sits under your profile instead.
 - **One change at a time.** A second Apply or an Undo while the phone is still making the last one is refused, so two never cross over what Undo puts back. A first-photo test's move waiting on the phone does not block the bio or a prompt.
@@ -41,7 +41,7 @@ From the task `../tasks/features/03-your-profile.md`, 18 Oct 2026. They outrank 
 
 ## The first-photo test
 
-- **Test my first photo** starts it, after a window that says it runs three weeks, that your photos change places, and that Undo for a photo order you applied goes, when there is one. It needs at least 3 photos, and only one test runs at a time. While it runs, Apply and Undo on the photo order are refused.
+- **Test my first photo** starts it, after a question that says it runs three weeks, that your photos change places, and that Undo for a photo order you applied goes, when there is one. It needs at least 3 photos, and only one test runs at a time. While it runs, Apply and Undo on the photo order are refused.
 - **Each week starts once Tinder shows that photo first.** The worker's pass asks the phone to put it first, reads it back, and the week's seven days start then (`photoTestStep`).
 - **A week counts the likes the member or the AI gave, and the matches made,** between its start and its end. Samples never count. The week running now shows its numbers so far.
 - **The card says how many likes each week had**, such as "30 matches per 100 likes (3 matches from 10 likes)". A slow week, such as a holiday, shows as few likes.

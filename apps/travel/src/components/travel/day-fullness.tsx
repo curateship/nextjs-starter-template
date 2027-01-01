@@ -50,7 +50,7 @@ export function DayFullness({ label, bar }: { label: string; bar: DayBar }) {
             {done ? (
               <span
                 data-day-done=""
-                className="absolute inset-y-0 left-0 rounded-full bg-emerald-500 transition-[width] motion-reduce:transition-none dark:bg-emerald-400"
+                className="absolute inset-y-0 left-0 rounded-full bg-green-600 transition-[width] motion-reduce:transition-none"
                 style={{ width: `${(done / whole) * 100}%` }}
               />
             ) : null}

@@ -199,7 +199,7 @@ describe("a trip's countries (Travel features 8, part 2)", () => {
     await updateActivity(anna.id, { activityId: ramen, rating: 5 }, database)
     const read = await loadOverviewPlaces(anna.id, database)
     // A row of a few words each, and not the places themselves.
-    expect(read.rated).toEqual([{ id: ramen, title: "Ramen", tripId, tripName: "Kyoto", rating: 5 }])
+    expect(read.rated).toEqual([{ id: ramen, title: "Ramen", tripId, tripName: "Kyoto", rating: 5, type: null }])
     expect(read.ratedCount).toBe(1)
     expect(read.been).toEqual({ countries: [{ code: "JP", name: "Japan", cities: ["Tokyo"], places: 1 }], unknown: 0 })
     expect(await loadOverviewPlaces(ben.id, database)).toEqual({ rated: [], ratedCount: 0, been: { countries: [], unknown: 0 } })

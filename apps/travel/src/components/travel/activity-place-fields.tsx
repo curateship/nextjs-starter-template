@@ -1,19 +1,21 @@
 import * as React from "react"
-import { ClockIcon, MapIcon, TriangleAlertIcon } from "lucide-react"
+import { ClockIcon, MapIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react"
 
 import { useBoardActions } from "@/components/travel/board-actions"
 import { useAskToCopy } from "@/components/travel/copy-question"
 import { HoursList, PlaceLines } from "@/components/travel/place-lines"
 import { LinkField, MapsLinkField, PhoneField } from "@/components/travel/place-link-fields"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
+import { StartTimeField } from "@/components/travel/start-time-field"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDayPlan } from "@/components/travel/use-day-plan"
 import { useCardSaving, useSaveActivity } from "@/components/travel/use-save-activity"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
+import { InfoTip } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Activity } from "@/lib/api/travel/trips"
 import { dateOfDay, weekday } from "@/lib/travel/dates"
 import { alreadyOnTripMessage } from "@/lib/travel/errors"
@@ -21,6 +23,9 @@ import { googleRatingLine } from "@/lib/travel/google-rating"
 import type { DrawnCard } from "@/lib/travel/repeat-cards"
 import { formatTime } from "@/lib/travel/board"
 import { hoursWarning, nearestOpenDay, nextOpening } from "@/lib/travel/hours"
+import type { ListedTime } from "@/lib/travel/day-plan"
+import type { Span as DayStretch } from "@/lib/travel/day-times"
+import { WEEK } from "@/lib/travel/repeat-words"
 import { findSamePlace } from "@/lib/travel/same-place"
 import { MAX_DAY_OPENINGS, type OpeningHours } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -44,7 +49,7 @@ function OpenInGoogleMaps({ place }: { place: NonNullable<Activity["place"]> }) 
       <Button asChild type="button" variant="outline" size="sm">
         <a href={mapsLink(place)} target="_blank" rel="noopener noreferrer">
           <MapIcon className="size-4" />
-          Open in Google Maps
+          Google Maps
         </a>
       </Button>
     </div>
@@ -71,8 +76,8 @@ export function ActivityPlaceReading({ activity }: { activity: DrawnCard }) {
  * Where the activity is (task parts 20, 21 and 22). Typing shows Google's
  * places; picking one saves its name, address and position, and fills its
  * opening hours, website and phone when Google has them. A place typed by
- * hand keeps whatever hours, website and phone were already there. "Open in
- * Google Maps" opens the place in a new tab.
+ * hand keeps whatever hours, website and phone were already there. "Google
+ * Maps" opens the place in a new tab.
  */
 export function ActivityPlaceFields({ activity }: { activity: DrawnCard }) {
   const dayLabel = useDayLabel()
@@ -81,6 +86,8 @@ export function ActivityPlaceFields({ activity }: { activity: DrawnCard }) {
   const { fillFromLink, fillPhoto } = useCardSaving(activity.id)
   const ask = useAskToCopy()
   const [editingHours, setEditingHours] = React.useState(false)
+  // What it has is a line of its own in the panel, so the box has the rest. As it opened, so none goes from under the cursor.
+  const [missing] = React.useState({ website: !activity.website, menu: !activity.menuUrl, phone: !activity.phone })
   const idBase = `activity-${activity.id}`
   const date = activity.day === null ? null : dateOfDay(page.trip.startDate, activity.day)
   const onWeekday = date ? weekday(date) : null
@@ -164,6 +171,7 @@ export function ActivityPlaceFields({ activity }: { activity: DrawnCard }) {
           <div className="flex items-center gap-2">
             <ClockIcon className="size-3.5 text-muted-foreground" aria-hidden />
             <span className="text-sm font-medium">Opening hours</span>
+            <InfoTip about="Opening hours" tip="With a start date, an activity set outside them shows a warning." />
             <Button
               type="button"
               variant="ghost"
@@ -204,30 +212,27 @@ export function ActivityPlaceFields({ activity }: { activity: DrawnCard }) {
           ) : activity.openingHours ? (
             <HoursList hours={activity.openingHours} onWeekday={onWeekday} />
           ) : (
-            <p className="text-xs text-muted-foreground">
-              {date ? "No hours yet." : "No hours yet. With a start date, a card set outside them warns."}
-            </p>
+            <p className="text-xs text-muted-foreground">None</p>
           )}
         </div>
 
-        <LinkField
-          id={`${idBase}-website`}
-          label="Website"
-          value={activity.website}
-          onSave={(website) => save({ website })}
-        />
-        <LinkField id={`${idBase}-menu`} label="Menu" value={activity.menuUrl} onSave={(menuUrl) => save({ menuUrl })} />
-        <PhoneField id={`${idBase}-phone`} value={activity.phone} onSave={(phone) => save({ phone })} />
+        {missing.website ? <LinkField id={`${idBase}-website`} label="Website" value={activity.website} onSave={(website) => save({ website })} /> : null}
+        {missing.menu ? <LinkField id={`${idBase}-menu`} label="Menu" value={activity.menuUrl} onSave={(menuUrl) => save({ menuUrl })} /> : null}
+        {missing.phone ? <PhoneField id={`${idBase}-phone`} value={activity.phone} onSave={(phone) => save({ phone })} /> : null}
       </div>
   )
 }
-
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
 type Span = NonNullable<OpeningHours[number]>[number]
 
 /** What a day starts with when it's ticked open. */
 const USUAL_HOURS: Span = { open: "09:00", close: "17:00" }
+
+/** Every half hour of a day, to pick an opening or a closing time from. */
+const CLOCK_TIMES: readonly ListedTime[] = Array.from({ length: 48 }, (_, index) => ({ minutes: index * 30, taken: false }))
+/** What tells a typed "9" is 9 AM for opening and 9 PM for closing. */
+const OPENS: DayStretch = { start: 5 * 60, end: 17 * 60 }
+const CLOSES: DayStretch = { start: 12 * 60, end: 24 * 60 }
 
 /** A week nobody has set a day of. */
 const UNSET_WEEK: OpeningHours = Array.from({ length: 7 }, () => null)
@@ -244,13 +249,13 @@ const sameHours = (a: OpeningHours, b: OpeningHours) =>
 
 /**
  * Opening hours typed by hand, for a place Google doesn't have (task part 21):
- * one row per weekday with a line for each time it opens, Closed, or Not set
+ * one row per weekday, Monday first, with a line for each time it opens, Closed, or Not set
  * for a day nobody has set. A change saves when its field is left, and a field
  * left as it was saves nothing (Travel polish 3, part 2). A closing time
  * before the opening time runs past midnight. A time left empty goes back to
  * the last one saved and says why (Travel polish 5, part 25), and Copy to every
  * day gives the whole week one day's hours in one save (part 26). Add hours
- * gives a day one more opening, up to four, and Remove takes one away (Travel
+ * gives a day one more opening, up to four, and its bin takes one away (Travel
  * polish 6, part 14).
  */
 function HoursEditor({
@@ -280,34 +285,22 @@ function HoursEditor({
     setDraft(next)
     if (sameHours(next, kept)) return
     setKept(next)
-    // A refused save keeps what was typed, and leaving the field again tries it again.
-    if (!(await onSave(next))) setKept(kept)
-  }
-
-  /** Leaving a time saves the week, unless it was left empty: that goes back and nothing is sent. */
-  function leave(weekdayIndex: number, at: number, end: keyof Span) {
-    if (draft[weekdayIndex]?.[at]?.[end] !== "") {
-      void commit(draft)
-      return
-    }
-    // Never blank: a day just ticked, whose own save was refused, has no last time, so it gets the usual one.
-    const was = kept[weekdayIndex]?.[at]?.[end] || USUAL_HOURS[end]
-    setDraft(draft.map((spans, day) =>
-      day === weekdayIndex && spans ? spans.map((span, index) => (index === at ? { ...span, [end]: was } : span)) : spans
-    ))
-    showErrorToast("Type both times, or untick the day if it's closed.")
+    if (await onSave(next)) return
+    // Refused, it goes back to what is saved, unless something else was changed meanwhile.
+    setKept(kept)
+    setDraft((now) => (now === next ? kept : now))
   }
 
   const withDay = (weekdayIndex: number, spans: Span[]) => draft.map((day, index) => (index === weekdayIndex ? spans : day))
 
   return (
     <div className="grid gap-1.5">
-      {draft.map((spans, weekdayIndex) => {
-        const dayName = DAY_NAMES[weekdayIndex]
+      {WEEK.map(({ value: weekdayIndex, short, long: dayName }) => {
+        const spans = draft[weekdayIndex]
         const setDay = (next: Span[]) => void commit(withDay(weekdayIndex, next))
         return (
           <div key={weekdayIndex} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 text-xs">
-            <span className="flex h-8 items-center text-muted-foreground">{dayName.slice(0, 3)}</span>
+            <span className="flex h-8 items-center text-muted-foreground">{short}</span>
             <div className="flex min-w-0 gap-1.5">
               <span className="flex h-8 items-center">
                 <Checkbox
@@ -329,39 +322,54 @@ function HoursEditor({
               ) : (
                 <div className="grid min-w-0 gap-1.5">
                   {spans.map((span, at) => {
-                    const setSpan = (patch: Partial<Span>) =>
-                      setDraft(withDay(weekdayIndex, spans.map((each, index) => (index === at ? { ...each, ...patch } : each))))
+                    const setTime = (end: keyof Span, time: string) => {
+                      if (time) void commit(withDay(weekdayIndex, spans.map((each, index) => (index === at ? { ...each, [end]: time } : each))))
+                      // Emptied, it goes back to the time it had.
+                      else showErrorToast("Type both times, or untick the day if it's closed.")
+                    }
                     const name = at === 0 ? dayName : `${dayName}, opening ${at + 1},`
                     return (
                       <div key={at} className="flex flex-wrap items-center gap-1.5">
-                        {/* The browser draws the clock icon, dark on dark without the colour scheme. */}
-                        <Input
-                          type="time"
-                          aria-label={`${name} opens`}
-                          className="w-32 md:w-28 dark:[color-scheme:dark]"
-                          value={span.open}
-                          onChange={(event) => setSpan({ open: event.target.value })}
-                          onBlur={() => leave(weekdayIndex, at, "open")}
-                        />
+                        <div className="w-24">
+                          <StartTimeField
+                            id={`${idBase}-opens-${weekdayIndex}-${at}`}
+                            label={`${name} opens`}
+                            labelHidden
+                            clears={false}
+                            value={span.open}
+                            times={CLOCK_TIMES}
+                            hours={OPENS}
+                            onCommit={(time) => setTime("open", time)}
+                          />
+                        </div>
                         <span className="text-muted-foreground">to</span>
-                        <Input
-                          type="time"
-                          aria-label={`${name} closes`}
-                          className="w-32 md:w-28 dark:[color-scheme:dark]"
-                          value={span.close}
-                          onChange={(event) => setSpan({ close: event.target.value })}
-                          onBlur={() => leave(weekdayIndex, at, "close")}
-                        />
+                        <div className="w-24">
+                          <StartTimeField
+                            id={`${idBase}-closes-${weekdayIndex}-${at}`}
+                            label={`${name} closes`}
+                            labelHidden
+                            clears={false}
+                            value={span.close}
+                            times={CLOCK_TIMES}
+                            hours={CLOSES}
+                            onCommit={(time) => setTime("close", time)}
+                          />
+                        </div>
                         {at > 0 ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            aria-label={`Remove ${dayName}'s opening ${at + 1}`}
-                            onClick={() => setDay(spans.filter((_, index) => index !== at))}
-                          >
-                            Remove
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Delete ${dayName}'s opening ${at + 1}`}
+                                onClick={() => setDay(spans.filter((_, index) => index !== at))}
+                              >
+                                <Trash2Icon className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Delete this opening</TooltipContent>
+                          </Tooltip>
                         ) : null}
                       </div>
                     )
@@ -374,7 +382,7 @@ function HoursEditor({
                       aria-label={`Add hours to ${dayName}`}
                       onClick={() => {
                         if (spans.length >= MAX_DAY_OPENINGS) {
-                          showErrorToast(`A day can have at most ${MAX_DAY_OPENINGS} openings. Remove one to add another.`)
+                          showErrorToast(`A day can have at most ${MAX_DAY_OPENINGS} openings. Delete one to add another.`)
                           return
                         }
                         setDay([...spans, nextOpening(spans[spans.length - 1].close)])

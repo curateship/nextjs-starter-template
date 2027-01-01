@@ -2,7 +2,6 @@ import * as React from "react"
 
 import { useShownValue } from "@/components/travel/use-shown-value"
 import { fillSavedPlace } from "@/lib/api/travel/maps-link"
-import { addSavedTips } from "@/lib/api/travel/place-tips"
 import { editSavedPlace, type SavedPlace } from "@/lib/api/travel/saved-places"
 import { fillSavedPhoto, type PlaceDetails } from "@/lib/api/travel/services"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -92,16 +91,5 @@ export function useSavedPlaceSaving(
     onChange(place.id, picture)
   }
 
-  /** Tips by AI, after the notes. False once it is said why there are none. */
-  async function addTips() {
-    try {
-      onChange(place.id, await addSavedTips(place.id))
-      return true
-    } catch (error) {
-      showErrorToast(getTravelErrorMessage(error))
-      return false
-    }
-  }
-
-  return { save, been, fill, pickPlace, placeRound, addTips }
+  return { save, been, fill, pickPlace, placeRound }
 }

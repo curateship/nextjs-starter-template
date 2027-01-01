@@ -5,31 +5,33 @@ activity opens on arrival, and another opens when its card is clicked.
 
 ## The panel: details, then notes
 
-The header holds the type's icon, the activity's name written in place, and
-the ⋮. Under it, top to bottom: the Been here line, the details one per line
-(see "The details" below), the row of photos, then the notes. The details moved there
-out of the ⋮ on 20 Dec 2026 (task "Misc 3": "Move all these out of the 2 dot
-dropdown into the right panel"; Tyler picked "Above the notes"), then took
-the shape Tyler drew the same day ("revamp ui"). Before, the notes were all
-the panel showed (Tyler, 2 Nov 2026: "The only thing I want to see is the
-tiptap editor like in project task").
+The panel is drawn as every open record is (the shell's `RecordFrame`, [Three-panel
+pieces](../../../../docs/shell/three-panel-pieces.md)). The header holds the type's
+icon, the activity's name, and a dot for whether it is done. Under it, top to
+bottom: the Details card, the Contact card, the Quick notes card, then the
+footer with Mark done, Add tips and a ⋮. The details moved there out of the ⋮ on 20 Dec 2026 (task
+"Misc 3": "Move all these out of the 2 dot dropdown into the right panel"), and
+took the shared cards on 1 Jan 2027 (task "Trips 4"). The header has no ⋮.
 
-- **The name** in the header is its own field (Tyler, 20 Dec 2026: "make the
-  header title editable", after a large copy under the header went). Click it
-  and type; Enter or clicking away saves, Escape puts it back, and an emptied
-  name goes back to the saved one. It is as wide as its words, ends in "…"
-  when the panel is too narrow, and never runs under the ⋮. Pointed at or
-  typed in, it turns grey, with the keyboard ring drawn inside it so the
-  header never cuts it off. With no signal it can't be typed in. The code is
-  `ActivityTitle` in `src/components/travel/activity-details.tsx`.
+- **The name** is changed by clicking it. Enter or clicking away saves, Escape
+  puts it back, and an emptied name goes back to the saved one. A refused name
+  keeps the box open. With no signal it can't be typed in.
+- **The dot** is grey for Not done yet and green for Done, and pointing at it
+  says which. When something needs a look, such as a repeat left out of the open
+  day, the dot says it on a click.
+- **The picture behind the panel** is the activity's own, or the trip's cover
+  when it has none (`own-cover.tsx`).
+- **Cards fold.** Which ones are folded is remembered in this browser.
 
-**Work has a shorter panel** (Travel features 9, part 147). Place, Rating and Must do
+**Work has a shorter panel** (Travel features 9, part 147). Address, Rating and Must do
 are left out, and "Show more" brings them back for that activity until the page is
 loaded again. A line with something in it always shows, and one that is emptied stays until the
 activity is opened again. A repeat of type Work does the same. The rule is
 `src/components/travel/use-shorter-panel.ts`.
 
-The notes are always open to write in, in the shell's editor. Clicking a card open puts the
+The notes are in a card called Quick notes, the last one (Tyler, 1 Jan 2027: "put this
+into a block called "Quick notes""). A repeat and a saved place have the same card, and Add
+tips opens it when it is folded. They are always open to write in, in the shell's editor. Clicking a card open puts the
 blinking cursor in them, under "Write something", with no toolbar showing
 until words are selected (task "Misc"; Tyler, 3 Nov 2026: "clicking on task
 should not show the toolbar"). The activity opened by itself on arrival
@@ -73,13 +75,13 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   square act as a place to click to add image"). It is where the card's
   picture is set, so the details have no Picture line. Picking a place can
   fill it too. With no signal, a card with no photos shows no row.
-- **The first photo is the card's picture,** the one on the board and behind
+- **The first photo is the main photo,** the one on the board and behind
   the panel. The first one added becomes it, and dragging another photo to
-  the front makes that one the card's picture. A dropped photo stays where it
+  the front makes that one the main photo. A dropped photo stays where it
   was let go while it saves, and goes back if the save is refused. The card's
   picture has no ring of its own
   (Tyler, 20 Dec 2026: "remove the black border"); pointing at it says it is
-  the card's picture. The keyboard's ring is drawn inside a photo, so the
+  the main photo. The keyboard's ring is drawn inside a photo, so the
   panel never cuts it off.
 - **"+" at the end** opens the media library straight away, to upload a photo
   or pick one already there (Tyler, 6 Nov 2026: "this didnt need to open a
@@ -91,7 +93,7 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   add another."
 - **Clicking a photo** shows it large, with its credit, the arrows to the next
   and the one before, and Remove. The left and right arrow keys do the same as
-  the arrows, and so does a sideways swipe on a phone, left for the next. Any photo but the first has "Use as the card's picture", which moves
+  the arrows, and so does a sideways swipe on a phone, left for the next. Any photo but the first has "Use as the main photo", which moves
   it to the front as a drag does, for a phone or a keyboard. Remove asks first, in the window's own foot:
   "Remove this photo?" with Remove and Cancel. Cancel, Escape or moving to
   another photo drops the question. Removing takes it off the card; the file
@@ -104,7 +106,7 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   broken-picture icon (`cover-image.tsx`). A board card leaves the picture out.
   The row, the Photos tab, the Trips dashboard's right panel, Rate the trip and
   a note's Place block show the activity type's icon instead.
-- **Duplicate, Copy day and Copy trip** keep the photos with each copy. A card
+- **Duplicating a card, a day or a trip** keeps the photos with each copy. A card
   in the bin keeps its photos for when it comes back.
 - **With no signal** the photos show and open, but can't be added, moved or
   removed.
@@ -137,44 +139,35 @@ the trip page.
 
 ## The details
 
-The activity's details sit in the right panel, above the notes, one per
-line, as Tyler drew them on 20 Dec 2026 (task "Misc 3": "revamp ui", then
-"condense the rows a tiny bit"). From 6 Nov 2026 to 20 Dec 2026 they were
-grouped grey rows inside the ⋮. The code is
-`src/components/travel/activity-details.tsx`, and the line's look is
-`look="property"` in `src/components/travel/pick-rows.tsx`.
+The activity's details sit in two cards above the notes, one line each, the same
+lines every open record has (the shell's `property-rows.tsx`). Travel's own kinds
+of line are in `record-lines.tsx`, and the activity's are put together in
+`activity-details.tsx`.
 
-- **Each line** is an icon and the name in grey, then the value, with no box,
-  divider or arrow. Lines are 32px tall (Tyler, 27 Dec 2026: "reduce the
-  spacing between the row a bit") and turn grey while pointed at or open. An
-  empty value reads "None" in grey. Where the lines are narrower than 18rem the
-  value sits under its name and every line is 44px; from 18rem the name takes a
-  7rem column and the value sits beside it.
-- **Every line is the same height** (Tyler, 28 Dec 2026: "the spacing between
-  items all must be equal"). A value keeps to one line and ends in "…" where it
-  doesn't fit, and pointing at it then shows it whole
-  (`src/components/travel/one-line.tsx`).
-- **The space over the first line** is the 7px it has at the sides (Tyler, 28 Dec
-  2026: "should be the same padding as the sides"), with or without a picture
-  behind the header (`linesTop` in `src/lib/travel/panel-gutter.ts`).
+- **Each line** is an icon and the name in grey, then the value. The whole line is
+  the button. An empty value reads "None" in grey. A value keeps to one line and
+  ends in "…" where it doesn't fit, and pointing at it then shows it whole
+  (`one-line.tsx`).
 - **One press picks.** A line with choices drops them from the line, the
   current one ticked, and a pick saves and closes. A long list, such as Day
-  on a 30-day trip, opens scrolled to the ticked row (see
-  [The trip's left panel](the-trip-panel.md), Trip settings). The list is only as wide
-  as its longest choice, at least 10rem, and starts at the line's left edge,
-  not the line's whole width (Tyler, 20 Dec 2026: "reduce the width"). A typed value opens a
+  on a 30-day trip, opens scrolled to the ticked row. A typed value opens a
   small box with its fields. Escape closes that box.
 - Every field saves itself. There is no Save button.
+- **The Contact card** holds Address, Website, Menu and Phone when at least three of
+  them show. With fewer they are lines in Details. Website, Menu and Phone show only
+  when they have something. Which of the two it is stays put until another activity
+  opens, so a line never moves while it is being typed in.
 - **With no signal** the lines still show what they hold, and nothing opens but
-  Place. It opens to read when anything is saved about the place: the address,
+  Address. It opens to read when anything is saved about the place: the address,
   Google's rating, the opening hours, and the website, menu and phone as links,
-  with Open in Google Maps. Nothing in it changes anything.
+  with Google Maps. Nothing in it changes anything.
 
 The lines, in order:
 
+- **Status:** Not done yet or Done, with its dot. The footer's Mark done is the same change.
+- **Been here before:** the trip it was done on, when there was one. A click opens that visit.
 - **Type:** a chip of the type's name in a light wash of its colour, such as
-  a blue "Flight". It drops the person's types, each with its icon, and No
-  type.
+  a blue "Flight". It drops the person's types, each with its icon, and None.
 - **Must do:** a tick box alone, ticked for Must do (see "Must do" below),
   drawn in black rather than the site's main colour (Tyler, 20 Dec 2026: "the
   must do checkbox should be black").
@@ -190,8 +183,8 @@ The lines, in order:
 - **Day:** Ideas, or the day and its date, such as "Day 3 · Tue 29 Dec". Today
   reads "Day 2" and the green Today chip in place of its date, as on the Board.
 - **Time:** "8:10 AM · 3h", the start, then the length and the nights for a
-  stay in grey. It opens the start time, the length in hours and minutes, and nights for a stay, up to
-  365. With a start and a length, a grey line under them reads "Ends 11:30 AM",
+  stay in grey. It opens the start time, the length as a list of common lengths with Other for
+  one typed, and nights for a stay as a list of the nights left on the trip. With a start and a length, a grey line under them reads "Ends 11:30 AM",
   or "Ends 1:15 AM the next day" past midnight. Nights shows for a Hotel or anything with nights set. Clear, beside a
   start time that is set, takes it off and saves at once. New activity and
   Paste a booking have the same Clear.
@@ -209,26 +202,28 @@ The lines, in order:
   `src/lib/travel/weather.ts`).
 - **Holiday,** when the day is a public holiday in the country you are in that
   day, read only ([Outside services](outside-services.md)).
-- **Place:** the place's name, underlined. It opens a Google Maps link first (see below), then a search for the
-  address. With Google on, picking a suggestion
+- **Address:** it opens a Google Maps link first (see below), then a search for the
+  address, then the opening hours. Website, Menu and Phone are fields there only while they are
+  empty, since each has a line of its own once it has something. With Google on, picking a suggestion
   saves the place and fills its opening hours, website and phone. A spinner turns
-  in the box while Google is asked, and "No places found" shows when it has no
-  match. Escape puts back the saved place and leaves the window or dropdown
+  in the box while Google is asked, and `No places match "kyoto".` shows when it has no match.
+  Escape puts back the saved place and leaves the window or dropdown
   behind it open, so a stray letter can't replace a Google place with typed
   words. The next Escape closes what is behind. A typed place still saves when
   the box is left, and keeps the hours, website and phone that were there. The
   week of opening hours has the activity's own weekday in bold, once the trip has
-  dates. "Open in Google Maps" opens it in a new tab.
+  dates. "Google Maps" opens it in a new tab.
   Opening hours can be typed by hand (see "Opening hours" below). A start
   time outside the hours warns, such as "Closed at 6:00 PM on Tuesdays". A
   day the place is shut all day warns with or without a start time, "Closed
   on Mondays", with a "Move to Day 2 · Tue 3 Nov" button for the nearest
   day it's open, the same move as on the card. With no start date the
-  weekday isn't known, so it doesn't warn. Website and
-  Menu open in a new tab, and Phone has a Call button.
+  weekday isn't known, so it doesn't warn.
+- **In Places:** "Saved", or Save to Places, which saves it there on the click. An activity
+  that is only a name has no such line.
 - **Cost,** in the trip's currency, added up in the trip's Budget block.
-- **Rating:** once the activity is done or its day is over, 1 to 5 stars,
-  "Would go again", and Save to Places. The stars and Would go again
+- **Rating:** once the activity is done or its day is over, 1 to 5 stars and
+  "Would go again". The stars and Would go again
   change on the click and go back if the save is refused
   (`use-shown-value.ts`).
 
@@ -250,40 +245,32 @@ comes back, where other fields keep what was typed.
 - **The length** takes whole hours and whole minutes. Before, "1.5" hours saved
   15. A length the server refuses, such as 3 minutes, goes back too.
 
-Trip settings uses the same `pick-rows.tsx` in its own grey grouped look
-(`look="list"`, the default), and stays a tabbed ⋮ (`TabbedMenu`) in the
-left panel.
+## The footer and the right-click
 
-## The ⋮ menu
+**The footer** has Mark done, or Mark not done, and a ⋮ with the rest: Duplicate, Save to
+Places (which reads "Saved" once the place is there), Add to another trip, and Delete in
+red. An eye beside each one in the ⋮ puts it in the footer as a button or takes it back out,
+as on every open record. Mark done changes on the click, takes no second click until the
+save is in, and goes back if the save is refused. Done is the only state an activity has,
+since bookings went on 2 Nov 2026. Delete moves the card to the trip's Bin, where Put back
+returns it, so it doesn't ask first. With no signal there is no footer, since nothing could
+be saved.
 
-The ⋮ in the panel's header holds the activity's actions alone, as wide as
-its longest row: Add tips (see "Tips by AI" below), Duplicate activity and
-Save to Places, which reads "Saved" once the place is there, Add to another trip
-(Travel features 11, part 31), then Delete activity in red under a line of its own (task "Misc 3": "Add
-delete actvitiy button here"). Delete moves the card to the trip's bin, where
-Put back returns it, so it doesn't ask first.
+**A card's right-click** starts with the same list as the footer (`useActivityActions` in
+`activity-actions.tsx`), so neither has something the other lacks. Then come Must do and Add
+tips, and three rows that fold open, one at a time (`card-menu.tsx`):
 
-- **Why Delete went missing:** while the details were in the ⋮, the menu was
-  taller than most screens and Delete sat below its scroll, out of sight.
-- **Its look:** the shell's `src/components/shared/folding-menu.tsx`, the
-  same as "+ Add", the ⋮ at the end of the schedule's header and each day's
-  ⋮ (Tyler, 3 Nov 2026: "every time you created a dropdown, you made
-  something different so all of the dropdown has slightly different ui").
+- **Days:** Move to day, Copy to days, Repeat.
+- **Times:** Set a time, Set length, Lock time and Split in two.
+- **Place:** Google Maps, Open menu, Call and Copy address, each when the place has one.
 
-## The footer: Done
-
-The open activity's state is pinned to the bottom of the panel, with a line
-above it, as Project's task footer is (the Admin 3 panel design, 6 Nov 2026).
-It reads "Not done yet" with Mark done, or "Done" with Mark not done. Done is
-the only state an activity has, since bookings went on 2 Nov 2026. It changes
-on the click, takes no second click until the save is in, and goes back if the
-save is refused. With no
-signal there is no footer, since nothing could be saved.
+Take it off the trip comes before Delete for a card whose place is in Places.
 
 ## Opening hours
 
 Google fills them in with a place. Add or Edit under Opening hours types them
-by hand, one row per weekday.
+by hand, one row per weekday, Monday first. The times are picked from a list of half
+hours or typed.
 
 - **Each day is one of three things:** open, with a line for each time it
   opens (up to four, so lunch and dinner are two lines), Closed, or Not set.
@@ -399,17 +386,17 @@ fields automatically including the cover"; Tyler then picked "On an activity".
 
 ## Pasting several Maps links
 
-"+ Add" → Paste Maps links takes up to 20 Google Maps links in one go
+"+ Add" → Google Maps link takes up to 20 Google Maps links in one go
 (Tyler, 3 Nov 2026: "Ideas, wait for photos").
 
 - **What it takes:** links one per line, or anywhere in other text, such as
   a list a friend sent. Only Google Maps addresses are picked out, each once,
-  and a full stop or bracket after one isn't part of it. The window says how
-  many it found as the text is pasted.
+  and a full stop or bracket after one isn't part of it. A line says how many it found as the text
+  is pasted.
 - **Where they go:** every card lands at the end of the trip's Ideas.
 - **One at a time:** each link is filled the way the Google Maps link field
-  fills one, photo included, then the next. The board reloads as each lands,
-  and the window lists each by name, with "no photo" when none was found.
+  fills one, photo included, then the next. The board reloads as each lands, and the dropdown
+  lists each by name, with "no photo" when none was found.
   Each takes a few seconds, so 15 links take about a minute. One at a time
   keeps the hidden browser's waiting line under its 4, so every card gets
   its photo and nobody else waits behind a long paste.
@@ -418,18 +405,19 @@ fields automatically including the cover"; Tyler then picked "On an activity".
 - **A place already on the trip** makes no card either. It is listed as
   "Skipped: Kinkaku-ji is already on Day 2." in grey, not as a failure (see
   "A place already on the trip" below).
-- **Stopping:** "Stop after this one" ends the paste after the link being
-  read, and closing the window does the same. The button turns to "Stopping after
+- **Stopping:** "Stop after this one" ends the paste after the link being read. A click outside
+  only shuts the dropdown: the links go on, and opening it again shows them (Travel trips 4, part
+  10). The button turns to "Stopping after
   this one" with a spinner until that link is done. What was made stays.
-- **Opening one:** a place that was added is a link in the list. Clicking it
-  closes the window and opens the activity on the right.
-- **"Save them to Places too"** is a tick, off at first (Travel features 11, part 35). Each place
+- **Opening one:** a place that was added is a link in the list. Clicking it closes the dropdown
+  and opens the activity on the right.
+- **"Save to Places"** is a tick, off at first (Travel features 11, part 35). Each place
   is saved as it lands. One already in Places isn't saved twice, and one skipped because the
-  trip has it isn't saved. When Places is full the activities still land, and the window says
-  "3 places weren't saved to Places." with the reason.
+  trip has it isn't saved. When Places is full the activities still land, and a line says "3
+  places weren't saved to Places." with the reason.
 - **Links left over:** after a stop, the limit or a failure, "Put 3 links back"
   beside Done puts the ones that failed or were never tried back in the box,
-  ready for Add places. The ones that made a card, or were already on the trip,
+  ready for Add to Ideas. The ones that made a card, or were already on the trip,
   stay out. With none left over, Done is alone.
 - **Hidden Ideas:** the first card made brings the Ideas column back if it was
   hidden, as Suggest Ideas does, so the new cards are in view.
@@ -437,7 +425,7 @@ fields automatically including the cover"; Tyler then picked "On an activity".
   minutes. At the limit the paste stops and says to wait a few minutes.
 - **The live site** has no hidden browser yet (see below), so there each
   card fills from its link alone, with no photo or type, until Chromium is added.
-- **The code:** `src/components/travel/paste-links-dialog.tsx`,
+- **The code:** `src/components/travel/paste-links.tsx`,
   `addActivityFromMapsLink` in `src/server/travel/maps-link.ts`, and the link
   check, shared with the server, in `src/lib/travel/maps-links.ts`.
 
@@ -466,7 +454,7 @@ Tyler, 4 Nov 2026: "Rating, reviews, price", and "New fills only".
   link fills no rating.
 - **Where it is kept:** inside the card's place, with Google's kinds of place
   (used for the rainy-day swap on [The day board](the-day-board.md)). So it
-  travels with Copy trip, Copy day, Duplicate and saved places.
+  travels with a duplicated card, day or trip, and with saved places.
 - **The code:** `placeExtras` in `src/server/travel/google.ts`, and the line
   in `src/lib/travel/google-rating.ts`.
 
@@ -509,7 +497,7 @@ Tyler, 4 Nov 2026: "Only fill if empty".
 
 Tyler, 4 Nov 2026: "Skip it, say where". Adding a place the trip already has
 is skipped, with a message such as "Kinkaku-ji is already on Day 2.", or
-"Kinkaku-ji is already in Ideas." for one not on a day yet. Paste Maps links
+"Kinkaku-ji is already in Ideas." for one not on a day yet. Google Maps link in "+ Add"
 lists either under Skipped, on any day up to the trip's 365th
 (`ALREADY_ON_TRIP` in `src/lib/travel/errors.ts`).
 
@@ -518,12 +506,12 @@ lists either under Skipped, on any day up to the trip's 365th
   a card's place name, or its own name when it has no place. The same name in two
   different cities is two places (Travel features 11, part 3). With a city missing on
   either side, the name decides.
-- **Where it is checked:** Paste Maps links, a Maps link in New activity or
+- **Where it is checked:** Google Maps link in "+ Add", a Maps link in New activity or
   in the Place section, picking a place from the search, and every way
   a saved place is added.
 - **What doesn't count:** cards in the trip's bin, and the card being filled
   itself. A place typed by hand in the Place section is the person's own
-  words, so it is never refused. Duplicate, Copy day and Copy trip copy on
+  words, so it is never refused. Duplicating a card, a day or a trip copies on
   purpose and aren't checked.
 - **A place typed by hand** that matches another card is saved, and the
   Place section shows the same line under the address, such as "The Vintage
@@ -538,9 +526,8 @@ lists either under Skipped, on any day up to the trip's 365th
 Tyler, 4 Nov 2026: "Filter: Must do only", "AI plans around it", "Warn if
 left in Ideas".
 
-- **Setting it:** the Must do tick box in the card's details, or Mark must
-  do on a card's right-click, which reads "Mark not must do" on one that has
-  it.
+- **Setting it:** the Must do tick box in the card's details, or Must do on a card's right-click,
+  which has a tick on one that has it.
 - **On the card:** a filled flag after the name, never a star, so it can't be
   taken for a rating. Compact cards show it too.
 - **Filter** has Must do, and a saved view keeps it.
@@ -551,7 +538,7 @@ left in Ideas".
 - **Left in Ideas:** once a dated trip has started, a Must do card still in
   Ideas reads "Must do, not on a day yet" in red. A trip with no start date
   never warns.
-- **Copies** keep it: Copy trip, Copy day and Duplicate.
+- **Copies** keep it: a duplicated card, day or trip.
 - **Where it is kept:** `must_do` on `travel_activities`, migration
   `drizzle/0103_travel_must_do.sql`.
 
@@ -559,8 +546,11 @@ left in Ideas".
 
 Tyler, 4 Nov 2026: "Into the card's notes".
 
-- **Where:** Add tips, first in the card's ⋮ menu, before Duplicate.
-  The menu stays open with "Writing tips…" while the AI answers.
+- **Where:** Add tips, in the right panel's footer (Tyler, 1 Jan 2027, of the button under
+  the notes it was: "should not be down here"), and on the card's right-click.
+  A repeat has it too, and its tips go in the notes it has on every day.
+  The button turns to "Writing tips…" while the AI answers, and the right-click stays open.
+  A repeat has no Add tips while "Changes for" is on This day or Pick days, since its tips are for every day.
 - **What it writes:** three to five short tips, such as the best time to go,
   what to order, tickets or how long to allow, added after whatever the notes
   hold, under a "Tips" heading, as a list. The notes then show them, to change
@@ -568,8 +558,8 @@ Tyler, 4 Nov 2026: "Into the card's notes".
 - **It never rewrites:** pressing it again adds a second Tips list.
 - **What the AI is told:** the place's name and address, its type and the
   trip's destination, and never to invent prices, hours or phone numbers.
-- **A saved place has it too** (Travel features 11, part 39): an Add tips button under its
-  notes, in Places and in a trip's lists. The tips come along when the place is added to a
+- **A saved place has it too** (Travel features 11, part 39): Add tips in its
+  footer, in Places and in a trip's lists. The tips come along when the place is added to a
   trip. Words typed while the AI answers are kept, with the tips after them.
 - **Limits:** the person's monthly AI allowance, and at most 30 a person per
   10 minutes. With no AI key it says AI isn't set up. An answer with fewer
@@ -597,8 +587,8 @@ trip](places-on-a-trip.md#two-copies-of-one-place)).
 - **Away from a trip,** saved places live in the Trips dashboard's Places
   section, with Go again and Been beside them ([The Trips dashboard](trips-dashboard.md)).
   New place, Add to a trip on any day, editing and the Bin are there.
-- **Inside a trip,** they are in the lists of the Places block. "+ Add" → Saved places and
-  the bookmark on Ideas open All places ([Places on a trip](places-on-a-trip.md)). They
+- **Inside a trip,** they are in the lists of the Places block. "+ Add" → Your Places and the
+  bookmark on Ideas open All places ([Places on a trip](places-on-a-trip.md)). They
   opened a window with Saved and Go again tabs until 30 Dec 2026.
 
 **Editing a saved place:** it opens in the right panel, a line for each detail, on the
@@ -635,6 +625,7 @@ picked place, on the right").
 ## Where it lives
 
 `src/components/travel/activity-panel.tsx`, `activity-notes.tsx`, `activity-photos-row.tsx`, `saving-document.tsx`,
-`activity-menu.tsx` and the `activity-*-fields.tsx` fields its rows open.
+`activity-details.tsx` and the `activity-*-fields.tsx` fields its lines open. What can be done to an
+activity, in the panel's foot and on a right-click, is `activity-actions.tsx`.
 Saving is `src/server/travel/trips.ts` (`updateActivity`), saved places
 `saved-places.ts`.

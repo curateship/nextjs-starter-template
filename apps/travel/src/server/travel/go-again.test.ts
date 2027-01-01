@@ -7,7 +7,7 @@ import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import { addGoAgainToTrip } from "@/server/travel/saved-places"
-import { createActivity, createTrip, loadTripPage, markActivitiesDone, updateActivity } from "@/server/travel/trips"
+import { createActivity, createTrip, loadTripPage, changeActivities, updateActivity } from "@/server/travel/trips"
 import { listTypes } from "@/server/travel/types"
 
 let client: PGlite
@@ -51,22 +51,39 @@ describe("Go again (More Travel features part 14)", () => {
   })
 })
 
-describe("Mass select's Mark done (More Travel features part 12)", () => {
+describe("Mass select's Mark done, Must do and Change type", () => {
   it("marks every ticked card in one go, and skips cards that aren't the person's", async () => {
     const tokyo = await trip("Tokyo")
     const a = await createActivity(anna.id, { tripId: tokyo, day: 1, title: "A" }, database)
     const b = await createActivity(anna.id, { tripId: tokyo, day: 2, title: "B" }, database)
     const bens = await createTrip(ben.id, { name: "Ben's", days: 1, currency: "USD", startDate: null }, database)
     const other = await createActivity(ben.id, { tripId: bens.id, day: 1, title: "Ben's card" }, database)
-    expect(await markActivitiesDone(anna.id, { activityIds: [a.id, b.id, other.id], done: true }, database)).toEqual({
+    expect(await changeActivities(anna.id, { activityIds: [a.id, b.id, other.id], done: true }, database)).toEqual({
       changed: 2,
       skipped: 1,
     })
     expect((await loadTripPage(anna.id, tokyo, database)).activities.every((item) => item.done)).toBe(true)
     expect((await loadTripPage(ben.id, bens.id, database)).activities[0].done).toBe(false)
     // The same card twice counts once.
-    expect(await markActivitiesDone(anna.id, { activityIds: [a.id, a.id], done: false }, database)).toEqual({ changed: 1, skipped: 0 })
+    expect(await changeActivities(anna.id, { activityIds: [a.id, a.id], done: false }, database)).toEqual({ changed: 1, skipped: 0 })
     expect((await loadTripPage(anna.id, tokyo, database)).activities.find((item) => item.id === a.id)!.done).toBe(false)
+  })
+
+  it("marks them Must do or gives them a type, and leaves the rest of each as it was", async () => {
+    const tokyo = await trip("Tokyo")
+    const [type] = await listTypes(anna.id, database)
+    const [bens] = await listTypes(ben.id, database)
+    const a = await createActivity(anna.id, { tripId: tokyo, day: 1, title: "A" }, database)
+    const ids = { activityIds: [a.id] }
+    await changeActivities(anna.id, { ...ids, done: true }, database)
+    await changeActivities(anna.id, { ...ids, mustDo: true }, database)
+    await changeActivities(anna.id, { ...ids, typeId: type.id }, database)
+    const card = async () => (await loadTripPage(anna.id, tokyo, database)).activities[0]
+    expect(await card()).toMatchObject({ title: "A", done: true, mustDo: true, typeId: type.id })
+    // Someone else's type is refused, and no type is a choice too.
+    await expect(changeActivities(anna.id, { ...ids, typeId: bens.id }, database)).rejects.toThrow(TRAVEL_ERRORS.typeNotFound)
+    await changeActivities(anna.id, { ...ids, typeId: null }, database)
+    expect(await card()).toMatchObject({ mustDo: true, typeId: null })
   })
 })
 

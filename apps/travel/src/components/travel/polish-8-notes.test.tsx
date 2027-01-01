@@ -4,9 +4,10 @@ import { createRoot } from "react-dom/client"
 import type { Editor } from "@tiptap/core"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { DashboardPagePanel } from "@/components/shared/three-panel/page-panel"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
-import { TripsPagePanel } from "@/components/travel/trips-page-panel"
+import { useHeldPage } from "@/components/travel/use-held-page"
 import { useCaughtUp, type OpenTrip } from "@/components/travel/use-caught-up"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -180,20 +181,27 @@ it("the Trips page holds its words too, and a refusal is said once (part 14)", a
   vi.mocked(saveTripsPage).mockRejectedValue(new Error("down"))
   const onPageChange = vi.fn()
   const page = { body: stored("Old"), locked: false } as never
+  const api = { save: saveTripsPage, lock: vi.fn(), setCover: vi.fn(), message: String }
+  function Panel({ userId, onHeldSaved }: { userId: string; onHeldSaved: () => void }) {
+    return (
+      <DashboardPagePanel
+        title="Trips"
+        page={page}
+        error={null}
+        onRetry={() => {}}
+        api={api}
+        onPageChange={() => {}}
+        dashboards={{ current: "trips", rows: [], hidden: [], onPick: () => {} }}
+        appBlocks={[]}
+        held={useHeldPage(userId, onHeldSaved)}
+      />
+    )
+  }
   const draw = async (userId = "anna", onPageChange = vi.fn()) => {
     act(() =>
       root.render(
         <TooltipProvider>
-          <TripsPagePanel
-            userId={userId}
-            page={page}
-            error={null}
-            onRetry={() => {}}
-            blocks={{} as never}
-            widgets={null}
-            menuState={{ open: false, onOpenChange: () => {}, tab: "page", onTabChange: () => {} } as never}
-            onPageChange={onPageChange}
-          />
+          <Panel userId={userId} onHeldSaved={onPageChange} />
         </TooltipProvider>
       )
     )

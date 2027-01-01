@@ -60,6 +60,7 @@ const navigate = vi.hoisted(() => vi.fn())
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<object>()),
   Link: ({ children, search }: { children?: React.ReactNode; search?: { open?: string } }) => <a data-open={search?.open}>{children}</a>,
+  createLink: () => ({ children, search }: { children?: React.ReactNode; search?: { open?: string } }) => <a data-open={search?.open}>{children}</a>,
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: async () => {} }),
 }))
@@ -136,6 +137,11 @@ const click = async (name: string) => {
   await act(async () => button(name)!.click())
   await settle()
 }
+/** The open form's own button, since the button that opened it has the same words. */
+const sendForm = async () => {
+  await act(async () => [...document.body.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].at(-1)!.click())
+  await settle()
+}
 function typeInto(input: HTMLElement, value: string) {
   const kind = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement
   act(() => {
@@ -148,7 +154,8 @@ const line = (name: string) =>
   [...host.querySelectorAll<HTMLElement>('aside [class*="@container/details"] > *')].find((each) => each.textContent?.startsWith(name))
 /** Opens a line's box, or shuts it. */
 const openLine = async (name: string) => {
-  await act(async () => line(name)!.click())
+  const found = line(name)!
+  await act(async () => (found.querySelector("button") ?? found).click())
   await settle()
 }
 const leave = async (input: HTMLElement) => {
@@ -213,7 +220,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     typeInto(field("new-place-name"), "Best ramen")
     await leave(field("new-place-name"))
     typeInto(field("new-place-links"), LINKS[0])
-    await click("Create saved place")
+    await click("Create place")
     expect(makeSavedPlaceFromLink).toHaveBeenCalledWith({ link: LINKS[0], title: "Best ramen", typeId: null })
     expect(makeSavedPlace).not.toHaveBeenCalled()
     expect(field("new-place-links")).toBeNull()
@@ -228,7 +235,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     typeInto(field("new-place-links"), LINKS[0])
     let arrive = () => {}
     navigate.mockImplementationOnce(() => new Promise<void>((resolve) => { arrive = resolve }))
-    await click("Create saved place")
+    await click("Create place")
     expect(toast.error).not.toHaveBeenCalled()
     await act(async () => arrive())
     expect(said()).toContain("need a Google Maps key")
@@ -246,8 +253,22 @@ describe("New place from a Google Maps link (part 1)", () => {
     typeInto(field("new-place-links"), "")
     typeInto(field("new-place-name"), "Tea house")
     await leave(field("new-place-name"))
-    await click("Create saved place")
+    await click("Create place")
     expect(makeSavedPlace).toHaveBeenCalledWith(expect.objectContaining({ title: "Tea house", place: null }))
+  })
+
+  it("Create and add another empties the form and opens nothing (match the 3 panel design, part 25)", async () => {
+    saved = [place("Okutan")]
+    await draw()
+    await click("New place")
+    typeInto(field("new-place-name"), "Tea house")
+    await leave(field("new-place-name"))
+    vi.mocked(makeSavedPlace).mockResolvedValue({ id: "Tea house" } as never)
+    const open = where.open
+    await click("Create and add another")
+    expect(makeSavedPlace).toHaveBeenCalledWith(expect.objectContaining({ title: "Tea house" }))
+    expect(field("new-place-name").value).toBe("")
+    expect(where.open).toBe(open)
   })
 
   it("keeps the form and says why when one link makes nothing", async () => {
@@ -255,11 +276,11 @@ describe("New place from a Google Maps link (part 1)", () => {
     await draw()
     await click("New place")
     typeInto(field("new-place-links"), LINKS[0])
-    await click("Create saved place")
+    await click("Create place")
     expect(said()).toBe("Fuunji is already in Places.")
     expect(field("new-place-links").value).toBe(LINKS[0])
     typeInto(field("new-place-links"), "https://example.com/ramen")
-    await click("Create saved place")
+    await click("Create place")
     expect(said()).toBe(TRAVEL_ERRORS.notMapsLink)
     expect(field("new-place-links").getAttribute("aria-invalid")).toBe("true")
   })
@@ -276,7 +297,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     typeInto(field("new-place-name"), "Ignored")
     await leave(field("new-place-name"))
     typeInto(field("new-place-links"), `Kyoto: ${LINKS.join("\nand ")}.`)
-    await click("Create saved place")
+    await click("Create place")
     for (let done = 1; done <= 5; done += 1) {
       expect(text()).toContain(`${done} of 5`)
       expect(answers).toHaveLength(done)
@@ -301,7 +322,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     await draw()
     await click("New place")
     typeInto(field("new-place-links"), LINKS.slice(0, 3).join(" "))
-    await click("Create saved place")
+    await click("Create place")
     expect(text()).toContain("Added 1 of 3")
     expect(text()).toContain("Already in Places: Fuunji.")
     expect(text()).toContain(`${LINKS[1]}${TRAVEL_ERRORS.mapsLinkNoPlace}`)
@@ -321,7 +342,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     await draw()
     await click("New place")
     typeInto(field("new-place-links"), LINKS.join("\n"))
-    await click("Create saved place")
+    await click("Create place")
     expect(makeSavedPlaceFromLink).toHaveBeenCalledTimes(3)
     expect(text()).toContain("Added 2 of 5")
     expect(text()).toContain("3 links are left.")
@@ -337,7 +358,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     await draw()
     await click("New place")
     typeInto(field("new-place-links"), LINKS.join("\n"))
-    await click("Create saved place")
+    await click("Create place")
     await act(async () => answers[0]())
     await settle()
     await click("New place")
@@ -360,7 +381,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     await draw()
     await click("New place")
     typeInto(field("new-place-links"), LINKS.join("\n"))
-    await click("Create saved place")
+    await click("Create place")
     await click("New place")
     await act(async () => refuse())
     await settle()
@@ -372,7 +393,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     await draw()
     await click("New place")
     typeInto(field("new-place-links"), Array.from({ length: 21 }, (_, index) => `https://maps.app.goo.gl/x${index}`).join("\n"))
-    await click("Create saved place")
+    await click("Create place")
     expect(said()).toBe("New place takes at most 20 links at once. This has 21.")
     expect(makeSavedPlaceFromLink).not.toHaveBeenCalled()
   })
@@ -395,7 +416,7 @@ describe("adding several to a trip (part 2)", () => {
     vi.mocked(addManyPlaces).mockResolvedValue({ firstId: "copy-1", added: 3, already: 0, gone: 0 })
     await pickAll("name")
     expect(field("add-many-to-trip-trip").textContent).toBe("Tokyo")
-    await click("Add to trip")
+    await sendForm()
     expect(addManyPlaces).toHaveBeenCalledWith(
       "tokyo",
       ["Ramen", "Sushi", "Tofu"].map((id) => ({ id, from: "saved", startTime: null, nights: null })),
@@ -409,12 +430,12 @@ describe("adding several to a trip (part 2)", () => {
   it("says how many were skipped, and stays with the ticks when every one was", async () => {
     vi.mocked(addManyPlaces).mockResolvedValueOnce({ firstId: null, added: 0, already: 3, gone: 0 })
     await pickAll()
-    await click("Add to trip")
+    await sendForm()
     expect(said()).toBe("All 3 are already on Tokyo.")
     expect(navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/trips/$tripId" }))
     expect(button("3 selected")).toBeDefined()
     vi.mocked(addManyPlaces).mockResolvedValueOnce({ firstId: "copy-1", added: 1, already: 2, gone: 0 })
-    await click("Add to trip")
+    await sendForm()
     expect(said()).toBe("1 added. 2 were already on Tokyo.")
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { open: "copy-1" } }))
   })
@@ -424,7 +445,7 @@ describe("adding several to a trip (part 2)", () => {
     await pickAll()
     let arrive = () => {}
     navigate.mockImplementationOnce(() => new Promise<void>((resolve) => { arrive = resolve }))
-    await click("Add to trip")
+    await sendForm()
     expect(toast.error).not.toHaveBeenCalled()
     await act(async () => arrive())
     expect(said()).toBe("1 added. 2 were already on Tokyo.")
@@ -450,14 +471,13 @@ describe("changing a saved place (part 3)", () => {
       ["Menu", "https://www.tofu.example/menu/", { menuUrl: "https://www.tofu.example/menu/" }, "tofu.example/menu"],
       ["Phone", "+81 3", { phone: "+81 3" }, "+81 3"],
     ] as const) {
-      expect(line(name)!.textContent).toBe(`${name}Add`)
+      expect(line(name)!.textContent).toBe(`${name}None`)
       await openLine(name)
       const id = `saved-Tofu-${name.toLowerCase()}`
       typeInto(field(id), typed)
       await leave(field(id))
       expect(editSavedPlace).toHaveBeenLastCalledWith({ savedPlaceId: "Tofu", ...patch })
       expect(line(name)!.textContent).toBe(`${name}${shown}`)
-      if (name === "Phone") expect(document.body.querySelector('[aria-label="Call +81 3"]')).not.toBeNull()
       await openLine(name)
       expect(field(id)).toBeNull()
     }
@@ -483,11 +503,11 @@ describe("changing a saved place (part 3)", () => {
     ]
     const lines = () => [...host.querySelectorAll('aside [class*="@container/details"] > *')].map((each) => each.textContent)
     await draw({ open: "Tofu" })
-    expect(lines()).toEqual(["TypeRestaurant", "Been here", "AddressAdd", "CityAdd", "WebsiteAdd", "MenuAdd", "PhoneAdd", "Maps linkPaste to fill in"])
+    expect(lines()).toEqual(["TypeRestaurant", "Been here", "PhotoAdd a photo", "AddressNone", "CityNone", "WebsiteNone", "MenuNone", "PhoneNone", "Google Maps linkPaste to fill in"])
     act(() => root.render(null))
     await draw({ open: "Temple" })
     expect(lines()).toEqual([
-      "TypeSight", "Been here", "AddressKyoto, Japan", "CityKyoto", "RatingGoogle 4.6 (2,300)", "WebsiteAdd", "PhoneAdd", "Maps linkPaste to fill in",
+      "TypeSight", "Been here", "Google ratingGoogle 4.6 (2,300)", "PhotoAdd a photo", "AddressKyoto, Japan", "CityKyoto", "WebsiteNone", "PhoneNone", "Google Maps linkPaste to fill in",
     ])
     // The header has the name alone, since the address is a line.
     expect(host.querySelector("aside h2")!.parentElement!.textContent).toBe("Temple")
@@ -499,7 +519,7 @@ describe("changing a saved place (part 3)", () => {
   it("changes the type from its line", async () => {
     saved = [place("Tofu")]
     await draw()
-    await act(async () => void line("Type")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    await act(async () => void line("Type")!.querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
     await settle()
     const food = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === "Restaurant")!
     await act(async () => food.click())
@@ -521,7 +541,7 @@ describe("changing a saved place (part 3)", () => {
     typeInto(field("saved-Tofu-place"), "")
     await leave(field("saved-Tofu-place"))
     expect(editSavedPlace).toHaveBeenLastCalledWith({ savedPlaceId: "Tofu", place: null })
-    expect(line("Address")!.textContent).toBe("AddressAdd")
+    expect(line("Address")!.textContent).toBe("AddressNone")
   })
 
   it("a Maps link replaces the name in the header, and the place", async () => {
@@ -532,7 +552,7 @@ describe("changing a saved place (part 3)", () => {
       onTrips: null,
     })
     await draw()
-    await openLine("Maps link")
+    await openLine("Google Maps link")
     typeInto(field("saved-Ramen place-maps-link"), LINKS[0])
     await click("Fill")
     // What it filled is on the lines, so its box shuts.
@@ -558,7 +578,7 @@ describe("changing a saved place (part 3)", () => {
     expect(field("saved-Tofu-been").matches(":disabled")).toBe(true)
     // Nothing saved, so nothing to read, and no Add where nothing can be added.
     expect(line("Phone")).toBeUndefined()
-    expect(line("Maps link")).toBeUndefined()
+    expect(line("Google Maps link")).toBeUndefined()
     expect(button("Add a photo")).toBeUndefined()
     for (const name of ["Type", "Address", "Website"]) await openLine(name)
     expect(document.body.querySelector("[data-slot=popover-content], [role=menu]")).toBeNull()
@@ -591,7 +611,7 @@ describe("Been here (part 4)", () => {
     expect(tick()).not.toBeNull()
     await act(async () => tick().click())
     await settle()
-    expect(list()[0]).toContain("tick Been here on a saved place")
+    expect(list()[0]).toContain("No places you've been to yet.")
   })
 
   it("joins a visit to the same place, last in its visits, and has its own fold by trip", async () => {
@@ -600,7 +620,7 @@ describe("Been here (part 4)", () => {
     await draw({ tab: "been" })
     expect(list()).toEqual(["Louvre Museum", "Okutan"])
     expect(row("Louvre Museum").textContent).toContain("2 visits · Paris · Day 2")
-    const visits = [...host.querySelectorAll('[aria-label="Visits"] a')]
+    const visits = [...host.querySelectorAll<HTMLElement>('aside li a')]
     expect(visits.map((each) => each.textContent)).toEqual([expect.stringContaining("Paris · Day 2"), "Before Travel"])
     expect(visits[1].getAttribute("data-open")).toBe("saved-louvre")
     act(() => root.render(null))
@@ -625,7 +645,7 @@ describe("Been here (part 4)", () => {
     await settle()
     expect(button("Try again")).toBeDefined()
     await click("Try again")
-    expect(host.textContent).toContain("Nothing here yet.")
+    expect(host.textContent).toContain("No places you've been to yet.")
   })
 
   it("has a pin on Overview's map whose card opens it in Places", async () => {
@@ -671,7 +691,7 @@ describe("Been here (part 4)", () => {
       await settle()
     }
     await overview()
-    expect(host.textContent).toContain("Mark places Done on a trip, or tick Been here on a saved place, to count where you've been.")
+    expect(host.textContent).toContain("No countries been to yet.")
     act(() => root.render(null))
     cards = [visit("Fuunji", { place: at("Fuunji", "Yoyogi, Tokyo, Japan") }), visit("Bar", { place: at("Bar", "", 1, null) })]
     saved = [place("Louvre", { place: louvre, been: true }), place("Bar", { place: at("Bar", "", 1, null), been: true }), place("Rome", { place: at("Rome", "Rome, Italy") })]

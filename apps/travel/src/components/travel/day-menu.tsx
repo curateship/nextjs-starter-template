@@ -23,12 +23,13 @@ import {
 import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
 import { DayCount, useAddDays } from "@/components/travel/add-days"
 import { PointAnchor } from "@/components/travel/board-card"
-import { ClearTimesDialog } from "@/components/travel/clear-times-dialog"
+import { ClearTimesQuestion } from "@/components/travel/clear-times-question"
 import { DayFinder } from "@/components/travel/day-finder"
 import { DayHoursView } from "@/components/travel/day-hours-view"
 import { DayTicks } from "@/components/travel/day-ticks"
+import { ActionFold } from "@/components/travel/menu-fold"
 import { MenuStep, MenuView } from "@/components/travel/menu-view"
-import { RemoveDaysDialog, type LostCards } from "@/components/travel/remove-days-dialog"
+import { RemoveDaysDropdown, type LostCards } from "@/components/travel/remove-days"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useMenuViews } from "@/components/travel/use-menu-views"
@@ -86,8 +87,9 @@ export type DayRepeats = "on" | "skipped" | null
 /**
  * A day's own menu, the shared folding menu (Travel polish 2, part 6): add a day after it, tick
  * everything on it done, fill it with AI, put it in its best order, move it, swap it with another
- * day, copy it onto others, set its hours, lock or clear its times, remove it. Hours, and the three
- * that ask for a day, open in the menu's place, with a back arrow (Tyler, 27 Dec 2026).
+ * day, copy it onto others, set its hours, lock or clear its times, remove it. What is about its
+ * times folds under Times, and its lists of days under Move or copy. Hours, and the three that ask
+ * for a day, open in the menu's place, with a back arrow (Tyler, 27 Dec 2026).
  */
 export function DayMenu({
   menu: { view, setView, open, setOpen, at },
@@ -137,6 +139,9 @@ export function DayMenu({
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const [removing, setRemoving] = React.useState(false)
   const [clearing, setClearing] = React.useState(false)
+  // One fold open at a time, and still open when a list's back arrow is clicked.
+  const [unfolded, setUnfolded] = React.useState<"times" | "move" | null>(null)
+  const fold = (name: "times" | "move") => ({ open: unfolded === name, onToggle: () => setUnfolded((was) => (was === name ? null : name)) })
   const allLocked = timed.count > 0 && timed.locked === timed.count
   const noTimes = (verb: string) => timed.count === 0 && `Day ${day} has no times to ${verb}.`
 
@@ -181,7 +186,7 @@ export function DayMenu({
   )
 
   return (
-    // The menu and the window sit in the day's heading and over the board: a press in them mustn't drag the day,
+    // The menu and its questions sit in the day's heading and over the board: a press in them mustn't drag the day,
     // fold it, pan the board or, on a phone, swipe to another day.
     <div
       className="contents"
@@ -197,7 +202,10 @@ export function DayMenu({
         fit
         align={at ? "start" : "end"}
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (next) setUnfolded(null)
+        }}
         trigger={at ? <PointAnchor x={at.x} y={at.y} /> : button}
         onCloseAutoFocus={at ? (event) => event.preventDefault() : undefined}
       >
@@ -254,7 +262,7 @@ export function DayMenu({
                 {repeats === "on" ? "No repeats on this day" : "Bring repeats back"}
               </MenuAction>
             ) : null}
-            {/* More Travel features part 6: "Timed, in the gaps". Without an AI key the window says so. */}
+            {/* More Travel features part 6: "Timed, in the gaps". Without an AI key it says so. */}
             <MenuAction icon={<SparklesIcon className="size-4" />} onClick={pick(onFillDay)}>
               Fill this day
             </MenuAction>
@@ -265,36 +273,40 @@ export function DayMenu({
             >
               Best order
             </MenuAction>
-            <MenuStep view="hours" icon={<ClockIcon className="size-4" />} onClick={() => setView("hours")}>
-              Hours
-            </MenuStep>
-            <MenuAction icon={timesShown ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />} onClick={pick(onToggleTimes)}>
-              {timesShown ? "Hide" : "Show"} times on this day
-            </MenuAction>
-            {onLockTimes ? (
-              <MenuAction
-                icon={allLocked ? <LockOpenIcon className="size-4" /> : <LockIcon className="size-4" />}
-                onClick={orSay(noTimes("lock"), () => onLockTimes(!allLocked))}
-              >
-                {allLocked ? "Unlock times" : "Lock times"}
+            <ActionFold icon={ClockIcon} label="Times" {...fold("times")}>
+              <MenuStep view="hours" icon={<ClockIcon className="size-4" />} onClick={() => setView("hours")}>
+                Hours
+              </MenuStep>
+              <MenuAction icon={timesShown ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />} onClick={pick(onToggleTimes)}>
+                {timesShown ? "Hide" : "Show"} times on this day
               </MenuAction>
-            ) : null}
-            {onClearTimes ? (
-              <MenuAction
-                icon={<ClockFadingIcon className="size-4" />}
-                onClick={orSay(noTimes("clear") || (allLocked && `Every time on Day ${day} is locked. Unlock times first.`), () => setClearing(true))}
-              >
-                Clear times
-              </MenuAction>
-            ) : null}
-            {(["move", "swap", "copy"] as const).map((each) => {
-              const { label, icon, why } = lists[each]
-              return (
-                <MenuStep key={each} view={each} icon={icon} onClick={() => (why ? showErrorToast(why) : setView(each))}>
-                  {label}
-                </MenuStep>
-              )
-            })}
+              {onLockTimes ? (
+                <MenuAction
+                  icon={allLocked ? <LockOpenIcon className="size-4" /> : <LockIcon className="size-4" />}
+                  onClick={orSay(noTimes("lock"), () => onLockTimes(!allLocked))}
+                >
+                  {allLocked ? "Unlock times" : "Lock times"}
+                </MenuAction>
+              ) : null}
+              {onClearTimes ? (
+                <MenuAction
+                  icon={<ClockFadingIcon className="size-4" />}
+                  onClick={orSay(noTimes("clear") || (allLocked && `Every time on Day ${day} is locked. Unlock times first.`), () => setClearing(true))}
+                >
+                  Clear times
+                </MenuAction>
+              ) : null}
+            </ActionFold>
+            <ActionFold icon={CalendarDaysIcon} label="Move or copy" {...fold("move")}>
+              {(["move", "swap", "copy"] as const).map((each) => {
+                const { label, icon, why } = lists[each]
+                return (
+                  <MenuStep key={each} view={each} icon={icon} onClick={() => (why ? showErrorToast(why) : setView(each))}>
+                    {label}
+                  </MenuStep>
+                )
+              })}
+            </ActionFold>
             <MenuLine />
             <MenuAction
               icon={<Trash2Icon className="size-4" />}
@@ -306,7 +318,7 @@ export function DayMenu({
           </>
         )}
       </FoldingMenu>
-      <RemoveDaysDialog
+      <RemoveDaysDropdown
         open={removing}
         title={`Remove Day ${day}?`}
         count={count}
@@ -315,7 +327,7 @@ export function DayMenu({
         onClose={() => setRemoving(false)}
       />
       {onClearTimes ? (
-        <ClearTimesDialog
+        <ClearTimesQuestion
           day={day}
           open={clearing}
           count={timed.count - timed.locked}

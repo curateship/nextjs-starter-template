@@ -84,6 +84,7 @@ describe("a day's own hours (parts 74, 76 and 82)", () => {
   it("is in the day's ⋮, ticked on Same as the trip while it is", async () => {
     openPanel([], { trip: withHours({}) })
     await click("More for Day 2")
+    await click("Times")
     await click("Hours")
     expect(button("Same as the trip")!.querySelector('[aria-label="Picked"]')).not.toBeNull()
     await click("Same as the trip")
@@ -92,24 +93,78 @@ describe("a day's own hours (parts 74, 76 and 82)", () => {
 })
 
 describe("Trip settings (parts 75, 78 and 79)", () => {
-  it("has the weekends, how far apart the times are, and the time between activities", async () => {
+  const row = (name: string) => [...document.querySelectorAll("button")].find((each) => each.textContent?.startsWith(name))
+  const open = (name: string) => act(async () => void row(name)!.click())
+  /** A row with a few choices drops them, and one click picks. */
+  const pick = async (name: string, choice: string) => {
+    await act(async () => void row(name)!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 })))
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === choice)!.click())
+  }
+
+  it("has the weekends, how far apart the times are, and the time between activities, in one dropdown", async () => {
     openPanel([], { trip: { ...withHours({ weekend: { from: "10:00", to: "18:00" } }), startDate: "2099-01-19" } }, <TripMenu />)
     await click("Trip settings")
-    await act(async () => void [...document.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Available time"))!.click())
-    await choose("Every", "15 minutes")
+    await pick("Show times every", "15 minutes")
+    await open("Weekends")
     await act(async () => document.getElementById("trip-weekends")!.click())
+    await pick("Time between activities", "15 minutes")
     expect(vi.mocked(saveTrip).mock.calls.map(([input]) => input)).toEqual([
       { tripId: "trip-1", hours: { step: 15 } },
       { tripId: "trip-1", hours: { weekend: null } },
+      { tripId: "trip-1", hours: { gap: 15 } },
     ])
+  })
+
+  it("drops a box under a simple row with the menu still there, and keeps the menu's place for Cover photo", async () => {
+    openPanel([], {}, <TripMenu />)
+    await click("Trip settings")
+    await open("Name")
+    expect(document.getElementById("trip-name")).not.toBeNull()
+    expect(row("Destination")!.closest(".hidden")).toBeNull()
+    await open("Cover photo")
+    expect(row("Destination")!.closest(".hidden")).not.toBeNull()
+  })
+
+  it("has one box open at a time, and saves the name being typed as another opens", async () => {
+    openPanel([], {}, <TripMenu />)
+    await click("Trip settings")
+    await open("Name")
+    await settle()
+    await type(document.getElementById("trip-name") as HTMLInputElement, "Osaka")
+    await act(async () => void row("Destination")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 })))
+    await open("Destination")
+    expect(document.getElementById("trip-name")).toBeNull()
+    expect(document.getElementById("trip-destination")).not.toBeNull()
+    expect(vi.mocked(saveTrip).mock.calls.map(([input]) => input)).toEqual([{ tripId: "trip-1", name: "Osaka" }])
+  })
+
+  it("throws away the words being typed on Escape", async () => {
+    openPanel([], {}, <TripMenu />)
+    await click("Trip settings")
+    await open("Name")
+    await settle()
+    const box = document.getElementById("trip-name") as HTMLInputElement
+    act(() => box.focus())
+    await type(box, "Osaka")
+    await act(async () => void box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))
+    await settle()
+    expect(document.getElementById("trip-name")).toBeNull()
+    expect(saveTrip).not.toHaveBeenCalled()
+  })
+
+  it("has Rate the trip, Lock blocks, then Delete at its foot", async () => {
+    openPanel([], {}, <TripMenu />)
+    await click("Trip settings")
+    const rows = [...document.querySelectorAll('[data-slot="popover-content"] button')].map((each) => each.textContent)
+    expect(rows.slice(-3)).toEqual(["Rate the trip", "Lock blocks", "Delete"])
   })
 
   it("doesn't ask about weekends on a trip with no dates", async () => {
     openPanel([], { trip: withHours({}) }, <TripMenu />)
     await click("Trip settings")
-    await act(async () => void [...document.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Available time"))!.click())
+    expect(row("Weekends")).toBeUndefined()
+    await open("Available time")
     expect(document.getElementById("trip-hours-from")).not.toBeNull()
-    expect(document.getElementById("trip-weekends")).toBeNull()
   })
 })
 

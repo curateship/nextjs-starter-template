@@ -1,9 +1,9 @@
 import * as React from "react"
 
+import { FormDropdown } from "@/components/shared/clicked-dropdown"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayPlan } from "@/components/travel/use-day-plan"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { clashingRuns, moveClashes, skipClashes } from "@/lib/travel/repeat-clash"
 import type { ClashDays } from "@/lib/travel/repeat-schemas"
 import { dayNumbers } from "@/lib/travel/repeat-words"
@@ -60,7 +60,7 @@ export function ClashChoices({ clash, busy, onPick }: { clash: Clash; busy: bool
 
 export const clashLine = (clash: Clash) => `Clashes on ${dayNumbers(clash.days)}.`
 
-/** The same question over the page, for a new time on every day of a repeat already made. Closing it changes nothing. */
+/** The same question in a dropdown from the time that was changed, for a new time on every day of a repeat already made. Closing it changes nothing. */
 export function useClashQuestion() {
   const [asked, setAsked] = React.useState<{ clash: Clash; answer: (days: ClashDays | null) => void } | null>(null)
   const settle = (days: ClashDays | null) => {
@@ -70,22 +70,18 @@ export function useClashQuestion() {
   return {
     ask: (clash: Clash) => new Promise<ClashDays | null>((answer) => setAsked({ clash, answer })),
     question: (
-      <Dialog open={asked !== null} onOpenChange={(open) => (open ? undefined : settle(null))}>
-        <DialogContent variant="admin" className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{asked?.clash.title}</DialogTitle>
-          </DialogHeader>
-          <DialogBody className="grid gap-4">
-            <DialogDescription>{asked ? clashLine(asked.clash) : null}</DialogDescription>
-            {asked ? <ClashChoices clash={asked.clash} busy={false} onPick={settle} /> : null}
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => settle(null)}>
-              Cancel
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FormDropdown
+        open={asked !== null}
+        title={asked ? `${asked.clash.title}. ${clashLine(asked.clash)}` : ""}
+        footer={
+          <Button type="button" variant="outline" size="sm" onClick={() => settle(null)}>
+            Cancel
+          </Button>
+        }
+        onClose={() => settle(null)}
+      >
+        {asked ? <ClashChoices clash={asked.clash} busy={false} onPick={settle} /> : null}
+      </FormDropdown>
     ),
   }
 }

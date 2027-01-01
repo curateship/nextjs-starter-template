@@ -10,20 +10,21 @@ import { ShowLeftPanelProvider } from "@/components/shared/three-panels"
 import { ActivityPanel } from "@/components/travel/activity-panel"
 import { ActivityPlaceFields } from "@/components/travel/activity-place-fields"
 import { ActivityRatingFields } from "@/components/travel/activity-rating-fields"
-import { BinDialog } from "@/components/travel/bin-dialog"
+import { BinDropdown } from "@/components/travel/bin-dropdown"
 import type { BoardActions } from "@/components/travel/board-actions"
 import { DayBoard } from "@/components/travel/day-board"
-import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
-import { LocalDate } from "@/components/travel/local-day"
-import { ImageBlockView, LinksBlockView, VideoBlockView } from "@/components/travel/note-block-views"
+import { DraftPlan } from "@/components/travel/draft-plan"
+import { BinGoesLine } from "@/components/travel/local-day"
+import { ImageBlockView, LinksBlockView } from "@/components/travel/note-block-views"
+import { VideoBlockView } from "@/components/shared/notes/note-block-views"
 import { NotePhotoWords } from "@/components/travel/note-photo-words"
-import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
-import { PasteLinksDialog } from "@/components/travel/paste-links-dialog"
+import { PasteBooking } from "@/components/travel/paste-booking"
+import { PasteLinks } from "@/components/travel/paste-links"
 import { PlacesSection } from "@/components/travel/places-section"
-import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
+import { RateTrip } from "@/components/travel/rate-trip"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
 import { StartTimeField } from "@/components/travel/start-time-field"
-import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
+import { SuggestIdeas } from "@/components/travel/suggest-ideas"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripDayView } from "@/components/travel/trip-day-view"
@@ -132,6 +133,7 @@ vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSa
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<object>()),
   Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+  createLink: () => ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => () => {},
   useRouter: () => ({ invalidate: async () => {} }),
 }))
@@ -396,6 +398,8 @@ describe("another activity opened while a save runs (parts 1, 2 and 24)", () => 
 describe("the Calendar (parts 2, 7, 22 and 23)", () => {
   const start = "2099-01-05"
   const cell = (day: number) => host.querySelector(`[data-date="${addDays(start, day - 1)}"]`)!
+  /** The day's "+" comes before its activities. */
+  const onCell = (day: number, title: string) => [...cell(day).querySelectorAll("button")].find((each) => each.textContent?.includes(title))!
 
   it("keeps a dropped card on its new day while the save runs, and puts it back when refused", async () => {
     // The copy that follows the mouse is measured where the drag began, on 5 Jan.
@@ -407,13 +411,13 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
     const save = waiting()
     vi.mocked(placeActivity).mockReturnValueOnce(save.promise as never)
     const tea = card("Tea")
-    draw(tripPage([tea], { startDate: start }), <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
+    draw(tripPage([tea], { startDate: start }), <TripCalendarView newActivity={closedNewActivity} jump={null} activities={[tea]} />)
     const mouse = (target: EventTarget, name: string, x: number) =>
       act(async () => {
         target.dispatchEvent(new MouseEvent(name, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 20 }))
         await new Promise((resolve) => setTimeout(resolve, 20))
       })
-    await mouse(cell(1).querySelector("button")!, "mousedown", 510)
+    await mouse(onCell(1, "Tea"), "mousedown", 510)
     await mouse(document, "mousemove", 530)
     await mouse(document, "mousemove", 710)
     await mouse(document, "mouseup", 710)
@@ -428,7 +432,7 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
 
   it("says how many cards a filter hides on each day", () => {
     const [tea, walk] = [card("Tea"), card("Walk", { day: 2 })]
-    draw(tripPage([tea, walk], { startDate: start }), <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
+    draw(tripPage([tea, walk], { startDate: start }), <TripCalendarView newActivity={closedNewActivity} jump={null} activities={[tea]} />)
     expect(cell(1).textContent).not.toContain("hidden")
     expect(cell(2).textContent).toContain("1 hidden by the filter")
   })
@@ -436,15 +440,15 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
   it("has the board card's menu on a right-click, with no Mass select, and none with no signal", async () => {
     const tea = card("Tea")
     const page = tripPage([tea], { startDate: start })
-    draw(page, <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
-    await rightClick(cell(1).querySelector("button")!)
-    expect(row("Mark must do")).toBeDefined()
+    draw(page, <TripCalendarView newActivity={closedNewActivity} jump={null} activities={[tea]} />)
+    await rightClick(onCell(1, "Tea"))
+    expect(row("Must do")).toBeDefined()
     expect(row("Mass select")).toBeUndefined()
-    draw(page, <TripCalendarView newActivity={() => null} jump={null} key="offline" activities={[tea]} />, { readOnly: true })
+    draw(page, <TripCalendarView newActivity={closedNewActivity} jump={null} key="offline" activities={[tea]} />, { readOnly: true })
     await settle()
-    expect(row("Mark must do")).toBeUndefined()
-    await rightClick(cell(1).querySelector("button")!)
-    expect(row("Mark must do")).toBeUndefined()
+    expect(row("Must do")).toBeUndefined()
+    await rightClick(onCell(1, "Tea"))
+    expect(row("Must do")).toBeUndefined()
   })
 })
 
@@ -456,9 +460,10 @@ describe("the Day tab's right-click (part 23)", () => {
     for (const id of ["Lunch", "Museum"]) {
       const spot = [...host.querySelectorAll("button")].find((each) => each.textContent?.includes(id))!
       await rightClick(spot)
+      await act(async () => row("Days")!.click())
       await act(async () => row("Move to day")!.click())
       await act(async () => row("Day 3")!.click())
-      expect(actions.moveTo).toHaveBeenLastCalledWith(expect.objectContaining({ id }), 3)
+      expect(placeActivity).toHaveBeenLastCalledWith(expect.objectContaining({ activityId: id, day: 3 }))
     }
   })
 })
@@ -528,20 +533,20 @@ describe("what a filter hides (part 7)", () => {
 
   it("Photos counts them, and keeps its own line for a trip with none", () => {
     const tea = card("Tea", photo)
-    draw(tripPage([tea]), <TripPhotosView activities={[]} jump={null} />)
+    draw(tripPage([tea]), <TripPhotosView activities={[]} jump={null} onShowAll={() => {}} />)
     expect(text()).toContain("1 hidden by the filter")
-    expect(text()).not.toContain("No photos yet")
+    expect(text()).not.toContain("No photos on this trip yet.")
     draw(tripPage([card("Walk")]), <TripPhotosView activities={[card("Walk")]} jump={null} />)
-    expect(text()).toContain("No photos yet")
+    expect(text()).toContain("No photos on this trip yet.")
   })
 
   it("Map counts the days' cards", () => {
     const cards = [card("Tea"), card("Walk", { day: 2 }), card("Someday", { day: null })]
-    draw(tripPage(cards), <TripMapView activities={[cards[0]]} day={null} onDay={() => {}} />)
+    draw(tripPage(cards), <TripMapView activities={[cards[0]]} day={null} onDay={() => {}} onShowAll={() => {}} />)
     expect(text()).toContain("1 hidden by the filter")
-    draw(tripPage(cards), <TripMapView activities={[cards[0]]} day={1} onDay={() => {}} />)
+    draw(tripPage(cards), <TripMapView activities={[cards[0]]} day={1} onDay={() => {}} onShowAll={() => {}} />)
     expect(text()).not.toContain("hidden by the filter")
-    draw(tripPage(cards), <TripMapView activities={cards} day={null} onDay={() => {}} />)
+    draw(tripPage(cards), <TripMapView activities={cards} day={null} onDay={() => {}} onShowAll={() => {}} />)
     expect(text()).not.toContain("hidden by the filter")
   })
 })
@@ -553,7 +558,8 @@ describe("Move to day (part 14) and the must do line (part 19)", () => {
     draw(tripPage([tea]), board([tea], { moveTo, halvesOf: () => null }))
     const open = () => rightClick(host.querySelector('[data-activity-id="Tea"]')!)
     await open()
-    expect(row("Mark not must do")).toBeDefined()
+    expect(row("Must do")!.querySelector('[aria-label="Ticked"]')).not.toBeNull()
+    await act(async () => row("Days")!.click())
     await act(async () => row("Move to day")!.click())
     expect(row("Day 2")!.querySelector('[aria-label="Picked"]')).not.toBeNull()
     expect(row("Day 1")!.querySelector('[aria-label="Picked"]')).toBeNull()
@@ -592,11 +598,11 @@ describe("opening hours typed by hand (parts 25 and 26)", () => {
     draw(tripPage([tea]), <ActivityPlaceFields activity={tea} />)
     await click("Edit")
   }
-  const time = (name: string) => document.body.querySelector<HTMLInputElement>(`[aria-label="${name}"]`)!
+  const time = (name: string) => [...document.body.querySelectorAll("label")].find((each) => each.textContent === name)!.control as HTMLInputElement
 
   it("puts an emptied time back, says why, and sends nothing", async () => {
     await open()
-    for (const [name, was] of [["Monday opens", "09:00"], ["Monday closes", "17:00"]]) {
+    for (const [name, was] of [["Monday opens", "9:00 AM"], ["Monday closes", "5:00 PM"]]) {
       typeInto(time(name), "")
       await leave(time(name))
       expect(time(name).value).toBe(was)
@@ -622,9 +628,9 @@ describe("opening hours typed by hand (parts 25 and 26)", () => {
 describe("Paste Maps links keeps what it didn't add (part 8)", () => {
   const link = (index: number) => `https://maps.app.goo.gl/link${index}`
   async function paste(count: number) {
-    draw(tripPage([]), <PasteLinksDialog onOpenActivity={() => {}} open tripId="trip-1" onClose={() => {}} onLanded={async () => {}} />)
+    draw(tripPage([]), <PasteLinks onOpenActivity={() => {}} open tripId="trip-1" onClose={() => {}} onLanded={async () => {}} />)
     typeInto(document.getElementById("paste-links-text") as HTMLTextAreaElement, Array.from({ length: count }, (_, i) => link(i + 1)).join("\n"))
-    await click("Add places")
+    await click("Add to Ideas")
     await settle(20)
   }
 
@@ -637,7 +643,7 @@ describe("Paste Maps links keeps what it didn't add (part 8)", () => {
     await paste(5)
     await click("Put 3 links back")
     expect((document.getElementById("paste-links-text") as HTMLTextAreaElement).value).toBe([link(3), link(4), link(5)].join("\n"))
-    expect(button("Add places")).toBeDefined()
+    expect(button("Add to Ideas")).toBeDefined()
   })
 
   it("shows Done alone when every link was added", async () => {
@@ -651,14 +657,14 @@ describe("Paste Maps links keeps what it didn't add (part 8)", () => {
 describe("Rate the trip's last step (part 9)", () => {
   it("counts what was rated and skipped, and goes back", async () => {
     const [tea, walk] = [card("Tea", { done: true }), card("Walk", { done: true })]
-    draw(tripPage([tea, walk]), <RateTripDialog open onClose={() => {}} />)
+    draw(tripPage([tea, walk]), <RateTrip back={false} onLeave={() => {}} onClose={() => {}} />)
     await click("Skip")
-    draw(tripPage([{ ...tea, rating: 4 }, walk]), <RateTripDialog open onClose={() => {}} />)
+    draw(tripPage([{ ...tea, rating: 4 }, walk]), <RateTrip back={false} onLeave={() => {}} onClose={() => {}} />)
     await click("Skip")
     expect(text()).toContain("1 rated, 1 skipped")
     await click("Back")
-    expect(text()).toContain("Card 2 of 2")
-    draw(tripPage([{ ...tea, rating: 4 }, { ...walk, rating: 5 }]), <RateTripDialog open onClose={() => {}} />)
+    expect(text()).toContain("Activity 2 of 2")
+    draw(tripPage([{ ...tea, rating: 4 }, { ...walk, rating: 5 }]), <RateTrip back={false} onLeave={() => {}} onClose={() => {}} />)
     await click("Next")
     expect(text()).toContain("All 2 rated")
   })
@@ -668,11 +674,11 @@ describe("Draft a plan and Suggest Ideas (parts 11, 19 and 21)", () => {
   const plan = { items: [{ day: 1, title: "Tea", typeId: null, startTime: "09:00", durationMinutes: 60 }], days: [1] }
   const ideas = { items: [{ title: "Tea", typeId: null, reason: "" }] }
   const windows = {
-    "Draft a plan": [draftPlan, plan, DraftPlanDialog],
-    "Suggest Ideas": [suggestIdeas, ideas, SuggestIdeasDialog],
+    "Draft a plan": [draftPlan, plan, DraftPlan],
+    "Suggest Ideas": [suggestIdeas, ideas, SuggestIdeas],
   } as const
   function open(name: keyof typeof windows, onClose = vi.fn()) {
-    const Window = windows[name][2] as typeof DraftPlanDialog
+    const Window = windows[name][2] as typeof DraftPlan
     draw(tripPage([], { destination: null }), <Window open tripId="trip-1" startDate={null} today={null} types={types} onClose={onClose} onMade={async () => {}} />)
     return onClose
   }
@@ -681,39 +687,43 @@ describe("Draft a plan and Suggest Ideas (parts 11, 19 and 21)", () => {
   const askForPlan = () =>
     act(async () => [...document.body.querySelectorAll("button")].find((each) => /^Draft (\d+|1) days?$/.test(each.textContent ?? ""))?.click())
 
-  it.each(["Draft a plan", "Suggest Ideas"] as const)("%s asks before an untouched answer is thrown away, and not before it's there", async (name) => {
+  it.each(["Draft a plan", "Suggest Ideas"] as const)("%s keeps its answer through a click outside, and asks before it is thrown away", async (name) => {
     const [ask, answer] = windows[name]
     let land!: (value: unknown) => void
     vi.mocked(ask).mockReturnValueOnce(new Promise((resolve) => (land = resolve)) as never)
     const early = open(name)
     await askForPlan()
-    await click("Cancel")
-    expect(early).toHaveBeenCalledTimes(1)
-    const onClose = open(name)
+    // Shut while the AI answers, and the answer is there when it opens again.
+    const Window = windows[name][2] as typeof DraftPlan
+    draw(tripPage([], { destination: null }), <Window open={false} tripId="trip-1" startDate={null} today={null} types={types} onClose={early} onMade={async () => {}} />)
     await act(async () => land(answer))
+    const onClose = open(name)
+    await settle()
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(document.body.querySelector<HTMLInputElement>('input[aria-label="Name"]')!.value).toBe("Tea")
     await click("Cancel")
     expect(onClose).not.toHaveBeenCalled()
     expect(text()).toContain("Discard")
   })
 
-  it("closes without asking after Create", async () => {
+  it("closes without asking after Add", async () => {
     vi.mocked(draftPlan).mockResolvedValueOnce(plan as never)
     const onClose = open("Draft a plan")
     await askForPlan()
     await settle()
-    await click("Create 1 activity")
+    await click("Add 1 activity")
     await settle()
     expect(createPlan).toHaveBeenCalledTimes(1)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it("Create says activities with nothing ticked, and why it does nothing", async () => {
+  it("Add says activities with nothing ticked, and why it does nothing", async () => {
     vi.mocked(draftPlan).mockResolvedValueOnce(plan as never)
     open("Draft a plan")
     await askForPlan()
     await settle()
     await tick('[aria-label="Add Tea"]')
-    await click("Create activities")
+    await click("Add activities")
     expect(said()).toBe("Tick at least one activity to add.")
     expect(createPlan).not.toHaveBeenCalled()
   })
@@ -760,7 +770,7 @@ describe("Paste a booking's place (part 13)", () => {
       title: "Stay", typeId: "type-hotel", day: 1, date: null, startTime: null, nights: 2,
       placeName: "Kanra", address: "Somewhere 1", costCents: null, otherPrice: null,
     } as never)
-    draw(tripPage([]), <PasteBookingDialog open onClose={() => {}} tripId="trip-1" days={3} startDate={null} today={null} types={types} currency="JPY" onCreated={() => {}} />)
+    draw(tripPage([]), <PasteBooking open onClose={() => {}} tripId="trip-1" days={3} startDate={null} today={null} types={types} currency="JPY" onCreated={() => {}} />)
     typeInto(document.getElementById("paste-booking-email") as HTMLTextAreaElement, "Your stay")
     await click("Read email")
     await settle()
@@ -823,7 +833,7 @@ describe("New place (part 3)", () => {
 
   it("shows the place it kept, with no red mark, and makes it", async () => {
     await open()
-    await click("Create saved place")
+    await click("Create place")
     expect(place().getAttribute("aria-invalid")).toBe("true")
     await pickPlace("new-place-name")
     await click("New place")
@@ -831,7 +841,7 @@ describe("New place (part 3)", () => {
     await click("New place")
     expect(place().value).toBe("Hotel Kanra")
     expect(place().getAttribute("aria-invalid")).toBeNull()
-    await click("Create saved place")
+    await click("Create place")
     await settle()
     expect(makeSavedPlace).toHaveBeenCalledWith(expect.objectContaining({ title: "Hotel Kanra", place: google.place }))
   })
@@ -841,7 +851,7 @@ describe("New place (part 3)", () => {
     await pickPlace("new-place-name")
     typeInto(place(), "")
     await leave(place())
-    await click("Create saved place")
+    await click("Create place")
     expect(said()).toBe("Give the place a name, or paste a Google Maps link.")
     expect(makeSavedPlace).not.toHaveBeenCalled()
   })
@@ -877,18 +887,18 @@ describe("dates on the reader's own clock (part 12)", () => {
     process.env.TZ = zone
   })
 
-  it("dates a 9 PM Toronto note that day, with no mismatch as the page takes over", async () => {
+  it("counts a trip deleted at 9 PM in Toronto from that day, with no mismatch as the page takes over", async () => {
     process.env.TZ = "America/Toronto"
     const complaint = vi.spyOn(console, "error").mockImplementation(() => {})
-    const note = <LocalDate moment="2099-01-06T02:00:00.000Z" />
+    const line = <BinGoesLine deletedAt="2099-01-06T02:00:00.000Z" />
     const page = document.createElement("div")
-    page.innerHTML = renderToString(note)
-    expect(page.textContent).toBe("6 Jan 2099")
+    page.innerHTML = renderToString(line)
+    expect(page.textContent).toBe("Goes for good 5 Feb")
     let taken!: ReturnType<typeof hydrateRoot>
     await act(async () => {
-      taken = hydrateRoot(page, note)
+      taken = hydrateRoot(page, line)
     })
-    expect(page.textContent).toBe("5 Jan 2099")
+    expect(page.textContent).toBe("Goes for good 4 Feb")
     expect(complaint).not.toHaveBeenCalled()
     act(() => taken.unmount())
     complaint.mockRestore()
@@ -898,14 +908,14 @@ describe("dates on the reader's own clock (part 12)", () => {
 describe("the trip's Bin (part 29)", () => {
   it("starts each opening on the loading line", async () => {
     vi.mocked(loadBin).mockResolvedValueOnce({ activities: [], notes: [], repeats: [] } as never).mockReturnValueOnce(new Promise(() => {}))
-    const bin = (open: boolean) => draw(tripPage([]), <BinDialog open={open} onClose={() => {}} onPutBack={() => {}} />)
+    const bin = (open: boolean) => draw(tripPage([]), <BinDropdown open={open} onClose={() => {}} onPutBack={() => {}} />)
     bin(true)
     await settle()
-    expect(text()).toContain("The bin is empty.")
+    expect(text()).toContain("The Bin is empty.")
     bin(false)
     await settle()
     bin(true)
-    expect(text()).not.toContain("The bin is empty.")
+    expect(text()).not.toContain("The Bin is empty.")
   })
 })
 
@@ -973,9 +983,9 @@ describe("new ideas bring the Ideas column back (part 5)", () => {
     await click("Hide the Ideas column")
     expect(host.querySelector('[data-day-column="ideas"]')).toBeNull()
     await click("Add")
-    await click("Paste Maps links")
+    await click("Google Maps link")
     typeInto(document.getElementById("paste-links-text") as HTMLTextAreaElement, "https://maps.app.goo.gl/a")
-    await click("Add places")
+    await click("Add to Ideas")
     await settle(20)
   }
 

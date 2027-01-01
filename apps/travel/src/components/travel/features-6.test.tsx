@@ -134,7 +134,7 @@ describe("the Notes block (part 2)", () => {
       await settle()
     }
     expect(host.querySelectorAll('[data-page-block="noteNotes"]')).toHaveLength(1)
-    await act(async () => button("Add a note")!.click())
+    await act(async () => button("New note")!.click())
     await settle()
     expect(newTripNote).toHaveBeenCalledWith("trip-1")
     expect(openTripNote).toHaveBeenCalledWith("new", { fresh: true })
@@ -147,17 +147,17 @@ describe("the Notes block (part 2)", () => {
     const openTripNote = vi.fn()
     draw(page, <TripDetailsPanel />, { openTripNote })
     await settle()
-    act(() => host.querySelector<HTMLButtonElement>("[data-note-id]")!.click())
+    act(() => host.querySelector<HTMLButtonElement>("[data-hold]")!.click())
     expect(openTripNote).toHaveBeenCalledWith("n1")
     draw(page, <TripDetailsPanel />, { noteRequest: { noteId: "n1", at: 1 } })
     await settle()
-    expect(host.querySelector("[data-note-id]")).toBeNull()
+    expect(host.querySelector("[data-hold]")).toBeNull()
     expect(host.textContent).toContain("Ramen list")
     // Marked as a side panel's body, so a Budget block in the note looks as it does in the description.
     expect(host.querySelector("[data-side-panel-body] [data-notes-editor]")).not.toBeNull()
     act(() => button("Back to notes")!.click())
     await settle()
-    expect(host.querySelector("[data-note-id]")).not.toBeNull()
+    expect(host.querySelector("[data-hold]")).not.toBeNull()
   })
 
   it("has the standard block's ⋮, which moves and deletes it, and none while the description is locked", async () => {
@@ -195,18 +195,18 @@ describe("the Notes block (part 2)", () => {
 })
 
 describe("the trip's cover (part 3)", () => {
-  it("is the standard tiles: None, Sky, the trip's own pictures and +", async () => {
+  it("is the standard tiles: None, Sky, the trip's own photos, then Add a photo", async () => {
     const photo = "https://images.unsplash.com/photo-1"
     draw(tripPage({ coverUrl: photo }), <TripDetailsPanel />)
     await act(async () => button("Trip settings")!.click())
     await settle()
     const row = [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Cover photo"))!
-    expect(row.textContent).toContain("Picture")
+    expect(row.textContent).toContain("Photo")
     await act(async () => row.click())
     await settle()
     const tiles = document.body.querySelector('[role="radiogroup"][aria-label="Cover photo"]')!
     expect(tiles.querySelector(`img[src="${photo}"]`)).not.toBeNull()
-    expect(tiles.querySelector('[aria-label="Add a picture"]')).not.toBeNull()
+    expect(button("Add a photo")).toBeDefined()
     const sky = [...tiles.querySelectorAll<HTMLElement>("[aria-label]")].find((each) => each.getAttribute("aria-label")!.startsWith("Sky"))!
     await act(async () => sky.click())
     expect(saveTrip).toHaveBeenCalledWith({ tripId: "trip-1", coverUrl: "sky", coverImages: [photo] })
@@ -436,8 +436,8 @@ describe("One day by the hour (part 9)", () => {
     expect(setField).not.toHaveBeenCalled()
     act(() => block("Tea")!.querySelector("button")!.click())
     expect(openActivity).toHaveBeenCalledWith("Tea")
-    expect(button("Day before")!.disabled).toBe(true)
-    act(() => button("Day after")!.click())
+    expect(button("Previous day")!.className).toContain("invisible")
+    act(() => button("Next day")!.click())
     expect(onDay).toHaveBeenCalledWith(2)
   })
 })

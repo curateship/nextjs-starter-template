@@ -1,28 +1,74 @@
 import * as React from "react"
 
-import { Button } from "@/components/ui/button"
+import { DropdownAt, QuestionView } from "@/components/shared/dropdown-view"
+import type { DropdownSpot, ShownView } from "@/components/shared/use-dropdown-at"
 import { changeInPlaces, changeOnTrips } from "@/lib/api/travel/saved-places"
-import { changedName, onTripsQuestion, type SavedCopy, type TripCopies } from "@/lib/travel/place-copies"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
+import { lastClickSpot } from "@/lib/last-click"
+import { changedName, onTripsQuestion, type CopiedField, type SavedCopy, type TripCopies } from "@/lib/travel/place-copies"
+
+/** What the open question is about, so a line's own box gives way to it. */
+const AskedFields = React.createContext<readonly CopiedField[] | null>(null)
+export const AskedFieldsProvider = AskedFields.Provider
+export const useAskedFields = () => React.useContext(AskedFields)
+
+/** Stands after the name in a record's header, for a question about the name to hang from. */
+export const NameSpot = () => <span aria-hidden data-copied-field="title" className="h-5 w-0" />
+
+/** The line that was changed. One that isn't drawn, such as on a phone's Board, leaves it to hang from the last click. */
+function spotOf(fields: readonly CopiedField[]): DropdownSpot {
+  const line = fields
+    .flatMap((field) => [...document.querySelectorAll(`[data-copied-field="${field}"]`)])
+    .find((each) => each.getBoundingClientRect().height > 0)
+  return line ?? lastClickSpot()
+}
 
 /**
  * The question after a detail of a place kept twice was changed (Travel
- * features 11, part 29): on a trip and in Places. It stands at the top of the
- * right panel until it is answered, another place opens, or a second change
- * asks its own.
+ * features 11, part 29): on a trip and in Places. It drops from the line that
+ * was changed (Travel trips 4, part 5), and a click anywhere else answers
+ * "Only here".
  */
-function CopyQuestion({ words, busy, onChange, onLeave }: { words: string; busy: boolean; onChange: () => void; onLeave: () => void }) {
+function CopyQuestion({
+  fields,
+  question,
+  where,
+  busy,
+  rowId,
+  onChange,
+  onLeave,
+}: {
+  fields: readonly CopiedField[]
+  question: string
+  where: string
+  /** The place's row in a table, when the change was made there and not in its panel. */
+  rowId?: string
+  busy: boolean
+  onChange: () => void
+  onLeave: () => void
+}) {
+  const viewRef = React.useRef<ShownView | null>(null)
+  const [spot, setSpot] = React.useState<DropdownSpot | null>(null)
+  const [opensAt] = React.useState(fields)
+  useEffectBeforePaint(
+    () => setSpot(rowId === undefined ? spotOf(opensAt) : (document.querySelector(`[data-hold="${CSS.escape(rowId)}"]`)?.closest("tr") ?? lastClickSpot())),
+    [opensAt, rowId]
+  )
+  if (!spot) return null
   return (
-    <div role="status" className="grid gap-2 rounded-lg border bg-muted/50 p-3 text-sm">
-      <p>{words}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={busy} onClick={onChange}>
-          Change it too
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onLeave}>
-          Only here
-        </Button>
-      </div>
-    </div>
+    <DropdownAt spot={spot} viewRef={viewRef} label={question} onClose={onLeave}>
+      <QuestionView
+        back={false}
+        title={question}
+        description={`${changedName(fields)} changed ${where}.`}
+        confirmLabel="Change it too"
+        cancelLabel="Only here"
+        destructive={false}
+        busy={busy}
+        onLeave={onLeave}
+        onConfirm={onChange}
+      />
+    </DropdownAt>
   )
 }
 
@@ -50,7 +96,11 @@ export function CopyQuestions({ openId, children }: { openId: string | undefined
   }, [])
   const done = React.useCallback(() => setAsked(null), [])
   const value = React.useMemo<Asking>(() => ({ asked, ask, done }), [ask, asked, done])
-  return <AskedContext.Provider value={value}>{children}</AskedContext.Provider>
+  return (
+    <AskedContext.Provider value={value}>
+      <AskedFieldsProvider value={asked?.copy.fields ?? null}>{children}</AskedFieldsProvider>
+    </AskedContext.Provider>
+  )
 }
 
 export const useAskToCopy = () => React.useContext(AskedContext).ask
@@ -61,7 +111,10 @@ export function InPlacesQuestion({ activityId, run, busy }: { activityId: string
   if (asked?.activityId !== activityId) return null
   return (
     <CopyQuestion
-      words={`${changedName(asked.copy.fields)} changed on this trip. Change it in Places too?`}
+      key={asked.copy.fields.join()}
+      fields={asked.copy.fields}
+      question="Change it in Places too?"
+      where="on this trip"
       busy={busy}
       onLeave={done}
       onChange={async () => {
@@ -88,11 +141,48 @@ export function OnTripsQuestion({
 }) {
   return (
     <CopyQuestion
-      words={`${changedName(found.fields)} changed in Places. ${onTripsQuestion(found)}`}
+      key={found.fields.join()}
+      fields={found.fields}
+      question={onTripsQuestion(found)}
+      where="in Places"
       busy={busy}
       onLeave={() => onDone(false)}
       onChange={async () => {
         if (await run(() => changeOnTrips(savedPlaceId, found))) onDone(true)
+      }}
+    />
+  )
+}
+
+/** A question about a place changed in its row: on his trips, or in Places. */
+export type AskedInRow = { rowId: string } & ({ found: TripCopies } | { activityId: string; copy: SavedCopy })
+
+/** Either question, dropped from the row that was changed (Travel trips 4, part 9). */
+export function RowCopyQuestion({
+  asked,
+  run,
+  busy,
+  onDone,
+}: {
+  asked: AskedInRow
+  run: (change: () => Promise<unknown>) => Promise<boolean>
+  busy: boolean
+  /** `changed` once the other side has it. */
+  onDone: (changed: boolean) => void
+}) {
+  const onTrips = "found" in asked
+  const fields = onTrips ? asked.found.fields : asked.copy.fields
+  return (
+    <CopyQuestion
+      key={`${asked.rowId} ${fields.join()}`}
+      rowId={asked.rowId}
+      fields={fields}
+      question={onTrips ? onTripsQuestion(asked.found) : "Change it in Places too?"}
+      where={onTrips ? "in Places" : "on the trip"}
+      busy={busy}
+      onLeave={() => onDone(false)}
+      onChange={async () => {
+        if (await run(() => (onTrips ? changeOnTrips(asked.rowId, asked.found) : changeInPlaces(asked.activityId, asked.copy)))) onDone(true)
       }}
     />
   )

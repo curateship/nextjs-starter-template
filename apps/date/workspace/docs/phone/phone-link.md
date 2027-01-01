@@ -8,16 +8,16 @@ The server half is copied from Promo's rack link and trimmed to one phone talkin
 
 - **Source** is in `android/`, Kotlin, Android 12 or newer. `android/README.md` says which phone to buy and how to build and install it.
 - **It has not been compiled**, version 1.1.0 of 24 Dec 2026 included. The Mac it was written on has no Java or Android tools. The first build in Android Studio is its first check.
-- **One screen**: the server address, the six-digit code, Pair, a "Date is in control" switch, a line saying when the server last answered, and since version 1.1.0 **Allow** beside Notifications and Contacts, each with a line on what it is for.
+- **One screen.** Once paired, the top says so, with the "Date is in control" switch, "Here" or "Away since 9:40 PM" by the same 45 seconds the dashboard uses, and Unpair, which asks first. Under it are three steps, each marked Done or To do: turn on Date's permission, type the server address and the six-digit code, and **Allow** Notifications and Contacts, each with a line on what it is for. A problem shows in red under the box it is about.
 - **It runs as a foreground service** with a quiet notification, so Android does not stop it.
 
 ## Pairing
 
-- **Pair a phone** in the dashboard's phone panel shows a six-digit code that works once, for ten minutes. Only its hash is kept. The code is made for one app, and the phone it pairs becomes that app's phone (`../profiles.md`). Add an app shows one too. Once the ten minutes are up the code goes, and "This code has expired." stands there with **New code**, which makes another for the same app and phone.
+- **Pair a phone**, in the header of Phone and profile on the dashboard, asks which app and shows a six-digit code that works once, for ten minutes. Only its hash is kept. The code is made for one app, and the phone it pairs becomes that app's phone (`../profiles.md`). Add an app shows one too. Once the ten minutes are up the code goes, and "This code has expired." stands there with **New code**, which makes another for the same app and phone.
 - **The phone posts the code** to `/api/phone/pair` and gets its key back once. The key is kept encrypted with the server's key.
 - **Ten tries per address per fifteen minutes**, so a code cannot be guessed.
 - **Unpair** stops the key at once, cancels everything waiting and stops every app's loop on it. The phone's record and history stay; Pair it again gives a new key.
-- **A second app on a paired phone** needs no code: the Phone panel offers each paired phone by name, **Use Pixel 8a** (`shareAPhone` in `src/server/phone/link.ts`). The two apps' swiping hours may not overlap.
+- **A second app on a paired phone** needs no code: Pair a phone offers each paired phone by name, **Use Pixel 8a** (`shareAPhone` in `src/server/phone/link.ts`). The two apps' swiping hours may not overlap.
 - **The server needs `CUSTOM_SHELL_SECRET_ENCRYPTION_KEY`** set, or pairing is refused with words saying so.
 
 ## The signed messages
@@ -46,7 +46,7 @@ Open an app, read the screen, tap, swipe, type, back, home, take a picture, clos
 - **An empty text box sends no words.** Android reports an empty box's grey hint as its text; the phone sends it as `hint` only, so a hint is never taken for a bio or a message.
 - **A swipe with `holdMs`** rests the finger on its start that long first, then moves without lifting: a long press that turns into a drag, which is how a photo on the edit screen is picked up and moved. Up to 3 seconds.
 - **Each action has a time limit.** The phone gives up when it runs out; the server waits a minute more for the answer.
-- **One action at a time, in order.** Nothing is handed out while "Date is in control" is off in the dashboard's phone panel.
+- **One action at a time, in order.** Nothing is handed out while "Date is in control" is off under Phone and profile on the dashboard.
 
 ## What the phone can do
 

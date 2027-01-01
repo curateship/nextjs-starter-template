@@ -15,7 +15,7 @@ import { ownMatch } from "./owned"
 /**
  * A date from the yes to how it went (task "features/10", Parts 1 to 4): the
  * draft that confirms it, the brief written again on its day, and the
- * member's answer afterwards. Setting its time and place is `setDatePlan` in
+ * member's answer afterwards. Changing its time and place is `setDatePlan` in
  * `chats.ts`; only the member does that.
  */
 
@@ -150,22 +150,30 @@ export async function yesLetsMeet(member: DatingMember, matchId: string, db: Cus
   if (match.sample) throw new Error("This is a sample, so nothing was changed.")
   if (match.dateAcceptedAt && !match.dateOutcome) return
   if (!match.askedOutAt) throw new Error(`${match.theirName} has not asked you out.`)
+  await moveAfterYes(await sayYes(match, { line: match.askedOutLine, byHand: false }, db, now), db, now)
+}
+
+/** The yes on a lead, the member's own. After a date that went well, or never happened, it is for the next one, as a yes read off the chat is. */
+export async function sayYes(match: typeof dateMatches.$inferSelect, yes: { line: string; byHand: boolean }, db: CustomShellDb, now: Date) {
   const [accepted] = await db
     .update(dateMatches)
     .set({
       dateAcceptedAt: now,
-      dateAcceptedLine: match.askedOutLine,
+      dateAcceptedLine: yes.line,
+      yesByHand: yes.byHand,
       askedOutAt: null,
-      wantsMoveAt: null,
-      // After one that went well, or never happened, this is the next date, as a yes read off the chat is.
+      // One by hand agrees to no move, so a wish to move still waits for its answer.
+      ...(yes.byHand ? {} : { wantsMoveAt: null }),
       ...(match.dateOutcome ? NEXT_DATE : {}),
       ...(match.dateOutcome === "well" ? { earlierDatesWell: match.earlierDatesWell + 1 } : {}),
       ...NO_DRAFT,
+      // One being written just now is from before the yes.
+      aiStartedAt: null,
       updatedAt: now,
     })
     .where(eq(dateMatches.id, match.id))
     .returning()
-  await moveAfterYes(accepted, db, now)
+  return accepted
 }
 
 /**

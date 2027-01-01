@@ -2,6 +2,7 @@ import { overviewPlacesOf, type OverviewPlaces } from "@/lib/travel/trips-lists"
 import { db, type CustomShellDb } from "@/server/db"
 import { listSavedPlaces } from "@/server/travel/saved-places"
 import { listTripPlaces } from "@/server/travel/trips-dashboard"
+import { listTypes } from "@/server/travel/types"
 
 export type { OverviewPlaces } from "@/lib/travel/trips-lists"
 
@@ -13,6 +14,6 @@ export type { OverviewPlaces } from "@/lib/travel/trips-lists"
  * the Places section does, which still reads every place for its own lists.
  */
 export async function loadOverviewPlaces(userId: string, database: CustomShellDb = db): Promise<OverviewPlaces> {
-  const [places, saved] = await Promise.all([listTripPlaces(userId, database), listSavedPlaces(userId, database)])
-  return overviewPlacesOf(places, saved)
+  const [places, saved, types] = await Promise.all([listTripPlaces(userId, database), listSavedPlaces(userId, database), listTypes(userId, database)])
+  return overviewPlacesOf(places, saved, types)
 }

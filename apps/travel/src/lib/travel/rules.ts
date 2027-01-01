@@ -56,6 +56,8 @@ export const MAX_TRIP_DAYS = 365
 /** How long one of a trip's tags can be. */
 export const MAX_TAG_LENGTH = 30
 export const TRIP_NAME_MAX = 120
+/** An activity's, a repeat's and a place's. */
+export const ACTIVITY_NAME_MAX = 200
 
 /** The currencies a trip can be in. A short list people actually travel with. */
 export const CURRENCIES = [

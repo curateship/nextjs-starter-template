@@ -1,47 +1,57 @@
 import * as React from "react"
-import { ArrowLeftIcon, BookmarkCheckIcon, BookmarkMinusIcon, BookmarkPlusIcon, CalendarPlusIcon, ImagesIcon, ListIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-react"
+import { ArrowLeftIcon, BookmarkMinusIcon, BookmarkPlusIcon, CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
-import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { CrmTable, CrmGroupRow, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
+import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
+import { CrmTable, CrmGroupRow, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
+import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { useRowActions } from "@/components/shared/three-panel/row-actions"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { AddToDay } from "@/components/travel/add-to-day"
-import { AddToAnotherTrip } from "@/components/travel/add-to-trip"
+import { AddToDay, addToDayAction } from "@/components/travel/add-to-day"
+import { addToAnotherTripAction } from "@/components/travel/add-to-trip"
 import { useBoardActions } from "@/components/travel/board-actions"
+import { RenameCell } from "@/components/travel/cells"
 import { HoldRows, holdMark } from "@/components/travel/hold-rows"
 import { NewPlace } from "@/components/travel/new-place"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { NoSignalLine } from "@/components/travel/no-signal-line"
 import { goingCard } from "@/components/travel/place-actions"
 import { dayWords, PlaceDay, TAKE_OFF } from "@/components/travel/place-day"
+import { usePlaceRows } from "@/components/travel/place-cells"
 import { PicturesHeading, PlacePictures } from "@/components/travel/place-pictures"
-import { reachItems } from "@/components/travel/place-reach"
+import { reachActions } from "@/components/travel/place-reach"
+import { PlaceViewSwitch } from "@/components/travel/places-map"
 import { RatingValue } from "@/components/travel/stars"
-import { SuggestPlacesDialog } from "@/components/travel/suggest-places-dialog"
+import { SuggestPlaces } from "@/components/travel/suggest-places"
 import { useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useAddPlaces } from "@/components/travel/use-add-places"
 import { usePlaceList } from "@/components/travel/use-place-list"
+import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell, TableRow } from "@/components/ui/table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { changeSavedPlaceList } from "@/lib/api/travel/saved-places"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { bareNightsLine } from "@/lib/travel/hotel-nights"
-import { TRIP_PLACES_VIEW_KEY } from "@/lib/travel/panel-keys"
+import { TRIP_PLACES_FOLDS_KEY, TRIP_PLACES_VIEW_KEY } from "@/lib/travel/panel-keys"
 import { cityKey, listName, listWords } from "@/lib/travel/place-lists"
 import { openOnDay } from "@/lib/travel/repeat-cards"
 import { findSamePlace, placeFinder } from "@/lib/travel/same-place"
 import { ALL_PLACES, NOT_PLACES, type OnTripItem, type PlaceItem, type YourItem } from "@/lib/travel/trip-places"
+import { ACTIVITY_NAME_MAX } from "@/lib/travel/rules"
 import { wentLine } from "@/lib/travel/trips-lists"
+import { cn } from "@/lib/utils"
 
 const VIEWS = ["list", "pictures"] as const
 const EVERY_CITY = "every"
@@ -64,13 +74,14 @@ function lineOf(item: PlaceItem) {
  * All places, or one type's.
  *
  * - **On this trip:** by day, then the repeats, then Ideas. The button at the
- *   end changes the day.
+ *   end changes the day, and the one after a name renames it (Travel trips 4,
+ *   part 9).
  * - **Saved, not on this trip yet:** his saved places in the trip's cities and
  *   the ones he went to on other trips, each with "+ Add to a day".
  * - **Under them:** the saved ones with no city, and with a search that finds
  *   nothing here, how many it finds in other cities. Show lists them.
  * - **Header:** back to the Board, search, Select (the second group's, to add
- *   several to a day), Filter by city, New place, and a ⋮ with Show as pictures,
+ *   several to a day), Filter by city, List or Pictures, New place, and a ⋮ with
  *   Suggest more with AI on one type's list, and Save every place on the trip.
  */
 export function TripPlacesPanel() {
@@ -79,14 +90,14 @@ export function TripPlacesPanel() {
   const { hotels } = useAddPlaces()
   const actions = useBoardActions()
   const [run] = useTripAction(getTravelErrorMessage)
-  const folds = useFolds()
+  const folds = useRememberedFolds(TRIP_PLACES_FOLDS_KEY)
   const [view, setView] = useRememberedChoice(TRIP_PLACES_VIEW_KEY, "list", VIEWS)
   const [selecting, setSelecting] = React.useState(false)
   const selection = useSelection()
   const [menuAt, setMenuAt] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const [menuOpen, setMenuOpen] = React.useState(false)
   const [suggesting, setSuggesting] = React.useState(false)
-  // The row whose menu's Add to another trip was picked, and where its box opens.
-  const [sending, setSending] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const rowActions = useRowActions()
   const { trip, types } = page
   const words = (count?: number) => listWords(key, types, count)
 
@@ -125,30 +136,46 @@ export function TripPlacesPanel() {
     }, [])
   }, [found.onTrip, yours?.saved])
 
-  function menuFor(item: PlaceItem): RowMenuItem[] {
-    const reach = reachItems(item)
+  /** A place's right-click: how to reach it, then what its panel's foot has. One with no place on a map has Delete alone. */
+  function menuFor(item: PlaceItem): RecordAction[] {
+    const reach = reachActions(item)
     if (readOnly) return reach
-    if (isOnTrip(item) && yours?.otherTrips) {
-      reach.push({ label: "Add to another trip", icon: <CalendarPlusIcon className="size-4" />, onSelect: () => setSending(menuAt) })
+    if (isOnTrip(item)) {
+      const going = yours?.otherTrips ? [addToAnotherTripAction(trip.id, goingCard({ ...item.card, id: item.id }))] : []
+      if (item.kind === "repeat") return [...reach, ...going]
+      return [
+        ...reach,
+        ...going,
+        item.place
+          ? { tick: "off", label: TAKE_OFF.label, icon: BookmarkMinusIcon, act: () => void actions.takeOff(item.card) }
+          : { tick: "delete", label: "Delete", icon: Trash2Icon, destructive: true, act: () => void actions.remove([item.id]) },
+      ]
     }
-    if (item.kind === "card") {
-      if (!item.place) return [...reach, { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => void actions.remove([item.id]) }]
-      return [...reach, { label: TAKE_OFF.label, icon: <BookmarkMinusIcon className="size-4" />, onSelect: () => void actions.takeOff(item.card) }]
-    }
-    if (item.kind !== "saved") return reach
+    const add = addToDayAction([item], added(item))
+    if (item.kind !== "saved") return [...reach, add]
     return [
       ...reach,
+      add,
       {
+        tick: "delete",
         label: "Delete",
-        icon: <Trash2Icon className="size-4" />,
+        icon: Trash2Icon,
         destructive: true,
-        onSelect: () =>
+        act: () =>
           void run(async () => {
             await changeSavedPlaceList([item.id], "bin")
             await refresh()
           }),
       },
     ]
+  }
+
+  const placeRows = usePlaceRows({ onSavedChange: () => void refresh(), onCardChange: () => void refresh(), onCopied: () => void refresh() })
+  /** The name on the trip's own card, in Places, or on the trip he last went there on. */
+  const rename = (item: PlaceItem, title: string) => {
+    if (item.kind === "saved") return placeRows.savePlace(item, { title })
+    if (item.kind === "past") return placeRows.saveCard(item.visits[0], { title }, item.id)
+    return placeRows.saveCard({ id: item.id, repeat: item.kind === "repeat" }, { title })
   }
 
   const nights = types.find((type) => type.id === key)?.builtin === "hotel" ? bareNightsLine(hotels) : null
@@ -182,6 +209,7 @@ export function TripPlacesPanel() {
   const mainCell = (item: PlaceItem) => (
     <MainCell name={item.title} line={lineOf(item)} lead={<ActivityTypeIcon type={typesById.get(item.typeId ?? "")} />}>
       {item.rating === null ? null : <RatingValue rating={item.rating} className="shrink-0 text-xs" />}
+      {readOnly ? null : <RenameCell name={item.title} maxLength={ACTIVITY_NAME_MAX} onSave={(title) => void rename(item, title)} />}
       <span hidden {...holdMark(item.id)} />
     </MainCell>
   )
@@ -211,7 +239,6 @@ export function TripPlacesPanel() {
     ) : null
 
   const menuItem = menuAt ? [...found.onTrip, ...second].find((item) => item.id === menuAt.id) : undefined
-  const sent = sending ? found.onTrip.find((item) => item.id === sending.id) : undefined
   // All places is of no one type, and a flight or a day's work is no place to suggest.
   const suggestType = types.find((type) => type.id === key && !NOT_PLACES.includes(type.builtin))
   const canTick = menuItem !== undefined && !isOnTrip(menuItem) && !readOnly && !pictures
@@ -221,27 +248,42 @@ export function TripPlacesPanel() {
         tabs={
           <span className="flex min-w-0 items-center gap-2">
             <PanelReopenButton side="left" label="Show the trip details" />
-            <DashboardToolbarButton type="button" variant="outline" className="shrink-0 border-zinc-200/60 dark:border-zinc-700/60" onClick={() => list?.show(null)}>
-              <ArrowLeftIcon className="size-4" />
-              Board
-            </DashboardToolbarButton>
-            <h2 className={dashboardCardHeadingClassName}>{name}</h2>
+            {/* The same arrow the trip's own header has (Tyler, 1 Jan 2027: "this should just be an arrow back"). */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" aria-label="Back to the trip" className="-ml-1 shrink-0 rounded-lg" onClick={() => list?.show(null)}>
+                  <ArrowLeftIcon className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Back to the trip</TooltipContent>
+            </Tooltip>
+            <h2 className={cn(dashboardCardHeadingClassName, "truncate")}>{name}</h2>
           </span>
         }
         end={<PanelReopenButton side="right" label="Show the place" />}
         selected={
           ticking && picked.length ? (
-            <AddToDay
-              items={picked}
-              onAdded={(id) => {
-                selection.clear()
-                if (shown && picked.some((item) => item === shown)) list?.change({ listOpen: id })
-              }}
-            >
-              <DashboardToolbarButton type="button" variant="outline">
-                Add {picked.length} to a day
-              </DashboardToolbarButton>
-            </AddToDay>
+            <SelectedMenu
+              count={picked.length}
+              onClear={selection.clear}
+              pages={{}}
+              main={(menu) => (
+                <SelectedMenuRow
+                  onClick={() => {
+                    menu.close()
+                    rowActions.start(
+                      addToDayAction(picked, (id) => {
+                        selection.clear()
+                        if (shown && picked.some((item) => item === shown)) list?.change({ listOpen: id })
+                      })
+                    )
+                  }}
+                >
+                  <CalendarPlusIcon className="size-4" />
+                  Add to a day
+                </SelectedMenuRow>
+              )}
+            />
           ) : null
         }
         menuLabel={`More for ${name.toLowerCase()}`}
@@ -261,7 +303,7 @@ export function TripPlacesPanel() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={EVERY_CITY}>Every city</SelectItem>
+                  <SelectItem value={EVERY_CITY}>All cities</SelectItem>
                   {cities.map((each) => (
                     <SelectItem key={cityKey(each)} value={cityKey(each)}>
                       {each.name}
@@ -272,45 +314,60 @@ export function TripPlacesPanel() {
             </FilterRow>
           </FilterPopover>
         }
+        view={
+          <PlaceViewSwitch
+            value={view}
+            views={VIEWS}
+            onChange={(next) => {
+              if (next === "pictures" && selecting) toggleSelecting()
+              setView(next)
+            }}
+          />
+        }
         primary={
           readOnly ? null : (
-            <NewPlace
-              types={types}
-              startType={key === ALL_PLACES ? null : key}
-              inCities={{ cities: places.cities.cities, start: city ?? (places.cities.cities.length === 1 ? places.cities.cities[0] : null) }}
-              onAdded={() => void refresh()}
-              onMade={async (id) => {
-                await refresh()
-                list?.change({ listOpen: id }, { history: true })
-              }}
-            />
+            <>
+              <NewPlace
+                types={types}
+                startType={key === ALL_PLACES ? null : key}
+                inCities={{ cities: places.cities.cities, start: city ?? (places.cities.cities.length === 1 ? places.cities.cities[0] : null) }}
+                onAdded={() => void refresh()}
+                onMade={async (id) => {
+                  await refresh()
+                  list?.change({ listOpen: id }, { history: true })
+                }}
+              />
+              {suggestType || (yours && unsaved.length) ? (
+                <FoldingMenu label={`More for ${name.toLowerCase()}`} fit open={menuOpen} onOpenChange={setMenuOpen}>
+                  {suggestType ? (
+                    <MenuAction
+                      icon={<SparklesIcon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setSuggesting(true)
+                      }}
+                    >
+                      Suggest more with AI
+                    </MenuAction>
+                  ) : null}
+                  {/* With his places not read, nobody can say which are saved. */}
+                  {yours && unsaved.length ? (
+                    <MenuAction
+                      icon={<BookmarkPlusIcon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        void actions.savePlaces(unsaved.map((item) => item.id))
+                      }}
+                    >
+                      Save every place on the trip
+                      <span className="ml-auto text-muted-foreground tabular-nums">{unsaved.length}</span>
+                    </MenuAction>
+                  ) : null}
+                </FoldingMenu>
+              ) : null}
+            </>
           )
         }
-        menuItems={[
-          pictures
-            ? { label: "Show as a list", icon: <ListIcon className="size-4" />, onClick: () => setView("list") }
-            : {
-                label: "Show as pictures",
-                icon: <ImagesIcon className="size-4" />,
-                onClick: () => {
-                  if (selecting) toggleSelecting()
-                  setView("pictures")
-                },
-              },
-          ...(readOnly || !suggestType ? [] : [{ label: "Suggest more with AI", icon: <SparklesIcon className="size-4" />, onClick: () => setSuggesting(true) }]),
-          // With his places not read, nobody can say which are saved.
-          ...(readOnly || !yours || !found.onTrip.length
-            ? []
-            : unsaved.length
-              ? [
-                  {
-                    label: `Save every place on the trip (${unsaved.length})`,
-                    icon: <BookmarkPlusIcon className="size-4" />,
-                    onClick: () => void actions.savePlaces(unsaved.map((item) => item.id)),
-                  },
-                ]
-              : [{ label: "Every place here is already in Places.", icon: <BookmarkCheckIcon className="size-4" />, onClick: () => undefined }]),
-        ]}
       />
       {readOnly ? <NoSignalLine /> : null}
       {nights ? <p className="border-b px-4 py-2 text-sm">{nights}</p> : null}
@@ -407,13 +464,14 @@ export function TripPlacesPanel() {
           key={`${menuAt.id}-${menuAt.x}-${menuAt.y}`}
           at={menuAt}
           massSelect={canTick ? { on: selecting, onToggle: () => toggleSelecting(menuItem.id) } : null}
-          items={menuFor(menuItem)}
+          items={rowActions.items(menuFor(menuItem))}
           onClose={() => setMenuAt(null)}
         />
       ) : null}
-      {suggesting && suggestType ? (
-        <SuggestPlacesDialog
-          key="suggest"
+      {suggestType ? (
+        <SuggestPlaces
+          key={`suggest-${suggestType.id}`}
+          open={suggesting}
           tripId={trip.id}
           type={suggestType}
           words={words()}
@@ -423,16 +481,8 @@ export function TripPlacesPanel() {
           onSaved={refresh}
         />
       ) : null}
-      {sending && sent ? (
-        <AddToAnotherTrip
-          // Never the menu's own key: they are side by side, and React then leaves the menu on screen.
-          key={`add-${sending.id}`}
-          at={sending}
-          tripId={trip.id}
-          place={goingCard({ ...sent.card, id: sent.id })}
-          onClose={() => setSending(null)}
-        />
-      ) : null}
+      {placeRows.question}
+      {rowActions.asked}
     </div>
   )
 }

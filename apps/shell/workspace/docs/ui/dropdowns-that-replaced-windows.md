@@ -13,6 +13,10 @@ because it is the Workspaces dashboard's form.
 
 - **One box.** Something opened from a row in a dropdown takes the place of the
   list in the same box, under a back arrow. A second box never opens beside it.
+  The one exception is a simple field in a left panel's ⋮, such as a few choices or a
+  name: it drops a small box or list under its row, at the right edge, and the ⋮ stays
+  (Tyler, 1 Jan 2027: "Simple fields in the 3 dot dropdown does not need open its own
+  panel", then "should appear on the right side").
 - **One width**, 20.4rem, so a path through several views never changes size.
   The left panel's ⋮ is 18.4rem and the one in a record's footer 13.6rem, and
   what opens inside them keeps their width. A form that needs more says so: a
@@ -113,7 +117,7 @@ because it is the Workspaces dashboard's form.
 | The same view opened from a list's row | `ViewDropdown` |
 | One view in a dropdown | `DropdownView` |
 | An "are you sure?" | `QuestionView` |
-| A ⋮ with tabs in this look | `TabbedMenu` with `flat`, and `MenuBand`, `MenuViewRow`, `MenuChoiceRow` `MenuViewIconButton` and `MenuViewFooterButton` |
+| A ⋮ with tabs in this look | `TabbedMenu` with `flat`, and `MenuBand`, `MenuRow`, `MenuChoiceRow`, `MenuViewRow`, `MenuViewIconButton` and `MenuViewFooterButton` |
 | A long form in parts, each in its own panel | `MenuPanelRow`, as in `plan-view.tsx` |
 | Lines in a right panel | `PropertyRows` and the rows in `property-rows.tsx`, inside a `PanelCard` with `main` |
 | A typed value as one of those lines | `PropertyTextRow` |

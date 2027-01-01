@@ -2,10 +2,11 @@ import * as React from "react"
 import type { Editor } from "@tiptap/core"
 import { TextSelection } from "@tiptap/pm/state"
 
-import { NoteBlocksMenu } from "@/components/travel/note-blocks-menu"
+import { NoteCardPicker } from "@/components/travel/note-card-picker"
 import { NotePhotoWords } from "@/components/travel/note-photo-words"
 import { useDayTicks, type DayTicks } from "@/components/travel/use-day-ticks"
 import { useNoteBlocks } from "@/components/travel/use-note-blocks"
+import { NoteBlocksMenu } from "@/components/shared/notes/note-blocks-menu"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { heldNote, retryNote, saveNoteWords, takeOverNote } from "@/lib/travel/held-notes"
 import { markLines, ticksOf, withTicks } from "@/lib/travel/line-marks"
@@ -37,6 +38,8 @@ const BLOCK_STYLES = `
   .page-rte .tiptap > .react-renderer:first-child [data-note-block] { margin-top: 0; }
   .page-rte .tiptap > .react-renderer:has(+ .react-renderer) [data-note-block] { margin-bottom: 0; }
   .page-rte .tiptap > .react-renderer + .react-renderer [data-note-block] { margin-top: 0; }
+  /* The blocks that aren't cards, such as a photo or a place, keep 8px on both sides, so two in a row don't touch. */
+  .page-rte .tiptap > .react-renderer [data-note-block]:not([data-page-block]) { margin-top: 8px; margin-bottom: 8px; }
 `
 
 /** A pause in typing this long saves (UI standard, "Settings"). */
@@ -53,12 +56,15 @@ function addedAfter(was: string, now: NoteNode) {
  * Writing that saves itself, in the shell's editor with its toolbar over
  * selected words, as a task's notes are in Project. Used for an activity's
  * notes, a trip's description and a trip's notes. It saves 700ms after the
- * last letter, when the editor is left, and when it closes. `focus` puts the
- * blinking cursor at the end as soon as it shows. Typing "/" opens the list of
- * blocks: Image, Place, Video and Map (Travel features 3, `note-block-nodes.ts`).
- * A save that was refused is held and sent again (`held-notes.ts`). With
- * `ticks`, its checklists' ticks are one day's own: they are left out of the
- * words and saved apart from them.
+ * last letter, when the editor is left, and when it closes. Typing "/" opens
+ * the shell's list of blocks with Travel's own in it (`note-block-nodes.ts`).
+ *
+ * The shell's `SavingDocument` does less, so Travel keeps this one
+ * (`workspace/docs/notes-and-blocks.md` has the list): a save that was refused
+ * is held and sent again (`held-notes.ts`), words changed elsewhere are drawn
+ * here, `focus` puts the blinking cursor at the end as soon as it shows, and
+ * with `ticks` a checklist's ticks are one day's own, left out of the words
+ * and saved apart from them.
  */
 export function SavingDocument({
   name,
@@ -254,6 +260,8 @@ export function SavingDocument({
           placeholder={placeholder}
           extensions={blocks.extensions}
           clean={cleanNoteBody}
+          // A side panel is narrow and clips what it holds, and the toolbar over selected words is wider.
+          toolbarOnBody
           onChange={(body) => {
             // Locked with no signal, nothing typed could be saved.
             if (readOnly) return
@@ -266,6 +274,15 @@ export function SavingDocument({
         />
       </NotePhotoWords.Provider>
       <NoteBlocksMenu blocks={blocks} />
+      {/* The picker reads the open trip's activities, so a note away from a trip has none. */}
+      {cards ? (
+        <NoteCardPicker
+          open={blocks.picking !== null}
+          mode={blocks.picking?.mode ?? "place"}
+          onClose={blocks.cancelPicking}
+          onPick={blocks.placePicked}
+        />
+      ) : null}
     </div>
   )
 }

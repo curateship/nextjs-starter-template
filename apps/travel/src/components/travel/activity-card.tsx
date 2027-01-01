@@ -1,5 +1,5 @@
 import * as React from "react"
-import { BedDoubleIcon, ClockIcon, CloudRainIcon, FlagIcon, HistoryIcon, LockIcon, MapPinIcon, MoonIcon, RepeatIcon, SunIcon, SunriseIcon, SunsetIcon, type LucideIcon } from "lucide-react"
+import { BedDoubleIcon, CircleCheckIcon, ClockIcon, CloudRainIcon, FlagIcon, HistoryIcon, LockIcon, MapPinIcon, MoonIcon, RepeatIcon, SunIcon, SunriseIcon, SunsetIcon, type LucideIcon } from "lucide-react"
 
 import { CoverImage } from "@/components/travel/cover-image"
 import { StarRow } from "@/components/travel/stars"
@@ -28,6 +28,11 @@ const DAY_PART_ICON: Record<DayPart, LucideIcon> = {
  */
 export function MustDoMark({ className }: { className?: string }) {
   return <FlagIcon role="img" aria-label="Must do" className={cn("size-3.5 shrink-0 fill-current text-foreground", className)} />
+}
+
+/** What a done activity has on the List, Day and Calendar tabs, beside its crossed-out name (Travel trips 4, part 14). */
+export function DoneMark({ className }: { className?: string }) {
+  return <CircleCheckIcon role="img" aria-label="Done" className={cn("size-4 shrink-0 text-green-600", className)} />
 }
 
 /** The Been here mark after a card's name (Travel features 3, part 10): its place was done on another trip. */

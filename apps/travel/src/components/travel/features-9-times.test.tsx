@@ -254,17 +254,19 @@ describe("a day's own menu and heading (parts 4 to 7)", () => {
   it("opens each list of days in the menu's place, and goes back with the arrow or Escape", async () => {
     openPanel([LUNCH], dated)
     await click("More for Day 1")
-    const main = ["Add a day after", "Mark the day done", "Fill this day", "Best order", "Hours", "Hide times on this day", "Lock times", "Clear times", "Move day to", "Swap with", "Copy day to", "Remove this day"]
+    const main = ["Add a day after", "Mark the day done", "Fill this day", "Best order", "Times", "Move or copy", "Remove this day"]
     expect(rows()).toEqual(main)
+    const lists = [...main.slice(0, -1), "Move day to", "Swap with", "Copy day to", "Remove this day"]
+    await click("Move or copy")
     await click("Swap with")
     expect(rows()).toEqual(["Swap with", "Day 2 · Tue 20 Jan", "Day 3 · Wed 21 Jan", "Day 4 · Thu 22 Jan", "Day 5 · Fri 23 Jan"])
     expect(document.activeElement?.textContent).toBe("Swap with")
     await click("Swap with", menu())
-    expect(rows()).toEqual(main)
+    expect(rows()).toEqual(lists)
     expect(document.activeElement?.textContent).toBe("Swap with")
     await click("Move day to")
     await escape()
-    expect(rows()).toEqual(main)
+    expect(rows()).toEqual(lists)
     // On its first page Escape closes it, and it opens there again.
     await click("Copy day to")
     await act(async () => button("More for Day 1")!.click())

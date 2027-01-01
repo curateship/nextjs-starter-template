@@ -5,12 +5,13 @@ import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { PlacesSection } from "@/components/travel/places-section"
-import { NewTripDialog } from "@/components/travel/new-trip-dialog"
+import { NewTrip } from "@/components/travel/new-trip"
 import { TripRecord } from "@/components/travel/trip-record"
+import { typesChanged } from "@/components/travel/use-types-round"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { changeOnTrips, editSavedPlace, loadSavedPlaces, loadYourPlaces } from "@/lib/api/travel/saved-places"
 import { loadTripPlaces } from "@/lib/api/travel/trips-dashboard"
-import { loadTrip, makeTrip, type TripListRow } from "@/lib/api/travel/trips"
+import { loadTrip, makeTrip, saveActivity, type TripListRow } from "@/lib/api/travel/trips"
 import { getActivityTypes } from "@/lib/api/travel/types"
 import { DEFAULT_TYPES } from "@/lib/travel/activity-types"
 import { cityFields } from "@/lib/travel/city"
@@ -53,6 +54,7 @@ const navigate = vi.hoisted(() => vi.fn())
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<object>()),
   Link: ({ children, search }: { children?: React.ReactNode; search?: { open?: string } }) => <a data-open={search?.open}>{children}</a>,
+  createLink: () => ({ children, search }: { children?: React.ReactNode; search?: { open?: string } }) => <a data-open={search?.open}>{children}</a>,
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: async () => {} }),
 }))
@@ -141,7 +143,8 @@ const line = (name: string) =>
   [...host.querySelectorAll<HTMLElement>('aside [class*="@container/details"] > *')].find((each) => each.textContent?.startsWith(name))
 /** Opens a line's box, or shuts it. */
 const openLine = async (name: string) => {
-  await act(async () => line(name)!.click())
+  const found = line(name)!
+  await act(async () => (found.querySelector("button") ?? found).click())
   await settle()
 }
 const leave = async (input: HTMLElement) => {
@@ -203,6 +206,17 @@ const picked = async (trigger: string, option: string) => {
   await settle()
 }
 
+it("reads the places and the types again after a type changes in the left ⋮", async () => {
+  saved = [place("Omen")]
+  await draw()
+  saved = [place("Omen"), place("Hoshi")]
+  const before = vi.mocked(getActivityTypes).mock.calls.length
+  act(() => typesChanged())
+  await settle()
+  expect(vi.mocked(getActivityTypes).mock.calls.length).toBe(before + 1)
+  expect(names().sort()).toEqual(["Hoshi", "Omen"])
+})
+
 describe("Filter Places by trip (part 27)", () => {
   beforeEach(() => {
     saved = [place("Omen", { typeId: FOOD, ...within("Omen", "Kyoto") }), place("Hoshi", { typeId: FOOD, ...within("Hoshi", "Kyoto") }), place("Fuunji", within("Fuunji", "Tokyo")), place("Somewhere")]
@@ -260,12 +274,53 @@ describe("Been on Saved (part 28)", () => {
   it("Not been yet keeps the rest, and only on Saved", async () => {
     await draw()
     await click("Filter")
-    await act(async () => field("places-not-been").click())
-    await settle()
+    await picked("places-been", "Not been yet")
     expect([where.been, names()]).toEqual(["no", ["Hoshi"]])
     act(() => root.render(null))
     await draw({ tab: "been", been: "no" })
     expect(names()).toEqual(["Omen", "Ticked"])
+  })
+})
+
+describe("every column of Places changes in its cell (Travel trips 4, part 9)", () => {
+  const box = () => document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')!
+  const rename = async (from: string, to: string) => {
+    await click(`Name of ${from}`)
+    typeInto(box().querySelector("input")!, to)
+    await act(async () => void box().querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })))
+    await settle()
+  }
+  beforeEach(() => {
+    saved = [place("Omen", within("Omen", "Kyoto")), place("Hoshi")]
+    cards = [visit("Menya", { rating: 4, ...within("Menya", "Kyoto") })]
+  })
+
+  it("renames a saved one, and one from a trip on that trip's card", async () => {
+    await draw()
+    await rename("Omen", "Omen Ginkakuji")
+    expect(editSavedPlace).toHaveBeenCalledWith({ savedPlaceId: "Omen", title: "Omen Ginkakuji" })
+    expect(names()).toContain("Omen Ginkakuji")
+    act(() => root.render(null))
+    await draw({ tab: "been" })
+    await rename("Menya", "Menya Inoichi")
+    expect(saveActivity).toHaveBeenCalledWith({ activityId: "card-Menya", title: "Menya Inoichi" })
+  })
+
+  it("says None for an address there isn't, and gives stars to the visit that has them", async () => {
+    await draw()
+    expect(button("Address of Hoshi: None")).toBeTruthy()
+    act(() => root.render(null))
+    await draw({ tab: "been" })
+    await click("Rating of Menya")
+    await act(async () => box().querySelectorAll<HTMLButtonElement>("button")[1].click())
+    await settle()
+    expect(vi.mocked(saveActivity).mock.lastCall![0]).toMatchObject({ activityId: "card-Menya", rating: expect.any(Number) })
+  })
+
+  it("only reads with no signal", async () => {
+    offline.now = true
+    await draw()
+    expect([...host.querySelectorAll("tbody button")].filter((each) => / of |^Been to/.test(each.getAttribute("aria-label") ?? ""))).toEqual([])
   })
 })
 
@@ -284,7 +339,8 @@ describe("a change in Places asks about its trips (part 29)", () => {
     vi.mocked(editSavedPlace).mockResolvedValueOnce({ ...cityFields(at("Omen", "Kyoto")), onTrips: found } as never)
     await draw({ open: "Omen" })
     await newPhone()
-    expect(text()).toContain("Phone changed in Places. Change it on Japan, 6 days too?")
+    expect(text()).toContain("Phone changed in Places.")
+    expect(text()).toContain("Change it on Japan, 6 days too?")
     await click("Change it too")
     expect(changeOnTrips).toHaveBeenCalledWith("Omen", found)
     expect(text()).not.toContain("Change it on")
@@ -298,6 +354,8 @@ describe("a change in Places asks about its trips (part 29)", () => {
     expect(text()).toContain("Change it on 2 trips too?")
     await click("Only here")
     expect(text()).not.toContain("Change it on")
+    // The question took the place of the line's box.
+    await openLine("Phone")
     typeInto(field("saved-Omen-phone"), "+81 3")
     await leave(field("saved-Omen-phone"))
     expect(text()).toContain("Change it on 2 trips too?")
@@ -314,7 +372,7 @@ describe("Places on the picked trip (part 32)", () => {
   const record = async (page: never, yours: object) => {
     vi.mocked(loadTrip).mockResolvedValue(page)
     vi.mocked(loadYourPlaces).mockResolvedValue({ past: [], ...yours } as never)
-    await act(async () => root.render(<TooltipProvider><TripRecord trip={JAPAN} actions={[]} busy={false} /></TooltipProvider>))
+    await act(async () => root.render(<TooltipProvider><TripRecord trip={JAPAN} actions={[]} /></TooltipProvider>))
     await settle()
     return [...host.querySelectorAll('[aria-label="Places on this trip"] button')] as HTMLElement[]
   }
@@ -342,7 +400,8 @@ describe("New trip brings your places (part 33)", () => {
     saved = [place("Omen", { typeId: FOOD, ...within("Omen", "Kyoto") }), place("Fuunji", within("Fuunji", "Tokyo")), place("Hoshi", within("Hoshi", "Kyoto"))]
   })
   const open = async () => {
-    act(() => root.render(<TooltipProvider><NewTripDialog open usualCurrency="CAD" onClose={() => {}} /></TooltipProvider>))
+    act(() => root.render(<TooltipProvider><NewTrip usualCurrency="CAD" /></TooltipProvider>))
+    await click("New trip")
     await settle()
     typeInto(field("new-trip-name"), "Kyoto in May")
   }
@@ -352,9 +411,9 @@ describe("New trip brings your places (part 33)", () => {
     expect(text()).not.toContain("Your places in")
     typeInto(field("new-trip-destination"), "Kyoto, Japan")
     expect(text()).toContain("Your places in Kyoto")
-    expect(field("new-trip-place-Fuunji")).toBeNull()
-    expect(field("new-trip-place-Omen").getAttribute("aria-checked")).toBe("false")
-    for (const name of ["Hoshi", "Omen"]) await act(async () => field(`new-trip-place-${name}`).click())
+    expect(field("new-trip-places-Fuunji")).toBeNull()
+    expect(field("new-trip-places-Omen").getAttribute("aria-checked")).toBe("false")
+    for (const name of ["Hoshi", "Omen"]) await act(async () => field(`new-trip-places-${name}`).click())
     await click("Create trip")
     expect(vi.mocked(makeTrip).mock.calls[0][0]).toMatchObject({ destination: "Kyoto, Japan", placeIds: ["Omen", "Hoshi"] })
   })
@@ -362,7 +421,7 @@ describe("New trip brings your places (part 33)", () => {
   it("takes none that was ticked for a city since typed over", async () => {
     await open()
     typeInto(field("new-trip-destination"), "Kyoto")
-    await act(async () => field("new-trip-place-Omen").click())
+    await act(async () => field("new-trip-places-Omen").click())
     typeInto(field("new-trip-destination"), "Tokyo")
     expect(text()).toContain("Your places in Tokyo")
     await click("Create trip")

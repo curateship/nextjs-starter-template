@@ -13,6 +13,12 @@ import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
+/** What stands at the start of a record's header. */
+export type RecordAvatar = React.ReactNode | { picture: React.ReactNode }
+
+const isPicture = (avatar: RecordAvatar): avatar is { picture: React.ReactNode } =>
+  typeof avatar === "object" && avatar !== null && "picture" in avatar
+
 /** How many records have been opened, so each one's scrolling box has a name of its own. */
 let openings = 0
 
@@ -36,6 +42,9 @@ let openings = 0
  *   below the header. If its important then put it in the details block"). How
  *   a record stands is Details' Status line. `state` still draws one for the
  *   apps' own records that have not moved it.
+ * - **Tabs** (`tabs`): a row of its own between the header and the body, for a
+ *   record with more than one page, such as a lead's Chat and Profile (Tyler,
+ *   18 Nov 2026: "and the tabs to be subheader").
  * - **Body:** the record, in the panel gutter.
  * - **Footer:** its buttons alone, at the right. No buttons, no footer.
  */
@@ -46,6 +55,7 @@ export function RecordFrame({
   status,
   actions,
   state,
+  tabs,
   body,
   bodyClassName,
   bare = false,
@@ -55,8 +65,8 @@ export function RecordFrame({
   onRename,
   titleEnd,
 }: {
-  /** Initials as text, drawn in a circle, or an icon, drawn bare. */
-  avatar: React.ReactNode
+  /** Initials as text, drawn in a circle, an icon, drawn bare, or the person's own picture, round at 32px. */
+  avatar: RecordAvatar
   title: string
   line?: string | null
   /** How it stands, as the dot after its name. */
@@ -65,6 +75,8 @@ export function RecordFrame({
   actions?: React.ReactNode
   /** Only for apps' own records that have not moved it into Details yet. */
   state?: React.ReactNode
+  /** The record's own tabs, in a row under its header. */
+  tabs?: React.ReactNode
   body: React.ReactNode
   bodyClassName?: string
   /** The body draws its own scrolling, as the email page does. */
@@ -110,6 +122,13 @@ export function RecordFrame({
             <Avatar className={cn("shrink-0", actions && "@max-[10.25rem]:hidden")}>
               <AvatarFallback className="text-xs font-medium">{avatar}</AvatarFallback>
             </Avatar>
+          ) : isPicture(avatar) ? (
+            <span
+              data-slot="record-picture"
+              className={cn("flex size-8 shrink-0 overflow-hidden rounded-full [&>*]:size-full", actions && "@max-[10.25rem]:hidden")}
+            >
+              {avatar.picture}
+            </span>
           ) : (
             // An icon stands on its own, with no circle behind it (Tyler,
             // 7 Nov 2026: "remove icon bg"). A person's initials keep theirs.
@@ -144,6 +163,12 @@ export function RecordFrame({
         </DashboardCardHeader>
       </div>
       {state ? <PanelStateLine>{state}</PanelStateLine> : null}
+      {tabs ? (
+        // A container, so a tab can shorten its name in a narrow panel.
+        <div data-slot="record-tabs" className="@container flex h-12 shrink-0 items-stretch border-b px-4">
+          {tabs}
+        </div>
+      ) : null}
       {bare ? (
         <div className={cn("flex min-h-0 flex-1 flex-col", bodyClassName)}>{body}</div>
       ) : (

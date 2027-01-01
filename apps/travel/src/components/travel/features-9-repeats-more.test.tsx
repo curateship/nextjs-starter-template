@@ -4,7 +4,7 @@ import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ActivityPanel } from "@/components/travel/activity-panel"
-import { NewTripDialog } from "@/components/travel/new-trip-dialog"
+import { NewTrip } from "@/components/travel/new-trip"
 import {
   button, card, cardRow, click, column, drag, lines, middle, openPanel, repeat, repeatDay, screenIs, settle, startPanel, stopPanel, timeRow, type PanelOptions,
 } from "@/components/travel/panel-test-support"
@@ -85,7 +85,7 @@ const rightClick = async (target: Element) => {
 }
 const openOn = (id: string, one = VIDEO, more: PanelOptions = {}) => openPanel([], withRepeats([one], more), <ActivityPanel activityId={id} />)
 const switchNamed = (name: string) =>
-  [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')].find(
+  [...document.body.querySelectorAll<HTMLElement>('[role="switch"], [role="checkbox"]')].find(
     (each) => each.getAttribute("aria-label") === name || document.body.querySelector(`label[for="${each.id}"]`)?.textContent?.startsWith(name)
   )!
 const flip = async (name: string) => {
@@ -97,6 +97,7 @@ describe("cards and repeats (parts 108 to 110)", () => {
   it("makes a card a repeat from its right-click, and it stays open as that day of it", async () => {
     const now = openPanel([card("Video", 2, { startTime: "13:00", durationMinutes: 120 })], withRepeats([], { value: { openActivityId: "Video" } }))
     await rightClick(cardRow("Video"))
+    await pick("Days")
     await pick("Repeat")
     expect(text()).toContain("Repeat Video")
     await click("Repeat", document.body.querySelector('[role="dialog"]')!)
@@ -107,6 +108,7 @@ describe("cards and repeats (parts 108 to 110)", () => {
   it("asks about a clash on another day before the card is made a repeat, and never about its own", async () => {
     openPanel([card("Video", 2, { startTime: "13:00", durationMinutes: 120 }), card("Lunch", 3, { startTime: "13:30", durationMinutes: 60 })], withRepeats([]))
     await rightClick(cardRow("Video"))
+    await pick("Days")
     await pick("Repeat")
     await click("Repeat", document.body.querySelector('[role="dialog"]')!)
     expect(turnIntoRepeat).not.toHaveBeenCalled()
@@ -118,6 +120,7 @@ describe("cards and repeats (parts 108 to 110)", () => {
   it("has no Repeat on a stay", async () => {
     openPanel([card("Hotel", 1, { nights: 2 }), card("Walk", 1)], withRepeats([]))
     await rightClick(cardRow("Walk"))
+    await pick("Days")
     expect(menuItem("Repeat")).toBeDefined()
   })
 
@@ -146,7 +149,7 @@ describe("cards and repeats (parts 108 to 110)", () => {
   it("makes one day its own card from its right-click, and opens it where that day was open", async () => {
     const now = openPanel([], withRepeats([VIDEO], { value: { openActivityId: "Video~2~0" } }))
     await rightClick(cardRow("Video~2~0"))
-    await pick("Make this day its own card")
+    await pick("Make this day its own activity")
     expect(makeDayItsOwnCard).toHaveBeenCalledWith({ repeatId: "Video", day: 2, slot: 0 })
     expect(now.opened).toEqual(["own"])
   })
@@ -176,7 +179,8 @@ describe("the panel (parts 113, 118 to 122, 125 to 130 and 132)", () => {
 
   it("counts what is Done in days and hours, and marks the days in its calendar", async () => {
     const now = openOn("Video~2~0", repeat("Video", {}, { days: [repeatDay(1, { done: true }), repeatDay(3, { skip: "hand" })] }))
-    expect(text()).toContain("Done on 1 of 2 days · 2h of 4h")
+    expect(text()).toContain("1 of 2 done")
+    expect(text()).toContain("2h of 4h")
     expect(button("Day 3, skipped")).toBeDefined()
     await click("Day 1, done")
     expect(now.opened).toEqual(["Video~1~0"])
@@ -320,10 +324,10 @@ describe("Trip settings, Overview and New trip (parts 119, 134 and 135)", () => 
   it("ticks today's repeats off from Overview, and says when no trip is on", async () => {
     await overview({ onTrip: true, repeats: [{ id: "r~2~0", repeatId: "r", title: "Video", tripId: "t", tripName: "Now", day: 2, slot: 0, startTime: "13:00", durationMinutes: 120, done: false }] })
     expect(text()).toContain("Video1:00 PM · 2h")
-    await act(async () => document.body.querySelector<HTMLElement>('[aria-label="Video is done"]')!.click())
+    await act(async () => document.body.querySelector<HTMLElement>('[aria-label="Mark Video done"]')!.click())
     await settle()
     expect(savedDays()).toEqual([{ repeatId: "r", days: [{ day: 2, slot: 0 }], patch: { done: true } }])
-    expect(document.body.querySelector('[aria-label="Video is done"]')!.getAttribute("aria-checked")).toBe("true")
+    expect(document.body.querySelector('[aria-label="Mark Video not done"]')!.getAttribute("aria-pressed")).toBe("true")
     stopPanel()
     startPanel()
     await overview({ onTrip: false, repeats: [] })
@@ -332,10 +336,11 @@ describe("Trip settings, Overview and New trip (parts 119, 134 and 135)", () => 
 
   it("lists the last trip's repeats in New trip, none ticked, and brings the ticked ones", async () => {
     vi.mocked(loadLastTripRepeats).mockResolvedValue([{ id: "a", title: "Video", line: "Every day" }, { id: "b", title: "Gym", line: "3 times a week" }])
-    openPanel([], {}, <NewTripDialog open usualCurrency="CAD" onClose={() => {}} />)
+    openPanel([], {}, <NewTrip usualCurrency="CAD" />)
+    await click("New trip")
     await settle()
     expect(text()).toContain("Repeats from your last trip")
-    await act(async () => document.body.querySelector<HTMLElement>("#new-trip-repeat-b")!.click())
+    await act(async () => document.body.querySelector<HTMLElement>("#new-trip-repeats-b")!.click())
     const name = document.body.querySelector<HTMLInputElement>("#new-trip-name")!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Next")
@@ -347,7 +352,8 @@ describe("Trip settings, Overview and New trip (parts 119, 134 and 135)", () => 
 
   it("has no list after a trip with no repeats", async () => {
     vi.mocked(loadLastTripRepeats).mockResolvedValue([])
-    openPanel([], {}, <NewTripDialog open usualCurrency="CAD" onClose={() => {}} />)
+    openPanel([], {}, <NewTrip usualCurrency="CAD" />)
+    await click("New trip")
     await settle()
     expect(text()).not.toContain("Repeats from your last trip")
   })

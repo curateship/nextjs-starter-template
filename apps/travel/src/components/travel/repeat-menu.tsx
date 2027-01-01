@@ -1,19 +1,13 @@
 import * as React from "react"
-import {
-  ArrowLeftIcon,
-  CalendarOffIcon,
-  CalendarPlusIcon,
-  ChevronRightIcon,
-  CircleCheckIcon,
-  LockIcon,
-  LockOpenIcon,
-  SquareStackIcon,
-  Trash2Icon,
-} from "lucide-react"
+import { ArrowLeftIcon, CalendarPlusIcon, ChevronRightIcon, LockIcon, LockOpenIcon, MapPinIcon } from "lucide-react"
 
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import type { RecordAction } from "@/components/shared/record-footer"
 import { PointAnchor } from "@/components/travel/board-card"
 import { DayFinder, typeToFind } from "@/components/travel/day-finder"
-import { NOT_THAT_DAY, useDeleteRepeat, useRepeatActions } from "@/components/travel/repeat-actions"
+import { MenuFold } from "@/components/travel/menu-fold"
+import { reachActions } from "@/components/travel/place-reach"
+import { useRepeatActions, useRepeatCardActions } from "@/components/travel/repeat-actions"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import {
@@ -26,7 +20,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { todaysDay } from "@/lib/travel/dates"
 import type { RepeatCard } from "@/lib/travel/repeat-cards"
-import { picksDays } from "@/lib/travel/repeat-rules"
 import { cn } from "@/lib/utils"
 
 type At = { x: number; y: number }
@@ -39,38 +32,41 @@ type At = { x: number; y: number }
 export function useRepeatMenu() {
   const { readOnly } = useTrip()
   const actions = useRepeatActions()
-  const { ask, question } = useDeleteRepeat()
   const [asked, setAsked] = React.useState<{ card: RepeatCard; at: At } | null>(null)
   return {
     actions,
     openMenu: readOnly ? undefined : (card: RepeatCard, at: At) => setAsked({ card, at }),
-    menu: (
-      <>
-        {asked ? (
-          <RepeatMenu key={`${asked.card.id} ${asked.at.x} ${asked.at.y}`} {...asked} actions={actions} onDelete={() => ask(asked.card)} onClose={() => setAsked(null)} />
-        ) : null}
-        {question}
-      </>
-    ),
+    menu: asked ? <RepeatMenu key={`${asked.card.id} ${asked.at.x} ${asked.at.y}`} {...asked} actions={actions} onClose={() => setAsked(null)} /> : null,
   }
 }
 
-function RepeatMenu({
-  card,
-  at,
-  actions,
-  onDelete,
-  onClose,
-}: {
-  card: RepeatCard
-  at: At
-  actions: ReturnType<typeof useRepeatActions>
-  onDelete: () => void
-  onClose: () => void
-}) {
+/** Its panel's footer first, then the quick changes, in the order an activity's menu has them (Travel trips 4, part 24). */
+function RepeatMenu({ card, at, actions, onClose }: { card: RepeatCard; at: At; actions: ReturnType<typeof useRepeatActions>; onClose: () => void }) {
+  const actionsOf = useRepeatCardActions()
   const [addingTo, setAddingTo] = React.useState(false)
+  const [unfolded, setUnfolded] = React.useState(false)
+  // What Delete asks first, which the menu gives way to.
+  const [asking, setAsking] = React.useState<RecordAction | null>(null)
   const { repeat, run } = card
-  const setDay = (patch: Parameters<typeof actions.setDays>[2]) => void (run && actions.setDays(repeat.id, [run], patch))
+  const all = actionsOf(card)
+  const reach = reachActions(card)
+
+  if (asking?.view) return <ViewDropdown label={asking.label} width={asking.width} view={asking.view} onClose={onClose} />
+
+  const row = (action: RecordAction) => (
+    <DropdownMenuItem
+      key={action.tick}
+      variant={action.destructive ? "destructive" : "default"}
+      onSelect={(event) => {
+        if (action.act) return action.act()
+        event.preventDefault()
+        setAsking(action)
+      }}
+    >
+      <action.icon className="size-4" />
+      <span>{action.label}</span>
+    </DropdownMenuItem>
+  )
   return (
     <DropdownMenu open onOpenChange={(open) => (open ? undefined : onClose())} modal={false}>
       <DropdownMenuTrigger asChild>
@@ -93,22 +89,8 @@ function RepeatMenu({
         ) : (
           <>
             <DropdownMenuLabel className="truncate">{card.title}</DropdownMenuLabel>
-            {run ? (
-              <>
-                <DropdownMenuItem onSelect={() => setDay({ done: !card.done })}>
-                  <CircleCheckIcon className="size-4" />
-                  {card.done ? "Mark not done" : "Mark done"}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setDay(picksDays(repeat.rule) ? NOT_THAT_DAY : { skip: "hand" })}>
-                  <CalendarOffIcon className="size-4" />
-                  {picksDays(repeat.rule) ? "Remove from this day" : "Skip this day"}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void actions.toCard(repeat.id, run)}>
-                  <SquareStackIcon className="size-4" />
-                  Make this day its own card
-                </DropdownMenuItem>
-              </>
-            ) : (
+            {all.filter((action) => !action.destructive).map(row)}
+            {run ? null : (
               <DropdownMenuItem
                 onSelect={(event) => {
                   event.preventDefault()
@@ -120,6 +102,7 @@ function RepeatMenu({
                 <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" aria-hidden />
               </DropdownMenuItem>
             )}
+            {card.startTime || reach.length ? <DropdownMenuSeparator /> : null}
             {/* On every day it runs (Travel features 9, part 62). */}
             {card.startTime ? (
               <DropdownMenuItem onSelect={() => void actions.save({ repeatId: repeat.id, fromDay: null, patch: { locked: !card.locked } })}>
@@ -127,11 +110,13 @@ function RepeatMenu({
                 {card.locked ? "Unlock time" : "Lock time"}
               </DropdownMenuItem>
             ) : null}
+            {reach.length ? (
+              <MenuFold icon={MapPinIcon} label="Place" open={unfolded} onToggle={() => setUnfolded(!unfolded)}>
+                {reach.map(row)}
+              </MenuFold>
+            ) : null}
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-              <Trash2Icon className="size-4" />
-              Delete
-            </DropdownMenuItem>
+            {all.filter((action) => action.destructive).map(row)}
           </>
         )}
       </DropdownMenuContent>

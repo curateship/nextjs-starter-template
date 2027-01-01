@@ -12,17 +12,8 @@ export function daysInBin(deletedAt: string, now: number = Date.now()) {
 }
 
 /**
- * How long a row in a trip's bin has, said only in its last 7 days: "3 days
- * left", then "Goes today" (Travel polish 4, part 27). Before that, null.
- */
-export function binTimeLeft(deletedAt: string, now?: number) {
-  const left = TRIP_BIN_DAYS - daysInBin(deletedAt, now)
-  return left > 7 ? null : left <= 0 ? "Goes today" : left === 1 ? "1 day left" : `${left} days left`
-}
-
-/**
- * "Goes for good 3 Dec": a binned trip's or place's line, one copy for the
- * Trips table, Places and the right panel (Travel polish part 24). `deletedOn`
+ * "Goes for good 3 Dec": a line in every Bin, one copy for the
+ * Trips table, Places, the right panel and a trip's own Bin (Travel polish part 24). `deletedOn`
  * is the reader's own date, from `BinGoesLine` in `local-day.tsx`.
  */
 export function binGoesLine(deletedOn: string) {

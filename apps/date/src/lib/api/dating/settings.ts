@@ -16,7 +16,7 @@ import { userGet, userPost } from "@/server/guards"
  * is saved apart, so a change to one never writes over another.
  */
 
-/** Everything the left ⋮'s You and Rules tabs show. `rules` has an entry for each app set up. */
+/** Everything the left ⋮'s Settings and You tabs show of Dating's own. `rules` has an entry for each app set up. */
 export type DatingSettingsRead = { you: DatingMemberSettings; rules: Partial<Record<AnyApp, DatingRules>> }
 
 const loadFn = createServerFn({ method: "GET" })

@@ -1,3 +1,5 @@
+import { plural } from "@/lib/format/plural"
+
 import type { ChatTrend } from "./options"
 
 /**
@@ -26,11 +28,11 @@ function average(values: number[]): number {
 
 function gapWords(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000))
-  if (minutes < 90) return `${minutes} minute${minutes === 1 ? "" : "s"}`
+  if (minutes < 90) return `${minutes} ${plural(minutes, "minute")}`
   const hours = Math.round(minutes / 60)
-  if (hours < 36) return `${hours} hour${hours === 1 ? "" : "s"}`
+  if (hours < 36) return `${hours} ${plural(hours, "hour")}`
   const days = Math.round(hours / 24)
-  return `${days} day${days === 1 ? "" : "s"}`
+  return `${days} ${plural(days, "day")}`
 }
 
 export function chatTrend(messages: TrendMessage[]): TrendRead {

@@ -1,9 +1,11 @@
 import * as React from "react"
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+import { ArrowUpRightIcon } from "lucide-react"
 
+import { useCardMenu } from "@/components/travel/card-menu"
+import { HoldRows, holdMark } from "@/components/travel/hold-rows"
+import { StepArrow } from "@/components/travel/step-arrow"
 import { TodayChip } from "@/components/travel/today-chip"
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Activity } from "@/lib/api/travel/trips"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { formatTime } from "@/lib/travel/board"
@@ -23,7 +25,7 @@ export type ItineraryDay = { day: number; note: string; cards: Activity[] }
  * - **The week:** its days in a row, the picked one filled in blue, and a dot under each day with something on it. The
  *   arrows move a week and keep the weekday. A trip of one week has no arrows.
  * - **The picked day** under it: its date, its description, and its activities with their times. An activity opens the
- *   trip on it, and Open day plan opens the Board on that day.
+ *   trip on it, a right-click has the menu it has on the Board, and Open day plan opens the Board on that day.
  *
  * It opens on today when the trip is on, and otherwise on Day 1.
  */
@@ -47,6 +49,7 @@ export function TripItinerary({
   const at = weeks.findIndex((week) => day <= week.to)
   const week = weeks[at]
   const date = dateOfDay(startDate, day)
+  const cardMenu = useCardMenu()
   const step = (by: -1 | 1) => setPicked(Math.max(1, Math.min(days.length, day + by * 7)))
   return (
     <div className="@container/itinerary grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -55,12 +58,8 @@ export function TripItinerary({
           <span className="min-w-0 flex-1 truncate">
             Week {at + 1} of {weeks.length}
           </span>
-          <WeekStep label="A week back" disabled={at === 0} onClick={() => step(-1)}>
-            <ChevronLeftIcon />
-          </WeekStep>
-          <WeekStep label="A week on" disabled={at === weeks.length - 1} onClick={() => step(1)}>
-            <ChevronRightIcon />
-          </WeekStep>
+          <StepArrow by={-1} unit="week" ended={at === 0} onStep={step} />
+          <StepArrow by={1} unit="week" ended={at === weeks.length - 1} onStep={step} />
         </div>
       ) : null}
       <div role="group" aria-label={week.name} className="grid grid-cols-7">
@@ -87,44 +86,36 @@ export function TripItinerary({
         {note ? <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{note}</p> : null}
         {cards.length ? (
           // The rows' grey reaches 8px past their words, which stay in line with the date.
-          <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)]" aria-label={`Day ${day}'s activities`}>
-            {cards.map((card) => {
-              const when = card.startTime ? formatTime(card.startTime) : card.dayPart ? DAY_PART_LABEL[card.dayPart] : null
-              return (
-                <li key={card.id}>
-                  <button
-                    type="button"
-                    className={cn("flex min-h-8 w-full min-w-0 items-center gap-3 rounded-md px-2 py-1 text-left text-sm hover:bg-muted", focusRing)}
-                    onClick={() => onOpen({ open: card.id })}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{card.title}</span>
-                    {when ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when}</span> : null}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+          <HoldRows rightClick={cardMenu.openMenu !== undefined} onHold={({ id, ...at }) => cardMenu.openMenu?.(id, at)}>
+            <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)]" aria-label={`Day ${day}'s activities`}>
+              {cards.map((card) => {
+                const when = card.startTime ? formatTime(card.startTime) : card.dayPart ? DAY_PART_LABEL[card.dayPart] : null
+                return (
+                  <li key={card.id}>
+                    <button
+                      type="button"
+                      {...holdMark(card.id)}
+                      className={cn("flex min-h-8 w-full min-w-0 items-center gap-3 rounded-md px-2 py-1 text-left text-sm hover:bg-muted", focusRing)}
+                      onClick={() => onOpen({ open: card.id })}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{card.title}</span>
+                      {when ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when}</span> : null}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </HoldRows>
         ) : (
           <p className="flex min-h-8 items-center text-sm text-muted-foreground">Nothing planned</p>
         )}
       </div>
       <Button type="button" variant="outline" className="w-full" onClick={() => onOpen({ day, view: "board", open: cards[0]?.id })}>
         Open day plan
+        <ArrowUpRightIcon className="size-4" />
       </Button>
+      {cardMenu.menu}
     </div>
-  )
-}
-
-function WeekStep({ label, children, ...props }: { label: string } & React.ComponentProps<typeof Button>) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} {...props}>
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
   )
 }
 

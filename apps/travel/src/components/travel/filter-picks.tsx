@@ -1,9 +1,9 @@
 import * as React from "react"
 import { ChevronDownIcon } from "lucide-react"
 
+import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -31,8 +31,7 @@ export function FilterSelect<T extends string>({
   onChange: (next: T | undefined) => void
 }) {
   return (
-    <>
-      <Label htmlFor={id}>{label}</Label>
+    <FilterRow id={id} label={label}>
       <Select value={value ?? ANY} onValueChange={(next) => onChange(next === ANY ? undefined : (next as T))}>
         <SelectTrigger id={id} className="w-full">
           <SelectValue />
@@ -46,7 +45,7 @@ export function FilterSelect<T extends string>({
           ))}
         </SelectContent>
       </Select>
-    </>
+    </FilterRow>
   )
 }
 
@@ -84,8 +83,7 @@ export function FilterPicks({
     onChange(next.length === options.length ? [] : next)
   }
   return (
-    <>
-      <Label htmlFor={id}>{label}</Label>
+    <FilterRow id={id} label={label}>
       <Popover>
         <PopoverTrigger asChild>
           <Button
@@ -116,6 +114,6 @@ export function FilterPicks({
           </ScrollArea>
         </PopoverContent>
       </Popover>
-    </>
+    </FilterRow>
   )
 }

@@ -2,29 +2,41 @@
 import * as React from "react"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const picked = vi.hoisted(() => ({ base64: "QUJD", url: "data:image/jpeg;base64,QUJD" }))
-const watchPhoneScreen = vi.hoisted(() => vi.fn())
+const api = vi.hoisted(() => ({
+  watchPhoneScreen: vi.fn(),
+  tidyMyReply: vi.fn(),
+  saveMatchJoke: vi.fn(async () => {}),
+  restoreMatchJoke: vi.fn(async () => {}),
+  sayItsThem: vi.fn(async () => {}),
+  blockLead: vi.fn(async () => {}),
+  answerAiQuestion: vi.fn(async () => {}),
+}))
 
-vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
+vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => vi.fn() }))
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
 vi.mock("@/lib/dating/photo-to-send", async (original) => ({ ...(await original<object>()), photoToSend: async () => picked, photoOfMessage: async () => picked }))
-vi.mock("@/lib/api/dating/phone", () => ({ watchPhoneScreen, closePhoneScreen: async () => {} }))
+vi.mock("@/lib/api/dating/phone", () => ({ watchPhoneScreen: api.watchPhoneScreen, closePhoneScreen: async () => {} }))
+vi.mock("@/lib/api/dating/chats", async (original) => ({ ...(await original<object>()), tidyMyReply: api.tidyMyReply, saveMatchJoke: api.saveMatchJoke, restoreMatchJoke: api.restoreMatchJoke }))
+vi.mock("@/lib/api/dating/moves", async (original) => ({ ...(await original<object>()), sayItsThem: api.sayItsThem, blockLead: api.blockLead }))
+vi.mock("@/lib/api/dating/dashboard", async (original) => ({ ...(await original<object>()), answerAiQuestion: api.answerAiQuestion }))
 
-import { JokeTags, type DeletedTag } from "@/components/dating/chat-cards"
-import { drawnChat, drawnLead, drawnMatch, drawnMessage, drawnReplyActions, drawnWhatsApp } from "@/components/dating/fixtures/drawn"
-import { nextDayAt, theirTimeWords } from "@/components/dating/later-menu"
+import { AddLead } from "@/components/dating/add-lead"
+import { drawnChat, drawnDashboard, drawnLead, drawnMatch, drawnMessage, drawnWhatsApp, WHATSAPP } from "@/components/dating/fixtures/drawn"
+import { drawnDating, InDating, WithQuestions } from "@/components/dating/fixtures/in-dating"
+import { nextDayAt, theirTimeWords } from "@/components/dating/later-view"
 import { LeadChat } from "@/components/dating/lead-chat"
-import { secondLine } from "@/components/dating/lead-list"
-import type { LeadActions } from "@/components/dating/lead-panel"
-import { NeedsLine } from "@/components/dating/lead-status"
+import { secondLine } from "@/components/dating/lead-line"
+import { needsLineWords } from "@/components/dating/lead-status"
 import { needsWords } from "@/components/dating/lead-status-style"
-import { AddLeadDialog, type ChatAppRow } from "@/components/dating/move-dialog"
+import { JokeTags, type DeletedTag } from "@/components/dating/lead-tags"
 import { NoDraftReason } from "@/components/dating/no-draft-reason"
 import { ReplyBox, type ReplyBoxHandle } from "@/components/dating/reply-box"
 import { ScreenWindow } from "@/components/dating/screen-window"
-import { TooltipProvider } from "@/components/ui/tooltip"
-import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import type { Dating } from "@/components/dating/use-dating"
+import type { DatingDashboard, MatchDetail } from "@/lib/api/dating/dashboard"
 import { bringBack, readUnsent } from "@/lib/dating/unsent-words"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -34,7 +46,9 @@ import { bringBack, readUnsent } from "@/lib/dating/unsent-words"
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 
-const draw = (element: React.ReactElement) => act(async () => root.render(<TooltipProvider>{element}</TooltipProvider>))
+let dating: Dating
+
+const draw = (element: React.ReactElement) => act(async () => root.render(<InDating dating={dating}>{element}</InDating>))
 
 async function mount(element: React.ReactElement) {
   host = document.createElement("div")
@@ -42,6 +56,10 @@ async function mount(element: React.ReactElement) {
   root = createRoot(host)
   await draw(element)
 }
+
+beforeEach(() => {
+  dating = drawnDating()
+})
 
 afterEach(() => {
   act(() => root.unmount())
@@ -73,7 +91,7 @@ const leave = (box: HTMLElement) => act(async () => box.dispatchEvent(new FocusE
 describe("the reply box", () => {
   const onWhatsApp = (id: string, over: Partial<MatchDetail> = {}) => drawnMatch({ id, chats: [drawnWhatsApp(), drawnChat()], ...over })
   const box = (match: MatchDetail, over: Partial<React.ComponentProps<typeof ReplyBox>> = {}) => (
-    <ReplyBox key={match.id} match={match} chat={match.chats[0]} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} {...over} />
+    <ReplyBox key={match.id} match={match} chat={match.chats[0]} shown actions={[]} onMove={vi.fn()} onSend={async () => true} onChat={vi.fn()} {...over} />
   )
   const photo = () => host.querySelector<HTMLImageElement>('img[alt="The photo to send"]')
   const words = () => host.querySelector("textarea")!
@@ -117,8 +135,8 @@ describe("the reply box", () => {
   })
 
   it("keeps Tidy beside Undo, so it can be clicked twice (part 4)", async () => {
-    const tidy = vi.fn(async (mine: string) => ({ text: `${mine}!`, english: "" }))
-    await mount(box(onWhatsApp("tidy"), { actions: drawnReplyActions({ tidy }) }))
+    api.tidyMyReply.mockImplementation(async (_id: string, mine: string) => ({ text: `${mine}!`, english: "" }))
+    await mount(box(onWhatsApp("tidy")))
     await type(words(), "hey")
     await click("Tidy")
     await click("Tidy")
@@ -128,31 +146,31 @@ describe("the reply box", () => {
   })
 
   it("offers Move to in a chat that went back, and none in one they are blocked in (part 7)", async () => {
-    const moveTo = vi.fn()
-    const closed = (over: Parameters<typeof drawnWhatsApp>[0]) => box(drawnMatch({ id: "closed", chats: [drawnWhatsApp({ open: false, leftAt: new Date(), ...over })] }), { actions: drawnReplyActions({ moveTo }) })
+    const onMove = vi.fn()
+    const closed = (over: Parameters<typeof drawnWhatsApp>[0]) => box(drawnMatch({ id: "closed", chats: [drawnWhatsApp({ open: false, leftAt: new Date(), ...over })] }), { onMove })
     await mount(closed({}))
     await click("Move to")
-    expect(moveTo).toHaveBeenCalledTimes(1)
+    expect(onMove).toHaveBeenCalledTimes(1)
     await draw(closed({ blocked: true }))
     expect(find("Move to")).toBeUndefined()
   })
 })
 
 describe("a chat", () => {
-  const actions = () => ({ itsThem: vi.fn(), block: vi.fn(async () => true), openPicture: vi.fn(), undoSend: vi.fn(), sendNow: vi.fn(), meaning: vi.fn(), takeBack: vi.fn(), moveTo: vi.fn(), outcome: vi.fn(async () => true) })
-  const chat = (match: MatchDetail, on = actions(), onPutBack = vi.fn()) => (
-    <LeadChat match={match} chat={match.chats[0]} strangers={[]} others={[]} busy={null} actions={on as unknown as LeadActions & React.ComponentProps<typeof LeadChat>["actions"]} onPutBack={onPutBack} />
+  const chat = (match: MatchDetail, onPutBack = vi.fn()) => (
+    <WithQuestions>
+      {(start) => <LeadChat match={match} chat={match.chats[0]} asks={{ start, move: vi.fn(), plan: vi.fn(), outcome: vi.fn(), moved: vi.fn() }} onUndo={vi.fn()} onPutBack={onPutBack} />}
+    </WithQuestions>
   )
 
   it("answers Is this really Vera with It's them, and asks before Block (part 6)", async () => {
-    const on = actions()
-    await mount(chat(drawnMatch({ chats: [drawnWhatsApp()], moveWarnings: ["WhatsApp shows them as Mara."] }), on))
+    await mount(chat(drawnMatch({ chats: [drawnWhatsApp()], moveWarnings: ["WhatsApp shows them as Mara."] })))
     await click("It's them")
-    expect(on.itsThem).toHaveBeenCalledTimes(1)
+    expect(api.sayItsThem).toHaveBeenCalledWith("m1", [expect.objectContaining({ chatId: "wa" })])
     await click("Block on WhatsApp")
-    expect(on.block).not.toHaveBeenCalled()
+    expect(api.blockLead).not.toHaveBeenCalled()
     await act(async () => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((item) => item.textContent?.startsWith("Block"))!.click())
-    expect(on.block).toHaveBeenCalledWith("whatsapp")
+    expect(api.blockLead).toHaveBeenCalledWith("m1", "whatsapp")
   })
 
   it("puts a photo that failed back in the box with its words, and never one that may have gone (part 2)", async () => {
@@ -162,9 +180,9 @@ describe("a chat", () => {
       drawnMessage("1", { ...batch, kind: "photo", text: "", photoId: "pic", status }),
       drawnMessage("2", { ...batch, text: "Me at the lake", status }),
     ]
-    await mount(chat(drawnMatch({ chats: [drawnWhatsApp()], messages: messages("unsure") }), actions(), back))
+    await mount(chat(drawnMatch({ chats: [drawnWhatsApp()], messages: messages("unsure") }), back))
     expect(find("Put it back in the box")).toBeUndefined()
-    await draw(chat(drawnMatch({ chats: [drawnWhatsApp()], messages: messages("failed") }), actions(), back))
+    await draw(chat(drawnMatch({ chats: [drawnWhatsApp()], messages: messages("failed") }), back))
     await click("Put it back in the box")
     expect(back).toHaveBeenCalledWith({ text: "Me at the lake", photo: picked })
   })
@@ -183,8 +201,7 @@ describe("a chat", () => {
 
 describe("the answer to the AI's question", () => {
   it("stays with its lead on both tabs, until it is saved (part 5)", async () => {
-    const asked = (id: string, key: string) => <NoDraftReason key={key} match={drawnMatch({ id, flagged: "missing_fact", askQuestion: "Do you have a dog?" })} busy={null} actions={{ answer, letDraft: vi.fn(), openRules: vi.fn() } as unknown as React.ComponentProps<typeof NoDraftReason>["actions"]} />
-    const answer = vi.fn(async () => true)
+    const asked = (id: string, key: string) => <NoDraftReason key={key} match={drawnMatch({ id, flagged: "missing_fact", askQuestion: "Do you have a dog?" })} start={vi.fn()} />
     const field = () => host.querySelector<HTMLTextAreaElement | HTMLInputElement>("textarea, input")!
     await mount(asked("ask-a", "chat"))
     await type(field(), "Yes, a sma")
@@ -195,7 +212,7 @@ describe("the answer to the AI's question", () => {
     await draw(asked("ask-a", "chat"))
     expect(field().value).toBe("Yes, a sma")
     await act(async () => field().form!.requestSubmit())
-    expect(answer).toHaveBeenCalledWith("Yes, a sma")
+    expect(api.answerAiQuestion).toHaveBeenCalledWith("ask-a", "Yes, a sma")
     await draw(asked("ask-b", "chat"))
     await draw(asked("ask-a", "chat"))
     expect(field().value).toBe("")
@@ -203,55 +220,45 @@ describe("the answer to the AI's question", () => {
 })
 
 describe("jokes", () => {
-  function Jokes({ onSave = async () => true, onRestore = () => {} }: { onSave?: (id: string, words: string) => Promise<boolean>; onRestore?: (id: string) => void }) {
+  const jokes = [{ id: "j1", text: "Gerald the starter" }, { id: "j2", text: "Team no olives" }]
+  function Jokes() {
     const [deleted, setDeleted] = React.useState<DeletedTag[]>([])
-    return (
-      <JokeTags
-        match={drawnMatch({ jokes: [{ id: "j1", text: "Gerald the starter" }, { id: "j2", text: "Team no olives" }] })}
-        deleted={deleted}
-        onSave={onSave}
-        onDelete={async (joke) => {
-          setDeleted([...deleted, joke])
-          return true
-        }}
-        onRestore={async (joke) => {
-          onRestore(joke.id)
-          setDeleted(deleted.filter((gone) => gone.id !== joke.id))
-          return true
-        }}
-      />
-    )
+    return <JokeTags match={drawnMatch({ jokes })} deleted={deleted} setDeleted={setDeleted} />
   }
   const order = () => [...host.querySelectorAll("li")].map((item) => item.querySelector("textarea, input") ? "box" : item.textContent)
 
   it("leaves Undo where a deleted one was, also when its box was saved empty (part 15)", async () => {
-    const restored = vi.fn()
-    await mount(<Jokes onRestore={restored} />)
+    await mount(<Jokes />)
     await click('Delete "Gerald the starter"')
     expect(order()).toEqual(["DeletedUndo", "Team no olives"])
     await click('Undo, and bring back "Gerald the starter"')
-    expect(restored).toHaveBeenCalledWith("j1")
+    expect(api.restoreMatchJoke).toHaveBeenCalledWith("m1", "j1")
     expect(order()).toEqual(["Gerald the starter", "Team no olives"])
 
     await click('Change "Team no olives"')
     await type(host.querySelector<HTMLTextAreaElement>("textarea, input")!, "")
-    await click("Save")
+    await leave(host.querySelector<HTMLElement>("input")!)
     expect(order()).toEqual(["Gerald the starter", "DeletedUndo"])
   })
 
   it("opens the box where the tag is, and saves it when another is clicked, unless that fails (part 16)", async () => {
-    const save = vi.fn(async () => true)
-    await mount(<Jokes onSave={save} />)
+    await mount(<Jokes />)
     await click('Change "Gerald the starter"')
     expect(order()).toEqual(["box", "Team no olives"])
     await type(host.querySelector<HTMLTextAreaElement>("textarea, input")!, "Gerald the sourdough")
+    await leave(host.querySelector<HTMLElement>("input")!)
     await click('Change "Team no olives"')
-    expect(save).toHaveBeenCalledWith("j1", "Gerald the sourdough")
+    expect(api.saveMatchJoke).toHaveBeenCalledWith("m1", "j1", "Gerald the sourdough")
     expect(order()).toEqual(["Gerald the starter", "box"])
 
-    save.mockResolvedValueOnce(false)
+    dating.act = async () => false
+    await draw(<Jokes />)
     await type(host.querySelector<HTMLTextAreaElement>("textarea, input")!, "Team olives")
-    await click('Change "Gerald the starter"')
+    // A click on another tag leaves the box first, in one go.
+    await act(async () => {
+      host.querySelector("input")!.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+      find('Change "Gerald the starter"')!.click()
+    })
     expect(order()).toEqual(["Gerald the starter", "box"])
     expect(host.querySelector<HTMLTextAreaElement>("textarea, input")!.value).toBe("Team olives")
   })
@@ -272,22 +279,18 @@ describe("a lead's row", () => {
     expect(line({ status: "date", datePlace: "Bar Luce", lastLineUnsent: { why: "failed", at: null } })).toBe("Not sent: Bold.")
   })
 
-  it("starts the grey line with what the lead needs, or when one put off is back, as the hidden column has it (parts 19 and 26)", async () => {
-    const line = async (over: Parameters<typeof drawnLead>[0]) => {
-      if (!host?.isConnected) await mount(<NeedsLine lead={drawnLead(over)} />)
-      else await draw(<NeedsLine lead={drawnLead(over)} />)
-      return host.textContent
-    }
+  it("starts the grey line with what the lead needs, or when one put off is back, as the hidden column has it (parts 19 and 26)", () => {
+    const line = (over: Parameters<typeof drawnLead>[0]) => needsLineWords(drawnLead(over))
     const later = new Date(2099, 0, 2, 7, 0)
     expect(needsWords(drawnLead({ laterUntil: later }))).toEqual({ words: "Later, 7:00 AM", urgent: false })
     expect(needsWords(drawnLead({ laterUntil: later, status: "over" }))).toBeNull()
     // A scam warning shows through Later.
     expect(needsWords(drawnLead({ laterUntil: later, waiting: "flag" }))?.words).not.toContain("Later")
-    expect(await line({ laterUntil: later })).toBe("Later, 7:00 AM, ")
-    expect(await line({ waiting: "draft" })).toBe(`${needsWords(drawnLead({ waiting: "draft" }))!.words}, `)
-    expect(await line({})).toBe("")
+    expect(line({ laterUntil: later })).toBe("Later, 7:00 AM, ")
+    expect(line({ waiting: "draft" })).toBe(`${needsWords(drawnLead({ waiting: "draft" }))!.words}, `)
+    expect(line({})).toBe("")
     // A date's day leads the line already, so it is never there twice.
-    expect(await line({ status: "date", dateAccepted: true, dateAt: new Date(2099, 0, 14, 19, 0) })).toBe("")
+    expect(line({ status: "date", dateAccepted: true, dateAt: new Date(2099, 0, 14, 19, 0) })).toBe("")
   })
 })
 
@@ -303,40 +306,29 @@ describe("Send later", () => {
 })
 
 describe("Add a lead", () => {
-  const app = (over: Partial<ChatAppRow> = {}): ChatAppRow => ({
-    app: "whatsapp",
-    paused: false,
-    pausedUntil: "",
-    phoneId: "phone",
-    stopped: null,
-    testedAt: new Date("2098-12-24"),
-    testAddress: "+14165550100",
-    test: null,
-    version: "2.26",
-    buttonsOwed: false,
-    giveAddress: "+14165550100",
-    rules: { automate: false, messagesPerHour: 20, quietStart: 1, quietEnd: 7, timeZone: "UTC" },
-    messagesThisHour: 0,
-    ...over,
-  })
-  const dialog = (row: ChatAppRow, onTest = vi.fn(async () => true)) => <AddLeadDialog open apps={[row]} busy={null} onClose={vi.fn()} onAdd={vi.fn(async () => true)} onTest={onTest} onSetUp={vi.fn()} />
+  const form = (over: Partial<DatingDashboard["chatApps"][number]> = {}) => {
+    dating = drawnDating({ data: drawnDashboard({ chatApps: [{ ...WHATSAPP, ...over }] }) })
+    return mount(<AddLead />)
+  }
 
   it("says what is wrong with a number when the field is left, and never while it is typed (part 10)", async () => {
-    await mount(dialog(app()))
+    await form()
+    await click("New lead")
     const number = document.querySelector<HTMLInputElement>('input[inputmode="tel"]')!
     // Written the way your own number is, it takes its country from that.
     await type(number, "416 555 0134")
     await leave(number)
-    expect(number.getAttribute("aria-invalid")).toBeNull()
+    expect(number.getAttribute("aria-invalid")).not.toBe("true")
     await type(number, "66 81 234")
-    expect(number.getAttribute("aria-invalid")).toBeNull()
+    expect(number.getAttribute("aria-invalid")).not.toBe("true")
     await leave(number)
     expect(number.getAttribute("aria-invalid")).toBe("true")
     expect(text()).toContain("Type the number with its country")
   })
 
   it("offers Test it right there for an app that was never tested (part 7)", async () => {
-    await mount(dialog(app({ testedAt: null })))
+    await form({ testedAt: null })
+    await click("New lead")
     expect(find("Test it")).toBeDefined()
   })
 })
@@ -345,18 +337,18 @@ describe("the phone's screen", () => {
   it("fades and says how old the picture is once new ones stop, and not for a screen that has not changed (part 20)", async () => {
     vi.useFakeTimers()
     const frame = { jpeg: "QUJD", screenWidth: 900, screenHeight: 1_600, at: 1 }
-    watchPhoneScreen.mockResolvedValue({ frame, ageMs: 900 })
+    api.watchPhoneScreen.mockResolvedValue({ frame, ageMs: 900 })
     await mount(<ScreenWindow phone={{ id: "p1", name: "Pixel 8a" }} onClose={vi.fn()} />)
     await act(async () => vi.advanceTimersByTimeAsync(3_000))
     expect(text()).not.toContain("The phone stopped sending")
-    watchPhoneScreen.mockResolvedValue({ frame, ageMs: 24_000 })
+    api.watchPhoneScreen.mockResolvedValue({ frame, ageMs: 24_000 })
     await act(async () => vi.advanceTimersByTimeAsync(3_000))
     expect(text()).toContain("This picture is 24s old. The phone stopped sending new ones.")
-    watchPhoneScreen.mockResolvedValue({ frame: { ...frame, at: 2 }, ageMs: 500 })
+    api.watchPhoneScreen.mockResolvedValue({ frame: { ...frame, at: 2 }, ageMs: 500 })
     await act(async () => vi.advanceTimersByTimeAsync(3_000))
     expect(text()).not.toContain("The phone stopped sending")
     // The server restarted and has none: the one on screen still gets older.
-    watchPhoneScreen.mockResolvedValue({ frame: null, ageMs: 0 })
+    api.watchPhoneScreen.mockResolvedValue({ frame: null, ageMs: 0 })
     await act(async () => vi.advanceTimersByTimeAsync(12_000))
     expect(text()).toContain("The phone stopped sending new ones.")
   })

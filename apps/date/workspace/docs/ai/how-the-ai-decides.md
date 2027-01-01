@@ -31,7 +31,7 @@ Tyler's rules, 17 Oct 2026, in his words where he gave them:
 - **It never agrees a firm time or place without him.** After a yes it may offer his free evenings and usual place, and on the day it may confirm the date he set. Both wait for his Send (`../chats/dates-and-calendar.md`).
 - **It never says it is an AI and never denies it.** Asked outright, it flags the chat and stops drafting there until he lets it again.
 - **Nothing sexual.** A chat that turned sexual is flagged the same way.
-- **The aim is a date.** Once both sides have sent 4 messages and it is going well, it suggests a drink or a coffee; at 6 each, it does it now. It offers his number only after a yes (Tyler, 24 Dec 2026: "Only after they say yes"; `../chats/chat-apps.md`). Until then the number went out with the first suggestion. Since 24 Dec 2026 both numbers are rows in each app's Rules, **Suggest a date after** and **Ask now at**.
+- **The aim is a date.** Once both sides have sent 4 messages and it is going well, it suggests a drink or a coffee; at 6 each, it does it now. It offers his number only after a yes (Tyler, 24 Dec 2026: "Only after they say yes"; `../chats/chat-apps.md`). Until then the number went out with the first suggestion. Since 24 Dec 2026 both numbers are rows in each app's settings, **Suggest a date at** and **Ask now at**.
 - **His voice**: his example messages set the base, the style dial nudges it. Under 200 characters, asked again once if longer. No emoji unless his examples use them. Never a word on his list of words the AI never uses.
 - **In their language, near their length, with fewer questions**, and with a line saying why it wrote this (`../chats/chats-and-replies.md`, How the AI writes).
 - **Regenerate** writes it again, told not to repeat the draft it replaces. Show 3, Shorter, Funnier, Warmer and Tidy are in `../chats/chats-and-replies.md`.
@@ -42,7 +42,7 @@ Tyler's rules, 17 Oct 2026, in his words where he gave them:
 
 ## Automate
 
-Off by default, in each app's Rules. On, a draft goes out by itself 10 to 90 minutes after their message, or 5 to 30 in a chat app, marked "AI" in the chat. It never goes in the first 5 minutes after Date read their newest message, at night where they are, to a starred lead, or after a date until he says how it went. The whole list is in `../chats/chat-apps.md`, When something may go out. The wait was always drawn at random until 24 Dec 2026, when **Reply pace** gained a second choice, about as long as they take (`../chats/chats-and-replies.md`). Switching it off stops new sends and clears the send times of waiting drafts; a send already on the phone's list still goes.
+Off by default: **Send by itself** in each app's settings. On, a draft goes out by itself 10 to 90 minutes after their message, or 5 to 30 in a chat app, marked "AI" in the chat. It never goes in the first 5 minutes after Date read their newest message, at night where they are, to a starred lead, or after a date until he says how it went. The whole list is in `../chats/chat-apps.md`, When something may go out. The wait was always drawn at random until 24 Dec 2026, when **Reply pace** gained a second choice, about as long as they take (`../chats/chats-and-replies.md`). Switching it off stops new sends and clears the send times of waiting drafts; a send already on the phone's list still goes.
 
 ## The Start/Stop loop
 
@@ -52,7 +52,7 @@ Off by default, in each app's Rules. On, a draft goes out by itself 10 to 90 min
 2. With no card waiting it reads the card in front. On Facebook Dating it reads Likes you first, one person at a time, while anyone is on it, and looks again 15 minutes after it was last empty (part 9, "Like back over the line"). A Likes you person is liked back by the same rule as any card, and a like back is a match.
 3. It waits for the AI's score, then likes or passes. A Facebook like 10 or more over the line waits for its comment first.
 
-**Start swiping needs Looking for** (Tyler, 24 Dec 2026: "Looking for blocks"). With it empty the click opens the left ⋮ at You, where it is typed, and the schedule starts nothing, which the Swiping card says. With About me empty a small window says the AI will ask for each fact it needs, with **Fill it in** and **Start anyway**.
+**Start swiping needs Looking for** (Tyler, 24 Dec 2026: "Looking for blocks"). With it empty a dropdown says so, and its button opens Looking for in the left ⋮, and the schedule starts nothing, which the Swiping card says. With About me empty it says the AI will ask for each fact it needs, with **Fill it in** and **Start anyway**.
 
 It ends at Stop, a hit daily or hourly limit, the likes a day the member set, a stop screen, the spend cap, the phone away for two minutes, a walk that failed, or the app having nobody new. When Facebook Dating has nobody more to suggest, the loop ends until after midnight on the phone's clock instead (part 5), with no stop screen, and the swiping schedule starts it again the next day. Quiet hours pause it. With a swiping schedule, the schedule starts it and stops it, and out of likes ends by itself (`swiping-and-scoring.md`). While an app is not swiping its chats are still read (`../chats/chats-and-replies.md`). A new version of the app on the phone is checked before that app swipes again (`../tinder/stop-screens-and-limits.md`).
 

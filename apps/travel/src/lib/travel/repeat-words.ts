@@ -25,15 +25,15 @@ export function listOf(words: readonly string[]) {
 
 export const isWorkdays = (weekdays: readonly number[]) => weekdays.length === WORKDAYS.length && WORKDAYS.every((day) => weekdays.includes(day))
 
-/** "Every day", "Weekdays", "Every other Mon and Wed", "Every 3 days", "3 times a week" or "Its own days". */
+/** "Every day", "Monday to Friday", "Every other Mon and Wed", "Every 3 days", "3 times a week" or "Its own days". */
 export function kindWords({ kind, weekdays, everyOther, every, perWeek }: Pick<RepeatRule, "kind" | "weekdays" | "everyOther" | "every" | "perWeek">) {
   if (kind === "every") return `Every ${every} days`
   if (kind === "weekly") return perWeek === 1 ? "Once a week" : `${perWeek} times a week`
   if (kind === "daily") return "Every day"
   if (kind === "days") return "Its own days"
-  const days = isWorkdays(weekdays) ? "weekdays" : listOf(WEEK.filter((each) => weekdays.includes(each.value)).map((each) => each.short))
-  if (everyOther) return days === "weekdays" ? "Weekdays, every other week" : `Every other ${days}`
-  return days === "weekdays" ? "Weekdays" : days
+  if (isWorkdays(weekdays)) return everyOther ? "Monday to Friday, every other week" : "Monday to Friday"
+  const days = listOf(WEEK.filter((each) => weekdays.includes(each.value)).map((each) => each.short))
+  return everyOther ? `Every other ${days}` : days
 }
 
 /** "Day 3 to Day 20", "from Day 3", "until Day 20", "10 times", or null for the whole trip. */

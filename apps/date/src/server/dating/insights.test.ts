@@ -106,7 +106,7 @@ describe("what Overview works out", () => {
   })
 
   it("part 31, says when the cap is reached, from the 5th", () => {
-    expect(capPace(10, 20, new Date("2099-01-10T12:00:00Z"))).toBe("At this pace the cap is reached on 20 Jan.")
+    expect(capPace(10, 20, new Date("2099-01-10T12:00:00Z"))).toBe("At this pace the cap is reached on Jan 20.")
     expect(capPace(5, 20, new Date("2099-01-11T12:00:00Z"))).toBe("At this pace the month ends at $14 of $20.")
     expect(capPace(10, 20, new Date("2099-01-04T12:00:00Z"))).toBe("")
     expect(capPace(20, 20, new Date("2099-01-10T12:00:00Z"))).toBe("")

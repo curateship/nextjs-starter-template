@@ -26,15 +26,15 @@ The rule before every other one here.
 - **No picture and no words are kept** of a list, or of a chat that is not a lead's. What the phone sent back during a walk in a chat app is wiped as the walk ends. A walk that fails keeps its reason and no picture. The live screen window still shows the phone and keeps nothing.
 - **Family and friends never become leads.** Tinder's walk that reads the match list does not exist for a chat app.
 
-## Chat apps in the Rules
+## Chat apps in Settings
 
-The left ⋮, **Rules**, has a **Chat apps** tab beside Tinder and Facebook Dating (`chat-apps-tab.tsx`).
+The left ⋮, **Settings**, has a **Chat apps** toggle under Dating apps (`chat-apps-toggle.tsx`). An app's row opens everything about it.
 
-- **Suggest the move at this score or more**, 80 to start with. Under it, or with no score, the AI never suggests moving.
-- **Your order**: the six apps, dragged. It starts as WhatsApp, Zalo, Viber, Text, Instagram, Telegram. The first one with a number to give is what the AI suggests, and a new number is looked up down the same order.
-- **Set up** puts an app on the phone your dating apps run on. With no phone paired it can be set up all the same, and the Phone panel asks for a phone. A chat app can be paused and never deleted.
+- **Move at score**, 80 to start with. Under it, or with no score, the AI never suggests moving.
+- **Your order**: the six apps, dragged by the dots before their names. It starts as WhatsApp, Zalo, Viber, Text, Instagram, Telegram. The first one with a number to give is what the AI suggests, and a new number is looked up down the same order.
+- **Set up** puts an app on the phone your dating apps run on. With no phone paired it can be set up all the same, and Phone and profile asks for a phone. A chat app can be paused and never deleted.
 - **Number to give**, or **Username to give**: the only one the AI may write in a chat. Left empty, it never gives one out for that app. A draft that holds any other number is refused and asked for again, once.
-- **Its own Rules**: The AI sends replies by itself (off), Reply after (5 to 30 minutes), Reply pace, Messages an hour (20) and quiet hours (1:00 to 7:00 AM). A chat follows the Rules of the app it is in.
+- **Its own rules**: Send by itself (off), Reply after (5 to 30 minutes), Reply pace, Messages an hour (20) and quiet hours (1:00 to 7:00 AM). A chat follows the rules of the app it is in.
 - **Under the number**, a line says the Date phone has to be signed in with it. Whether Zalo runs on two phones, and whether a second phone can text from the same number, is not known, so the line says neither.
 
 ### Test it
@@ -44,18 +44,18 @@ The left ⋮, **Rules**, has a **Chat apps** tab beside Tinder and Facebook Dati
 - **Until it has passed**, the app writes to nobody: Move to, Add a lead and a yes with a number all wait for it. Move to and Add a lead have the same button.
 - **It goes to your own number or username**, the one to give unless you type another for the test.
 - **After the app updates**, a check that its message box and menu are still there runs before it writes again (`../tinder/stop-screens-and-limits.md`).
-- **A button that went missing** can't be clicked on a picture in the Phone panel, as Tinder's can, because no picture of a chat app is kept. The dashboard names it, and its new label goes in `src/server/chat-apps/screen-words.ts`.
+- **A button that went missing** can't be clicked on a picture, as Tinder's can, because no picture of a chat app is kept. The dashboard names it, and its new label goes in `src/server/chat-apps/screen-words.ts`.
 
 ## Move to
 
-In the lead's ⋮ and on a right-click of its row. It lists the chat apps you set up, in your order, and asks for a number or username when Date has none. It works before a yes and at any score, because it is your own choice. A chat that is not used now, or on an app where they can't be reached, has the button in place of the reply box; one you blocked or that was unmatched does not. A number with no country, or a username that can't be one, is named under its field when you leave it.
+At the foot of the open lead, on a right-click of its row, and in its App and Needs cells. It lists the chat apps you set up, in your order, and asks for a number or username when Date has none. It works before a yes and at any score, because it is your own choice. A chat that is not used now, or on an app where they can't be reached, has the button in place of the reply box; one you blocked or that was unmatched does not. A number with no country, or a username that can't be one, is named under its field when you leave it.
 
 - **The AI drafts the first message there**, "Hey, it's Tyler from Tinder", with something you talked about. It always waits for your Send, because the number could be wrong. After it, the chat follows that app's automate switch.
 - **The lead keeps its status**, Chatting or Date set. Its row and header name both apps.
 - **A switch above the chat** goes between "Tinder" and "WhatsApp". The one with the newest message opens first, and Send always says where it goes: **Send on WhatsApp**.
 - **A grey line** in the chat says where it moved, "Moved to WhatsApp 1:57 PM", with **Back on Tinder**. A message from them in WhatsApp after that opens the chat there again.
 - **Move to a second time** picks the chat up again after Back on Tinder. The next message goes there, wherever they wrote last, until something is said there. The AI does not introduce you twice.
-- **A number typed wrong** is put right by Move to again: the window opens with the number it has, and says what goes with it before you click **Change the number**. The wrong person's name, picture and contact leave the lead. When nobody ever wrote from the wrong number, what was sent there goes too. The first message to the new number waits for your Send again.
+- **A number typed wrong** is put right by Move to again: it opens with the number it has, and says what goes with it before you click **Change the number**. The wrong person's name, picture and contact leave the lead. When nobody ever wrote from the wrong number, what was sent there goes too. The first message to the new number waits for your Send again.
 - **One number, one lead.** A number or username another lead has in that app is refused with that lead's name, and a yes with such a number opens nothing by itself. That goes for one person's Tinder and Facebook Dating chats too: move one of the two.
 - **A lead who was over comes back** to Chatting: ended, unmatched, or moved the old way. Not after **No spark**, until you change how the date went, and not in an app where you blocked them.
 - **Not in mass select**, because each lead needs its own number and first message.
@@ -102,13 +102,13 @@ Date tries the next app in your order that is set up and tested, with text last.
 
 ## Add a lead
 
-In the ⋮ of the Leads list's header, for somebody you met elsewhere: a name, an app, a number or username, and a line about them that only the AI reads. An app that was never tested can be tested right there. There is no card, no score and no dating app. The AI drafts there as for any lead, and Compare apps and the cost of a match leave them out.
+The **+** in the left panel's header, for somebody you met elsewhere: a name, an app, a number or username, and a line about them that only the AI reads. An app that was never tested can be tested right there. There is no card, no score and no dating app. The AI drafts there as for any lead, and Compare apps and the cost of a match leave them out.
 
 ## Hearing a message at once
 
 The phone hears the app's notification and tells Date only that this lead wrote, never what. Date then opens that one chat and reads it (`../phone/phone-link.md` has what the phone may tell).
 
-- **Without the permission**, a moved lead's chat is read every 30 minutes, and the Phone panel says why it is slower.
+- **Without the permission**, a moved lead's chat is read every 30 minutes, and the phone's Details say why it is slower.
 - **A chat app is never opened just to look around.**
 
 ## When something may go out
@@ -119,7 +119,7 @@ One rule for every automatic send, in every app: `automaticGate` in `src/lib/dat
 - **Not to a lead whose date has started**, until you say how it went. No draft is written either, and a Send later is held.
 - **Not to anybody else** from a date's start until three hours after.
 - **Not to a starred lead.** The draft waits for your Send and says why.
-- **Not between 10:00 PM and 8:00 AM where they are.** The clock comes from where they said they live, then their card, then their number's country. A country with several clocks uses the phone's. **Their time** in the lead's ⋮ shows it and changes it.
+- **Not between 10:00 PM and 8:00 AM where they are.** The clock comes from where they said they live, then their card, then their number's country. A country with several clocks uses the phone's. **Their time** in the lead's Details shows it and changes it.
 - **Not until 7:00 the next morning** in a chat you answered from your own phone. The Chat tab says so, with **Start now**. A Send from the dashboard does not count, and neither does a message nearly the same as one Date just sent.
 - **Twice as long** inside your busy times (`../settings.md`).
 - **Best leads first.** When several are due and Messages an hour runs short, a lead with a date set goes first, then the highest score, then the longest wait.
@@ -153,11 +153,11 @@ In red at the foot of the lead's ⋮. The confirm says what goes: photos, number
 - **The confirm shows the other cards first**, each with its photo, age, what came of them that time and when. A pass older than 30 days has no photo any more, and its row says so. Date tells that two cards are one person by the name, the age and the first photo, so it can be wrong. When one is somebody else, click Cancel.
 - **They can come round again as somebody new.** With every card gone, nothing says you passed them, so the AI reads them afresh and may like them.
 - **A mark stays behind**, a scrambled form of their name and picture that nobody can read, so the next read of Tinder's list does not bring them back.
-- **What could not be deleted**, such as a calendar event Google refused, is said in words, to delete by hand. A contact whose delete failed or was called off is said later, in the Phone panel under What the phone did. One you renamed or deleted yourself is left alone, and nothing is said.
+- **What could not be deleted**, such as a calendar event Google refused, is said in words, to delete by hand. A contact whose delete failed or was called off is said later, in the open phone under What the phone did. One you renamed or deleted yourself is left alone, and nothing is said.
 
 ## How it is kept
 
-- **A chat app is a row of `date_accounts`**, as Tinder is, with `app` whatsapp, zalo, viber, text, instagram or telegram. Its pause, stop screen, phone, Rules and walks are that row's. `CHAT_APPS` and `DATING_APPS` are two lists, so nothing ever tries to swipe on WhatsApp.
+- **A chat app is a row of `date_accounts`**, as Tinder is, with `app` whatsapp, zalo, viber, text, instagram or telegram. Its pause, stop screen, phone, rules and walks are that row's. `CHAT_APPS` and `DATING_APPS` are two lists, so nothing ever tries to swipe on WhatsApp.
 - **A lead's chat in a chat app is a row of `date_chats`.** `date_messages.chat_id` says which chat a message is in. Empty is the dating app's own, so every message from before stays as it was. `date_matches.draft_chat_id` is the chat the draft answers.
 - **Order, unread and reading are per chat.** Drafts, facts, the date, the star and the status are the lead's. The newest message of a lead is worked out from times.
 - **A new sender** waiting for your answer is a row of `date_strangers`, and a forgotten person's mark a row of `date_forgotten`.
@@ -168,5 +168,5 @@ In red at the foot of the lead's ⋮. The confirm says what goes: photos, number
 - **Moves**: `src/server/dating/moves.ts`. Which chat the AI answers in: `places.ts`. What one draft is told: `conversation.ts` and `draft-plan.ts`. What the AI starts by itself: `unasked.ts`.
 - **When it may go**: `src/lib/dating/send-gate.ts`, fed by `src/server/dating/gate.ts`. Sending: `src/server/dating/send.ts`.
 - **On the phone**: `src/server/chat-apps/walks.ts`, with each app's words and links in `screen-words.ts` beside it and `src/lib/dating/chat-address.ts`. What the phone tells: `src/server/dating/phone-side.ts`.
-- **On screen**: `chat-apps-tab.tsx`, `move-dialog.tsx`, `lead-questions.tsx`, `lead-chat.tsx`, `lead-menu.tsx`, `forget-dialog.tsx`, `draft-box.tsx` and `reply-box.tsx` in `src/components/dating/`.
+- **On screen**: `chat-apps-toggle.tsx`, `move-view.tsx`, `lead-questions.tsx`, `lead-chat.tsx`, `lead-actions.tsx`, `forget-view.tsx`, `draft-box.tsx` and `reply-box.tsx` in `src/components/dating/`.
 - **Tests**: `src/server/dating/chat-apps.test.ts`, `src/server/dating/what-the-ai-starts.test.ts`, `src/lib/dating/send-gate.test.ts`, `src/server/chat-apps/walks.test.ts`, and `chat-apps.test.tsx`, `twenty-six-fixes.test.tsx` and `dating-workspace.test.tsx` in `src/components/dating/`.

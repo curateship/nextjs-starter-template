@@ -78,8 +78,8 @@ second line when they don't fit.
   holidays the whole country keeps count; compact cards leave the line off.
 - **Add a day:** the "+" after the last day's column adds one at the end of
   the trip, up to 365 (Tyler, 3 Nov 2026: "Add an + icon here to add a day").
-  At 365 it is greyed out, and pointing at it or tabbing to it says "A trip can
-  have at most 365 days".
+  At 365 a click says "A trip can have at most 365 days", and so does pointing at it or tabbing to
+  it.
   A day's own menu still adds one after it: Add a day after shows the new day
   once it is there, bringing it into view if it was cut off, and turns empty
   days back on if they were hidden.
@@ -164,8 +164,8 @@ second line when they don't fit.
   carry both this line and the Move button above. The rule is `cardRainLine`
   in `src/lib/travel/rainy-day.ts`, and Open-Meteo's hourly chances come with
   the daily forecast in `src/server/travel/weather.ts`.
-- **Buttons with no words** say their name when pointed at or tabbed to, such as
-  "Day before" and "Day after" on the Day tab and on a phone. A day's "+" doesn't
+- **Buttons with no words** say their name when pointed at or tabbed to, such as "Previous day"
+  and "Next day" on the Day tab and on a phone. A day's "+" doesn't
   (Tyler, 27 Dec 2026: "Remove the tooltip").
 - **The line between two cards** shows only with something to say on it: "1h free"
   while the times are hidden, or the travel time. An empty one was drawn until
@@ -203,12 +203,15 @@ second line when they don't fit.
   another starts after it, or a card could jump back for a moment
   (`src/components/travel/use-trip-refresh.ts`). The Calendar's cards hold the
   same way.
-- **Right-click a card** (or press and hold on a phone) for Mass select first,
-  on the Board tab ("Hide select" while on), then Duplicate, Copy to days,
-  Move to day, Set a time, Set length, Lock time, Split in two, Mark done, Mark must do ("Mark not must do" on one that has it), Save
-  to Places, Add to another trip, Take it off the trip ([Places on a
+- **Right-click a card** (or press and hold on a phone) for Mass select first, on the Board tab
+  ("Hide select" while on), then Mark done, Duplicate, Save to Places, Add to another trip, Must
+  do with a tick on one that has it, and Add tips. Three rows fold open: Days (Move to day, Copy
+  to days, Repeat), Times (Set a time, Set length, Lock time, Split in two) and Place (Google
+  Maps, Open
+  menu, Call, Copy address, each only when it has one). Then Take it off the trip ([Places on a
   trip](places-on-a-trip.md#off-the-trip)) and Delete, which stays in sight when a short window makes the
-  rows over it scroll (Tyler, 27 Dec 2026: "right click is missing delete"). The cards on the Calendar and Day tabs have the
+  rows over it scroll (Tyler, 27 Dec 2026: "right click is missing delete"). The cards on the
+  Calendar, Day and Photos tabs, the list under the Map, and the picked trip's Itinerary have the
   same menu without Mass select, and none with no signal. No row opens the card,
   which a click does (Tyler, 28 Dec 2026: "remove the open link").
 - **Move to day** opens its list on the day the card is on, with a tick beside
@@ -224,8 +227,10 @@ second line when they don't fit.
 - **A day's menu** (the ⋮ in its heading) adds a day after it, marks every card
   on it done ("Mark the day done", or "Mark the day not done" when they all
   are, the cards a filter hides included), fills it with
-  AI, puts it in its best order, locks or clears its times, moves it, swaps it with another day, copies its
-  cards onto other days, or removes it. It is as wide as its longest row (Tyler,
+  AI, puts it in its best order, sets its hours, locks or clears its times, moves it, swaps it
+  with another day, copies its cards onto other days, or removes it. What is about its times folds
+  under Times, and the lists of days under Move or copy, one open at a time (Travel trips 4, part
+  12). It is as wide as its longest row (Tyler,
   27 Dec 2026: "Reduce the width of this dropdown"). Move day to, Swap with and
   Copy day to each open the trip's other days in a view of their own, in the
   menu's place, with a back arrow that stays on top as the list scrolls (Tyler,
@@ -238,7 +243,7 @@ second line when they don't fit.
   leaves the board where it was. Removing a day with cards asks
   whether to send them to Ideas or delete them to the bin, and with one card
   it says "it" ("Delete it"). The button pressed
-  spins, and the window stays open until the day is gone. The menu counts every
+  spins, and the question stays open until the day is gone. The menu counts every
   card on the day, so it still asks when a filter hides them all, and so do Best
   order and Copy day to. Later days move back by one, with their descriptions,
   and a dated trip ends a day sooner.
@@ -264,8 +269,8 @@ second line when they don't fit.
   first. The AI is told the day's cards, which are Must do, where the night is
   spent and every place already on the trip, and adds that many timed cards. Each answer is checked: a card outside the gaps is
   dropped, one running past its gap is cut to fit (or dropped when under 30
-  minutes would be left), and none overlap. They show first in the Draft a
-  plan window, titled "Fill Day 2", to untick or change, and Create adds them.
+  minutes would be left), and none overlap. They show first in a dropdown titled "Fill Day 2", to
+  untick or change, and Add puts them on the day.
   A day with no gap says so and asks
   nothing. It needs the trip's destination and an AI key (see
   [Drafting a plan with AI](drafting-a-plan.md)).
@@ -413,12 +418,13 @@ second line when they don't fit.
   Under 896px wide the word drops
   and the icon stays. Turned on from a card's right-click, that card starts
   ticked; from the button, none is. Leaving the Board tab turns it off. Ticked cards
-  gather in the "N selected" button. Its first row is Mark done (Tyler, 4 Nov
-  2026: "Mark done / not done"), which reads Mark not done when every ticked
-  card is already done, then Save to Places, Move to day and Delete. With cards of
+  gather in the "N selected" button. Its first row is Mark done (Tyler, 4 Nov 2026: "Mark done /
+  not done"), which reads Mark not done when every ticked card is already done. Then Must do, with
+  a tick when all of them are, Move to day, Change type, Save to Places, and Delete under a line
+  of its own, each with an icon. With cards of
   the same name on different days ticked there is "Make one repeat" as well
-  ([Repeat activities](repeat-activities.md)). Mark done is one request
-  the same as the single tick. The cards change on the board and
+  ([Repeat activities](repeat-activities.md)). Mark done, Must do and Change type are one save
+  each, however many are ticked. The cards change on the board and
   nothing pops up. Delete is all or nothing: if one ticked card is no longer
   yours to delete, none goes and the error says so ([Speed](speed.md)).
 - **Today.** While a dated trip is on, the board opens on today's column,
@@ -503,6 +509,9 @@ second line when they don't fit.
   split the day's order uses. No place yet means no address and no Google
   place. Every filter lives in the address, so a pasted link opens the same
   view, and Clear empties them all. The filters apply to every tab.
+- **Each row of Filter** is its name over its box, as in every other dashboard, and the box says
+  "All types", "All costs" and so on until something is picked. The rows scroll over Clear
+  and Save as view, which stay in view.
 - **Type takes several** (Travel features 9, part 143). Each type has a tick box,
   with "All but this" on its right when pointed at, and always on a phone. It ticks
   every other type.
@@ -581,11 +590,11 @@ off").
 
 - **Clicking a time** opens a dropdown there, headed "Day 4 at 1:00 PM" (Travel features 11,
   part 5; it was a box to type a name in until 30 Dec 2026).
-  - **Search your Places** lists saved places not on the trip yet, that day's city first, then
+  - **Your Places** lists saved places not on the trip yet, that day's city first, then
     the trip's other cities, then the ones with no city. Anywhere else shows only once
     something is typed. Picking one puts it there and opens it on the right. With nothing
     found, "Add it as a new one" keeps the words.
-  - **Add a new one** has Name, Type, Must do, "Save it to Places too" and "Add to Day 4".
+  - **New activity** has Name, Type, Must do, "Save to Places" and "Add to Day 4".
     Enter adds it. "1pm-3pm" in the name sets the time. A Google Maps link, or a repeat such
     as "every day", opens the whole form with the words kept.
   - A hotel asks for nights in place of a time, and says when a night already has one.
@@ -638,8 +647,8 @@ this browser, not on the account.
   Evening and Night, by the hours in Columns and cards. Clicking one folds that
   part to a line such as "Afternoon, 3 activities, 2h free". A part outside the
   day's hours with nothing in it has no heading.
-  - Right-click it, or press and hold, for Fold every morning and Open every
-    morning. A day added later follows it.
+  - Right-click it, or press and hold, for Fold every morning and Unfold every morning. A day
+    added later follows it.
   - **Fold all times except now** is a button at the Board's bottom right (Tyler, 28 Dec
     2026: "collapse all time toggles except for the currant one"). It folds every part of
     every day, and leaves open the part of today that it is right now, on the trip's own
@@ -716,8 +725,8 @@ this browser, not on the account.
   to days, where Enter ticks the day, and Move day to, Swap with and Copy day to. On a
   phone it waits for a tap, so the keyboard doesn't cover the list. The rule is
   `src/lib/travel/find-day.ts`.
-- **What cards show** is a button in the corner of the Board: Picture, Place, Cost,
-  Stars and Google's rating. All are ticked at first (Tyler, 2 Nov 2026: "Everything").
+- **What cards show** is a button in the corner of the Board: Photo, Place, Cost, Rating and
+  Google's rating. All are ticked at first (Tyler, 2 Nov 2026: "Everything").
   It holds for every trip in this browser. A card's name, time and warnings always
   show. Place is the place's name, or its address when the card is called after it.
   Compact cards leaves all five off at once, so the button goes while it is on.
@@ -741,8 +750,8 @@ this browser, not on the account.
   sideways adds days or takes them off, and the days show the words while it is pulled.
   Held at the Board's edge, the Board scrolls on. It needs a mouse; the button does the
   same without one.
-- **A day in the way with a description of its own** is named in a window that asks before
-  it is replaced, from the grip and from the button.
+- **A day in the way with a description of its own** is named in a question before it is replaced,
+  from the grip and from the button.
 - **A day moved or swapped away** keeps the words and is no longer joined to the others. A
   day added between two of them joins. A day dragged in between keeps its own. Once only
   one day is left it is an ordinary description.
@@ -866,14 +875,15 @@ Travel features 9, stage 4. Nothing here pops up when it works.
   should give me 3 options"). The one on Ideas has all but the description.
   - **New activity** is the form without its Google Maps link box. A link pasted into Name
     turns the form into that box, with the link in it.
-  - **Search your Places** is second (Travel features 11, part 11). The place picked goes on
+  - **Your Places** is second (Travel features 11, part 11). The place picked goes on
     that day at the time [a place gets](places-on-a-trip.md#the-time-a-place-gets), or in Ideas.
   - **Google Maps link** is that box alone. The activity goes on that day at its next free
     time, and the link fills in the rest.
   - **Add a description** opens the day's description with the cursor in it. It reads Edit
     description once there is one.
-  - The "+" on a List or Calendar day, "+ Add" and a time's right-click open the whole form, link
-    box included.
+  - The "+" on a List or Calendar day opens the same menu (Travel trips 4, part 22). Its
+    description is written in a small dropdown there, and saves on every day that shares it. "+
+    Add" and a time's right-click open the whole form, link box included.
 - **A day's "+" starts on its next free time,** the first with room for an hour, and on
   today the first from now on in the trip's time zone. With none it is empty.
 - **Start time** lists the day's times, the ones with something on marked "taken". It
@@ -895,7 +905,7 @@ Travel features 9, stage 4. Nothing here pops up when it works.
 - **"In your Places"** lists up to four saved places under Name, from two letters (Travel
   features 11, part 6). Picking one fills the form and keeps the day and time. Enter makes the
   activity with exactly the words typed.
-- **"Save it to Places too"** is a tick, off each time. When only that save fails, the activity
+- **"Save to Places"** is a tick, off each time. When only that save fails, the activity
   stays and an error says why.
 - **Create and add another** keeps the form open and empty, on the same day, at the next
   free time after the one just made.
@@ -916,15 +926,24 @@ Travel features 9, stage 4. Nothing here pops up when it works.
   - **Folding:** pressing a day's heading, or the arrow that shows on
     pointing at it, folds its rows. Folds are kept per trip in this browser,
     apart from the board's folded columns.
-  - **The heading's "+"** shows on pointing and opens New activity set to
-    that day, or to Ideas.
+  - **The heading's "+"** shows on pointing and opens the Board's menu for that day, or for Ideas.
   - **Each row** is a little tighter: a Done circle that marks it done or not,
-    a circle with a tick, green once done (Tyler, 6 Nov 2026: "make the
+    a circle with a tick, green once done, with the name crossed out as on the Day and Calendar
+    tabs (Tyler, 6 Nov 2026: "make the
     checkbox green color", then "just chanbge the color"). It changes at once
     like the board's tick, and the other rows' ticks stay usable while it saves,
     the name, then Time, Type and Cost. There is no Delete column: a row's
     right-click menu, the card's own, has Delete, as the Trips table's rows
     do. A press on the row opens it on the right.
+  - **Every value changes in its cell** (Travel trips 4, part 9): the name from the cog after
+    it, the start time from the day's times, the type from the list, and the cost. An empty
+    one says None, and with no signal they only read. A repeat's row asks "Changes for" first,
+    as its panel does: every day or this day on, and for the time also this day only or days
+    he picks. The cells are in `activity-cells.tsx`.
+  - **The type is the chip** it has in every table.
+  - **The ⋮ after the headings** hides and moves the columns, kept per person in this browser
+    under `travel-trip-list`, a name that never changes.
+  - **The arrow keys** go up and down the rows, and Enter opens the one they are on.
   - **Free time is a grey row between activities,** "10:30 AM to 1:00 PM free"
     (Travel features 9, part 136). A click opens New activity at its start, and a
     row dragged onto it starts then, from another day too (part 137). Show times and Hide
@@ -953,15 +972,15 @@ Travel features 9, stage 4. Nothing here pops up when it works.
   - **Left out from Project:** status, priority, person and due, which a trip
     doesn't have, the count after a heading (Tyler's 3 Nov rule above), and
     the open cog at the end of a row, since a press on the row opens it.
-  - The name takes whatever width the other columns leave and cuts a long
-    name short, so a row never runs past the panel, at 1440 wide with Mass
-    select on too.
-- **Calendar:** the trip's dates as weeks, each day listing its activities by
+  - The name takes whatever width the other columns leave, 176px at least, and cuts a long name
+    short. At 1440 wide a row never runs past the panel, with Mass select on too. In a narrow
+    panel, as on a phone, the table scrolls sideways with every heading over its column.
+- **Calendar:** the trip's dates as weeks, Monday first, each day listing its activities by
   time. A trip with no start date says so, with a date picker that saves one.
   The weekday names stay at the top while the weeks scroll under them, and the
   first square of each week names its month, such as "19 Jan".
-  Pointing at a day of the trip shows a "+" at the right of its number, which
-  opens New activity set to that day. It shows on keyboard focus too, and always
+  Today has the green Today chip. Pointing at a day of the trip shows a "+" at the right of its
+  number, which opens the same menu as on the Board. It shows on keyboard focus too, and always
   where there is no mouse. Days outside the trip have none, and with no signal
   no day has.
   A card drags onto another day of the trip (Tyler, 4 Nov 2026: "Keep time
@@ -977,16 +996,18 @@ Travel features 9, stage 4. Nothing here pops up when it works.
   week with no description has no such line.
   Each date says how much of its hours is free, "5h free" (Travel features 9, part 139). A full
   day says nothing, and a narrow panel, as on a phone, leaves it out.
-- **What a filter hides.** With a search or Filter on, Board, List, Day and
-  Calendar say "2 hidden by the filter" on each day it applies to, whether the
-  day still shows other cards or none. Map says it beside the day picker, for the
-  days showing, and Photos at the top, for photos.
+- **What a filter hides.** With a search or Filter on, Board, List and Calendar say "2 hidden by
+  the filter" on each day it applies to, whether the day still shows other cards or none. Day, Map
+  and Photos say it on one line under the header, with a Show button that clears the search and
+  the Filter (Travel trips 4, part 15). When nothing at all matches, the header's own line says so
+  instead. A search waits 300ms after the last letter.
 - **Day** (Travel features 6, part 9): one day with its hours down the side.
   - It shows the day's own hours ([The hours of a day](#the-hours-of-a-day)), and as
     many more as an activity outside them needs. A flight at 6:00 AM starts an 8:00 AM day
     at 6:00 AM. It showed all 24 hours until 27 Dec 2026.
-  - The day is picked from a list or with the arrows either side of it, and
-    stays picked while you look at another tab. An activity clicked open after
+  - The day is picked from a list you can type into, or with the arrows either side of it. At the
+    first and last day that arrow goes away and its room stays, so nothing moves. The day stays
+    picked while you look at another tab. An activity clicked open after
     that takes its place: the tab opens on that activity's day. With neither, it
     opens on today during the trip, otherwise on Day 1, and so it does after an
     idea is clicked. While the tab shows, only its own list and arrows change the
@@ -1011,8 +1032,10 @@ Travel features 9, stage 4. Nothing here pops up when it works.
     `src/lib/travel/day-hours.ts`.
 - **Map:** the activities picked from Google as numbered pins, one colour per
   day, joined in the day's order by a straight line in the day's colour
-  (Tyler, 3 Nov 2026: "Straight lines", free, showing the order only), with a day picker.
-  With one day picked, a pin says its start time instead, "9:00" (Travel features 9, part
+  (Tyler, 3 Nov 2026: "Straight lines", free, showing the order only), with the Day tab's list of
+  days and arrows, which hold Every day and Ideas too.
+  A right-click on a row of the list under the map opens the activity's menu. With one day picked,
+  a pin says its start time instead, "9:00" (Travel features 9, part
   140). One with no time keeps its number. Where two would cover each other the later
   one stands higher, worked out again at each zoom, and the lowest is in front
   (`src/lib/travel/map-pins.ts`). Its last row is Ideas, which
@@ -1030,13 +1053,15 @@ Travel features 9, stage 4. Nothing here pops up when it works.
   the map again. The map needs
   `GOOGLE_MAPS_BROWSER_KEY`.
 - **Photos** (Tyler, 5 Nov 2026: "Cards and notes"): every card's photos and
-  every picture in the notes, as one grid with a heading per day and how
+  every picture in the notes, as the picture cards Places uses, with a heading per day and how
   many photos it holds, then Ideas, then "Trip notes" for the pictures in the
   trip's description and notes. Days with no photo are left out. A card's
   photo, or a picture in a card's notes, opens that card. A picture in the
   trip's description or a trip note opens it in the left panel. It follows
   the search and Filter, like the other tabs. Unsplash photos load small; an
-  uploaded photo loads as it is. A trip with no photos says how to add one.
+  uploaded photo loads as it is. A trip with none says "No photos on this trip yet." The arrow
+  keys move between photos and Enter opens one. A right-click on an activity's photo opens the
+  activity's menu, and a trip note's photo has none.
   Every photo of the open activity has an outline, a small gap away from the
   picture so it shows on a dark one and a light one. Pictures in the trip's
   notes never have it.
@@ -1074,15 +1099,15 @@ The last button in the header is "+ Add" (Tyler, 3 Nov 2026: "Rename the
   Map tab to the one picked, or Ideas. Anywhere else it is today's day while the
   trip is on, and Day 1 before it, after it, and on a trip with no dates. A
   day's own "+" still opens on that day.
-- **Paste Maps links** opens a window that takes up to 20 Google Maps links
-  at once (see [Activities](activities.md)).
-- **Saved places** opens All places, the list of the trip's places and the saved ones
+- **Google Maps link** takes up to 20 links at once (see [Activities](activities.md)).
+- **Your Places** opens All places, the list of the trip's places and the saved ones
   ([Places on a trip](places-on-a-trip.md)), as the bookmark on the Ideas column does.
-- **Draft a plan** asks AI for sights and meals on the empty days ticked (see
-  [Drafting a plan with AI](drafting-a-plan.md)).
-- **Paste a booking** opens its window ([Booking emails](booking-emails.md)).
-- **Add to calendar** opens the phone calendar window
-  ([Phone calendar](phone-calendar.md)).
+- **Plan with AI** folds open to Draft a plan, Fill every gap and Suggest Ideas (Travel trips 4,
+  part 15; see [Drafting a plan with AI](drafting-a-plan.md)).
+- **Paste a booking** reads a confirmation email ([Booking emails](booking-emails.md)).
+- **Add to phone calendar** has the link a phone subscribes to ([Phone
+  calendar](phone-calendar.md)).
+- Each opens as a dropdown from the button, where a window was until 1 Jan 2027.
 - In a narrow panel the button is the + alone.
 - The menu is as wide as its longest row (Tyler: "Too much space here"), and
   so is the ⋮ after it. Both, and each day's ⋮, are menus of actions, drawn by
@@ -1098,14 +1123,15 @@ days, newest first, then go for good when the bin is next opened. Put back
 returns a card to the end of its old day, or to Ideas when that day no longer
 exists, and a note to the notes list. An activity put back opens in the right
 panel and the Board goes to the column it went to, bringing Ideas back if it was
-hidden. A note put back opens in the left panel. The window stays open. With two
+hidden. A note put back opens in the left panel. The Bin stays open, as a dropdown from the ⋮.
+With two
 rows or more, "Put all back"
-at the left of the window's foot returns every activity and note in one go,
+at the left of its foot returns every activity and note in one go,
 by the same rules, and opens none of them. It is all of them or none: past
-the trip's 500 activities or 200 notes nothing moves and the window says why
-(`restoreAllFromBin` in `src/server/travel/trip-admin.ts`). A row in its last
-7 days starts its grey line with the time left, such as "3 days left · Day 2
-· deleted 27 days ago", and "Goes today" on its last day. Delete for good asks on the row itself
+the trip's 500 activities or 200 notes nothing moves and an error says why
+(`restoreAllFromBin` in `src/server/travel/trip-admin.ts`). A row's grey line starts with the day
+it goes, as in the other Bins: "Goes for good 29 Jan · Day 2 · deleted yesterday". Delete for good
+asks on the row itself
 ("Delete for good" and Cancel), since it can't be undone, and spins until the
 row goes. A delete that fails says why and brings Put back again. It
 empties one now (6 Nov 2026; before then it didn't ask). The count after Bin
@@ -1134,7 +1160,7 @@ Photos, as on a phone, they are one dropdown naming the view showing.
 and `use-shared-descriptions.tsx`, the headings of a day's parts `day-parts.tsx`, and the
 lists of days `day-finder.tsx` and `jump-to-day.tsx`. The order and gap rules are
 `src/lib/travel/board.ts`. Day changes are `src/server/travel/days.ts`.
-Suggest something is `suggest-time-dialog.tsx`. Fill this day's gaps are `src/lib/travel/fill-day.ts` and its AI call
+Suggest something is `suggest-time.tsx`. Fill this day's gaps are `src/lib/travel/fill-day.ts` and its AI call
 `fillTripDay` in `src/server/travel/trip-draft.ts`; the rainy-day swap is
 `src/lib/travel/rainy-day.ts`; typical weather and holidays are
 `src/server/travel/trip-outlook.ts`; the filters are

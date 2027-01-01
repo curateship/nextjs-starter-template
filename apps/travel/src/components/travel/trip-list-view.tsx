@@ -11,17 +11,19 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core"
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
-import { ChevronDownIcon, PlusIcon } from "lucide-react"
+import { ChevronDownIcon } from "lucide-react"
 
 import type { BoardActions } from "@/components/travel/board-actions"
 import { DragCount } from "@/components/travel/board-card"
-import { CardMenu } from "@/components/travel/card-menu"
+import { useCardMenu } from "@/components/travel/card-menu"
+import { AddToDayMenu } from "@/components/travel/day-board-parts"
+import { DescribeDay } from "@/components/travel/describe-day"
 import { DayTick } from "@/components/travel/day-column"
 import { PickedTime } from "@/components/travel/day-times"
 import { FROM_TIME, type NewActivity } from "@/components/travel/new-activity"
 import { useRepeatMenu } from "@/components/travel/repeat-menu"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
-import { ActivityRow, FreeTimeRow, readFreeDrop, RepeatsRow } from "@/components/travel/trip-list-rows"
+import { ActivityRow, FreeTimeRow, type ListCell, readFreeDrop, RepeatsRow } from "@/components/travel/trip-list-rows"
 import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
 import { TimeChoices } from "@/components/travel/time-choices"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
@@ -30,15 +32,17 @@ import { useDayPlan } from "@/components/travel/use-day-plan"
 import type { PickedTimeRow } from "@/components/travel/use-day-times"
 import type { TickedDays } from "@/components/travel/use-selected-days"
 import { useDropped } from "@/components/travel/use-dropped"
+import { useSharedDescriptions } from "@/components/travel/use-shared-descriptions"
 import { useMinute } from "@/components/travel/use-minute"
 import {
   SelectAllTableHead,
   SortableTableHeader,
   type SortableColumn,
 } from "@/components/shared/sortable-table-header"
+import { TableColumnsMenu, useTableColumns } from "@/components/shared/table-columns"
 import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
-import { Table, TableBody, TableCell, TableGroupRow, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableGroupRow, TableHead, TableRow } from "@/components/ui/table"
 import type { Activity } from "@/lib/api/travel/trips"
 import { boardColumns, columnKey, dayOfColumn, draggedCards, placeCards, withRepeats } from "@/lib/travel/board"
 import { minutesInto, todaysDay } from "@/lib/travel/dates"
@@ -56,15 +60,39 @@ import { cn } from "@/lib/utils"
 /** "order" is the day's own order, the board's; the rest are columns. */
 type Column = "order" | ListOrder
 
+// A phone scrolls the table sideways with every column in it, so each keeps its heading there.
+const SHOWN = "table-cell"
 const COLUMNS: SortableColumn<Column>[] = [
-  { key: "title", label: "Activity", column: "main", className: "min-w-24" },
-  { key: "order", label: "Time", column: "preview" },
-  { key: "type", label: "Type", column: "preview" },
-  { key: "cost", label: "Cost", column: "preview" },
+  { key: "title", label: "Activity", column: "main" as const, className: "min-w-44" },
+  { key: "order", label: "Time", column: "preview", className: SHOWN },
+  { key: "type", label: "Type", column: "preview", className: SHOWN },
+  { key: "cost", label: "Cost", column: "preview", className: SHOWN },
 ]
 
 const HEADING_DROP = "heading:"
 const NO_REPEATS: readonly RepeatCard[] = []
+/** What its columns are saved under. Never renamed. */
+const TABLE = "travel-trip-list"
+
+/** The up and down arrows step through the rows, as in every table of the shell, and Enter opens the one they are on. */
+function stepRows(event: React.KeyboardEvent<HTMLTableSectionElement>) {
+  const { target, currentTarget } = event
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+  // In a cell's own dropdown, which is drawn elsewhere on the page.
+  if (!(target instanceof HTMLElement) || !currentTarget.contains(target)) return
+  if (event.key === "Enter" && target.matches(ROWS)) {
+    event.preventDefault()
+    target.click()
+    return
+  }
+  const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
+  // A held row is moved by the arrows itself.
+  if (!step || target.closest("input, textarea, [data-drag-grip]")) return
+  const rows = [...currentTarget.querySelectorAll<HTMLElement>(ROWS)]
+  event.preventDefault()
+  rows[rows.findIndex((row) => row.contains(target)) + step]?.focus()
+}
+const ROWS = "tr[data-activity-id]"
 
 /**
  * One day's rows as shown, its repeats and its free time among them in `drawn`, and how many more the search or a
@@ -87,12 +115,12 @@ type Group = {
  * what make sense and ignore what doesnt"; `apps/project/src/components/project/task-list.tsx`):
  *
  * - a day's heading folds its rows, pressed anywhere or with the arrow that
- *   shows on pointing, remembered per trip in this browser; its "+" opens New
- *   activity set to that day;
+ *   shows on pointing, remembered per trip in this browser; its "+" is the one
+ *   a day on the Board has (Travel trips 4, part 22);
  * - rows sit tighter, each with a Done circle before the name, a Type that
- *   changes from its cell, and Delete at the end (a press on the row opens
- *   it, so Project's open cog is left out: it pushed Delete past the panel's
- *   edge at 1440 wide);
+ *   value that changes from its cell, a repeat's asking which days first
+ *   (Travel trips 4, part 9; `activity-cells.tsx`). The ⋮ after the headings
+ *   hides and moves the columns, and the arrow keys step through the rows;
  * - Activity, Type and Cost sort within each day; Time is the day's own order.
  *   The sort stays through another tab or a reload (Travel polish 7, part 4);
  * - Mass select, from the ⋮ or a row's right-click, shows tick boxes and, in
@@ -150,7 +178,7 @@ export function TripListView({
   sort: Column
   direction: "asc" | "desc"
   onSort: (sort: Column, direction: "asc" | "desc") => void
-  /** The New activity dropdown, opened from a heading's "+" already set to its day, or from free time at its start. */
+  /** The New activity dropdown, from a heading's "+" or from free time at its start. */
   newActivity: NewActivity
   actions: BoardActions
   selecting: boolean
@@ -170,11 +198,13 @@ export function TripListView({
   // The sorted column turns round; another one starts from its first.
   const toggleSort = (column: Column) => onSort(column, column === sort && direction === "asc" ? "desc" : "asc")
   const folds = useRememberedFolds(listFoldsKey(trip.id))
-  const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
+  const cardMenu = useCardMenu(onMassSelect && { on: selecting, onToggle: onMassSelect })
   const { actions: repeatActions, openMenu: openRepeatMenu, menu: repeatMenu } = useRepeatMenu()
   const [held, setHeld] = React.useState<{ activity: Activity; group: string[] } | null>(null)
   // Every card on the trip, the rows just dropped already in their new places, as on the board.
-  const { activities: all, hold } = useDropped(page)
+  const { activities: all, dayInfo, hold } = useDropped(page)
+  const shared = useSharedDescriptions(dayInfo, hold)
+  const [describing, setDescribing] = React.useState<number | null>(null)
   const activities = React.useMemo(() => {
     const ids = new Set(shown.map((activity) => activity.id))
     return all.filter((activity) => ids.has(activity.id))
@@ -286,9 +316,11 @@ export function TripListView({
   const shownIds = groups.flatMap((group) => (folds.folded(group.key) ? [] : group.rows.map((row) => row.id)))
   const allTicked = shownIds.length > 0 && shownIds.every((id) => selected.has(id))
   const someTicked = shownIds.some((id) => selected.has(id))
-  // No actions column: a row's right-click menu holds Delete, as the Trips table's does (Travel polish part 16).
-  const colSpan = COLUMNS.length + (canSelect ? 1 : 0)
-  const menuActivity = menu ? byId.get(menu.id) : undefined
+  // A row's right-click menu holds Delete, as the Trips table's does (Travel polish part 16), so the last column holds the ⋮ alone.
+  const arranged = useTableColumns(TABLE, COLUMNS)
+  const columns = arranged.shown.map((index) => COLUMNS[index])
+  const cells = columns.slice(1).map((column) => column.key as ListCell)
+  const colSpan = columns.length + 1 + (canSelect ? 1 : 0)
 
   function onDragStart(event: DragStartEvent) {
     const activity = byId.get(String(event.active.id).split("|")[1])
@@ -341,6 +373,7 @@ export function TripListView({
   const repeatRow = (card: RepeatCard, key: string, inset = false) => (
     <ActivityRow
       key={card.id}
+      cells={cells}
       dragId={`${key}|${card.id}`}
       activity={card}
       inset={inset}
@@ -372,7 +405,7 @@ export function TripListView({
           className="[&_td:first-child]:pl-4 [&_td:last-child]:pr-3 [&_th:first-child]:pl-4 [&_th:last-child]:pr-3 [&_[data-column=select]]:w-8 [&_[data-column=select]]:min-w-8 [&_[data-column=select]+*]:pl-2"
         >
           <SortableTableHeader
-            columns={COLUMNS}
+            columns={columns}
             sort={sort}
             direction={direction}
             onSort={toggleSort}
@@ -386,8 +419,20 @@ export function TripListView({
                 />
               ) : null
             }
+            trailing={
+              <TableHead column="meta" className="w-8 p-0 text-right">
+                <TableColumnsMenu
+                  name={TABLE}
+                  columns={COLUMNS}
+                  arranged={arranged}
+                  onHide={(key) => {
+                    if (key === sort) onSort("order", "asc")
+                  }}
+                />
+              </TableHead>
+            }
           />
-          <TableBody>
+          <TableBody onKeyDown={stepRows}>
             {groups.map((group) => {
               const folded = folds.folded(group.key)
               return (
@@ -404,26 +449,23 @@ export function TripListView({
                       ) : null
                     }
                   >
-                    {readOnly
-                      ? null
-                      : newActivity(
-                          `list-${group.key}`,
-                          group.day,
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={`Add an activity to ${group.label}`}
-                            className="opacity-0 group-hover/table-group:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
-                          >
-                            <PlusIcon className="size-3.5" />
-                          </Button>
-                        )}
+                    {readOnly ? null : (
+                      <AddToDayMenu
+                        columnKey={`list-${group.key}`}
+                        day={group.day}
+                        label={group.label}
+                        size="icon-xs"
+                        className="opacity-0 group-hover/table-group:opacity-100 focus-within:opacity-100 has-aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+                        newActivity={newActivity}
+                        described={group.day !== null && dayInfo[group.day - 1].note !== ""}
+                        onDescribe={() => setDescribing(group.day)}
+                      />
+                    )}
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={folded ? `Open ${group.label}` : `Fold ${group.label}`}
+                      aria-label={folded ? `Unfold ${group.label}` : `Fold ${group.label}`}
                       aria-expanded={!folded}
                       className="opacity-0 group-hover/table-group:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                       onClick={() => folds.toggle(group.key)}
@@ -474,6 +516,7 @@ export function TripListView({
                         ) : (
                           <ActivityRow
                             key={activity.id}
+                            cells={cells}
                             dragId={`${group.key}|${activity.id}`}
                             activity={activity}
                             open={activity.id === openActivityId}
@@ -484,7 +527,7 @@ export function TripListView({
                             onTick={() => onToggleSelected(activity.id)}
                             onOpen={() => openActivity(activity.id)}
                             onDone={() => actions.setField(activity, { done: !activity.done })}
-                            onMenu={readOnly ? undefined : (at) => setMenu({ id: activity.id, at })}
+                            onMenu={cardMenu.openMenu && ((at) => cardMenu.openMenu!(activity.id, at))}
                           />
                         )
                       )}
@@ -527,18 +570,11 @@ export function TripListView({
         />
       ) : null}
       {repeatMenu}
-      {menu && menuActivity ? (
-        <CardMenu
-          key={menu.id + menu.at.x + menu.at.y}
-          at={menu.at}
-          activity={menuActivity}
-          days={trip.days}
-          startDate={trip.startDate}
-          actions={actions}
-          massSelect={onMassSelect ? { on: selecting, onToggle: () => onMassSelect(menuActivity.id) } : undefined}
-          onClose={() => setMenu(null)}
-        />
-      ) : null}
+      {cardMenu.menu}
+      {describing === null ? null : (
+        <DescribeDay key={describing} day={describing} note={dayInfo[describing - 1].note} descriptions={shared.descriptions} onClose={() => setDescribing(null)} />
+      )}
+      {shared.question}
     </ScrollArea>
   )
 }

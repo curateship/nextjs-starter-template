@@ -85,7 +85,7 @@ export function DayWeatherLine({ weather }: { weather: DayWeather }) {
   )
 }
 
-/** "Usually 24° / 15° · rain on 8 of 30 days" under a far-off day's heading (More Travel features part 7). */
+/** "Usually 24° / 15° · rain 8 of 30 days" under a far-off day's heading (More Travel features part 7). */
 export function TypicalWeatherLine({ typical }: { typical: TypicalDay }) {
   return (
     <span className="flex items-center gap-1 text-xs text-muted-foreground">

@@ -1,6 +1,6 @@
 /**
- * Activity types: a name, an icon and a colour each person edits in Settings
- * → App settings (Tyler, 2 Nov 2026: "Each person edits"). Everyone starts
+ * Activity types: a name, an icon and a colour each person edits in the
+ * Trips dashboards' left ⋮ (Tyler, 2 Nov 2026: "Each person edits"). Everyone starts
  * with the same seven. Other always stays, because a removed type's activities
  * move there.
  */
@@ -157,6 +157,9 @@ export type ActivityType = {
   builtin: BuiltinType | null
   position: number
 }
+
+/** What a type's icon is drawn from, where nothing else about it is sent. */
+export type TypeLook = Pick<ActivityType, "icon" | "color">
 
 export const MAX_TYPES = 30
 

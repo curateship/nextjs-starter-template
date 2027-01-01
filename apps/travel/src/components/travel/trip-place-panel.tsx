@@ -1,13 +1,13 @@
-import { MapPinIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { MapPinIcon, Trash2Icon } from "lucide-react"
 
 import { EmptyRecord } from "@/components/crm/record-frame"
+import type { RecordAction } from "@/components/shared/record-footer"
 import { ActivityPanel } from "@/components/travel/activity-panel"
-import { AddToDay } from "@/components/travel/add-to-day"
+import { addToDayAction } from "@/components/travel/add-to-day"
 import { PlaceRecord } from "@/components/travel/place-record"
 import { useTrip } from "@/components/travel/trip-context"
 import { usePlaceList } from "@/components/travel/use-place-list"
 import { useTripAction } from "@/components/travel/use-trip-action"
-import { Button } from "@/components/ui/button"
 import { changeSavedPlaceList, editSavedPlace, loadSavedPlace, type SavedPlace } from "@/lib/api/travel/saved-places"
 import { useLoad } from "@/lib/hooks/use-load"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -36,7 +36,7 @@ export function TripPlacePanel() {
 /** The list holds the first line of its notes. The rest is read as it opens, and until then nothing on it can be typed over. */
 function YourPlace({ item }: { item: YourItem }) {
   const { page, refresh, readOnly, list } = useTrip()
-  const [run, busy] = useTripAction(getTravelErrorMessage)
+  const [run] = useTripAction(getTravelErrorMessage)
   const saved = item.kind === "saved" ? item.saved : null
   const read = useLoad(async () => (saved && !readOnly ? loadSavedPlace(saved.id) : null), getTravelErrorMessage, { keys: [item.id, readOnly] })
   const row: PlaceRow = saved
@@ -48,32 +48,32 @@ function YourPlace({ item }: { item: YourItem }) {
     read.setData((was) => (was && was.id === id ? { ...was, ...patch } : was))
     void refresh()
   }
-  const bin = {
-    label: "Delete",
-    icon: <Trash2Icon className="size-4" />,
-    destructive: true,
-    onSelect: () =>
-      void run(async () => {
-        await changeSavedPlaceList([item.id], "bin")
-        await refresh()
-      }),
-  }
+  const actions: RecordAction[] = readOnly
+    ? []
+    : [
+        addToDayAction([item], (id) => list?.change({ listOpen: id })),
+        ...(saved
+          ? [
+              {
+                tick: "delete",
+                label: "Delete",
+                icon: Trash2Icon,
+                destructive: true,
+                act: () =>
+                  void run(async () => {
+                    await changeSavedPlaceList([item.id], "bin")
+                    await refresh()
+                  }),
+              },
+            ]
+          : []),
+      ]
   return (
     <PlaceRecord
       row={row}
       types={page.types}
-      trips={[]}
-      busy={busy}
-      actions={saved ? [bin] : []}
+      actions={actions}
       reading={saved !== null && read.data === null ? { line: item.line, error: read.error, retry: read.retry } : undefined}
-      add={
-        <AddToDay items={[item]} onAdded={(id) => list?.change({ listOpen: id })}>
-          <Button type="button" size="sm" variant="outline">
-            <PlusIcon className="size-4" />
-            Add to a day
-          </Button>
-        </AddToDay>
-      }
       onSavedChange={change}
       onRename={async (place, title) => {
         let onTrips: TripCopies | null = null

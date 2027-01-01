@@ -42,7 +42,7 @@ export function useTripBin() {
       // Nothing pops up when every trip went. The ones that did not are said.
       if (failed) {
         showErrorToast(
-          describeBulkResult({ done: done.length, kept: failed, one: "trip", many: "trips", verb: "moved to the bin" })
+          describeBulkResult({ done: done.length, kept: failed, one: "trip", many: "trips", verb: "moved to the Bin" })
         )
         return done.length > 0
       }

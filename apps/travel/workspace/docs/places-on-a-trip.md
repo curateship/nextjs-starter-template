@@ -44,7 +44,7 @@ nothing.
   and "/" doesn't offer it.
 - **Its rows** are All places, then one for each type, each with how many are on the trip.
 - **Its ⋮** shows and hides rows. Flight, Transport, Work and Other start hidden. What is
-  hidden is kept on the block, so Copy trip copies it.
+  hidden is kept on the block, so Duplicate copies it.
 - **A click on a row** opens its list in the middle. The left page stays.
 - It works with the description locked.
 
@@ -60,21 +60,28 @@ nothing.
   from past trips there that were Done or ticked Would go again, with their stars and "Went in
   March 2026". A place shows once, however many visits.
 - **While the trip is on,** today's city is first in both groups.
-- **A row** shows the city and the first line of the place's notes.
+- **A row** shows the city and the first line of the place's notes. The cog after its name
+  renames it (Travel trips 4, part 9): on the trip's card, in Places, or on the trip he last
+  went there on, whichever the row is. When a copy is kept elsewhere it asks about that one too.
 - **All places** leaves out Flight, Transport and Work, and an activity that is only a name
   with the type Other or none, such as "Pack".
 - **A place with no city is never lost.** The list ends with "3 saved cafes have no city yet"
   and Show. A trip with no city at all lists every saved place.
 - **A search with nothing here** says "2 more in other cities", with Show.
-- **The header** has Board with a back arrow, Search, Select, Filter by city, New place and a ⋮.
-  - Select ticks places in the second group, then "Add 4 to a day".
+- **The header** has a back arrow to the trip, Search, Select, Filter by city, List or Pictures,
+  New place and a ⋮.
+  - Select ticks places in the second group, then "4 selected" → Add to a day.
+  - List and Pictures are two icons side by side, as in Places. There is no Map here, since the
+    trip has a Map tab.
   - New place saves to Places only, with the list's type and the city.
-  - The ⋮ has Show as pictures, Suggest more with AI on one type's list
-    ([Drafting a plan](drafting-a-plan.md)), and Save every place on the trip with how many
-    aren't in Places yet.
+  - The ⋮ has Suggest more with AI on one type's list ([Drafting a plan](drafting-a-plan.md)),
+    and Save every place on the trip with how many aren't in Places yet. With neither to offer
+    there is no ⋮.
+- **Its two groups fold,** and stay as they were left in this browser
+  (`travel-trip-places-folds`), on every trip alike.
 - **Hotels** read "Days 1 to 3 · 3 nights". A line above says which nights have none yet.
-- **A right-click** (press and hold on a phone) has Open menu, Call and Copy address when the
-  place has them, Google Maps, and Add to another trip or Add to a day.
+- **A right-click** (press and hold on a phone) has Add to another trip or Add to a day, and
+  Google Maps, Open menu, Call and Copy address when the place has them.
 - **The right panel** shows the trip's card for a place on the trip, and otherwise the saved
   place as Places draws it.
 - **The address keeps the list open** (`list`, `listOpen`, `listQ`, `listCity`), so back and a
@@ -82,14 +89,15 @@ nothing.
 
 ## Ways onto a day
 
-- **A free time** on the Board: Search your Places, or Add a new one ([The day
+- **A free time** on the Board: Your Places, or New activity ([The day
   board](the-day-board.md#the-times)).
-- **A day's "+"** and Ideas' "+" have Search your Places as well.
+- **A day's "+"** and Ideas' "+" have Your Places as well.
 - **"+ Add to a day"** in a list, one place or several.
 - **The trip's search:** "2 in your Places" sits over the days.
 - **Typing in Name** in a new activity: up to four matches under "In your Places". Enter still
   makes exactly the words typed.
-- **Add to a trip** in Places, and **Add to another trip** on a card.
+- **Add to a trip** in Places, and **Add to another trip** on a card. Both open in the menu
+  or footer they were clicked in, not in a window.
 - Every one of them has a Must do tick, and copies the name, type, address, city, links, photo
   and notes. None brings stars, a cost or Done.
 

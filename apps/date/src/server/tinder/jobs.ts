@@ -148,13 +148,13 @@ export async function checkWalkAllowed(
   if (account.phoneId !== phone.id) throw new Error(`${phone.name} is not the phone ${appName(account.app)} runs on.`)
   const paused = ALLOWED_WHILE_PAUSED.includes(request.kind) ? null : await pauseOn(request.accountId, db)
   if (paused) throw new Error(pausedRefusal(paused))
-  if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it in the dashboard's Phone panel first.`)
-  if (!phone.inControl) throw new Error(`Date is switched off for ${phone.name}. Switch it on in the dashboard's Phone panel first.`)
+  if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it under Phone and profile on the dashboard first.`)
+  if (!phone.inControl) throw new Error(`Date is switched off for ${phone.name}. Switch it on under Phone and profile on the dashboard first.`)
   const skill = skillFor(account.app, request.kind)
   const missing = skill && skillMissing(phone.can, skill)
   if (missing) throw new Error(missing)
   if (account.stoppedReason) {
-    throw new Error(`${stopReasonWords(account.stoppedReason, account.app)}. Click Resume in the dashboard's Phone panel once it is sorted.`)
+    throw new Error(`${stopReasonWords(account.stoppedReason, account.app)}. Click Resume under Phone and profile on the dashboard once it is sorted.`)
   }
   const settings = await readDatingSettings(request.accountId, db)
   const refusal = await walkRefusal({ accountId: request.accountId, app: account.app, timeZone: phone.timeZone }, request.kind, settings, db, now, messageOf(request.input))
@@ -367,11 +367,11 @@ export async function runWalk(walk: WalkRow, db: CustomShellDb = defaultDb, opti
       // so every app on it stops, each until its own Resume.
       const onPhone = await db.select({ id: dateAccounts.id, userId: dateAccounts.userId, workspaceId: dateAccounts.workspaceId, app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.phoneId, phone.id))
       for (const each of onPhone) await stopAppForScreen({ ...each, phoneId: phone.id }, error, db, clock())
-      words = `${stopReasonWords(error.reason, account.app)}. Everything on the phone has stopped until you click Resume in the dashboard's Phone panel.`
+      words = `${stopReasonWords(error.reason, account.app)}. Everything on the phone has stopped until you click Resume under Phone and profile on the dashboard.`
       shot = null
     } else if (error instanceof StopScreenError) {
       await stopAppForScreen({ id: walk.accountId, userId: walk.userId, workspaceId: walk.workspaceId, app: account.app, phoneId: phone.id }, error, db, clock())
-      words = `${stopReasonWords(error.reason, account.app)}. Everything on ${appName(account.app)} has stopped until you click Resume in the dashboard's Phone panel.`
+      words = `${stopReasonWords(error.reason, account.app)}. Everything on ${appName(account.app)} has stopped until you click Resume under Phone and profile on the dashboard.`
       shot = null
     } else if (error instanceof FrozenError) {
       words = kit.committed
@@ -427,7 +427,7 @@ async function keepMissingScreens(walk: WalkRow, missing: MissingButton[], db: C
   }
 }
 
-/** The screen a failed walk stopped on, kept on its last step so the dashboard's Phone panel can show where it went wrong. */
+/** The screen a failed walk stopped on, kept on its last step so Phone and profile on the dashboard can show where it went wrong. */
 async function keepFailurePicture(walk: WalkRow, shot: Buffer, db: CustomShellDb, now: Date): Promise<void> {
   try {
     const [last] = await db
@@ -470,7 +470,7 @@ async function followUp(walk: WalkRow, result: Record<string, unknown>, db: Cust
   }
   if (walk.kind === "block" && result.blocked === true && typeof walk.input.matchId === "string") {
     // The member's own click ended it, so the lead is over (part 17 of "features/12").
-    await db.update(dateMatches).set({ ...NO_DRAFT, endedAt: now, endedLine: "", updatedAt: now }).where(eq(dateMatches.id, walk.input.matchId))
+    await db.update(dateMatches).set({ ...NO_DRAFT, endedAt: now, endedLine: "", endedBy: null, updatedAt: now }).where(eq(dateMatches.id, walk.input.matchId))
     return
   }
   if (walk.kind !== "read-matches" || !Array.isArray(result.toRead)) return
@@ -591,7 +591,7 @@ export async function cancelSends(chatId: string, reason: string, db: CustomShel
 }
 
 /**
- * Resume in the dashboard's Phone panel: the app's stop is cleared and
+ * Resume under Phone and profile on the dashboard: the app's stop is cleared and
  * the app is looked at again at once. If the same screen is still there, it
  * stops again, with how long the app says is left. A stop for buttons that
  * went missing after an update runs the check again instead (part 7). The

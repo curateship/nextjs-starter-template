@@ -4,26 +4,31 @@ AI can write a trip's first plan: 3 to 5 sights and meals on each day, with
 start times and lengths, for the trip's destination (Tyler, 3 Nov 2026:
 "Sights and food, timed"). Nothing is saved until the plan has been checked.
 
+Each of these drops from the button that opened it, and was a window until 1 Jan 2027 (Travel
+trips 4, part 10). A click outside while the AI answers only shuts it: the answer lands meanwhile,
+and opening it again shows it. With an answer on show a click outside does nothing, and Cancel and
+Escape ask first. A day being filled and a time being asked about each keep their own.
+
 ## Where it starts
 
 Both ways Tyler picked ("Both"):
 
 - **New trip** has a tick box, "Fill it with a first plan, drafted by AI".
-  The trip is made as usual and opens with the Draft a plan window already
-  asking for its first 14 days. A ticked box needs a destination, and New trip
+  The trip is made as usual and opens with Draft a plan already asking for its first 14 days. A
+  ticked box needs a destination, and New trip
   says so before making the trip.
-- **"+ Add" → Draft a plan** on any trip opens the same window on its list of
+- **"+ Add" → Plan with AI → Draft a plan** on any trip opens the same dropdown on its list of
   empty days, and asks once "Draft 3 days" is clicked.
 - **A day's menu → Fill this day** (Tyler, 4 Nov 2026: "Timed, in the gaps")
-  opens the same window titled "Fill Day 2", for one day that already has
+  opens the same dropdown titled "Fill Day 2", for one day that already has
   cards. It asks how many to add, and fills only that day's free time; see
   "Filling one day" below.
-- **"+ Add" → Fill every gap** (Tyler, 6 Nov 2026: "+ Add, part-planned
-  days") opens the same window titled "Fill every gap", for every day that
+- **"+ Add" → Plan with AI → Fill every gap** (Tyler, 6 Nov 2026: "+ Add, part-planned
+  days") opens the same dropdown titled "Fill every gap", for every day that
   already has cards at once; see "Filling every gap" below.
 - **A time's right-click → Suggest something** names three ideas for that time;
   see "Suggesting something for a time" below.
-- **"+ Add" → Suggest Ideas** fills the Ideas column instead of any day; see
+- **"+ Add" → Plan with AI → Suggest Ideas** fills the Ideas column instead of any day; see
   "Suggesting Ideas" below.
 
 ## What it plans
@@ -75,8 +80,8 @@ each with a tick box (Travel features 9, part 155).
   under it names it, such as "Day 2 has no free time left."
 - **Once there is an answer** the list folds to one line, "12 of 29 ticked". A click
   opens it again, to tick others and Ask again.
-- **With no day to plan** the window says so and has no button.
-- The window and the server read the days by the same rule, `daysToFill` in
+- **With no day to plan** it says so and has no button.
+- The dropdown and the server read the days by the same rule, `daysToFill` in
   `src/lib/travel/fill-day.ts`.
 
 ## How many to add
@@ -86,17 +91,18 @@ Fill this day asks "How many?" and Fill every gap "How many a day?": Let AI deci
 
 - **Let AI decide** is what it starts on: 1 to 4 a day.
 - **A number** is what the AI is asked for, and the code cuts any extra ones.
-- **When fewer fit** the window says so: "Only 1 of the 3 you asked for fit the free
+- **When fewer fit** it says so: "Only 1 of the 3 you asked for fit the free
   time.", or for several days "Fewer than 3 fit the free time on Days 2 and 4."
 
 ## Asking again
 
-Ask again, at the foot's left in Draft a plan, Fill this day, Fill every gap and
-Suggest Ideas, asks for another list in the same window.
+Ask again is at the left of the foot in all five: Draft a plan, Fill this day, Fill every gap,
+Suggest Ideas and Suggest something, and in Suggest more with AI. It asks for another list in the
+same place.
 
 - **It replaces the list,** changes and all, when the new one arrives, for the days
   and the number picked by then. The
-  waiting line shows meanwhile, and closing the window then still asks first.
+  waiting line shows meanwhile, and leaving then still asks first.
 - **Refused,** by the limit of 20 in 10 minutes or anything else, the list on
   show comes back as it was, and the error says why.
 - **Each ask counts** toward that limit, like the first.
@@ -148,7 +154,7 @@ it, in one AI call (Travel features 4, part 10).
 - **What is kept:** each day's ideas are checked against that day's own free
   time, the same as Fill this day, at most 5 a day. A day the AI didn't answer
   gets nothing.
-- **When nothing fits** anywhere, the window says "None of the AI's ideas fit
+- **When nothing fits** anywhere, it says "None of the AI's ideas fit
   the free time on those days." With no day to fill, it says "No day with
   plans has free time of 45 minutes or more in its hours. Draft a plan fills the
   empty days."
@@ -159,13 +165,12 @@ it, in one AI call (Travel features 4, part 10).
 ## Suggesting something for a time
 
 Right-clicking one of the Board's times, or holding it on a phone, has Suggest
-something (Travel features 9, parts 152 and 153). It opens a small window for that
-day and time.
+something (Travel features 9, parts 152 and 153). It opens a dropdown for that day and time.
 
 - **"What do you feel like?"** takes a few words, "coffee" or "a museum", and may stay
-  empty. Suggest or Enter asks; opening the window doesn't. Ask again keeps the words.
+  empty. Suggest or Enter asks; opening it doesn't. Ask again keeps the words.
 - **Three ideas** come back, each with its time, how long it takes and a one-line
-  reason. **Add** on one puts it there, opens it, and closes the window. Nothing is
+  reason. **Add** on one puts it there, opens it, and closes the dropdown. Nothing is
   saved before that.
 - **What fits:** from the time clicked to the next thing on that day, or to the end of
   the day's hours. A time after the hours has until midnight. An idea that takes longer
@@ -181,7 +186,7 @@ day and time.
 - **It needs** the destination and an AI key like the rest, and counts toward the same
   20 in 10 minutes.
 - **The code:** `src/server/travel/suggest-time.ts` and
-  `src/components/travel/suggest-time-dialog.tsx`; the free time is `roomFrom` in
+  `src/components/travel/suggest-time.tsx`; the free time is `roomFrom` in
   `src/lib/travel/day-times.ts`.
 
 ## Suggesting Ideas
@@ -191,8 +196,9 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
 - **What it asks:** 10 places in the trip's destination, sights and places to
   eat, each with a one-line reason it's worth going. The AI is told what is
   already on the trip, Must do first, and never to name those again.
-- **What comes back** shows ticked in the Suggest Ideas window, with each
-  reason under its name, to untick or rename. Select all over the list ticks or
+- **What comes back** shows ticked in Suggest Ideas, with each
+  reason under its name, to untick or rename. A click on an unticked name ticks it again, here and
+  in a drafted plan. Select all over the list ticks or
   unticks every one, half ticked when only some are. With none ticked the button
   reads "Add to Ideas" and asks for at least one. "Add 7 places to Ideas" adds
   the ticked ones into Ideas only, after the ideas already there, with no day,
@@ -209,7 +215,7 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
   plan. A trip with no empty day or no free time, AI switched
   off and a used-up AI allowance show the message alone. The list is
   `canAskAgain` in `src/lib/travel/errors.ts`.
-- **A trip with no destination** gets a Destination box in the window, here, in
+- **A trip with no destination** gets a Destination box right there, here, in
   Draft a plan, Fill this day and Fill every gap. Save puts it on the trip and
   starts the AI once. A blank one says to type where the trip is going
   (`missing-destination.tsx`).
@@ -228,26 +234,27 @@ five cafes in a city, each with a reason and a tick.
   is told the ones in that list, and the code drops any it names again.
 - **The ticked ones are saved to Places** with that type and city, and nothing goes on a day. A
   failed answer saves nothing.
-- The window says AI can name a place that has closed.
+- The "i" after the title says AI can name a place that has closed.
 - It isn't on All places, flights, transport or work, nor with no signal.
 - It counts toward the same allowance and the same 20 in 10 minutes. The code is
-  `src/server/travel/suggest-places.ts` and `suggest-places-dialog.tsx`, which shares its rows
+  `src/server/travel/suggest-places.ts` and `suggest-places.tsx`, which shares its rows
   with Suggest Ideas (`idea-rows.tsx`).
 
 ## Checking it
 
-The window lists the plan day by day. Each card can be unticked, renamed or
-given another start time, which sits under the name on a phone. Select all over the list ticks or unticks every
+It lists the plan day by day. Each card can be unticked, renamed or given another start time, in
+the same Start time box as New activity, which sits under the name on a phone. Select all over the
+list ticks or unticks every
 card, and the tick box on a day's heading does the same for that day's cards
 alone; either is half ticked when only some are. During the trip, today's
 heading ends with "Today". A plan for one day has the
-day's own box and no Select all, since they would do the same thing. "Create
-12 activities" makes the ticked ones, each
+day's own box and no Select all, since they would do the same thing. "Add 12 activities" makes the
+ticked ones, each
 after whatever its day already holds. With nothing ticked the button reads
-"Create activities" and asks for at least one. Closing the window while an
-answer is showing asks first, changed or not, since it took up to a minute, and
-nothing is saved. Suggest Ideas asks too. Neither asks while the AI is still
-working, after an error, or after Create.
+"Add activities" and asks for at least one. Leaving while an answer is showing asks first, changed
+or not, since it took up to a minute, and
+nothing is saved. Suggest Ideas asks too. Neither asks while the AI is still working, after an
+error, or after Add. Cancel while it works stops it.
 
 ## Places from Google
 
@@ -263,7 +270,7 @@ with their names only.
 ## Places already on the trip
 
 Draft a plan and Fill this day tell the AI every place already on the trip.
-Create checks again: a card whose Google place, or whose name when Google
+Add checks again: a card whose Google place, or whose name when Google
 found none, is already on the trip or earlier in the same plan is left out,
 before its photo is fetched, and the toast says "2 activities already on the
 trip were left out." (More Travel features part 3).
@@ -277,7 +284,7 @@ trip were left out." (More Travel features part 3).
 - **The answer is capped** at enough for 14 days of 5 cards, so one draft
   can't run up a large bill.
 - **Works locally only until launch.** The AI key goes on the live site at
-  launch, never on a deploy, so until then the window says AI isn't set up.
+  launch, never on a deploy, so until then it says AI isn't set up.
 - **The AI can name a place that doesn't exist.** That's why each one is
   checked against Google when the key is set, and why everything is shown to
   check first.
@@ -288,8 +295,8 @@ trip were left out." (More Travel features part 3).
 
 `src/server/travel/trip-draft.ts` drafts and makes the plan, through
 `src/server/travel/ai.ts`, the AI call it shares with
-[Booking emails](booking-emails.md). The window is
-`src/components/travel/draft-plan-dialog.tsx`, with its days and How many in
-`fill-choices.tsx`; the tick box is in `new-trip-dialog.tsx`. Every AI window asks
-through `use-ai-answer.ts`, and shows its waiting line and its errors from
-`ai-window.tsx`.
+[Booking emails](booking-emails.md). The dropdown is `src/components/travel/draft-plan.tsx`, with
+its days and How many in
+`fill-choices.tsx`; the tick box is in `new-trip.tsx`. Every AI dropdown asks through
+`use-ai-answer.ts`, and has its foot, waiting line and errors from `ai-dropdown.tsx`, where `kept`
+holds an answer while it is shut.

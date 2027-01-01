@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CheckIcon, MapPinCheckIcon, PlaneTakeoffIcon, SearchIcon, StarIcon, Undo2Icon } from "lucide-react"
+import { CheckIcon, HeartIcon, MapPinCheckIcon, PlaneTakeoffIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { PointAnchor } from "@/components/crm/point-anchor"
 import { useMarkedRow } from "@/components/travel/use-marked-row"
@@ -246,7 +246,7 @@ function CountryMenu({
               {mark === "been" ? tick : null}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onMark("want")}>
-              <StarIcon className="size-4" />
+              <HeartIcon className="size-4" />
               Want to go
               {mark === "want" ? tick : null}
             </DropdownMenuItem>
@@ -254,7 +254,7 @@ function CountryMenu({
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => onMark(null)}>
-                  <Undo2Icon className="size-4" />
+                  <XIcon className="size-4" />
                   Clear
                 </DropdownMenuItem>
               </>
@@ -342,7 +342,7 @@ function CountryChoices({ states, onPick }: { states: ReadonlyMap<string, MapSta
         />
       </div>
       {shown.length === 0 ? (
-        <p className="px-3 py-6 text-center text-sm text-muted-foreground">No country matches.</p>
+        <p className="px-3 py-6 text-center text-sm break-words text-muted-foreground">No countries match &ldquo;{search.trim()}&rdquo;.</p>
       ) : (
         <ScrollArea className="min-h-0" viewportClassName="max-h-60">
           <div {...listProps} aria-label="Countries" className="grid gap-0.5 p-1">

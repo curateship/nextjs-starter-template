@@ -2,6 +2,7 @@ import * as React from "react"
 import { ChevronLeftIcon, ChevronRightIcon, PlaneTakeoffIcon } from "lucide-react"
 
 import { CoverImage } from "@/components/travel/cover-image"
+import { holdMark } from "@/components/travel/hold-rows"
 import { useToday } from "@/components/travel/use-today"
 import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
@@ -113,6 +114,7 @@ export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]
                   <button
                     type="button"
                     data-trip-id={trip.id}
+                    {...holdMark(trip.id)}
                     onClick={() => onOpen(trip)}
                     // Never narrower than the bar, so the whole of a long one opens the trip.
                     style={{ minWidth: `${width * 100}%`, maxWidth: `${room * 100}%` }}

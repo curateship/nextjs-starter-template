@@ -193,6 +193,9 @@ export const dateProfiles = pgTable(
     laterUntil: timestamp("later_until", { withTimezone: true }),
     /** The member's star on the lead (0164). */
     starredAt: timestamp("starred_at", { withTimezone: true }),
+    /** What the member calls them, and the score they gave, for the dashboard alone (0176). The phone and the AI go by `name` and `aiScore`. */
+    ownName: varchar("own_name", { length: 120 }).notNull().default(""),
+    ownScore: integer("own_score"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -315,9 +318,13 @@ export const dateMatches = pgTable(
     /** The AI read the chat as over, and the line of theirs that says so. */
     endedAt: timestamp("ended_at", { withTimezone: true }),
     endedLine: text("ended_line").notNull().default(""),
+    /** The member marked it as over, not the AI (0176). Empty again wherever `endedAt` is. */
+    endedBy: varchar("ended_by", { length: 10 }).$type<"member">(),
     /** They said yes to the drink or coffee the member offered, and the number they sent, if any. */
     dateAcceptedAt: timestamp("date_accepted_at", { withTimezone: true }),
     dateAcceptedLine: text("date_accepted_line").notNull().default(""),
+    /** The yes is the member's word, with none read in the chat, so it opens no chat in another app and offers no move (0176). */
+    yesByHand: boolean("yes_by_hand").notNull().default(false),
     theirNumber: varchar("their_number", { length: 40 }).notNull().default(""),
     movedToTextAt: timestamp("moved_to_text_at", { withTimezone: true }),
     /** The chat's messages up to this place can't hold a new yes: the last date was answered for after them (0155). */
@@ -348,6 +355,9 @@ export const dateMatches = pgTable(
     laterUntil: timestamp("later_until", { withTimezone: true }),
     /** The member's star on the lead (0164). */
     starredAt: timestamp("starred_at", { withTimezone: true }),
+    /** What the member calls them, and the score they gave, for the dashboard alone (0176). The phone finds the chat by `theirName`. */
+    ownName: varchar("own_name", { length: 120 }).notNull().default(""),
+    ownScore: integer("own_score"),
     /** The phone reported them to Facebook as a scam and unmatched (0122, part 20). */
     reportedAt: timestamp("reported_at", { withTimezone: true }),
     sample: boolean("sample").notNull().default(false),

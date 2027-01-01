@@ -1,11 +1,12 @@
 import { PlusIcon, Trash2Icon } from "lucide-react"
 
 import { TimeFields } from "@/components/travel/activity-details"
+import { TickRow } from "@/components/travel/place-choices"
 import { withTime } from "@/components/travel/repeat-saving"
-import { SwitchLine } from "@/components/travel/switch-line"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayPlan } from "@/components/travel/use-day-plan"
 import { useCardSaving, type ActivityPatch } from "@/components/travel/use-save-activity"
+import { useShownValue } from "@/components/travel/use-shown-value"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -52,6 +53,12 @@ export function RepeatTimes({ card }: { card: RepeatCard }) {
     })
   const byDay = differs(rule)
   const [first, ...others] = rule.times
+
+  const different = useShownValue(byDay, (on) =>
+    saveNow({
+      byWeekday: on ? rule.weekdays.map((weekday) => ({ weekday, startTime: first.startTime, durationMinutes: first.durationMinutes })) : [],
+    })
+  )
 
   /** The fields of one time. `key` starts them again once a change was called off. */
   const fields = (name: string, time: OwnTime, save: (patch: ActivityPatch) => Promise<boolean>) => (
@@ -117,11 +124,7 @@ export function RepeatTimes({ card }: { card: RepeatCard }) {
         </div>
       ))}
       {rule.kind === "weekdays" && rule.weekdays.length > 1 ? (
-        <SwitchLine
-          label="Different times"
-          checked={byDay}
-          onSave={(on) => saveNow({ byWeekday: on ? rule.weekdays.map((weekday) => ({ weekday, startTime: first.startTime, durationMinutes: first.durationMinutes })) : [] })}
-        />
+        <TickRow label="Different times" checked={different.value} onChange={different.set} />
       ) : null}
       {/* Days put there one by one take the time they are dropped on, so they have no second. */}
       {rule.times.length < MAX_REPEAT_TIMES && rule.kind !== "weekly" && rule.kind !== "days" ? (

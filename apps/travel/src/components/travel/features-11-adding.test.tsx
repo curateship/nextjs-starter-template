@@ -3,9 +3,10 @@ import * as React from "react"
 import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { AddManyToTrip, AddToTrip } from "@/components/travel/add-to-trip"
+import { RecordFooter } from "@/components/shared/record-footer"
+import { AddManyToTrip, addToTripAction } from "@/components/travel/add-to-trip"
 import {
-  addNewOn, button, card, choices, click, column, formField, newField, openPanel, press, screenIs, sendNew, settle, startPanel, stopPanel, timeRow, type, types,
+  addNewOn, card, choices, click, column, formField, newField, openPanel, press, screenIs, sendNew, settle, startPanel, stopPanel, timeRow, type, types,
 } from "@/components/travel/panel-test-support"
 import type { GoingPlace } from "@/components/travel/place-actions"
 import { addGoAgain, addManyPlaces, addSavedPlace, saveAsPlace } from "@/lib/api/travel/saved-places"
@@ -69,16 +70,21 @@ const box = () => document.body.querySelector<HTMLInputElement>('input[aria-labe
 const listed = () => [...document.body.querySelectorAll<HTMLElement>('[role="listbox"][aria-label="Your Places"] [role="option"]')]
 const names = () => listed().map((row) => row.querySelector(".truncate")!.textContent)
 const field = (id: string) => document.getElementById(id) as HTMLInputElement
+/** The open form's own button, since the button that opened it has the same words. */
+const sendForm = async () => {
+  await act(async () => [...document.body.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].at(-1)!.click())
+  await settle()
+}
 async function searchOn(time: HTMLElement) {
   await act(async () => time.click())
   await settle()
-  await click("Search your Places", choices())
+  await click("Your Places", choices())
 }
 async function choose(id: string, option: string) {
   await act(async () => void field(id).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
   await settle()
   await act(async () => {
-    const row = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((each) => each.textContent!.includes(option))!
+    const row = [...document.body.querySelectorAll<HTMLElement>('[role="option"], [role="menuitem"]')].find((each) => each.textContent!.includes(option))!
     row.focus()
     row.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
   })
@@ -113,7 +119,7 @@ describe("Search your Places on a free time (part 5)", () => {
     await type(box(), "tako")
     expect(names()).toEqual(["Takoyaki"])
     await type(box(), "Yudofu Sagano")
-    expect(document.body.textContent).toContain("Nothing in your Places matches")
+    expect(document.body.textContent).toContain('No places match "Yudofu Sagano".')
     await click("Add it as a new one", choices())
     expect(newField("name")!.value).toBe("Yudofu Sagano")
   })
@@ -141,7 +147,7 @@ describe("Search your Places on a free time (part 5)", () => {
   })
 })
 
-describe("Add a new one (parts 6 to 8)", () => {
+describe("New activity on a free time (parts 6 to 8)", () => {
   it("offers his places under the name from two letters, and a pick adds that one", async () => {
     openPanel([HOTEL, TEMPLE], trip)
     await addNewOn(timeRow(2, "9:00 AM"))
@@ -200,11 +206,11 @@ describe("Search your Places from a day's + (part 11)", () => {
     openPanel([HOTEL, TEMPLE], trip)
     await click("Add to Ideas")
     const items = () => [...document.body.querySelectorAll('[data-slot="popover-content"] button')].map((each) => each.textContent)
-    expect(items().slice(0, 2)).toEqual(["New activity", "Search your Places"])
+    expect(items().slice(0, 2)).toEqual(["New activity", "Your Places"])
     await press(document.activeElement!, "Escape")
     await settle()
     await click("Add to Day 2")
-    await click("Search your Places")
+    await click("Your Places")
     await type(box(), "blue")
     await press(box(), "Enter")
     await settle(40)
@@ -221,7 +227,7 @@ describe("Add to a trip (parts 8, 9, 10 and 30)", () => {
   const loads = (activities: object[] = []) =>
     vi.mocked(loadTrip).mockImplementation((async (id: string) => ({ trip: { id, name: id, days: 4, startDate: null, timeZone: null, destination: "Kyoto", destinationCountry: "JP" }, activities, types, repeats: [] })) as never)
   const open = async (places: GoingPlace[]) => {
-    openPanel([], {}, places.length > 1 ? <AddManyToTrip trips={TRIPS} places={places} onDone={() => {}} /> : <AddToTrip trips={TRIPS} place={places[0]} />)
+    openPanel([], {}, places.length > 1 ? <AddManyToTrip trips={TRIPS} places={places} onDone={() => {}} /> : <RecordFooter kind="travel-place" defaults={["add"]} actions={[addToTripAction(TRIPS, places[0])]} label="More for this place" />)
     if (places.length === 1) await click("Add to a trip")
     await settle()
   }
@@ -250,7 +256,7 @@ describe("Add to a trip (parts 8, 9, 10 and 30)", () => {
     await choose("add-to-trip-day", "Day 2")
     expect(field("add-to-trip-time").value).toBe("6:00 PM")
     await act(async () => document.body.querySelector<HTMLElement>('[role="checkbox"]')!.click())
-    await click("Add to trip")
+    await sendForm()
     expect(addGoAgain).toHaveBeenCalledWith("Japan", "ramen", expect.objectContaining({ day: 2, startTime: "18:00", mustDo: true }))
   })
 
@@ -260,7 +266,7 @@ describe("Add to a trip (parts 8, 9, 10 and 30)", () => {
     await choose("add-to-trip-day", "Day 2")
     expect(field("add-to-trip-time")).toBeNull()
     await choose("add-to-trip-nights", "2 nights")
-    await click("Add to trip")
+    await sendForm()
     expect(addSavedPlace).toHaveBeenCalledWith("Japan", "nishi", expect.objectContaining({ day: 2, startTime: null, nights: 2 }))
   })
 
@@ -270,8 +276,8 @@ describe("Add to a trip (parts 8, 9, 10 and 30)", () => {
     expect(field("add-many-to-trip-trip").textContent).toBe("Japan")
     await choose("add-many-to-trip-day", "Day 1")
     expect(field("add-many-to-trip-time").value).toBe("")
-    await click("Add to trip")
+    await sendForm()
     expect(vi.mocked(addManyPlaces).mock.calls[0][1].map(({ startTime, nights }) => [startTime, nights])).toEqual([["12:00", null], ["18:00", null], [null, 1]])
-    expect(button("Add to trip")).toBeDefined()
+    expect(document.body.querySelector('button[type="submit"]')).not.toBeNull()
   })
 })

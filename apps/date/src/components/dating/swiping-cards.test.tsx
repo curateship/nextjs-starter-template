@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as React from "react"
 import { act, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -11,7 +12,7 @@ vi.mock("@tanstack/react-router", () => ({
   redirect: vi.fn(),
 }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => vi.fn() }))
-vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
 const saved = vi.hoisted(() => [] as unknown[])
 const learned = vi.hoisted(() => ["ha, deal", "see you there"])
 vi.mock("@/lib/api/dating/settings", async () => {
@@ -30,8 +31,10 @@ vi.mock("@/lib/api/dating/settings", async () => {
     saveDatingRulesNow: keep("rules"),
   }
 })
-vi.mock("@/lib/api/dating/phone", () => ({}))
-vi.mock("@/lib/api/dating/chats", () => ({
+const appsApi = vi.hoisted(() => ({ pauseDatingApp: vi.fn(async () => {}), deleteDatingApp: vi.fn(async () => {}), loadAppCounts: vi.fn(async () => ({ leads: 12, chats: 3, staying: 0 })) }))
+vi.mock("@/lib/api/dating/apps", async (original) => ({ ...(await original<object>()), ...appsApi }))
+vi.mock("@/lib/api/dating/chats", async (original) => ({
+  ...(await original<object>()),
   loadGoogleCalendar: async () => ({ connected: false, available: false, email: "", lastError: "" }),
   disconnectGoogleCalendar: async () => {},
   loadLearnedMessages: async () => learned.map((text) => ({ id: text, matchId: "m1", theirName: "Vera", app: "tinder", text })),
@@ -43,12 +46,17 @@ vi.mock("@/lib/api/dating/chats", () => ({
   },
 }))
 
+import { AppsToggles, DatingSettingsRows } from "@/components/dating/apps-menu"
 import { DatesMonth } from "@/components/dating/dates-month"
-import { AppsGroup, PhoneAndProfileGroup, type DatingMenuActions } from "@/components/dating/dating-menu"
 import { DatingOverview } from "@/components/dating/dating-overview"
-import { DatingRulesTab, DatingYouTab, useDatingSettings, type RulesTab as ShownRules } from "@/components/dating/dating-settings"
-import { AiDetails, SwipingDetails } from "@/components/dating/phone-panel"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { drawnDashboard, FACEBOOK, TINDER } from "@/components/dating/fixtures/drawn"
+import { drawnDating, InDating } from "@/components/dating/fixtures/in-dating"
+import { AiDetails, SwipingDetails } from "@/components/dating/phone-cards"
+import { LIKE_AT_ROW, SWIPING_HOURS_ROW } from "@/components/dating/app-rules"
+import type { Dating } from "@/components/dating/use-dating"
+import { useDatingSettings } from "@/components/dating/use-dating-settings"
+import { DatingYouTab } from "@/components/dating/you-tab"
+import { MenuViewsContext } from "@/components/shared/notes/menu-views-context"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { buildLeads, type LeadCard } from "@/lib/dating/leads"
 import type { DatingApp } from "@/lib/dating/options"
@@ -59,116 +67,16 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * What a browser would show of task "features/02-swiping-and-scoring": the
- * Swiping lines (in the dashboard's Phone view since
- * "features/05-dashboard-layout"), What's working and what a match costs (in
- * the dashboard's left panel), and the new Settings fields, drawn by the real
+ * Swiping lines of an open phone, What's working and what a match costs on
+ * Overview, and the settings in the left ⋮, drawn by the real
  * components with the data the dashboard sends.
  */
 
 const at = new Date("2099-01-01T19:00:00Z")
 
-/** Tinder, swiping on the schedule. */
-const tinder: DatingDashboard["apps"][number] = {
-  app: "tinder",
-  paused: false,
-  pausedUntil: "",
-  hold: null,
-  startsAt: null,
-  swipesAgain: false,
-  phoneId: "phone",
-  running: true,
-  runningSince: at,
-  startedBy: "schedule",
-  stopWhy: "",
-  stopWhyAt: null,
-  stopped: null,
-  rules: {
-    likeAbove: 70,
-    automate: false,
-    swipesPerHour: 60,
-    messagesPerHour: 20,
-    quietStart: 1,
-    quietEnd: 7,
-    timeZone: "UTC",
-    swipesPerDay: 150,
-    likesPerDay: null,
-    windows: [{ slot: 1, start: 19, end: 22 }],
-  },
-  hour: { swipes: 12, messages: 1, swipesToday: 47, likesToday: 30 },
-  discovery: { state: "set", distance: "25 km", ageMin: 28, ageMax: 36, at },
-  walks: { current: null, waiting: 0, recent: [] },
-  appBreak: { on: null, at: null },
-}
-
-const facebook: DatingDashboard["apps"][number] = {
-  ...tinder,
-  app: "facebook",
-  phoneId: null,
-  running: false,
-  runningSince: null,
-  startedBy: null,
-  rules: { ...tinder.rules, swipesPerDay: 50, swipesPerHour: 20 },
-  hour: { swipes: 0, messages: 0, swipesToday: 3, likesToday: 1 },
-}
-
-const dashboard: DatingDashboard = {
-  siteId: "site",
-  apps: [tinder],
-  reads: [],
-  everythingPaused: false,
-  everythingPausedUntil: "",
-  filledIn: { lookingFor: true, aboutMe: true },
-  usualPlaces: [],
-  daysOff: [],
-  phones: [
-    {
-      id: "phone",
-      name: "Pixel 8a",
-      model: "",
-      androidVersion: "",
-      appVersion: "",
-      paired: true,
-      pairedAt: at,
-      lastSeenAt: at,
-      here: true,
-      batteryPercent: 80,
-      timeZone: "UTC",
-      tinderVersion: "15.0",
-      tinderInFront: true,
-      facebookVersion: "",
-      facebookInFront: false,
-      chatAppVersions: {},
-      can: [],
-      inControl: true,
-      phoneSwitchOn: true,
-    },
-  ],
-  filters: { maxDistanceKm: 25, ageMin: 28, ageMax: 36 },
-  spend: { dollars: 4.2, byApp: [{ app: "tinder", dollars: 4.2 }], capDollars: 20, pace: "" },
-  matchCost: { dollars: 4.2, matches: 3, dates: 0, perMatch: 1.4, perDate: null },
-  learningFrom: 7,
-  bands: [
-    { from: 80, to: 89, likes: 40, matches: 9, replied: 5, datesWell: 1 },
-    { from: 70, to: 79, likes: 3, matches: 1, replied: 0, datesWell: 0 },
-  ],
-  leads: [],
-  own: null,
-  tally: [{ day: "2099-01-01", swipes: 47, likes: 20, matches: 3, messages: 4, datesProposed: 0 }],
-  drafts: { unchanged: 0, of: 0 },
-  openers: [],
-  compare: { rows: [], moveHours: null },
-  likeLines: [],
-  chatEnds: { total: 0, ends: [], suggestions: [] },
-  passReasons: { total: 0, reasons: [] },
-  hours: [],
-  openerLean: null,
-  calendarConnected: false,
-  chatApps: [],
-  chatAppOrder: ["whatsapp", "zalo", "viber", "text", "instagram", "telegram"],
-  moveAtScore: 80,
-  strangers: [],
-  afterMove: [],
-}
+const dashboard = drawnDashboard()
+const tinder = TINDER
+const facebook = FACEBOOK
 
 function card(id: string, app: DatingApp, patch: Partial<LeadCard> = {}): LeadCard {
   return { id, app, name: id, age: 30, photoId: null, score: 70, swipe: "none", swipedBy: null, swipedAt: null, readAt: at, sample: false, ...patch }
@@ -189,11 +97,13 @@ const both: DatingDashboard = {
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 
-async function mount(element: React.ReactElement) {
+const draw = (element: React.ReactElement, dating: Dating = drawnDating()) => act(async () => root.render(<InDating dating={dating}>{element}</InDating>))
+
+async function mount(element: React.ReactElement, dating?: Dating) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root.render(<TooltipProvider>{element}</TooltipProvider>))
+  await draw(element, dating)
 }
 
 afterEach(() => {
@@ -205,7 +115,7 @@ function text(): string {
   return (host.textContent ?? "").replace(/\s+/g, " ")
 }
 
-describe("the Phone view's Swiping and the left panel", () => {
+describe("an open phone's Swiping, and Overview", () => {
   it("shows today's swipes, the learning count and Tinder's filters, and leaves the rules to Settings", async () => {
     await mount(
       <div>
@@ -217,8 +127,8 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(shown).toContain("Running since")
     expect(shown).toContain("started by the schedule")
     expect(shown).toContain("Swipes today47 of 150")
-    expect(shown).toContain("Learning from 7 of your swipes")
-    expect(shown).toContain("Tinder set to 25 km, ages 28 to 36")
+    expect(shown).toContain("7 of your swipes")
+    expect(shown).toContain("Distance, ages25 km, ages 28 to 36")
     expect(shown).not.toContain("Quiet hours")
     expect(shown).not.toContain("Schedule")
   })
@@ -242,76 +152,58 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(fillIn).toHaveBeenCalledTimes(1)
   })
 
+  const overview = (...spots: string[]) => <DatingOverview layout={{ top: { columns: 1, spots }, bottom: { columns: 0, spots: [] } }} onChange={vi.fn()} onNeedsYou={vi.fn()} />
+  const show = (data: DatingDashboard, spots: string[], over: Partial<Dating> = {}) => mount(overview(...spots), drawnDating({ data, ...over }))
+  const showNext = (data: DatingDashboard, spot: string, over: Partial<Dating> = {}) => draw(overview(spot), drawnDating({ data, ...over }))
+
   it("says what a match costs, and counts liked cards by band, saying a thin band is not enough yet", async () => {
-    await mount(
-      <DatingOverview
-        data={dashboard}
-        layout={{ top: { columns: 2, spots: ["spend", "working"] }, bottom: { columns: 0, spots: [] } }}
-        busy={null}
-        onChange={vi.fn()}
-        onReadCard={vi.fn()}
-        onReadChats={vi.fn()}
-        onChangeRules={vi.fn()}
-      />
-    )
+    await show(dashboard, ["spend", "working"])
     const shown = text()
     expect(shown).toContain("Cost per match$1.40")
-    expect(shown).toContain("Cost per dateNone yet")
+    expect(shown).toContain("Cost per date-")
     expect(shown).toContain("80 to 899 of 40 likes matched, 5 replied, 1 date went well")
     expect(shown).toContain("70 to 793 likes, not enough yet")
   })
 
-  const overview = (data: DatingDashboard, spots: string[], over: { onReadCard?: (app: DatingApp) => void; onChangeRules?: (app?: DatingApp) => void } = {}) => (
-    <DatingOverview
-      data={data}
-      layout={{ top: { columns: 1, spots }, bottom: { columns: 0, spots: [] } }}
-      busy={null}
-      onChange={vi.fn()}
-      onReadCard={over.onReadCard ?? vi.fn()}
-      onReadChats={vi.fn()}
-      onChangeRules={over.onChangeRules ?? vi.fn()}
-    />
-  )
-
   it("adds both apps up on Today and splits the one cap's spend between them", async () => {
-    await mount(overview(both, ["today"]))
+    await show(both, ["today"])
     expect(text()).toContain("Swipes50 of 200")
-    await act(async () => root.render(<TooltipProvider>{overview(both, ["spend"])}</TooltipProvider>))
+    await showNext(both, "spend")
     expect(text()).toContain("$7.00 of $20")
-    expect(text()).toContain("Tinder $4.20 · Facebook Dating $2.80")
+    expect(text()).toContain("Tinder $4.20, Facebook Dating $2.80")
   })
 
   it("shows where chats end, why cards get passed and the hours, and says when there is too little (features/10, parts 27 to 29)", async () => {
-    await mount(overview(dashboard, ["ends"]))
+    await show(dashboard, ["ends"])
     expect(text()).toContain("0 chats ended, not enough yet.")
-    const draw = (data: Partial<DatingDashboard>, spot: string) => act(async () => root.render(<TooltipProvider>{overview({ ...dashboard, ...data }, [spot])}</TooltipProvider>))
-    await draw({ chatEnds: { total: 21, ends: [{ end: "opener", count: 12 }, { end: "them", count: 9 }], suggestions: [{ from: 4, to: 5, asked: 8, yes: 3 }] } }, "ends")
+    const then = (data: Partial<DatingDashboard>, spot: string) => showNext({ ...dashboard, ...data }, spot)
+    await then({ chatEnds: { total: 21, ends: [{ end: "opener", count: 12 }, { end: "them", count: 9 }], suggestions: [{ from: 4, to: 5, asked: 8, yes: 3 }] } }, "ends")
     expect(text()).toContain("First message, no answer12")
     expect(text()).toContain("Ended chats21")
     expect(text()).toContain("At 4 to 5 messages each: 3 of 8 said yes.")
-    await draw({ passReasons: { total: 5, reasons: [{ words: "Smoker", count: 3 }, { words: "Outside your ages", count: 2 }] } }, "passes")
+    await then({ passReasons: { total: 5, reasons: [{ words: "Smoker", count: 3 }, { words: "Outside your ages", count: 2 }] } }, "passes")
     expect(text()).toContain("Smoker3")
     expect(text()).toContain("Passed this month5")
-    await draw({ hours: [{ hour: 21, likes: 50, matches: 6 }, { hour: 22, likes: 4, matches: 1 }] }, "hours")
+    await then({ hours: [{ hour: 21, likes: 50, matches: 6 }, { hour: 22, likes: 4, matches: 1 }] }, "hours")
     expect(text()).toContain("9:00 PM12 per 100 likes")
     expect(text()).toContain("10:00 PM4 likes, not enough yet")
   })
 
-  it("says the AI's lean, the cap's pace and a like line worth raising, which opens that app's Rules (features/10, parts 6, 30 and 31)", async () => {
+  it("says the AI's lean, the cap's pace and a like line worth raising, which opens that app's settings (features/10, parts 6, 30 and 31)", async () => {
     const rules = vi.fn()
-    await mount(overview({ ...dashboard, openers: [{ style: "joke", sent: 12, replied: 6 }], openerLean: "joke", spend: { ...dashboard.spend, pace: "At this pace the cap is reached on 22 Jan." } }, ["openers"]))
+    await show({ ...dashboard, openers: [{ style: "joke", sent: 12, replied: 6 }], openerLean: "joke" }, ["openers"])
     expect(text()).toContain("The AI now leans to: A joke.")
-    await act(async () => root.render(<TooltipProvider>{overview({ ...dashboard, spend: { ...dashboard.spend, pace: "At this pace the cap is reached on 22 Jan." } }, ["spend"])}</TooltipProvider>))
-    expect(text()).toContain("At this pace the cap is reached on 22 Jan.")
-    await act(async () => root.render(<TooltipProvider>{overview({ ...dashboard, likeLines: [{ app: "tinder", words: "Raise the like line to 80?" }] }, ["working"], { onChangeRules: rules })}</TooltipProvider>))
+    await showNext({ ...dashboard, spend: { ...dashboard.spend, pace: "At this pace the cap is reached on Jan 22." } }, "spend")
+    expect(text()).toContain("At this pace the cap is reached on Jan 22.")
+    await showNext({ ...dashboard, likeLines: [{ app: "tinder", words: "Raise the like line to 80?" }] }, "working", { openAppSettings: rules })
     const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Change like line") as HTMLButtonElement
     await act(async () => button.click())
-    expect(rules).toHaveBeenCalledWith("tinder")
+    expect(rules).toHaveBeenCalledWith("tinder", LIKE_AT_ROW)
   })
 
   it("opens the better app's hours from Compare apps", async () => {
     const hours = vi.fn()
-    await mount(overview(both, ["compare"], { onChangeRules: hours }))
+    await show(both, ["compare"], { openAppSettings: hours })
     expect(text()).toContain("Give Facebook Dating more hours?")
     // A column for each app, a row for each number (features/11, part 19).
     const cells = [...host.querySelectorAll("tr")].map((row) => [...row.children].map((cell) => cell.textContent))
@@ -319,70 +211,71 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(cells[2]).toEqual(["Matches out of 100 likes", "9", "9"])
     const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Change hours") as HTMLButtonElement
     await act(async () => button.click())
-    expect(hours).toHaveBeenCalledWith("facebook")
+    expect(hours).toHaveBeenCalledWith("facebook", SWIPING_HOURS_ROW)
   })
 })
 
-describe("the phone, the profile and the apps in the left panel's ⋮ (Misc, 24 Dec 2026)", () => {
-  const actions = (): DatingMenuActions => ({ onOpen: vi.fn(), onAddApp: vi.fn(), onDeleteApp: vi.fn(), onPause: vi.fn(), busy: null })
-  const row = (name: string) => [...host.querySelectorAll("button")].find((button) => button.textContent?.trim().startsWith(name)) as HTMLButtonElement
-  /** Opens an app's row and gives back the rows that dropped from it. */
-  const openRow = async (name: string) => {
-    await act(async () => row(name).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
-    return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-  }
+/** A tab of the left ⋮ with the spot its rows open their views in. */
+function Menu({ children }: { children: React.ReactNode }) {
+  const [spot, setSpot] = useState<HTMLElement | null>(null)
+  const [shown, show] = useState<string | null>(null)
+  return (
+    <MenuViewsContext.Provider value={{ spot, shown, show }}>
+      <div data-rows>{children}</div>
+      <div data-view ref={setSpot} />
+    </MenuViewsContext.Provider>
+  )
+}
+const rowOf = (name: string) => [...host.querySelectorAll("[data-rows] button")].find((button) => button.textContent?.trim().startsWith(name)) as HTMLButtonElement
+const inView = (name: string) => [...host.querySelectorAll("[data-view] button")].find((button) => (button.getAttribute("aria-label") ?? button.textContent ?? "").trim() === name) as HTMLButtonElement
+const openRow = (name: string) => act(async () => rowOf(name).click())
+/** A row of the view that is open, such as one of an app's own. */
+const openInside = (name: string) => act(async () => ([...host.querySelectorAll("[data-view] button")].find((button) => button.textContent?.trim().startsWith(name)) as HTMLButtonElement).click())
+const view = () => (host.querySelector("[data-view]")?.textContent ?? "").replace(/\s+/g, " ")
+/** The small box a row with one field drops, which leaves the ⋮ as it is. */
+const small = () => document.querySelector("[data-slot=popover-content]")
+const inSmall = (name: string) => [...(small()?.querySelectorAll("button") ?? [])].find((button) => button.textContent?.trim() === name) as HTMLButtonElement
 
-  it("has a row per paired phone, which opens the Phone panel, and says what it is doing", async () => {
-    const open = vi.fn()
-    await mount(<PhoneAndProfileGroup data={both} onOpen={open} />)
-    expect(row("Pixel 8a").textContent).toBe("Pixel 8aHere, swiping Tinder, 47 of 150")
-    await act(async () => row("Pixel 8a").click())
-    expect(open).toHaveBeenCalledWith("phone")
-    await act(async () => row("My Tinder profile").click())
-    expect(open).toHaveBeenLastCalledWith("me")
+describe("the apps in the left ⋮", () => {
+  const apps = (data: DatingDashboard, onDeleted = vi.fn()) => mount(<SettingsTab data={data} onDeleted={onDeleted} />)
+
+  it("pauses an app from its own view", async () => {
+    await apps(both)
+    expect(rowOf("Tinder").textContent).toBe("TinderOn")
+    await openRow("Tinder")
+    await openInside("Pause")
+    await act(async () => inSmall("Pause until I click Resume").click())
+    expect(appsApi.pauseDatingApp).toHaveBeenCalledWith("tinder", true, "")
+    // Back in Tinder's own view, where the rest of it is.
+    expect(small()).toBeNull()
+    expect(view()).toContain("Like at")
   })
 
-  it("still opens the Phone panel with no phone paired, where Pair a phone is", async () => {
-    const open = vi.fn()
-    await mount(<PhoneAndProfileGroup data={{ ...both, phones: [] }} onOpen={open} />)
-    await act(async () => row("Phone").click())
-    expect(text()).toContain("No phone paired")
-    expect(open).toHaveBeenCalledWith("phone")
-  })
-
-  it("offers My Tinder profile only once Tinder is set up", async () => {
-    await mount(<PhoneAndProfileGroup data={{ ...both, apps: [facebook] }} onOpen={vi.fn()} />)
-    expect(text()).not.toContain("My Tinder profile")
-  })
-
-  it("pauses or deletes one app from its row", async () => {
-    const acts = actions()
-    await mount(<AppsGroup data={both} actions={acts} />)
-    const [pause] = await openRow("Tinder")
-    expect(pause.textContent).toBe("Pause")
-    await act(async () => pause.click())
-    expect(acts.onPause).toHaveBeenCalledWith("tinder", true)
-    const [, remove] = await openRow("Facebook Dating")
-    expect(remove.textContent).toBe("Delete")
-    await act(async () => remove.click())
-    expect(acts.onDeleteApp).toHaveBeenCalledWith("facebook")
+  it("asks before it deletes an app, and says so once it is gone", async () => {
+    const gone = vi.fn()
+    await apps(both, gone)
+    await openRow("Facebook Dating")
+    await act(async () => inView("Delete Facebook Dating").click())
+    expect(view()).toContain("Delete Facebook Dating?")
+    expect(appsApi.deleteDatingApp).not.toHaveBeenCalled()
+    await act(async () => inView("Delete Facebook Dating").click())
+    expect(appsApi.deleteDatingApp).toHaveBeenCalledWith("facebook")
+    expect(gone).toHaveBeenCalledWith("facebook")
   })
 
   it("says until when an app is paused, and resumes it", async () => {
-    const acts = actions()
-    await mount(<AppsGroup data={{ ...both, apps: [{ ...tinder, paused: true, pausedUntil: "2099-01-05" }, facebook] }} actions={acts} />)
-    expect(row("Tinder").textContent).toBe("TinderPaused until Mon 5 Jan")
-    expect(row("Facebook Dating").textContent).toBe("Facebook DatingOn")
-    const [resume] = await openRow("Tinder")
-    expect(resume.textContent).toBe("Resume")
-    await act(async () => resume.click())
-    expect(acts.onPause).toHaveBeenCalledWith("tinder", false)
+    await apps({ ...both, apps: [{ ...tinder, paused: true, pausedUntil: "2099-01-05" }, facebook] })
+    expect(rowOf("Tinder").textContent).toBe("TinderPaused until Mon, Jan 5")
+    expect(rowOf("Facebook Dating").textContent).toBe("Facebook DatingOn")
+    await openRow("Tinder")
+    await openInside("Pause")
+    await act(async () => inSmall("Resume").click())
+    expect(appsApi.pauseDatingApp).toHaveBeenCalledWith("tinder", false, "")
   })
 
-  it("says everything is paused, on each app's row and once under them", async () => {
-    await mount(<AppsGroup data={{ ...both, everythingPaused: true, everythingPausedUntil: "2099-01-05" }} actions={actions()} />)
-    expect(row("Tinder").textContent).toBe("TinderPaused")
-    expect(text()).toContain("Everything is paused until Mon 5 Jan.")
+  it("says Paused on each app's row while everything is", async () => {
+    await apps({ ...both, everythingPaused: true })
+    expect(rowOf("Tinder").textContent).toBe("TinderPaused")
   })
 })
 
@@ -390,15 +283,14 @@ describe("the month on Dates", () => {
   it("turns to a date the member just set, and to no other by itself (features/13, part 29)", async () => {
     const sofia = { id: "sofia", name: "Sofia", dateAt: new Date(2099, 0, 14, 19, 0), dateAccepted: true } as Parameters<typeof DatesMonth>[0]["leads"][number]
     const month = (turnTo: Date | null, dateAt = sofia.dateAt) => <DatesMonth leads={[{ ...sofia, dateAt }]} daysOff={[]} turnTo={turnTo} onOpen={vi.fn()} onMarkDays={vi.fn()} />
-    const draw = (element: React.ReactElement) => act(async () => root.render(<TooltipProvider>{element}</TooltipProvider>))
     await mount(month(null))
-    expect(text()).toContain("January 2099 · 1 date")
+    expect(text()).toContain("January 2099, 1 date")
     // The phone or the AI moved it.
     await draw(month(null, new Date(2099, 1, 3, 19, 0)))
-    expect(text()).toContain("January 2099 · 0 dates")
+    expect(text()).toContain("January 2099, 0 dates")
     const mine = new Date(2099, 2, 5, 19, 0)
     await draw(month(mine, mine))
-    expect(text()).toContain("March 2099 · 1 date")
+    expect(text()).toContain("March 2099, 1 date")
   })
 
   it("writes each date in its day, opens on the month of the next one, and opens the lead on a press", async () => {
@@ -414,7 +306,7 @@ describe("the month on Dates", () => {
         onMarkDays={vi.fn()}
       />
     )
-    expect(text()).toContain("January 2099 · 1 date")
+    expect(text()).toContain("January 2099, 1 date")
     const day = host.querySelector('[aria-label$="January 14: 1 date"]') as HTMLElement
     expect(day.textContent).toContain("7:00 PM Sofia")
     expect(text()).not.toContain("Amara")
@@ -473,15 +365,15 @@ describe("days off on the month", () => {
 
   it("marks a day or the rest of its week as not free, and offers nothing on a day that passed", async () => {
     await mount(month([]))
-    await pick("Tuesday, January 6", "Not free this day")
+    await pick("Tuesday, January 6", "Not free")
     expect(mark).toHaveBeenLastCalledWith(["2099-01-06"], true)
-    await pick("Tuesday, January 6", "Away this week")
+    await pick("Tuesday, January 6", "Not free this week")
     expect(mark).toHaveBeenLastCalledWith(["2099-01-05", "2099-01-06", "2099-01-07", "2099-01-08", "2099-01-09", "2099-01-10", "2099-01-11"], true)
     // This week began before today.
-    await pick("Friday, January 2", "Away this week")
+    await pick("Friday, January 2", "Not free this week")
     expect(mark).toHaveBeenLastCalledWith(["2099-01-01", "2099-01-02", "2099-01-03", "2099-01-04"], true)
     vi.setSystemTime(new Date(2099, 0, 10, 12, 0))
-    await act(async () => root.render(<TooltipProvider key="later">{month([])}</TooltipProvider>))
+    await draw(<div key="later">{month([])}</div>)
     expect(number("Friday, January 9")).toBeNull()
     expect(number("Saturday, January 10")).not.toBeNull()
   })
@@ -492,29 +384,45 @@ describe("days off on the month", () => {
     await mount(month(week, [sofia]))
     const day = host.querySelector('[role="group"][aria-label="Tuesday, January 6: not free, 1 date"]') as HTMLElement
     expect(day.textContent).toBe("6Not freeSofia7:00 PM Sofia")
-    await pick("Tuesday, January 6, not free", "Free again")
+    await pick("Tuesday, January 6, not free", "Free")
     expect(mark).toHaveBeenLastCalledWith(["2099-01-06"], false)
-    await pick("Tuesday, January 6, not free", "Back this week")
+    await pick("Tuesday, January 6, not free", "Free this week")
     expect(mark).toHaveBeenLastCalledWith(week, false)
   })
 })
 
-/** The left ⋮'s You and Rules tabs over their one store, as the dashboard holds them. */
+/** The left ⋮'s You tab over its store, as the dashboard holds it. */
 function YouTab() {
-  return <DatingYouTab store={useDatingSettings()} />
+  return (
+    <Menu>
+      <DatingYouTab store={useDatingSettings()} row={null} onRowOpened={vi.fn()} />
+    </Menu>
+  )
 }
 
-function RulesTab({ first }: { first: ShownRules }) {
-  const [tab, setTab] = useState<ShownRules>(first)
-  return <DatingRulesTab store={useDatingSettings()} data={both} tab={tab} onTab={setTab} onChanged={vi.fn()} />
+/** Its Settings tab, without the page's own rows. */
+function SettingsTab({ data = both, onDeleted = vi.fn() }: { data?: DatingDashboard; onDeleted?: (app: DatingApp) => void }) {
+  const store = useDatingSettings()
+  const onChanged = async () => {}
+  return (
+    <Menu>
+      <DatingSettingsRows data={data} store={store} onChanged={onChanged} />
+      <AppsToggles data={data} store={store} onChanged={onChanged} onDeleted={onDeleted} asked={null} onAskedOpened={vi.fn()} />
+    </Menu>
+  )
+}
+
+/** Settings with Tinder's own view open. */
+async function openTinder() {
+  await mount(<SettingsTab />)
+  await openRow("Tinder")
 }
 
 describe("the Dating settings", () => {
   it("shows Furthest away, swipes a day and no schedule, and saves a People I know line once it reads", async () => {
     await mount(<YouTab />)
     expect(text()).toContain("Furthest away25 km")
-    const row = [...host.querySelectorAll("button")].find((button) => button.textContent?.startsWith("People I know")) as HTMLButtonElement
-    await act(async () => row.click())
+    await openRow("People I know")
 
     const box = document.querySelector("#date-known-people") as HTMLTextAreaElement
     const type = async (value: string) => {
@@ -528,7 +436,7 @@ describe("the Dating settings", () => {
     expect(box.getAttribute("aria-invalid")).toBeNull()
     await act(async () => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
     expect(box.getAttribute("aria-invalid")).toBe("true")
-    expect(showErrorToast).toHaveBeenCalledWith('"Sarah" is not a name and an age, such as "Sarah, 31". Ages run from 18 to 99.')
+    expect(small()?.textContent).toContain('"Sarah" is not a name and an age, such as "Sarah, 31". Ages run from 18 to 99.')
     expect(saved).toHaveLength(0)
 
     await type("Sarah, 31")
@@ -537,12 +445,15 @@ describe("the Dating settings", () => {
     expect(saved.at(-1)).toMatchObject(["you", { knownPeople: [{ name: "Sarah", age: 31 }] }])
   })
 
-  const opened = async (label: string) => {
-    const row = [...host.querySelectorAll("button")].find((button) => button.textContent?.startsWith(label)) as HTMLButtonElement
-    await act(async () => row.click())
-    // A box that shuts hands the cursor back a moment later, and would shut the next one if that were open already.
-    await act(async () => new Promise<void>((done) => setTimeout(done, 5)))
-  }
+  const opened = openRow
+  /** A second click on the row of an open box, or the back arrow of a panel. */
+  const shut = () =>
+    act(async () => {
+      const on = host.querySelector<HTMLElement>('[data-state="open"][aria-haspopup="dialog"]') ?? host.querySelector<HTMLElement>("[data-view] button")
+      on!.click()
+      // The keyboard goes back to the row a moment later.
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    })
   const typeIn = (box: HTMLTextAreaElement | HTMLInputElement, value: string) =>
     act(async () => {
       Object.getOwnPropertyDescriptor(box instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value")?.set?.call(box, value)
@@ -553,58 +464,54 @@ describe("the Dating settings", () => {
   it("saves the words the AI never uses and the evenings, and drops a message it learned from (features/10, parts 2, 8 and 9)", async () => {
     await mount(<YouTab />)
     expect(text()).toContain("Swiping can't start while Looking for is empty.")
-    await opened("Words the AI never uses")
+    await opened("Never say")
     const words = document.querySelector("#date-never-words") as HTMLTextAreaElement
     await typeIn(words, "haha\nvibe check")
     await leave(words)
     expect(saved.at(-1)).toMatchObject(["you", { neverWords: ["haha", "vibe check"] }])
-    await opened("Words the AI never uses")
+    await shut()
 
     await opened("Free evenings")
     await act(async () => (document.querySelector("#date-evening-4") as HTMLButtonElement).click())
     expect(saved.at(-1)).toMatchObject(["you", { freeEvenings: [4] }])
     expect(text()).toContain("Free eveningsThu")
-    await opened("Free evenings")
+    await shut()
 
     expect(text()).toContain("Learned from2 messages")
     await opened("Learned from")
     expect(document.body.textContent).toContain("To Vera on Tinder")
-    await act(async () => (document.querySelector('[aria-label="Drop \\"ha, deal\\""]') as HTMLButtonElement).click())
+    await act(async () => (document.querySelector('[aria-label="Delete \\"ha, deal\\""]') as HTMLButtonElement).click())
     expect(learned).toEqual(["see you there"])
     // Undo stands in its place, and it comes back with the same words (features/13, part 15).
     expect(document.body.textContent).toContain("Deleted")
     await act(async () => (document.querySelector('[aria-label="Undo, and learn from \\"ha, deal\\" again"]') as HTMLButtonElement).click())
     expect(learned).toContain("ha, deal")
-    expect(document.querySelector('[aria-label="Drop \\"ha, deal\\""]')).not.toBeNull()
+    expect(document.querySelector('[aria-label="Delete \\"ha, deal\\""]')).not.toBeNull()
   })
 
-  it("saves the afternoons, a usual time once its box shuts, and Pause swiping at (features/14, parts 2 and 6)", async () => {
+  it("saves the afternoons, a usual time, and Pause swiping at (features/14, parts 2 and 6)", async () => {
     await mount(<YouTab />)
     await opened("Free afternoons")
     expect(document.querySelector("#date-afternoon-3")).toBeNull()
     await act(async () => (document.querySelector("#date-afternoon-6") as HTMLButtonElement).click())
     expect(saved.at(-1)).toMatchObject(["you", { freeAfternoons: [6] }])
     expect(text()).toContain("Free afternoonsSat")
-    await opened("Free afternoons")
+    await shut()
 
-    // On the way to 7:30 PM the box holds 7:30 AM, which is no evening.
-    vi.mocked(showErrorToast).mockClear()
-    await opened("Usual evening time")
-    const time = document.querySelector("#date-usual-evening") as HTMLInputElement
-    const before = saved.length
-    await typeIn(time, "07:30")
-    await act(async () => new Promise<void>((done) => setTimeout(done, 750)))
-    expect(saved).toHaveLength(before)
-    expect(showErrorToast).not.toHaveBeenCalled()
-    await typeIn(time, "19:30")
-    await opened("Usual evening time")
-    expect(text()).toContain("Usual evening time7:30 PM")
-    await act(async () => new Promise<void>((done) => setTimeout(done, 750)))
+    // Only evenings are offered, so the wrong half of the day can't be picked (part 6 of "Polish/01").
+    await act(async () => void rowOf("Usual evening time").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 })))
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const choices = items.map((choice) => choice.textContent)
+    expect(choices[0]).toBe("None")
+    expect(choices).toContain("7:30 PM")
+    expect(choices.some((choice) => choice?.includes("AM"))).toBe(false)
+    await act(async () => items.find((choice) => choice.textContent === "7:30 PM")!.click())
     expect(saved.at(-1)).toMatchObject(["you", { usualEveningTime: "19:30" }])
+    expect(text()).toContain("Usual evening time7:30 PM")
 
     act(() => root.unmount())
     host.remove()
-    await mount(<RulesTab first="tinder" />)
+    await mount(<SettingsTab />)
     expect(text()).toContain("Pause swiping atNo limit")
     await opened("Pause swiping at")
     const number = document.querySelector("#date-pause-swiping") as HTMLInputElement
@@ -620,7 +527,7 @@ describe("the Dating settings", () => {
     const box = () => document.querySelector("#date-known-people") as HTMLTextAreaElement
     await typeIn(box(), "Sarah, 31\nMaya\nLena, 28\nIris, 40")
     // Shut with no click outside the field first.
-    await opened("People I know")
+    await shut()
     expect(saved.at(-1)).toMatchObject(["you", { knownPeople: [{ name: "Sarah", age: 31 }, { name: "Lena", age: 28 }, { name: "Iris", age: 40 }] }])
     expect(showErrorToast).toHaveBeenLastCalledWith(expect.stringContaining('"Maya" is not a name and an age'))
     await opened("People I know")
@@ -633,11 +540,11 @@ describe("the Dating settings", () => {
   })
 
   it("takes both ends of Reply after before it checks them, and refuses a pair that is wrong when the box shuts (features/13, part 28)", async () => {
-    await mount(<RulesTab first="tinder" />)
+    await openTinder()
     const field = (end: "min" | "max") => document.querySelector(`input[id$="-delay-${end}"]`) as HTMLInputElement
     // Enter saves at once, as a pause in typing does a moment later.
     const enter = (box: HTMLElement) => act(async () => void box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
-    await opened("Reply after")
+    await openInside("Reply after")
     vi.mocked(showErrorToast).mockClear()
     const before = saved.length
     await typeIn(field("min"), "100")
@@ -651,24 +558,24 @@ describe("the Dating settings", () => {
     await typeIn(field("max"), "90")
     await enter(field("max"))
     expect(showErrorToast).not.toHaveBeenCalled()
-    await opened("Reply after")
+    await shut()
     expect(showErrorToast).toHaveBeenCalledWith(expect.stringContaining("shortest"))
     expect(saved.at(-1)).toMatchObject(["rules", "tinder", { replyDelayMin: 100, replyDelayMax: 120 }])
   })
 
   it("takes Likes a day as a number or as no limit (features/10, part 21)", async () => {
-    await mount(<RulesTab first="tinder" />)
+    await openTinder()
     expect(text()).toContain("Likes a dayNo limit")
-    expect(text()).toContain("Second swiping hoursNo second time")
-    expect(text()).toContain("Suggest a date after4 messages each")
-    await opened("Likes a day")
+    expect(text()).toContain("Second hoursNone")
+    expect(text()).toContain("Suggest a date at4 messages")
+    await openInside("Likes a day")
     const box = document.querySelector("#date-likes-day") as HTMLInputElement
     await typeIn(box, "40")
     await leave(box)
     expect(saved.at(-1)).toMatchObject(["rules", "tinder", { likesPerDay: 40 }])
     await typeIn(box, "0")
     await leave(box)
-    expect(showErrorToast).toHaveBeenLastCalledWith(expect.stringContaining("Enter a whole number from 1 to 2000"))
+    expect(small()?.textContent).toContain("Type a whole number from 1 to 2,000, or leave it empty for no limit.")
     await typeIn(box, "")
     await leave(box)
     expect(saved.at(-1)).toMatchObject(["rules", "tinder", { likesPerDay: null }])
@@ -681,13 +588,13 @@ describe("the Dating settings", () => {
     const kept = { scheduleStart: rules.scheduleStart, scheduleEnd: rules.scheduleEnd }
     Object.assign(rules, { scheduleStart: 19, scheduleEnd: 22 })
     try {
-      await mount(<RulesTab first="tinder" />)
+      await openTinder()
       expect(text()).toContain("Swiping hours7:00 PM to 10:00 PM")
-      expect(text()).toContain("Second swiping hoursNo second time")
-      await opened("Swiping hours")
+      expect(text()).toContain("Second hoursNone")
+      await openInside("Swiping hours")
       expect(document.querySelector("#date-hours-1-start")?.textContent).toBe("7:00 PM")
       expect(document.querySelector("#date-hours-1-end")?.textContent).toBe("10:00 PM")
-      const clear = [...document.querySelectorAll("button")].find((button) => button.textContent === "Clear these hours") as HTMLButtonElement
+      const clear = [...document.querySelectorAll("button")].find((button) => button.textContent === "Delete these hours") as HTMLButtonElement
       await act(async () => clear.click())
       expect(saved.at(-1)).toMatchObject(["rules", "tinder", { scheduleStart: null, scheduleEnd: null }])
       expect(text()).toContain("Swiping hoursNo schedule")
@@ -696,14 +603,14 @@ describe("the Dating settings", () => {
     }
   })
 
-  it("shows the swipes a day and that there is no schedule on the Rules tab, and each app's own on its own set", async () => {
-    await mount(<RulesTab first="tinder" />)
-    expect(text()).toContain("Monthly cap$20")
+  it("shows the swipes a day and that there is no schedule in an app's view, and each app's own in its own", async () => {
+    await openTinder()
+    expect(text()).toContain("Monthly AI cap$20")
     expect(text()).toContain("Swipes a day150")
     expect(text()).toContain("No schedule: swiping runs when you click Start swiping.")
-    const pill = [...host.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Facebook Dating") as HTMLElement
-    await act(async () => pill.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })))
+    await shut()
+    await openRow("Facebook Dating")
     expect(text()).toContain("Swipes a day50")
-    expect(text()).toContain("Monthly cap$20")
+    expect(text()).toContain("Monthly AI cap$20")
   })
 })

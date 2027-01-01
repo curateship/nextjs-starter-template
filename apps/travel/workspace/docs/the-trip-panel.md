@@ -14,9 +14,10 @@ opens Trip settings.
   Click it and type: Enter or leaving it saves, Escape puts it back, and an
   emptied name goes back to the saved one. A refused save keeps what was typed
   and says why. It is read only with no signal. Trip settings still has its Name
-  row. In a panel under 14rem wide the name sits on its own line under the icons,
-  wrapping when it is long, and is typed there. Both names are `NameInPlace` in
-  `saving-fields.tsx`.
+  row. The name stays between the two icons however narrow the panel is (Tyler,
+  1 Jan 2027, of the line under them it had: "should not be down here"). One that
+  doesn't fit is cut with "…" and shows whole while pointed at. It is
+  `NameInPlace` in `saving-fields.tsx`.
 - **The cover photo** lies faintly behind the top of the panel, the way
   Project's banner does, with its Unsplash credit under the description. It is
   set in Trip settings → Cover photo and shows as a small picture in the Trips
@@ -45,7 +46,7 @@ opens Trip settings.
   refuses a new description while it's locked, with "The trip's blocks are
   locked. Unlock them from the trip's ⋮ first." The trip's own notes in
   a Notes block aren't locked, so one can still be opened and written in. The
-  lock is `description_locked` on `travel_trips` (`drizzle/0108_travel_trip_blocks_lock.sql`), and Copy trip
+  lock is `description_locked` on `travel_trips` (`drizzle/0108_travel_trip_blocks_lock.sql`), and Duplicate
   copies it.
 - **Money** is the Budget block, put in the description, or any note on the
   trip, by typing "/" (Tyler, 7 Nov 2026: "turn this bottom card into a
@@ -70,17 +71,18 @@ This replaced the note icon of 2 Nov 2026 in the header.
   under it. A note opened from the Photos tab or the Trips dashboard on a trip
   with no Notes block says Back to description instead. The panel comes forward
   with it when it was folded away, or behind another panel under 1280px wide.
-- **An open note has Pin, Duplicate and Delete at its foot,** as buttons with
-  words (Tyler's rule for side panels: words at the foot, no ⋮ for a few
-  items). They are the same three a right-click on its row gives. Pin stays on
+- **An open note has Pin, Duplicate and Delete at its foot,** as buttons with words, in a light
+  grey strip that stays in view (Tyler's rule for side panels: words at the foot, no ⋮ for a few
+  items). They are the same three a right-click on its row gives, here and on the picked trip in
+  the Trips dashboard. Pin stays on
   the note and turns into Unpin. Duplicate opens the copy. Delete sends the
   note to the trip's bin and goes back to the list. One that is refused says
   why and leaves the note open. With no signal they are hidden.
-- With no notes, the block has one dashed area, Add a note, that makes the
-  first one.
+- With no notes, the block says "No notes yet." over the New note button.
 - With notes, they're listed by first line and the day each last changed, on
   the reader's own clock (`local-day.tsx`),
-  pinned notes first, then newest first, with a New note button under them.
+  pinned notes first, then newest first, one line each, with a New note button under them. Five
+  show, then "Show all 12".
 - Right-click a note in the list, or press and hold it on a phone, for Pin (or
   Unpin), Duplicate and Delete
   (Tyler, 3 Nov 2026: "add right click feature to delete and duplicate note
@@ -123,64 +125,63 @@ settings.
 
 The ⋮ at the top of the panel opens Trip settings as a dropdown, not a
 window (Tyler, 3 Nov 2026: "change this to 3 vertical dot and isntead of
-modal, make it into a dropdown"). It opens to the right of the ⋮, over the
-board, not over the left menu ("dropdown to appear aligned right side").
+modal, make it into a dropdown"). Since 1 Jan 2027 it is the shell's flat ⋮,
+the one every dashboard's left panel has.
 
-Since 6 Nov 2026 it is the tabbed ⋮ of the Admin 3 panel design, the same
-menu as Project's project ⋮ (Tyler: "Look at the serttings dropdown, its not
-ui standard for example. fix them all"). Before, it was one folding row per
-setting.
-
-- **Its shape:** 20.4rem wide, never past the screen less 2rem. One
-  underlined tab, General, since a trip has nothing for a second tab. It
-  opens on General every time.
-- **General is grouped rows.** A small grey heading, then one bordered list
-  with a line between rows. The rows are light grey, darker while pointed at
-  or open (Tyler, 6 Nov 2026: "make this bg light gray"). Each row is the name
-  on the left, muted, what it holds on the right, and an arrow. An empty value
-  reads "None" in grey.
-  - **Trip:** Name, Destination, Tags and Cover photo. Each opens a small box
-    with its field, the cursor already in it.
-  - **Dates:** Start date opens the month at once, with "No dates yet" under
-    it to clear the dates. End date is under it (Travel features 6, part 13):
-    a later day adds empty days at the end, and an earlier one takes days off
-    the end. When those days hold cards it asks first, with Send to Ideas and
-    Delete them, the same window as Remove this day. Only days from the start
-    date to 365 days on can be picked (60 until 19 Dec 2026). A trip with no start date has no End date
-    row. The change is all or nothing (`setTripEnd` in
-    `src/server/travel/days.ts`). Time zone opens the zones at once, with a search
-    box over them. "tok" finds Asia/Tokyo and "Japan" does too. The up and down
-    arrows move through the matches with the cursor still in the box, pointing at
-    a row marks it, and Enter takes the marked one, the first until it is moved
-    (`src/components/travel/use-marked-row.ts`).
-  - **Details:** Status, Currency and Getting around (walk, transit or drive,
-    used for travel times). Each drops its choices from the row, the current
-    one ticked, and one press picks and saves. Currency's list names each
-    one, such as "ISK · Icelandic Króna", from the browser's own list of
-    names (`currencyLabel` in `src/lib/travel/rules.ts`); the row itself keeps
-    the short code.
-    Repeats is under them on a trip that has some, and says how many. It opens a
-    list of them ([Repeat activities](repeat-activities.md)).
-  - **A long list opens on its ticked row.** Currency, an activity's Day line
-    and the Time zone list open scrolled so the ticked row is in the middle,
-    and the cursor stays in the Time zone list's search box. Only the list's
-    own box moves, never the page behind (`tickedRowRef` in
-    `src/lib/travel/ticked-row.ts`).
-- **Under the groups:** Rate the trip, Lock blocks (Unlock blocks while
-  locked), then Delete trip in red under a line of its own.
+- **Its shape:** 20.4rem wide, never past the screen less 2rem. One tab,
+  Settings. Under it Trip, Dates and Details fold, and this browser remembers
+  which are open. Each row is an icon, a name and its value, and "None" in grey
+  where it is empty.
+- **A row drops its own small box or list** under it, with the menu still there
+  (Tyler, 1 Jan 2027: "Simple fields in the 3 dot dropdown does not need open its
+  own panel. Those are reserved for settings with a lot of options"). Where there
+  is a choice one click picks it, saves and shuts the list, which drops under the
+  value at the right edge ("should appear on the right side"). Only Cover photo,
+  Repeats and Rate the trip take the menu's place, under a back arrow.
+  One box is open at a time: a click on another row, or anywhere else in the menu, shuts
+  the last one and saves what was typed in it. A field
+  asks for that with `panel` in `useTripFields`.
+  - **Trip:** Name, Destination, Tags and Cover photo.
+  - **Dates:** Start date opens the month, with Clear under it. End date is
+    under it (Travel features 6, part 13): a later day adds empty days at the
+    end, and an earlier one takes days off the end. When those days hold
+    activities it asks first, in the month's place, with Send to Ideas and
+    Delete them, the same question as Remove this day. Only days from the start
+    date to 365 days on can be picked (60 until 19 Dec 2026). A trip with no
+    start date has no End date and no Weekends row. The change is all or nothing
+    (`setTripEnd` in `src/server/travel/days.ts`). Time zone has a search box
+    over the zones. "tok" finds Asia/Tokyo and "Japan" does too. The arrow keys
+    move through the matches with the cursor still in the box, and Enter takes
+    the marked one. Available time, Weekends, Show times every and Time between
+    activities are the hours ([The day board](the-day-board.md)).
+  - **Details:** Status with its coloured dot, Currency and Getting around
+    (walk, transit or drive, used for travel times). Currency has a search box:
+    "yen" finds JPY. Each one is named, such as "ISK · Icelandic Króna", from
+    the browser's own list of names (`currencyLabel` in
+    `src/lib/travel/rules.ts`), and the row keeps the short code. Repeats is
+    under them on a trip that has some, and says how many. It opens a list of
+    them ([Repeat activities](repeat-activities.md)).
+  - **A long list opens on its ticked row.** Only the list's own box moves,
+    never the page behind (`tickedRowRef` in `src/lib/travel/ticked-row.ts`).
+- **The foot** has Rate the trip, Lock blocks (Unlock blocks while locked), then
+  Delete in red (Tyler, 1 Jan 2027: "This should be in footer", "delete always
+  bottom"). It stays in view while the rows scroll, on a phone too.
 - **Saving:** every field saves itself. There is no Save button. An empty
   name is refused with "Give the trip a name." Closing the menu leaves the
   field being typed in first, so its save lands.
-- **Escape** inside a row's box or list closes that box and leaves the menu
-  open. Using a box opened from inside, such as the media library or
-  Unsplash, doesn't close the menu.
-- Tags go in with a comma between them, and the Trips dashboard's Tags block
-  and Filter narrow the Trips table by them. Under the box, "On your other
-  trips" lists the tags your other trips already carry and this one doesn't,
-  A to Z, as buttons. A click adds that tag after what is in the box and
-  saves, so a tag is picked instead of typed again with a slip in it. Someone
-  with no tags sees no buttons. The list is the person's own trips outside the
-  Bin only, sent with the trip page as `tagsInUse`.
+- **Escape** shuts what a row opened, throws away words not saved yet, and from the list of rows shuts the menu. Using a
+  box opened from inside, such as the media library or Unsplash, doesn't close
+  the menu.
+- **Cover photo** has the shell's tiles, None, Sky and the trip's own photos,
+  then one button, Add a photo, which offers Upload or Unsplash. With no
+  Unsplash key it opens the media library straight away
+  (`src/components/travel/photo-source.tsx`, also an activity's and a place's).
+- **Tags are ticked.** The list is every tag on the person's trips outside the
+  Bin, this trip's first, under a box that finds one or adds a new one on Enter.
+  Each tick saves by itself. Until 1 Jan 2027 it was a box with commas.
+- **The same fields are the lines of a trip picked on the Trips dashboard.**
+  Both are drawn from `useTripFields` in `src/components/travel/trip-fields.tsx`,
+  so a field is never in one and missing from the other.
 - **Capital letters don't make a new tag.** A tag typed as "beach" is saved as
   "Beach" when another trip has it that way, and one trip never holds both.
   When other trips have both spellings, the one typed exactly wins, then the
@@ -188,10 +189,8 @@ setting.
   capitals. Tags saved twice before 22 Dec 2026 stay until their trip's tags are
   changed. The rule is `spellTags` in `src/lib/travel/tags.ts`, and the server
   applies it.
-- Delete trip moves the trip to the Trips table's Bin, then opens Trips on its
+- Delete moves the trip to the Trips table's Bin, then opens Trips on its
   Bin tab with the trip picked (see [The Trips dashboard](trips-dashboard.md)).
-- The same Trip settings, without Delete trip, is the ⋮ of a trip picked on
-  the Trips dashboard, so a trip can be changed there without opening it.
 - The number of days changes on the board, a day at a time, or with End date.
 - With no start date, the Calendar tab has its own date picker that saves
   the start date.
@@ -199,10 +198,10 @@ setting.
 ## Where it lives
 
 `src/components/travel/trip-details-panel.tsx`, `trip-notes-panel.tsx`,
-`trip-notes-list.tsx`, `saving-document.tsx`, `remove-days-dialog.tsx` and
+`trip-notes-list.tsx`, `saving-document.tsx`, `remove-days.tsx` and
 `trip-menu.tsx`. The menu
-is `TabbedMenu` (`tabbed-menu.tsx`) with `PickGroup` and the row kinds in
-`pick-rows.tsx`, copied from Project's `my-settings-menu.tsx` and
-`pick-rows.tsx`. The gutters are in `src/lib/travel/panel-gutter.ts`.
+is the shell's `TabbedMenu` and `MenuBand` (`src/components/shared/notes/`),
+with the trip's own fields in `trip-fields.tsx`. The gutters are the shell's,
+in `src/lib/layout/panel-gutter.ts`.
 Notes are `src/server/travel/trip-notes.ts`. The Budget block is
 `trip-budget-card.tsx`, its totals `src/lib/travel/budget.ts`.

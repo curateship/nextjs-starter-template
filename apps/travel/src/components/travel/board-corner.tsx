@@ -82,13 +82,13 @@ export function BoardCorner({
               variant={slimRepeats ? "secondary" : "ghost"}
               size="icon"
               aria-pressed={slimRepeats}
-              aria-label="Slim repeats"
+              aria-label="Compact repeats"
               onClick={onSlimRepeats}
             >
               <RepeatIcon className="size-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{slimRepeats ? "Show repeats in full" : "Slim repeats: one line each"}</TooltipContent>
+          <TooltipContent>{slimRepeats ? "Show repeats in full" : "Compact repeats"}</TooltipContent>
         </Tooltip>
       ) : null}
       {onFoldTimes ? (

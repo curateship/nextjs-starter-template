@@ -1,19 +1,26 @@
+import { useCardMenu } from "@/components/travel/card-menu"
+import { DayStrip } from "@/components/travel/day-strip"
 import { GoogleMap, type MapPin } from "@/components/travel/google-map"
 import { DAY_COLORS, IDEAS_COLOR, repeatPinColor } from "@/lib/travel/day-colors"
+import { HiddenByFilter } from "@/components/travel/hidden-line"
+import { HoldRows, holdMark } from "@/components/travel/hold-rows"
+import { useRepeatMenu } from "@/components/travel/repeat-menu"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useDayLabel } from "@/components/travel/use-day-label"
-import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Activity } from "@/lib/api/travel/trips"
 import { boardColumns, dayOfColumn, formatTime } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
-import { onceEach, type DrawnCard, type RepeatCard } from "@/lib/travel/repeat-cards"
+import { isRepeatCard, onceEach, type DrawnCard, type RepeatCard } from "@/lib/travel/repeat-cards"
 import { cn } from "@/lib/utils"
 
 const ALL_DAYS = "all"
 const IDEAS = "ideas"
+const NOT_DAYS = [
+  { value: ALL_DAYS, label: "Every day" },
+  { value: IDEAS, label: "Ideas" },
+] as const
 
 /** What the Map tab shows: one day, the places in Ideas, or every day when null. */
 export type MapPick = number | typeof IDEAS | null
@@ -31,8 +38,8 @@ const placedOf = <T extends DrawnCard>(cards: readonly T[]) => cards.filter((car
  * open one's pin is bigger (Travel features 6, part 11).
  * Activities with no address are listed under the map so none is lost. The map
  * fills the panel, as Places' does, and a line says how many the search or
- * Filter hides (Travel polish 5, parts 6 and 7). The day picker's last row is
- * Ideas: its places as grey numbered pins with no line between them. Every day
+ * Filter hides (Travel polish 5, parts 6 and 7). A right-click in that list
+ * has the activity's own menu. The day picker has Ideas too: its places as grey numbered pins with no line between them. Every day
  * leaves them out (Travel polish 6, part 16). A repeat is one pin on Every day,
  * apart from the days' lines, and on one day it is in that day's order
  * (Travel features 9, part 27). With one day picked, a pin with a start time
@@ -43,15 +50,20 @@ export function TripMapView({
   repeats = [],
   day: picked,
   onDay,
+  onShowAll,
 }: {
   activities: Activity[]
   repeats?: readonly RepeatCard[]
   day: MapPick
   onDay: (day: MapPick) => void
+  /** Turns off the search and Filter. Left off while nothing at all matches them. */
+  onShowAll?: () => void
 }) {
   const dayLabel = useDayLabel()
   const { page, typesById, openActivity, openActivityId } = useTrip()
   const { trip } = page
+  const cardMenu = useCardMenu()
+  const repeatMenu = useRepeatMenu()
   const today = todaysDay(trip)
   /** The picked days, or Ideas alone as the one with no day. */
   const picks = (cards: readonly DrawnCard[]) =>
@@ -111,28 +123,10 @@ export function TripMapView({
   unplaced.push(...once.filter((card) => card.place?.lat == null).map((card) => ({ card, on: "Repeats" })))
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Label htmlFor="trip-map-day">Day</Label>
-        <Select
-          value={picked === null ? ALL_DAYS : String(picked)}
-          onValueChange={(value) => onDay(value === ALL_DAYS ? null : value === IDEAS ? IDEAS : Number(value))}
-        >
-          <SelectTrigger id="trip-map-day" className="w-fit">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_DAYS}>Every day</SelectItem>
-            {Array.from({ length: trip.days }, (_, index) => (
-              <SelectItem key={index} value={String(index + 1)}>
-                {dayLabel(index + 1, trip.startDate, today)}
-              </SelectItem>
-            ))}
-            <SelectItem value={IDEAS}>Ideas</SelectItem>
-          </SelectContent>
-        </Select>
-        {hidden ? <span className="text-xs text-muted-foreground">{hidden} hidden by the filter</span> : null}
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <HiddenByFilter count={hidden} onShow={onShowAll} />
+      <DayStrip value={picked ?? ALL_DAYS} others={NOT_DAYS} allDays={ALL_DAYS} onPick={(day) => onDay(day === ALL_DAYS ? null : day)} />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <GoogleMap
         className="min-h-64 flex-1"
         pins={pins}
@@ -142,18 +136,27 @@ export function TripMapView({
         emptyText={
           hidden
             ? "No activity the filter shows has an address from Google."
-            : "No activity here has an address from Google yet. Pick one on an activity's Place line."
+            : "No activity here has an address from Google yet."
         }
       />
       {unplaced.length ? (
         <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-1">
           <p className="text-xs font-medium text-muted-foreground">Not on the map, with no address picked from Google</p>
+          <HoldRows
+            rightClick={cardMenu.openMenu !== undefined}
+            onHold={({ id, ...at }) => {
+              const card = unplaced.find((each) => each.card.id === id)?.card
+              if (card && isRepeatCard(card)) repeatMenu.openMenu?.(card, at)
+              else cardMenu.openMenu?.(id, at)
+            }}
+          >
           <ScrollArea viewportClassName="max-h-40">
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {unplaced.map(({ card, on }) => (
                 <li key={card.id}>
                   <button
                     type="button"
+                    {...holdMark(card.id)}
                     onClick={() => openActivity(card.id)}
                     className={cn(
                       "flex w-full min-w-0 items-center gap-2 rounded px-1 py-0.5 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
@@ -168,8 +171,12 @@ export function TripMapView({
               ))}
             </ul>
           </ScrollArea>
+          </HoldRows>
         </div>
       ) : null}
+      </div>
+      {cardMenu.menu}
+      {repeatMenu.menu}
     </div>
   )
 }

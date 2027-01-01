@@ -1,12 +1,9 @@
-import { vi } from "vitest"
-
 import type { ChatView } from "@/components/dating/lead-chat"
-import type { ReplyActions } from "@/components/dating/reply-box"
-import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import type { DatingDashboard, MatchDetail } from "@/lib/api/dating/dashboard"
 import type { LeadListItem } from "@/lib/dating/leads"
 
 /**
- * A lead, their chats and what the reply box can do, as the dashboard sends
+ * The dashboard, a lead and their chats, as the server sends
  * them, for the tests that draw the real components. Each test says only what
  * it is about.
  */
@@ -107,6 +104,7 @@ export function drawnMatch(over: Partial<MatchDetail> = {}): MatchDetail {
     aiOff: false,
     endedAt: null,
     endedLine: "",
+    endedByMember: false,
     movedToTextAt: null,
     unmatchedBy: null,
     nudgedAt: null,
@@ -154,14 +152,21 @@ export function drawnLead(over: Partial<LeadListItem> = {}): LeadListItem {
     profileId: null,
     matchId: "m1",
     name: "Vera",
+    nameOnApp: over.name ?? "Vera",
+    ownName: "",
     age: 29,
     photoId: null,
     score: null,
+    aiScore: null,
+    ownScore: null,
     swipe: "none",
     swipedBy: null,
+    swipeOnWay: false,
+    wrongCall: null,
     status: "chatting",
     overWhy: null,
     waiting: null,
+    waitingSince: null,
     lastLine: "",
     lastLineOurs: false,
     lastLineUnsent: null,
@@ -169,10 +174,11 @@ export function drawnLead(over: Partial<LeadListItem> = {}): LeadListItem {
     changedAt: AT,
     unreadCount: 0,
     trend: "too_early",
-    places: [{ matchId: "m1", chatId: null, app: "tinder", at: AT, open: true }],
+    places: [{ matchId: "m1", chatId: null, app: "tinder", at: AT, open: true, address: "", canBlock: false }],
     dateAccepted: false,
     dateAt: null,
     datePlace: "",
+    dateOutcome: null,
     sample: false,
     source: null,
     laterUntil: null,
@@ -185,20 +191,126 @@ export function drawnLead(over: Partial<LeadListItem> = {}): LeadListItem {
   }
 }
 
-export function drawnReplyActions(over: Partial<ReplyActions> = {}): ReplyActions {
+/** Tinder, swiping on the schedule. */
+export const TINDER: DatingDashboard["apps"][number] = {
+  app: "tinder",
+  paused: false,
+  pausedUntil: "",
+  hold: null,
+  startsAt: null,
+  swipesAgain: false,
+  phoneId: "phone",
+  running: true,
+  runningSince: AT,
+  startedBy: "schedule",
+  stopWhy: "",
+  stopWhyAt: null,
+  stopped: null,
+  rules: {
+    likeAbove: 70,
+    automate: false,
+    swipesPerHour: 60,
+    messagesPerHour: 20,
+    quietStart: 1,
+    quietEnd: 7,
+    timeZone: "UTC",
+    swipesPerDay: 150,
+    likesPerDay: null,
+    windows: [{ slot: 1, start: 19, end: 22 }],
+  },
+  hour: { swipes: 12, messages: 1, swipesToday: 47, likesToday: 30 },
+  discovery: { state: "set", distance: "25 km", ageMin: 28, ageMax: 36, at: AT },
+  walks: { current: null, waiting: 0, recent: [] },
+  appBreak: { on: null, at: null },
+}
+
+export const FACEBOOK: DatingDashboard["apps"][number] = {
+  ...TINDER,
+  app: "facebook",
+  phoneId: null,
+  running: false,
+  runningSince: null,
+  startedBy: null,
+  rules: { ...TINDER.rules, swipesPerDay: 50, swipesPerHour: 20 },
+  hour: { swipes: 0, messages: 0, swipesToday: 3, likesToday: 1 },
+}
+
+/** WhatsApp, set up and tested. */
+export const WHATSAPP: DatingDashboard["chatApps"][number] = {
+  app: "whatsapp",
+  paused: false,
+  pausedUntil: "",
+  phoneId: "phone",
+  stopped: null,
+  testedAt: new Date("2098-12-24"),
+  testAddress: "+14165550100",
+  test: null,
+  version: "2.26",
+  buttonsOwed: false,
+  giveAddress: "+14165550100",
+  rules: { automate: false, messagesPerHour: 20, quietStart: 1, quietEnd: 7, timeZone: "UTC" },
+  messagesThisHour: 0,
+}
+
+/** One phone with Tinder on it, a little spent and nothing waiting. */
+export function drawnDashboard(over: Partial<DatingDashboard> = {}): DatingDashboard {
   return {
-    send: vi.fn(async () => true),
-    showThree: vi.fn(async () => true),
-    tone: vi.fn(async () => true),
-    dismissDraft: vi.fn(async () => true),
-    undoDraft: vi.fn(),
-    react: vi.fn(async () => true),
-    writeReply: vi.fn(async () => true),
-    tidy: vi.fn(async () => null),
-    setAiDrafts: vi.fn(),
-    saveNote: vi.fn(async () => true),
-    moveTo: vi.fn(),
-    openRules: vi.fn(),
+    siteId: "site",
+    apps: [TINDER],
+    reads: [],
+    everythingPaused: false,
+    everythingPausedUntil: "",
+    filledIn: { lookingFor: true, aboutMe: true },
+    usualPlaces: [],
+    daysOff: [],
+    phones: [
+      {
+        id: "phone",
+        name: "Pixel 8a",
+        model: "",
+        androidVersion: "",
+        appVersion: "",
+        paired: true,
+        pairedAt: AT,
+        lastSeenAt: AT,
+        here: true,
+        batteryPercent: 80,
+        timeZone: "UTC",
+        tinderVersion: "15.0",
+        tinderInFront: true,
+        facebookVersion: "",
+        facebookInFront: false,
+        chatAppVersions: {},
+        can: [],
+        inControl: true,
+        phoneSwitchOn: true,
+      },
+    ],
+    filters: { maxDistanceKm: 25, ageMin: 28, ageMax: 36 },
+    spend: { dollars: 4.2, byApp: [{ app: "tinder", dollars: 4.2 }], capDollars: 20, pace: "" },
+    matchCost: { dollars: 4.2, matches: 3, dates: 0, perMatch: 1.4, perDate: null },
+    learningFrom: 7,
+    bands: [
+      { from: 80, to: 89, likes: 40, matches: 9, replied: 5, datesWell: 1 },
+      { from: 70, to: 79, likes: 3, matches: 1, replied: 0, datesWell: 0 },
+    ],
+    leads: [],
+    own: null,
+    tally: [{ day: "2099-01-01", swipes: 47, likes: 20, matches: 3, messages: 4, datesProposed: 0 }],
+    drafts: { unchanged: 0, of: 0 },
+    openers: [],
+    compare: { rows: [], moveHours: null },
+    likeLines: [],
+    chatEnds: { total: 0, ends: [], suggestions: [] },
+    passReasons: { total: 0, reasons: [] },
+    hours: [],
+    openerLean: null,
+    calendarConnected: false,
+    chatApps: [],
+    chatAppOrder: ["whatsapp", "zalo", "viber", "text", "instagram", "telegram"],
+    moveAtScore: 80,
+    strangers: [],
+    afterMove: [],
     ...over,
   }
 }

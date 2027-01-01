@@ -7,10 +7,10 @@ Two of his older rules changed on 24 Dec 2026, and he picked each change knowing
 ## Learning from the member's swipes
 
 - **An overruled card** is one the member liked when the rule would pass it, or passed when it would like it. The like line its app has now decides, so moving the line changes which cards count. Swipes on every app count, because the taste is one person's.
-- **Wrong call**, in the lead's ⋮, marks a card the AI liked or passed as the wrong way round. It counts as an overruled card from then on, the opposite of what the AI did. The swipe on the app stays as it was. **Right after all** takes the mark back. It is only there where the AI's score decided the card, so never on one a rule passed or the member swiped, and on a card the AI swiped as it was swiped before (below).
+- **Wrong call**, in the lead's ⋮, marks a card the AI liked or passed as the wrong way round. It counts as an overruled card from then on, the opposite of what the AI did. The swipe on the app stays as it was. **Undo wrong call** takes the mark back. It is only there where the AI's score decided the card, so never on one a rule passed or the member swiped, and on a card the AI swiped as it was swiped before (below).
 - **The AI sees the last 10** each time it scores a card, as their short read, their score and "the member liked it" or "passed it". No photos, to keep the cost down, about a cent a card more (`overruledCards` in `src/server/dating/ai.ts`).
 - **Left out**: cards the AI swiped that nobody marked, cards it would not read, cards a rule passed, cards swiped as they were before, and samples.
-- **The AI card of the dashboard's phone panel says** "Learning from 7 of your swipes".
+- **The AI card of an open phone says** "Learning from 7 of your swipes".
 
 ## Two looks at a card
 
@@ -41,7 +41,7 @@ The same person coming round again on the same app is swiped the way they were t
 - **Matched before** is yours to decide, as for somebody met on another app: the loop waits, and Needs says "Your call".
 - **The same person** is the same name, age and first photo, or the same name, a first photo that looks the same, and an age that is equal or one more. Somebody who came back with other photos is a new card. The look of a photo stays on the card when its photos are deleted after 30 days, so "Always" goes on working.
 - **The free rules run first**: People I know, your ages, mutual friends, passed on another app. A like never gets past them. A pass only such a rule made is not yours, so once it passes them no more they are read as new. Widening your ages works.
-- **Wrong call** on such a card ends the repeating: the AI reads them as new the next time. When the AI made the first swipe, that first card is marked too, and is the only one the AI learns from. **Right after all** takes both back. **Have the AI read the card again** reads this one now.
+- **Wrong call** on such a card ends the repeating: the AI reads them as new the next time. When the AI made the first swipe, that first card is marked too, and is the only one the AI learns from. **Undo wrong call** takes both back. **Have the AI read the card again** reads this one now.
 - **A repeat is left out** of What's working, Why cards get passed, Second Look and what the AI learns from.
 
 The look for an earlier card is `src/server/tinder/swiped-before.ts`, asked each time a card is saved. The columns are in `drizzle/0174_date_offers_and_repeats.sql`, and the tests in `src/server/dating/swiped-before.test.ts`.
@@ -53,7 +53,7 @@ The look for an earlier card is `src/server/tinder/swiped-before.ts`, asked each
 
 ## The swiping schedule
 
-One or two windows for each app, the same every day, set under its Rules in the Dating settings as "Swipe every day from" and "Until", then "And from" and "Until", on the phone's own clock. Empty means no schedule. The two may not share an hour, and neither may share one with the other app's on the same phone.
+One or two windows for each app, the same every day, set under Swiping in the app's own settings as **Swiping hours** and **Second hours**, on the phone's own clock. Empty means no schedule. The two may not share an hour, and neither may share one with the other app's on the same phone.
 
 - **Inside a window the schedule starts the loop once**, 0 to 20 minutes in, at another minute each day and for each window, when the phone is here, paired, in control, not stopped on one of the app's screens, the cap has room and Looking for is filled in. The Swiping card says "Swiping starts at 7:13 PM" before it, and "started by the schedule" after.
 - **It never resumes a stop screen.** A ban and the rest still need Resume. Out of likes is the one exception, below.
@@ -87,7 +87,7 @@ When the app says how long until likes are back, Date looks at it again by itsel
 
 ## Likes a day
 
-**Likes a day**, under Limits in each app's Rules, starts empty, which is no limit (Tyler, 24 Dec 2026: "No limit until I set one"). At the number, the AI's swiping ends for the day: "40 likes today, the most you set. Allowed again at 12:00 AM." The schedule may start it again after midnight, inside a window.
+**Likes a day**, under Limits in each app's settings, starts empty, which is no limit (Tyler, 24 Dec 2026: "No limit until I set one"). At the number, the AI's swiping ends for the day: "40 likes today, the most you set. Allowed again at 12:00 AM." The schedule may start it again after midnight, inside a window.
 
 Every like and Super Like on that app since midnight counts, the member's own too. It only ends the AI's swiping, so the member's own Like on a card still goes through. It is looked at before the next card is read, so no AI call goes to a card that could not be liked today.
 
@@ -111,7 +111,7 @@ Every like and Super Like on that app since midnight counts, the member's own to
 - **A band with fewer than 20 likes** says "not enough yet". It needs a few weeks before the numbers mean anything.
 - **A match is tied to its card** when the like came back "It's a Match!", or later by name on the chat list, to the newest like of that name not already tied to a match.
 
-- **A like line worth raising.** When the band the like line sits in matched far less than the one above it, a line says so: "70 to 79: 1 match from 40 likes. Raise the like line to 80?" **Change like line** opens the left ⋮ at that app's Rules, and nothing changes by itself. Far less means the band above matched at least twice as often, and 5 more out of 100. A band under 20 likes is never used, and each app is looked at alone, because the line is one app's Rule.
+- **A like line worth raising.** When the band the like line sits in matched far less than the one above it, a line says so: "70 to 79: 1 match from 40 likes. Raise the like line to 80?" **Change like line** opens Like at in that app's settings in the left ⋮, and nothing changes by itself. Far less means the band above matched at least twice as often, and 5 more out of 100. A band under 20 likes is never used, and each app is looked at alone, because the line is one app's.
 
 ## Where chats end, why cards get passed, best hours
 
@@ -120,7 +120,7 @@ Three widgets of 24 Dec 2026. They are not on the layout by themselves (Tyler: "
 - **Where chats end** counts each ended chat once, by what ended it: the first message, the follow-up, a date suggestion or another message with no answer, they unmatched, you unmatched, they said no, or no spark after the date. A chat has ended when either side unmatched, the AI read a no, there was no spark, or the member's own message has had no answer for 30 days. One moved to text went well, so it is not here. Under 20 ended chats it says "not enough yet".
 - **Under it, date suggestions** by how many messages each side had sent, in steps of 1 to 3, 4 to 5, 6 to 7 and 8 or more: "At 4 to 5 messages each: 3 of 8 said yes."
 - **Why cards get passed** counts this month's passes, each under one reason: passed by you, People I know, outside your ages, passed on another app, mutual friends, a dealbreaker, or a low score. A dealbreaker the AI worded two ways counts once, under the line the member typed.
-- **Best hours to swipe** shows matches per 100 likes for each hour of the day a like was given, from every like so far, each app on its own phone's clock. An hour under 20 likes says "not enough yet". **Change hours** opens the left ⋮ at Rules.
+- **Best hours to swipe** shows matches per 100 likes for each hour of the day a like was given, from every like so far, each app on its own phone's clock. An hour under 20 likes says "not enough yet". **Change hours** opens Swiping hours in that app's settings.
 
 ## What a match costs
 

@@ -37,14 +37,17 @@ export function placesOfTrip(page: Pick<TripPage, "trip" | "activities" | "types
   return { hasCity: cities.length > 0, where }
 }
 
-/** The saved places he has been to, each with his latest stars: visited on a trip, or ticked Been here. */
-export function beenTo(saved: readonly SavedPlace[], cards: readonly TripPlace[]): ReadonlyMap<string, { rating: number | null }> {
+/** That he has been to a saved place: his latest stars, and the latest visit on a trip, or null for one only ticked Been here. */
+export type PlaceBeen = { rating: number | null; card: TripPlace | null }
+
+/** The saved places he has been to: visited on a trip, or ticked Been here. */
+export function beenTo(saved: readonly SavedPlace[], cards: readonly TripPlace[]): ReadonlyMap<string, PlaceBeen> {
   const visited = visitRows(cards.filter((card) => card.done)).flatMap((row) => (row.kind === "trip" && row.card.place ? [row] : []))
   const find = placeFinder(visited.flatMap((row) => row.visits.map((visit) => ({ visit, row }))), ({ visit }) => visit)
   return new Map(
     saved.flatMap((place) => {
       const row = find(place)?.row
-      return row || place.been ? [[place.id, { rating: row ? rowRating(row) : null }] as const] : []
+      return row || place.been ? [[place.id, { rating: row ? rowRating(row) : null, card: row?.card ?? null }] as const] : []
     })
   )
 }

@@ -57,8 +57,8 @@ on 6 Nov 2026 and work as they do there:
   to the next Fold section. Folding is yours alone, kept in this browser,
   never saved in the note.
 - **Links:** labelled web addresses, one a line, each opening in a new tab,
-  up to 30. The cog adds, changes and removes them. With the cog open, a click
-  on a link puts its name and address in the two boxes and Add reads Save;
+  up to 30. The pencil adds, changes and removes them. With it open, a click on a link puts its
+  name and address in the two boxes and Add reads Save;
   saving keeps the link's place in the list. A second click on it, or Done,
   empties the boxes and changes nothing. A bare address such as
   `example.com` is fine, as it is in Link.
@@ -133,19 +133,19 @@ on 6 Nov 2026 and work as they do there:
   address" field, which takes a bare address such as `example.com/photo.jpg` the
   way Link does. An Unsplash
   picture always shows its credit line under it, as Unsplash's rules ask, and
-  picking one tells Unsplash it was used. A picture whose address stops
-  loading shows "This picture no longer loads." with Choose another, which
+  picking one tells Unsplash it was used. A photo whose address stops loading shows "This photo no
+  longer loads." with Choose another, which
   opens the same three ways in. A new picture takes the old one's place, and
   Cancel keeps the old address. A note that can't be written in shows only the
   line.
-- **Place.** Picking Place opens a window listing the trip's cards day by day,
+- **Place.** Picking Place opens a dropdown listing the trip's activities day by day,
   with Ideas last, and a search. Picking a card puts a small card in the
   note: its picture (or its type icon, when it has none or the picture no
   longer loads), its name, its day and its time.
   Clicking it opens the card in the right panel. A card renamed later shows
-  its new name. A card deleted or in the bin shows "Removed: this card is no
-  longer on the trip" and opens nothing.
-- **The card window opens near today.** While the trip is on, it opens at today's
+  its new name. An activity deleted or in the Bin shows "Removed: this activity is no longer on
+  the trip" and opens nothing.
+- **The list opens near today.** While the trip is on, it opens at today's
   cards, or at the next day with cards, for Place and for Map, new or changed. It
   opens at the top otherwise. Once something is typed in its search, the list
   stays where it is.
@@ -161,12 +161,12 @@ on 6 Nov 2026 and work as they do there:
   "Open on YouTube" (or TikTok, or Instagram) button in its corner, beside the
   bin, for when a player won't load. Tyler, 5 Nov 2026: "the open on youtube
   text link should be a hover over".
-- **Map.** Picking Map opens the same card window with tick boxes. Only cards
-  with a place on the map can be ticked, and a map holds up to 25. The block
+- **Map.** Picking Map opens the same dropdown with tick boxes, "Add a map". One with no place on
+  the map sits greyed, and a click on it says why. A map holds up to 25. The block
   draws them on a small Google map, numbered in the board's order and
   coloured by day like the Map tab, with Ideas in grey, and lists them under
-  the map. Its cog reopens the window to change the cards. During the trip, the
-  window names today's cards "Day 3 · Today". Closing it with ticks changed asks
+  the map. Its pencil reopens the list to change them. During the trip, it names today's activities
+  "Day 3 · Today". Closing it with ticks changed asks
   "Discard changes?" first, and not when they are back as they were. Clicking a pin
   opens that card. With no browser map key the map says so, as the Map tab
   does ([Outside services](outside-services.md)).
@@ -195,7 +195,7 @@ on 6 Nov 2026 and work as they do there:
     webhook checks (`src/server/automations/net-guard.ts`).
   - **One person reads at most 60 pages in 10 minutes.**
 - **The Place block can point at a saved place** that isn't on the trip (Travel features 11, part
-  36). Its window, "Link a place", lists the trip's cards and then "Your Places", the trip's
+  36). "Link a place" lists the trip's activities and then "Your Places", the trip's
   cities first, and the search covers both.
   - The block shows the photo, name, type and city as they are now, so a rename shows. A click
     opens All places with the place on the right, or its card once it is on the trip.
@@ -210,7 +210,7 @@ on 6 Nov 2026 and work as they do there:
   no box round the whole block and its links: Tyler, 5 Nov 2026, "this ui
   outline here is really ugly".
 - **Links inside a block,** like an Unsplash credit, stay small and grey. The note's own link colour is for links in the writing.
-- **Removing a block:** each block has a bin that shows while it's pointed at,
+- **Removing a block:** each block has a bin, "Delete block", that shows while it's pointed at,
   focused or selected (always on a phone). Budget and Notes have Delete block
   in their ⋮ instead. Selecting a block and pressing
   Backspace removes it too.
@@ -222,10 +222,10 @@ on 6 Nov 2026 and work as they do there:
 
 ## Copying a note
 
-- **Copy trip** points the Place and Map blocks in the trip's description and
+- **Duplicating a trip** points the Place and Map blocks in the trip's description and
   in each card's notes at the copies, not at the old trip's cards. The trip's
   own notes aren't copied, as before. A Place block on a saved place stays as it is.
-- **Copy trip** keeps the Budget blocks, which then show the copy's money, and
+- **Duplicating a trip** keeps the Budget blocks, which then show the copy's money, and
   the Notes block, which starts empty since the notes aren't copied.
 - **Saving a place, adding a saved place to a trip, and Go again** copy a
   card's notes too. Its Place blocks go, and so do its Map blocks, because
@@ -260,20 +260,22 @@ own choice of address.
 
 ## Where it lives
 
-- `src/lib/travel/note-blocks.ts`: what a note may hold, and reading pictures
-  out of a note for the Photos tab.
-- `src/lib/travel/video-links.ts`: reading the three sites' links.
-- `src/components/travel/note-slash.ts`: the "/" that opens the list.
-- `src/components/travel/use-note-blocks.ts` and `note-blocks-menu.tsx`: the
-  list, and the card window it opens.
-- `src/components/travel/note-block-nodes.ts` and `note-block-views.tsx`: the
-  blocks; `note-folds.ts`: which Fold sections this reader has folded;
-  `trip-budget-card.tsx`: what the Budget block draws.
-- `src/server/travel/link-preview.ts`: reading a Link block's page, behind
-  `src/lib/api/travel/link-preview.ts`.
-- `src/components/travel/trip-notes-list.tsx`: what the Notes block draws.
-- `src/components/travel/note-card-picker.tsx`: the card window for Place and
-  Map.
-- `src/components/travel/saving-document.tsx`: hands all of this to the shell's
-  editor through its `extensions` and `clean` props
-  (`docs/shell/document-editor.md`).
+**The shell has most of it** (since 1 Jan 2027, Travel trips 4, part 11), so a fix there reaches Travel's notes: the "/" and
+its list, Video, Checklist, Callout, Divider, Fold section and Web page, and reading a web page or a video's link. They are
+in `src/components/shared/notes/`, `src/lib/notes/` and `src/server/notes/` ([the shell's page blocks](../../../../docs/shell/page-blocks.md)).
+Travel had a copy of each until then. Notes saved before open as they were, and sections folded before stay folded
+(`old-folds.ts` moves them to the shell's list once).
+
+**Travel's own,** because the shell's can't do it:
+
+- **Image** (`note-block-views.tsx`): Unsplash with its credit, a bare address such as `example.com/photo.jpg`, and Choose
+  another. The shell's takes an upload or an address that starts with `https://`.
+- **Links** (the same file): a link already there can be changed, and a bare address is fine. In the shell's a link can only
+  be added or removed.
+- **A checklist's line** (`note-line-marks.ts`) carries a mark, which a repeat's daily ticks go by.
+- **Place, Map, Budget, Notes and Places** (`note-block-nodes.ts`, handed to the shell's list as its `AppBlock`s). Place and
+  Map ask which activity first and can be in a note many times. The shell puts an app's block in once and asks nothing.
+  `note-card-picker.tsx` is what they ask with, `trip-budget-card.tsx` and `trip-notes-list.tsx` what Budget and Notes draw.
+- **Saving** (`saving-document.tsx`): a save that was refused is held and sent again, words changed elsewhere are drawn in
+  an open note, the cursor can start at the end, and a repeat's ticks are saved by the day. The shell's only saves.
+- **What a note may hold** (`src/lib/travel/note-blocks.ts`), and reading photos out of a note for the Photos tab.
