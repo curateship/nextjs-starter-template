@@ -45,8 +45,10 @@ import { readRealEstateTimes, saveRealEstateTimes } from "@/server/real-estate/t
 import { saveRealEstateUnits } from "@/server/real-estate/units"
 import {
   bookViewing,
+  cancelMyViewing,
   cancelViewingBooking,
   listViewings,
+  myViewings,
   readViewingCancelLink,
   viewingsForProperty,
 } from "@/server/real-estate/viewings"
@@ -431,6 +433,31 @@ describe("viewing times", () => {
     expect((await page(id)).viewingTimes[0].taken).toBe(false)
     // A link used twice has nothing left to cancel.
     expect(await cancelViewingBooking(world.alpha, bookingId, token, options())).toEqual({ state: "gone" })
+  })
+
+  it("lets the member who booked cancel it from their dashboard, with the same email to the poster", async () => {
+    const id = await activeProperty(world)
+    const { viewingTimes } = await saveTimes(id, { openHouses: [], viewingTimes: [viewing()] })
+    await book(viewingTimes[0].id, "marco@example.test")
+    const [marco, other] = [
+      { userId: "nobody", email: "marco@example.test" },
+      { userId: "nobody", email: "priya@example.test" },
+    ]
+    const mine = (who: typeof marco, at: Date = AT) => myViewings(world.alpha.id, who.userId, who.email, world.database, at)
+    const [booked] = await mine(marco)
+    expect(booked).toMatchObject({ when: "Sat, Jan 10, 6 PM" })
+    expect(await mine(other)).toEqual([])
+    expect(await mine(marco, after(7))).toEqual([])
+    // An account whose email was never confirmed matches nothing by email.
+    expect(await myViewings(world.alpha.id, "nobody", null, world.database, AT)).toEqual([])
+
+    mail.sent.length = 0
+    expect(await cancelMyViewing(world.alpha, booked!.id, other, options())).toEqual({ state: "gone" })
+    expect(await cancelMyViewing(world.beta, booked!.id, marco, options())).toEqual({ state: "gone" })
+    expect(mail.sent).toEqual([])
+    expect((await cancelMyViewing(world.alpha, booked!.id, marco, options())).state).toBe("cancelled")
+    expect(mail.sent.map((email) => email.to)).toEqual(["agent@harbour.test"])
+    expect((await page(id)).viewingTimes[0].taken).toBe(false)
   })
 
   it("leaves a booking alone once its time has passed", async () => {

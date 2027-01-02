@@ -2,6 +2,7 @@ import * as React from "react"
 import { CheckIcon, Loader2Icon, MapPinIcon, SearchIcon } from "lucide-react"
 
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -19,6 +20,7 @@ import {
 import { BALLOT_FIRST_PLACES, listOfWords } from "@/lib/directory/awards"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { SIGN_UP_EMAIL_MAX, SIGN_UP_TRAP } from "@/lib/events/sign-up-fields"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { pageGutter } from "@/lib/layout/shell-gutter"
@@ -59,6 +61,7 @@ export function AwardBallot({
 }) {
   const [picks, setPicks] = React.useState<Record<string, BallotListing>>(picked)
   const [email, setEmail] = React.useState("")
+  const me = useKnownVisitor((who) => setEmail((was) => was || who.email))
   const [newsletter, setNewsletter] = React.useState(false)
   const [trap, setTrap] = React.useState("")
   const boxes = useLeftBoxes<"email">()
@@ -227,6 +230,7 @@ export function AwardBallot({
                 onChange={(event) => setEmail(event.target.value)}
               />
               <FieldProblem id="ballot-email" problem={emailProblem} />
+              <OtherEmailNote who={me} email={email} />
             </div>
           </div>
           <div className="flex items-start gap-2">

@@ -23,6 +23,13 @@ working and tells the truth. Hiding a listing is what draft is for.
   listing from Select reopens it, and unpublishing one makes it a draft,
   whose page then shows the page-not-found page.
 
+## When the owner says it has closed
+
+- **Where:** the business dashboard, Listing, under the form. It asks first.
+- **The page does not change.** A report waits in Listings' Needs you, where Close the
+  listing answers it.
+- **They can take it back** until the admin answers.
+
 ## What happens to a featured spot
 
 Tyler's call on 17 Oct 2026: closing a listing ends its paid featured spot,

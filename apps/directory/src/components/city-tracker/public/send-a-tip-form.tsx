@@ -7,6 +7,7 @@ import { FieldProblem } from "@/components/directory/public/field-problem"
 import { filterChipClass } from "@/components/directory/public/filter-chip"
 import { FormTextField } from "@/components/directory/public/form-text-field"
 import { PhotoFileField } from "@/components/directory/public/photo-file-field"
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import { CharacterCount } from "@/components/shared/character-count"
 import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
 import { Button } from "@/components/ui/button"
@@ -28,6 +29,7 @@ import {
 } from "@/lib/city-tracker/tracker-fields"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { POST_PHOTO_TYPES, POST_TRAP, postPhotoProblem } from "@/lib/real-estate/post-a-property"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -47,6 +49,7 @@ type Checked = "name" | "address" | "date" | "photoIsMine" | "contactEmail"
 export function SendATipForm({ form }: { form: FormInfo }) {
   const [what, setWhat] = React.useState<TrackerStatus>("soon")
   const [typed, setTyped] = React.useState<Boxes>(EMPTY)
+  const me = useKnownVisitor((who) => setTyped((was) => ({ ...was, contactEmail: was.contactEmail || who.email })))
   // Undefined while a date is half typed.
   const [date, setDate] = React.useState<TrackerDate | null | undefined>(null)
   const [photo, setPhoto] = React.useState<File | null>(null)
@@ -76,7 +79,7 @@ export function SendATipForm({ form }: { form: FormInfo }) {
         : { contactEmail: "That does not look like an email address." }),
   }
   const problems = boxes.shown(wrong)
-  const dirty = photo !== null || date !== null || Object.values(typed).some((value) => value.trim())
+  const dirty = photo !== null || date !== null || Object.values(typed).some(me.wrote)
   const leave = () => void navigate({ to: "/city-tracker", search: {} })
   const box = (name: keyof Boxes, max: number) => ({
     id: `tip-${name}`,
@@ -261,6 +264,7 @@ export function SendATipForm({ form }: { form: FormInfo }) {
             problem={problems.contactEmail}
             onBlur={() => boxes.leave("contactEmail")}
           />
+          <OtherEmailNote who={me} email={typed.contactEmail} />
         </CardContent>
       </Card>
 

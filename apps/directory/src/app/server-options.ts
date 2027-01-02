@@ -18,6 +18,7 @@ import {
   handleFeaturedStripeEvent,
   runFeaturedRenewalChecks,
 } from "@/server/directory/featured-renewals"
+import { spotWaitTick } from "@/server/directory/featured-waits"
 import { ownerMessageTextSweep } from "@/server/directory/owner-messages"
 import { followMailTick } from "@/server/promotions/follow-mail"
 import { memberDealMailTick } from "@/server/promotions/member-deal-mail"
@@ -80,12 +81,20 @@ import {
  */
 export const appServerOptions: AppServerOptions = {
   billing: {
+    // A member pays and comes back to the front dashboard, never to the admin
+    // frame. Profile confirms the payment itself, from Stripe's session id.
+    returnPaths: {
+      checkoutSuccess: "/my/profile?account=billing",
+      portalReturn: "/my/profile?account=billing",
+    },
     // Monthly featured spots are Directory's own subscriptions, never a
     // member's plan, so the shell leaves their Stripe events to Directory.
     // A payment to post a property, or to keep one up, is Directory's too.
     onStripeEvent: async (event) => (await handleRealEstateStripeEvent(event)) || handleFeaturedStripeEvent(event),
   },
   pages: {
+    /** The front dashboards, which have no row in Admin → Pages (Tyler, 2 Jan 2027: "Yes, reserve it"). */
+    reservedPaths: ["/my"],
     /**
      * What fills each of this app's own front page rows, keyed by the same
      * names `options.ts` registers. Answering null leaves the row off the page,
@@ -283,6 +292,13 @@ export const appServerOptions: AppServerOptions = {
         // while no live flow starts from a featured spot ending.
         name: "featured spot ending automations",
         tick: featuredEndingTick,
+      },
+      {
+        // At most every five minutes: emails owners waiting for a sold out
+        // featured spot once it is free (task directory/52, Part 39). One
+        // small read when nobody waits.
+        name: "featured spot waiting list",
+        tick: spotWaitTick,
       },
       {
         // At most once an hour: a message's words are emptied 30 days after

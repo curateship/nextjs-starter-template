@@ -67,7 +67,7 @@ const checkout = (id: string, stripe: ReturnType<typeof fakeStripe>, at = day(1)
     world.alpha,
     id,
     "post",
-    { email: "agent@harbour.test", cancelUrl: "https://alpha.test/my-listings" },
+    { email: "agent@harbour.test", cancelUrl: "https://alpha.test/my/business/properties" },
     { database: world.database, client: stripe.client, at }
   )
 const payUrl = (answer: Awaited<ReturnType<typeof checkout>>) => {

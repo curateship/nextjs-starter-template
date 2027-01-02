@@ -25,6 +25,7 @@ import { findCurrentUser } from "@/server/auth/security"
 import { enforceHumanCheck } from "@/server/auth/turnstile"
 import { visitorSite } from "@/server/directory/public"
 import { userGet } from "@/server/guards"
+import { dashboardSiteId } from "@/server/my-dashboard/who"
 import { myEnquiries, sendRealEstateEnquiry, type EnquiryResult } from "@/server/real-estate/enquiries"
 import { siteShowingRealEstate } from "@/server/real-estate/posting-site"
 import { applyToRent } from "@/server/real-estate/rental-applications"
@@ -199,14 +200,14 @@ export function sendRentalApplication(
 const myEnquiriesFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }): Promise<{ enquiries: MyEnquiry[]; propertiesOn: boolean }> => {
-    const site = await visitorSite()
-    if (!site) return { enquiries: [], propertiesOn: false }
-    const [enquiries, showing] = await Promise.all([myEnquiries(site.id, context.user.id), siteShowingRealEstate()])
+    const siteId = await dashboardSiteId(context.user)
+    if (!siteId) return { enquiries: [], propertiesOn: false }
+    const [enquiries, showing] = await Promise.all([myEnquiries(siteId, context.user.id), siteShowingRealEstate()])
     return { enquiries, propertiesOn: showing !== null }
   })
 
 /**
- * The properties this account asked about while signed in, on the visited
+ * The properties this account asked about while signed in, on its own
  * site, and whether the Real estate page is there to link to.
  */
 export function loadMyEnquiries() {

@@ -40,7 +40,7 @@ import {
 } from "@/server/test-support"
 
 /**
- * A listing's owner adding events for their own place from My listings: only
+ * A listing's owner adding events for their own place from the business dashboard: only
  * their own listing, reviewed every time, and published when approved.
  */
 
@@ -492,7 +492,7 @@ describe("an owner changing an event", () => {
     })
   })
 
-  it("shows the approved change on My listings, so Change opens with what is live", async () => {
+  it("shows the approved change in the business dashboard, so Change opens with what is live", async () => {
     const { submission } = await published()
     await changeOwnerEvent(ownerId, submission.id, openMic({ title: "Open mic and band" }), database, at)
     const queue = await listEventSubmissions(siteId, { status: "pending" }, database)
@@ -620,7 +620,7 @@ describe("who is coming to an owner's event", () => {
     const [mine] = (await ownerEventsFor(ownerId, database, at)).events[listingId]!
     expect(mine?.signUps).toEqual({
       seats: 20,
-      people: [{ name: "Lee", email: "lee@example.com", answer: "Guitar" }],
+      people: [{ name: "Lee", email: "lee@example.com", answer: "Guitar", signedUpAt: at }],
     })
     expect(
       await signUpBoxFor(siteId, eventId, "America/Toronto", at, database)
@@ -643,7 +643,7 @@ describe("who is coming to an owner's event", () => {
       .limit(1)
     await signUpForEvent(siteId, date!.id, { name: "Lee", email: "lee@example.com" }, { ip: "10.9.0.2", at }, database)
     const [mine] = (await ownerEventsFor(ownerId, database, at)).events[listingId]!
-    expect(mine?.signUps).toEqual({ seats: null, people: [{ name: "Lee", email: "lee@example.com", answer: "" }] })
+    expect(mine?.signUps).toEqual({ seats: null, people: [{ name: "Lee", email: "lee@example.com", answer: "", signedUpAt: at }] })
   })
 
   it("stops once the listing has changed hands", async () => {

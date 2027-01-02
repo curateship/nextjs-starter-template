@@ -116,14 +116,14 @@ export async function tellAdminsAboutReport(
 
 /**
  * A suggestion from the Suggest an event page, or an event a listing's owner
- * sent from My listings. Wrapped whole for the same
+ * sent from the business dashboard. Wrapped whole for the same
  * reason as a listing report: the suggestion is already saved, and a failed
  * admin lookup must not answer the person with a failure.
  */
 export async function tellAdminsAboutEventSubmission(
   workspaceId: string,
   eventTitle: string,
-  /** The listing, when its owner sent it from My listings. */
+  /** The listing, when its owner sent it from the business dashboard. */
   ownerOf?: string,
   database: CustomShellDb = db,
   /** An owner asking to change an event already on the site. */
@@ -140,9 +140,9 @@ export async function tellAdminsAboutEventSubmission(
             : `New event suggested: ${eventTitle}`,
         lines: [
           change
-            ? `The owner of ${ownerOf} asked to change ${eventTitle} from My listings. The event stays as it is until the change is approved.`
+            ? `The owner of ${ownerOf} asked to change ${eventTitle} from their dashboard. The event stays as it is until the change is approved.`
             : ownerOf
-              ? `The owner of ${ownerOf} sent ${eventTitle} from My listings. Approving it publishes it.`
+              ? `The owner of ${ownerOf} sent ${eventTitle} from their dashboard. Approving it publishes it.`
               : `Somebody suggested ${eventTitle} on the Suggest an event page.`,
           "It is waiting under Needs you on the Events dashboard.",
         ],
@@ -157,7 +157,7 @@ export async function tellAdminsAboutEventSubmission(
 }
 
 /**
- * A deal or a change to one that a listing's owner sent from My listings.
+ * A deal or a change to one that a listing's owner sent from the business dashboard.
  * Wrapped whole for the same reason as an event suggestion: the request is
  * already saved, and a failed admin lookup must not answer the owner with a
  * failure.
@@ -179,7 +179,7 @@ export async function tellAdminsAboutDealRequest(
             : `A change to ${dealTitle} from the owner of ${listingTitle}`,
         lines: [
           kind === "new"
-            ? `The owner of ${listingTitle} sent ${dealTitle} from My listings. Approving it publishes it.`
+            ? `The owner of ${listingTitle} sent ${dealTitle} from their dashboard. Approving it publishes it.`
             : `The owner of ${listingTitle} sent new wording for ${dealTitle}. The live deal stays as it is until you approve it.`,
           "It is waiting in the deals from owners queue.",
         ],

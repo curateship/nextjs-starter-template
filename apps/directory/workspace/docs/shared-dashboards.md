@@ -58,6 +58,9 @@ Directory, in `src/components/directory/`.
   posts.
 - **Events' tab** has the events people suggested. Until 1 Jan 2027 they were on a page of
   their own, and its address, `/admin/event-submissions`, opens the tab.
+- **The admin's page at `/my/site` shows all eight numbers.** It asks the same function
+  each tab asks (`src/server/my-dashboard/site-summary.ts`), so a tab that counts
+  differently has to change in both (`front-dashboards.md`).
 - **Newsletters' tab** lists what to check in drafts instead. A row opens the draft.
 
 ## The open record

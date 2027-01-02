@@ -13,6 +13,7 @@ import {
   deleteSaveCollection,
   deleteSaveCollectionsAsAdmin,
   mostSavedListings,
+  moveSavedItem,
   removeSavedItemAsAdmin,
   renameSaveCollection,
   renameSaveCollectionAsAdmin,
@@ -24,8 +25,10 @@ import {
   setSaveCollectionPublic,
   setSaveCollectionPublicAsAdmin,
   setListingSaved,
+  type SavedCollection,
   type SaveSubject,
 } from "@/server/directory/saves"
+import { onTheirSite } from "@/server/my-dashboard/who"
 import {
   visitorWorkspaceId,
   workspaceIdForRequest,
@@ -114,7 +117,7 @@ export function createSavedList(listingId: string, name: string) {
 
 const loadMySavedFn = createServerFn({ method: "GET" })
   .middleware([userGet])
-  .handler(({ context }) => savedCollectionsForUser(context.user.id))
+  .handler(async ({ context }) => onTheirSite(context.user, await savedCollectionsForUser(context.user.id)))
 
 export function loadMySaved() {
   return loadMySavedFn()
@@ -208,6 +211,41 @@ export function renameMySavedList(input: {
   name: string
 }) {
   return renameMySavedListFn({ data: input })
+}
+
+const savedThing = z.union([
+  z.object({ listingId: z.string().uuid() }),
+  z.object({ propertyId: z.string().uuid() }),
+  z.object({ personId: z.string().uuid() }),
+  z.object({ trackerPlaceId: z.string().uuid() }),
+])
+export type SavedThing = z.infer<typeof savedThing>
+
+const moveSavedFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(
+    z.object({
+      workspaceId: z.string().uuid(),
+      fromId: z.string().uuid(),
+      to: z.union([z.object({ listId: z.string().uuid() }), z.object({ newName: z.string().max(80) })]),
+      keep: z.boolean(),
+      subject: savedThing,
+    })
+  )
+  .handler(async ({ data, context }): Promise<SavedCollection[]> => {
+    await moveSavedItem(data.workspaceId, context.user.id, data)
+    return onTheirSite(context.user, await savedCollectionsForUser(context.user.id))
+  })
+
+/** Moves one saved thing to another list, or adds it there too with `keep`, and answers with every list. */
+export function moveSaved(input: {
+  workspaceId: string
+  fromId: string
+  to: { listId: string } | { newName: string }
+  keep: boolean
+  subject: SavedThing
+}) {
+  return moveSavedFn({ data: input })
 }
 
 const deleteMySavedListFn = createServerFn({ method: "POST" })

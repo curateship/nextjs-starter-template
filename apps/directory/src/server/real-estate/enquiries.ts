@@ -23,6 +23,7 @@ import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { stageOrder, visitorOrder } from "@/server/directory/visitor-order"
 import { sendDirectoryEmail } from "@/server/directory/mail"
+import { ringBell } from "@/server/my-dashboard/notices"
 import type { SendRealEstateMail } from "@/server/real-estate/real-estate-mail"
 import {
   realEstateEnquiries,
@@ -52,7 +53,7 @@ export type EnquiryResult = { sent: true } | { sent: false; problem?: string; pr
 
 /**
  * Where whoever posted a property opens what a visitor sent: an agent on
- * their own My listings, and an admin's own property in the dashboard.
+ * their own business dashboard, and an admin's own property in the dashboard.
  * Somebody who posted through the form has no account, so their email has no
  * link and holds everything itself.
  */
@@ -63,7 +64,7 @@ export function posterLinkFor(
   label: string,
   recordId?: string
 ): { label: string; url: string } | null {
-  if (property.ownerUserId) return { label, url: `${site.url}/my-listings?${row}=${property.id}` }
+  if (property.ownerUserId) return { label, url: `${site.url}/my/business/properties?${row}=${property.id}` }
   if (property.source !== "admin") return null
   return { label, url: appUrlFor(`/admin/real-estate?section=${row}${recordId ? `&open=${recordId}` : ""}`) }
 }
@@ -141,6 +142,15 @@ export async function sendRealEstateEnquiry(
     updatedAt: at,
   })
 
+  await ringBell(
+    {
+      siteId: site.id,
+      to: { userId: property.ownerUserId },
+      text: `New enquiry about ${property.title}`,
+      href: `/my/business/properties?enquiries=${property.id}`,
+    },
+    database
+  )
   const inMail = { workspaceId: site.id, title: property.title }
   const told = property.enquiryEmail
     ? await mailEnquiryToPoster(

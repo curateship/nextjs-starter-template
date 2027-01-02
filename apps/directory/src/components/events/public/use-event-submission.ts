@@ -12,6 +12,7 @@ import {
 } from "@/lib/events/event-submission-fields"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 
 /** The boxes from the top of the form down. */
 const BOXES: EventSubmissionField[] = [
@@ -43,6 +44,13 @@ const BOXES: EventSubmissionField[] = [
  */
 export function useEventSubmission(form: FormInfo) {
   const [values, setValues] = React.useState(emptyEventSubmission())
+  const me = useKnownVisitor((who) =>
+    setValues((was) => ({
+      ...was,
+      submitterName: was.submitterName || who.name,
+      submitterEmail: was.submitterEmail || who.email,
+    }))
+  )
   const [photo, setPhoto] = React.useState<File | null>(null)
   const [trap, setTrap] = React.useState("")
   const [touched, setTouched] = React.useState<Set<EventSubmissionField>>(
@@ -95,7 +103,7 @@ export function useEventSubmission(form: FormInfo) {
 
   /** What is filled in, for the window that asks before throwing it away. */
   const dirty =
-    Boolean(photo) || Object.values(values).some((value) => value.trim())
+    Boolean(photo) || Object.values(values).some(me.wrote)
 
   return {
     values,
@@ -106,6 +114,8 @@ export function useEventSubmission(form: FormInfo) {
     sending,
     sent,
     dirty,
+    /** Who is signed in, for the line about a different email. */
+    me,
     send,
     startAgain,
     /** Everything one box needs, ready to spread onto it. */

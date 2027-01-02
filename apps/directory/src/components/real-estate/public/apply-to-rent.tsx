@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { sendRentalApplication } from "@/lib/api/real-estate/visitor-forms"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { ENQUIRY_EMAIL_MAX, ENQUIRY_NAME_MAX } from "@/lib/real-estate/enquiry-fields"
 import { keepPickedFiles } from "@/lib/real-estate/picked-files"
 import {
@@ -78,6 +79,10 @@ export function ApplyToRent({
   const [open, setOpen] = React.useState(false)
   const [sent, setSent] = React.useState<{ mailed: boolean } | null>(null)
   const [values, setValues] = React.useState(EMPTY)
+  const me = useKnownVisitor(({ name, email }) =>
+    setValues((was) => ({ ...was, name: was.name || name, email: was.email || email })),
+    open
+  )
   const [files, setFiles] = React.useState<File[]>([])
   const [trap, setTrap] = React.useState("")
   const boxes = useLeftBoxes<keyof RentalApplicationProblems>()
@@ -104,7 +109,7 @@ export function ApplyToRent({
           "aria-describedby": problems[name] ? `rent-${name}-problem` : undefined,
         }),
   })
-  const dirty = files.length > 0 || Object.values(values).some((value) => (typeof value === "string" ? value.trim() : value))
+  const dirty = files.length > 0 || Object.values(values).some((value) => (typeof value === "string" ? me.wrote(value) : value))
 
   /** The window starts empty each time it opens, as every form in a window does. */
   const close = () => {

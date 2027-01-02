@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import { CharacterCount } from "@/components/shared/character-count"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -22,6 +23,7 @@ import {
   SIGN_UP_TRAP,
   signUpProblems,
 } from "@/lib/events/sign-up-fields"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
@@ -67,6 +69,10 @@ export function SignUpBox({
   const [email, setEmail] = React.useState("")
   const [answerText, setAnswerText] = React.useState("")
   const [trap, setTrap] = React.useState("")
+  const me = useKnownVisitor((who) => {
+    setName((was) => was || who.name)
+    setEmail((was) => was || who.email)
+  })
   const boxes = useLeftBoxes<"name" | "email" | "answer">()
   const [sending, setSending] = React.useState(false)
   /** The server's answer, kept so the box can say what it did. */
@@ -203,6 +209,7 @@ export function SignUpBox({
               onChange={(event) => setEmail(event.target.value)}
             />
             <FieldProblem id="sign-up-email" problem={problems.email ?? null} />
+            <OtherEmailNote who={me} email={email} />
           </div>
           {box.question ? (
             <div className="relative grid gap-2 sm:col-span-2">

@@ -11,6 +11,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { getApplyErrorMessage, sendApplication, type PublicJob } from "@/lib/api/jobs/public"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import {
   APPLICANT_ANSWER_MAX,
   APPLICANT_EMAIL_MAX,
@@ -104,6 +105,9 @@ function ApplyForm({
   onSent: (sent: { mailed: boolean }) => void
 }) {
   const [values, setValues] = React.useState(EMPTY)
+  useKnownVisitor(({ name, email }) =>
+    setValues((was) => ({ ...was, name: was.name || name, email: was.email || email }))
+  )
   const [resume, setResume] = React.useState<File | null>(null)
   const [trap, setTrap] = React.useState("")
   const [tried, setTried] = React.useState(false)

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { CLAIM_BUTTON_LABEL_MAX, CLAIM_MESSAGE_TEXT_MAX } from "@/lib/directory/field-lengths"
+import { MAX_LISTING_GALLERY_IMAGES } from "@/lib/directory/listing-details"
 import { requestSortInput, type RequestSort } from "@/lib/directory/request-sort"
 import {
   EDIT_REQUEST_STATUSES,
@@ -34,6 +35,8 @@ import {
   type DirectorySettings,
 } from "@/server/directory/settings"
 import { adminGet, adminPost, userGet, userPost } from "@/server/guards"
+import { ringBell } from "@/server/my-dashboard/notices"
+import { onTheirSite } from "@/server/my-dashboard/who"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 import { describeAuthError } from "../error-message"
@@ -223,6 +226,22 @@ const decideClaimFn = createServerFn({ method: "POST" })
       reviewerId: context.user.id,
     })
 
+    const { listingId, userId } = result.claim
+    await ringBell(
+      data.decision === "approve"
+        ? {
+            siteId: site,
+            to: { userId },
+            text: `You now look after ${result.listingTitle}`,
+            href: `/my/business?listing=${listingId}`,
+          }
+        : {
+            siteId: site,
+            to: { userId },
+            text: `Your request for ${result.listingTitle} was not approved`,
+            href: "/my",
+          }
+    )
     // Telling the claimant is a courtesy, not part of the decision, so a
     // failure is reported rather than thrown, and the screen says so.
     let emailed = false
@@ -243,7 +262,7 @@ const decideClaimFn = createServerFn({ method: "POST" })
                 // link to the deployment's address would land them signed out
                 // and looking at an empty page. Told in words, they open My
                 // listings where they already are.
-                "Open “My listings” on the same site you signed in to, and you can suggest changes there. An admin checks each one before it goes live.",
+                "Open your dashboard on the same site you signed in to, and you can suggest changes there. An admin checks each one before it goes live.",
                 result.claim.reviewNote,
               ].filter(Boolean)
             : [
@@ -290,6 +309,15 @@ const decideEditRequestFn = createServerFn({ method: "POST" })
       reviewerId: context.user.id,
     })
 
+    await ringBell({
+      siteId: site,
+      to: { ownerOfListing: result.listingId },
+      text:
+        data.decision === "approve"
+          ? `Your changes to ${result.listingTitle} are live`
+          : `Your changes to ${result.listingTitle} were not applied`,
+      href: `/my/business/listing?listing=${result.listingId}`,
+    })
     let emailed = false
     try {
       const sent = await sendDirectoryEmail({
@@ -352,9 +380,7 @@ export function saveClaimSettings(input: {
 const loadMyListingsFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }): Promise<OwnedListing[]> => {
-    // By account, not by site: the owner area lives on the platform host, and
-    // somebody may look after listings on more than one site.
-    return listingsOwnedBy(context.user.id)
+    return onTheirSite(context.user, await listingsOwnedBy(context.user.id))
   })
 
 export function loadMyListings() {
@@ -374,6 +400,9 @@ const proposeListingChangeFn = createServerFn({ method: "POST" })
       contactLinks: z.unknown().optional(),
       body: z.unknown().optional(),
       hours: z.unknown().optional(),
+      gallery: z.array(z.string().max(600)).max(MAX_LISTING_GALLERY_IMAGES).optional(),
+      customValues: z.unknown().optional(),
+      categoryId: z.string().min(1).max(36).optional(),
     })
   )
   .handler(async ({ data, context }): Promise<{ id: string }> => {
@@ -412,6 +441,11 @@ export function proposeListingChange(input: {
   contactLinks?: unknown
   body?: unknown
   hours?: unknown
+  /** Every photo after the main one, in order. */
+  gallery?: string[]
+  /** Only the site's own fields that changed. */
+  customValues?: unknown
+  categoryId?: string
 }) {
   return proposeListingChangeFn({ data: input })
 }

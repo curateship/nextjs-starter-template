@@ -7,6 +7,7 @@ import {
 } from "@/lib/pages/front-page"
 import { normalizeCanonicalUrl } from "@/lib/pages/page-indexing"
 import { pageForPath } from "@/lib/pages/page-registry"
+import { appReservedPaths } from "@/server/app-options"
 import { db, type CustomShellDb } from "@/server/db"
 import {
   customShellPageBlocks,
@@ -84,14 +85,21 @@ const VALID_PATH = /^\/[a-z0-9]+(?:[-/][a-z0-9]+)*$/
  * Said as a sentence rather than a code, because every one of these is
  * something the admin typed and can fix, and the modal shows it back to them.
  */
-export function writtenPagePathProblem(path: string): string | null {
+export function writtenPagePathProblem(
+  path: string,
+  appPaths: readonly string[] = appReservedPaths()
+): string | null {
   if (path === "/" || path.length < 2) {
     return "An address needs something after the slash, like /about."
   }
   if (!VALID_PATH.test(path)) {
     return "An address can use letters, numbers and dashes, like /about-us."
   }
-  if (RESERVED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {
+  if (
+    [...RESERVED_PREFIXES, ...appPaths].some(
+      (p) => path === p || path.startsWith(`${p}/`)
+    )
+  ) {
     return "That address belongs to the app itself. Try another."
   }
   // The code pages are the other half of the answer. The registry is the only

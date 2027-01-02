@@ -44,7 +44,7 @@ import type { DealProblems } from "@/lib/promotions/deal-problems"
 
 /**
  * A deal's own content: its headline, its days, its times and what its page
- * says. The owner's window on My listings shows them as cards. The admin's
+ * says. The owner's window on the business dashboard shows them as cards. The admin's
  * record puts the same fields in the boxes its lines open, so the headline,
  * the times and the claims are written in the same boxes by both.
  */

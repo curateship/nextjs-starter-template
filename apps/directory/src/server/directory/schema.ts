@@ -515,7 +515,7 @@ export const directoryOwnerEditRequests = pgTable(
     listingId: varchar("listing_id", { length: 36 })
       .notNull()
       .references(() => directoryListings.id, { onDelete: "cascade" }),
-    /** { title?, metaDescription?, featuredImage?, contactLinks?, body?, hours? } and nothing else. */
+    /** { title?, metaDescription?, featuredImage?, gallery?, contactLinks?, body?, hours?, customValues?, categoryId? } and nothing else. */
     changes: jsonb("changes").notNull(),
     status: varchar("status", { length: 20 }).notNull().default("pending"),
     reviewedByUserId: varchar("reviewed_by_user_id", { length: 36 }).references(
@@ -1227,10 +1227,17 @@ export const directoryListingReports = pgTable(
       { onDelete: "set null" }
     ),
     closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Sent by the listing's own owner, who can only say it closed for good (0197). One open at a time. */
+    fromOwner: boolean("from_owner").notNull().default(false),
+    /** When the owner said the page is right as it is (0197). The report stays open for the admin. */
+    ownerSaysRightAt: timestamp("owner_says_right_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
+    uniqueIndex("ux_directory_listing_reports_owner_closed")
+      .on(table.listingId)
+      .where(sql`${table.fromOwner} AND ${table.status} = 'open'`),
     index("ix_directory_listing_reports_workspace_status").on(
       table.workspaceId,
       table.status
@@ -1299,6 +1306,8 @@ export const directoryOwnerMessages = pgTable(
     error: varchar("error", { length: 500 }).notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     textClearedAt: timestamp("text_cleared_at", { withTimezone: true }),
+    /** When whoever it is for marked it answered (0197). Null is still to answer. */
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
   },
   (table) => [
     index("ix_directory_owner_messages_workspace_created").on(

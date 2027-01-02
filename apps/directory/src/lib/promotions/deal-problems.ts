@@ -6,7 +6,7 @@ import { headlineIsBuilt, isDealType, readDealAmount } from "@/lib/promotions/de
 /**
  * What is wrong with each of a deal's boxes, in the order the windows show
  * them. The server holds a deal to the same rules; these say it by the box,
- * in an owner's window on My listings and on the admin's record alike.
+ * in an owner's window on the business dashboard and on the admin's record alike.
  */
 export type DealProblems = {
   title?: string

@@ -10,12 +10,12 @@
   the list's "View profile". A listing unpublished or deleted since it was
   saved drops out of the list. Each site's name is an h2 under the page's
   own heading.
-- An empty Saved listings page, and an empty My listings page, have a Browse
+- An empty Saved page, and a business dashboard with no listing, have a Browse
   the directory button. It shows only where the address belongs to a site whose
-  Directory page is not off. My listings names the button to look for there:
+  Directory page is not off. The business dashboard names the button to look for there:
   "Is this your business?"
 - A list also holds saved properties, and the Saved Listings page shows them
-  under its listings with a Real estate emails card for each site.
+  under its listings with a Real estate alerts card.
   `real-estate-saves-and-alerts.md` covers those. The admin's Saved lists
   row counts both in its Saved column.
 - A list holds saved people too, under its listings. Somebody taken off the lists
@@ -86,9 +86,9 @@ on.
 - **Where it lives:** `src/lib/directory/after-sign-in.ts`, used by
   `save-dropdown.tsx` and `follow-button.tsx`.
 
-## Featured status on My listings
+## Featured status in the business dashboard
 
-My listings loads each owner's featured status with the card data. The existing
+The business dashboard loads each owner's featured status with the card data. The existing
 placement button says "Featured now" immediately for an active placement and
 "Feature this listing" otherwise. Opening the popover is still how owners see
 purchase options.
@@ -115,7 +115,7 @@ route data resets the popover when the loader's featured status changes.
 To check the owner card:
 
 1. Sign in as an owner with one currently featured published listing and one
-   without a placement. Open My listings and check both button labels before
+   without a placement. Open Promote in the business dashboard for each and check both button labels before
    opening either popover.
 2. Open each popover. Its message should agree with its button. Close and reopen
    the popover, then reload the page and check the labels again.

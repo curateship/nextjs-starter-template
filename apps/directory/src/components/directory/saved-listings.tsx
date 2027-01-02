@@ -12,6 +12,9 @@ import { TrackerPhoto } from "@/components/city-tracker/tracker-photo"
 import { BrowseDirectoryButton } from "@/components/directory/browse-directory-button"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { PersonPhoto } from "@/components/directory-people/person-photo"
+import { FollowsCard } from "@/components/my-dashboard/follows-card"
+import { MoveButton, MoveSavedDialog, type MovingItem } from "@/components/my-dashboard/move-saved-dialog"
+import { SavedMap } from "@/components/my-dashboard/saved-map"
 import { CopyCodeButton } from "@/components/promotions/public/copy-code-button"
 import { RealEstateMailCard } from "@/components/real-estate/real-estate-mail-card"
 import { BoxProblem } from "@/components/shared/box-problem"
@@ -49,6 +52,7 @@ import {
   type SavedProperty,
   type SavedTrackerPlace,
 } from "@/lib/api/directory/saves"
+import type { MyFollow } from "@/lib/api/my-dashboard/member"
 import { removePersonFromSaved } from "@/lib/api/directory-people/saves"
 import { removePropertyFromSaved, type SiteRealEstateMail } from "@/lib/api/real-estate/saves"
 import { listOfWords } from "@/lib/directory/awards"
@@ -62,7 +66,6 @@ import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 /** One site's part of the page: its lists, and its real estate emails. */
 type SiteSection = {
   siteId: string
-  siteName: string
   collections: SavedCollection[]
   mail: SiteRealEstateMail | null
 }
@@ -71,21 +74,27 @@ export function SavedListings({
   initial,
   mail,
   directoryOn,
+  follows,
+  mapKey,
 }: {
   initial: SavedCollection[]
   /** Each site's alerts and saved-property switch. A site is here from the first alert or saved property on it. */
   mail: SiteRealEstateMail[]
   /** This address has a directory to look in, so the empty page can link to it. */
   directoryOn: boolean
+  follows: MyFollow[]
+  /** What the map is drawn with. Null on a site with no map set up. */
+  mapKey: string | null
 }) {
   const [collections, setCollections] = React.useState(initial)
   const [renaming, setRenaming] = React.useState<SavedCollection | null>(null)
   const [deleting, setDeleting] = React.useState<SavedCollection | null>(null)
+  const [moving, setMoving] = React.useState<MovingItem | null>(null)
   // Kept while the window fades out, so its title never loses the name first.
   const lastDeleting = useLastValue(deleting)
   const [run, busy] = useAsyncAction(getSaveErrorMessage)
 
-  if (collections.length === 0 && mail.length === 0) {
+  if (collections.length === 0 && mail.length === 0 && follows.length === 0) {
     return (
       <Card>
         <CardHeader>
@@ -104,7 +113,6 @@ export function SavedListings({
   for (const collection of collections) {
     const site = sites.get(collection.siteId) ?? {
       siteId: collection.siteId,
-      siteName: collection.siteName,
       collections: [],
       mail: null,
     }
@@ -115,7 +123,6 @@ export function SavedListings({
   for (const each of mail) {
     const site = sites.get(each.siteId) ?? {
       siteId: each.siteId,
-      siteName: each.siteName,
       collections: [],
       mail: null,
     }
@@ -124,18 +131,14 @@ export function SavedListings({
   }
   return (
     <div className="grid gap-2 md:gap-3">
-      {[...sites.values()].map(({ siteId, siteName, collections: siteCollections, mail: siteMail }) => (
+      {[...sites.values()].map(({ siteId, collections: siteCollections, mail: siteMail }) => (
         <section
           key={siteId}
           className="grid gap-2 md:gap-3"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="grid gap-1">
-              {/* h2: a person with lists on two sites gets one heading per
-                  site, and a page has one h1. */}
-              <h2 className="text-xl font-semibold">
-                {siteName}
-              </h2>
+              <h2 className="text-xl font-semibold">Saved</h2>
               {siteCollections.length ? (
                 <p className="text-sm text-muted-foreground">
                   Turn on a list to let anyone with your profile link see its name
@@ -162,6 +165,7 @@ export function SavedListings({
               </div>
             ) : null}
           </div>
+          {mapKey ? <SavedMap apiKey={mapKey} collections={siteCollections} /> : null}
           {siteCollections.map((collection) => (
             <Card key={collection.id}>
               <CardHeader className="flex-row items-start justify-between gap-4">
@@ -269,13 +273,19 @@ export function SavedListings({
                             <span className="truncate text-sm font-medium">
                               {item.title}
                             </span>
-                            {item.address ? (
+                            {item.openText || item.address ? (
                               <span className="truncate text-xs text-muted-foreground">
-                                {item.address}
+                                {[item.openText, item.address].filter(Boolean).join(" · ")}
                               </span>
                             ) : null}
                           </span>
                         </a>
+                        <MoveButton
+                          name={item.title}
+                          listName={collection.name}
+                          busy={busy}
+                          onClick={() => setMoving({ from: collection, name: item.title, subject: { listingId: item.id } })}
+                        />
                         <Button
                           type="button"
                           size="icon"
@@ -314,6 +324,7 @@ export function SavedListings({
                         item={item}
                         listName={collection.name}
                         busy={busy}
+                        onMove={() => setMoving({ from: collection, name: item.title, subject: { propertyId: item.id } })}
                         onRemove={() =>
                           void run(async () => {
                             await removePropertyFromSaved({
@@ -343,6 +354,7 @@ export function SavedListings({
                         item={item}
                         listName={collection.name}
                         busy={busy}
+                        onMove={() => setMoving({ from: collection, name: item.name, subject: { personId: item.id } })}
                         onRemove={() =>
                           void run(async () => {
                             await removePersonFromSaved({
@@ -367,6 +379,7 @@ export function SavedListings({
                         item={item}
                         listName={collection.name}
                         busy={busy}
+                        onMove={() => setMoving({ from: collection, name: item.name, subject: { trackerPlaceId: item.id } })}
                         onRemove={() =>
                           void run(async () => {
                             await removePlaceFromSaved({
@@ -397,6 +410,15 @@ export function SavedListings({
           {siteMail ? <RealEstateMailCard site={siteMail} /> : null}
         </section>
       ))}
+      {follows.length ? <FollowsCard follows={follows} /> : null}
+      {/* Keyed by what is moving, so its choices always start fresh. */}
+      <MoveSavedDialog
+        key={moving ? JSON.stringify([moving.from.id, moving.subject]) : "still"}
+        item={moving}
+        lists={collections}
+        onClose={() => setMoving(null)}
+        onMoved={setCollections}
+      />
       <SavedListNameDialog
         key={renaming?.id ?? "closed"}
         collection={renaming}
@@ -455,11 +477,13 @@ function SavedPropertyRow({
   item,
   listName,
   busy,
+  onMove,
   onRemove,
 }: {
   item: SavedProperty
   listName: string
   busy: boolean
+  onMove: () => void
   onRemove: () => void
 }) {
   const line = [item.ended || item.price, item.address].filter(Boolean).join(" · ")
@@ -488,6 +512,7 @@ function SavedPropertyRow({
           {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
         </span>
       </a>
+      <MoveButton name={item.title} listName={listName} busy={busy} onClick={onMove} />
       <Button
         type="button"
         size="icon"
@@ -519,11 +544,13 @@ function SavedPlaceRow({
   item,
   listName,
   busy,
+  onMove,
   onRemove,
 }: {
   item: SavedTrackerPlace
   listName: string
   busy: boolean
+  onMove: () => void
   onRemove: () => void
 }) {
   return (
@@ -538,6 +565,7 @@ function SavedPlaceRow({
           <span className="truncate text-xs text-muted-foreground">{item.line}</span>
         </span>
       </a>
+      <MoveButton name={item.name} listName={listName} busy={busy} onClick={onMove} />
       <Button
         type="button"
         size="icon"
@@ -561,11 +589,13 @@ function SavedPersonRow({
   item,
   listName,
   busy,
+  onMove,
   onRemove,
 }: {
   item: SavedPerson
   listName: string
   busy: boolean
+  onMove: () => void
   onRemove: () => void
 }) {
   const line = [item.left, item.role].filter(Boolean).join(" · ")
@@ -581,6 +611,7 @@ function SavedPersonRow({
           {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
         </span>
       </a>
+      <MoveButton name={item.name} listName={listName} busy={busy} onClick={onMove} />
       <Button
         type="button"
         size="icon"

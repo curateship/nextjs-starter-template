@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import type { PublicRealEstate } from "@/lib/api/real-estate/public"
 import { sendEnquiry } from "@/lib/api/real-estate/visitor-forms"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import {
   ENQUIRY_EMAIL_MAX,
   ENQUIRY_MESSAGE_MAX,
@@ -51,6 +52,9 @@ export function AskAboutProperty({
   const freeUnits = property.units.filter((unit) => !unit.rented)
   const [sent, setSent] = React.useState(false)
   const [values, setValues] = React.useState(EMPTY)
+  useKnownVisitor(({ name, email }) =>
+    setValues((was) => ({ ...was, name: was.name || name, email: was.email || email }))
+  )
   const [unitName, setUnitName] = React.useState(freeUnits[0]?.name ?? "")
   const [wantsViewing, setWantsViewing] = React.useState(false)
   const boxes = useLeftBoxes<Box>()

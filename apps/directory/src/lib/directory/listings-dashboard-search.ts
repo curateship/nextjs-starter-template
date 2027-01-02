@@ -9,7 +9,7 @@ import {
 } from "@/lib/directory/listing-sort"
 import { DIRECTORY_LISTING_STATUSES, type ListingStatus } from "@/lib/directory/listing-status"
 import { LISTING_REPORT_STATUSES, REPORT_KINDS, type ReportKind } from "@/lib/directory/report-reasons"
-import { EDIT_REQUEST_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-status"
+import { EDIT_REQUEST_STATUSES, QUESTION_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-status"
 import { NEEDS_WORK_PICKS, type NeedsWorkGap } from "@/lib/directory/needs-work"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { SPOT_SORTS, type SpotSort } from "@/lib/directory/featured-spots"
@@ -47,6 +47,7 @@ export const LISTINGS_SECTIONS = [
   "changes",
   "dealRequests",
   "reports",
+  "questions",
   "duplicates",
   "placements",
   "saved",
@@ -77,6 +78,7 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
   changes: "Owner changes",
   dealRequests: "Deals from owners",
   reports: "Reports",
+  questions: "Questions from owners",
   duplicates: "Duplicates",
   // The address and the database keep `placements`.
   placements: "Featured listings",
@@ -106,6 +108,7 @@ export const LISTINGS_TAB_SECTIONS = [
   "changes",
   "dealRequests",
   "reports",
+  "questions",
   "duplicates",
 ] as const
 export type ListingsTabSection = (typeof LISTINGS_TAB_SECTIONS)[number]
@@ -143,6 +146,7 @@ const STATUSES = [
     ...REVIEW_STATUSES,
     ...LISTING_REPORT_STATUSES,
     ...EDIT_REQUEST_STATUSES,
+    ...QUESTION_STATUSES,
     ...INVITATION_STATUSES,
     "draft",
     "published",

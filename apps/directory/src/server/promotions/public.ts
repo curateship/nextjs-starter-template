@@ -747,6 +747,40 @@ export async function dealHeadlinesFor(
   return new Map(rows.map((row) => [row.listingId, shownHeadline(row.headline)]))
 }
 
+/** Whether the site's Deals page is on and has a deal on it or coming up. */
+export async function siteHasDeals(siteId: string, now: string, database: CustomShellDb = db): Promise<boolean> {
+  if ((await readPageVisibility(siteId, "/deals", database)) === "off") return false
+  const [one] = await database
+    .select({ id: sitePromotions.id })
+    .from(sitePromotions)
+    .innerJoin(directoryListings, listingOfPromotion)
+    .where(and(listedDealsOnSite(siteId), dealIsLiveAt(now)))
+    .limit(1)
+  return one !== undefined
+}
+
+/**
+ * Every deal running today at any of these listings, ending soonest first, for
+ * a member's saved and followed places (task directory/52, Parts 4 and 13).
+ * Not cached: the listings are one member's own.
+ */
+export async function dealsRunningAt(
+  siteId: string,
+  listingIds: string[],
+  now: string,
+  database: CustomShellDb = db
+): Promise<(PublicDealCard & { listingId: string })[]> {
+  if (listingIds.length === 0) return []
+  const rows = await database
+    .select({ ...dealCardColumns, listingId: sitePromotions.listingId })
+    .from(sitePromotions)
+    .innerJoin(directoryListings, listingOfPromotion)
+    .where(and(dealIsOnAt(siteId, now), inArray(sitePromotions.listingId, listingIds)))
+    .orderBy(sql`${sitePromotions.endDate} asc nulls last`, asc(sitePromotions.id))
+    .limit(500)
+  return rows.map(withTimes)
+}
+
 /**
  * The newest live deals, newest published first, for a category page and a
  * home page row. `categoryId` keeps only deals at listings filed directly

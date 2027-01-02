@@ -517,6 +517,9 @@ export async function deleteFeaturedPlan(
 /** A person's name in the spots' list, empty on every other spot. */
 const featuredPersonName = sql<string>`trim(concat(${directoryPeople.firstName}, ' ', ${directoryPeople.lastName}))`
 
+/** What a spot features. Exactly one of the five ids is set. */
+const entitlementKind = sql<FeaturedPlanKind>`case when ${directoryFeaturedEntitlements.eventId} is not null then 'event' when ${directoryFeaturedEntitlements.promotionId} is not null then 'deal' when ${directoryFeaturedEntitlements.propertyId} is not null then 'property' when ${directoryFeaturedEntitlements.personId} is not null then 'person' else 'listing' end`
+
 const derivedStatus = sql<"active" | "expired" | "revoked">`
   case
     when ${directoryFeaturedEntitlements.status} = 'revoked' then 'revoked'
@@ -601,7 +604,7 @@ export async function featuredAdminOverview(
     database
       .select({
         id: directoryFeaturedEntitlements.id,
-        kind: sql<FeaturedPlanKind>`case when ${directoryFeaturedEntitlements.eventId} is not null then 'event' when ${directoryFeaturedEntitlements.promotionId} is not null then 'deal' when ${directoryFeaturedEntitlements.propertyId} is not null then 'property' when ${directoryFeaturedEntitlements.personId} is not null then 'person' else 'listing' end`,
+        kind: entitlementKind,
         listingId: directoryFeaturedEntitlements.listingId,
         eventId: directoryFeaturedEntitlements.eventId,
         promotionId: directoryFeaturedEntitlements.promotionId,
@@ -969,7 +972,7 @@ function neighbourhoodOf(property: { neighbourhoodId: string | null }): Readonly
   return new Set(property.neighbourhoodId ? [property.neighbourhoodId] : [])
 }
 
-/** What an account could buy a featured spot for, so My listings offers it only there. */
+/** What an account could buy a featured spot for, so the business dashboard offers it only there. */
 export type FeaturedOnSale = {
   /** Its listings with a plan they can buy, by id. */
   listingIds: string[]
@@ -986,7 +989,7 @@ export type FeaturedOnSale = {
 }
 
 /**
- * Where My listings shows a Feature button: only where the window it opens
+ * Where the business dashboard shows a Feature button: only where the window it opens
  * has a plan in it. Read once with the page. A plan whose spots are all taken
  * still counts, because the window lists it as sold out.
  */
@@ -1075,6 +1078,163 @@ export async function featuredOnSaleFor(
     eventSiteIds: sitesSelling("event"),
     dealSiteIds: sitesSelling("deal"),
   }
+}
+
+/** The spots still free on each of these plans, by plan. Null on one with no limit. */
+export async function spotsLeftOnPlans(
+  workspaceId: string,
+  plans: FeaturedPlan[],
+  database: CustomShellDb = db
+): Promise<Map<string, number | null>> {
+  const categoriesOf = (kind: FeaturedPlanKind) =>
+    plans.flatMap((plan) => (plan.kind === kind && plan.categoryId ? [plan.categoryId] : []))
+  const [inCategories, inNeighbourhoods] = await Promise.all([
+    categorySpotsTaken(workspaceId, categoriesOf("listing"), database),
+    neighbourhoodSpotsTaken(workspaceId, categoriesOf("property"), database),
+  ])
+  return new Map(
+    plans.map((plan) => [
+      plan.id,
+      plan.categoryId && plan.categorySpots !== null
+        ? Math.max(0, plan.categorySpots - ((plan.kind === "property" ? inNeighbourhoods : inCategories).get(plan.categoryId) ?? 0))
+        : null,
+    ])
+  )
+}
+
+/** Every featured plan an owner could buy on one site, and for which of their records. */
+export type OwnerSpotOffers = {
+  plans: FeaturedPlanOffer[]
+  /** The plans each of their published listings can buy, by listing id. */
+  forListing: Record<string, string[]>
+  /** The plans each of their properties can buy, by property id. */
+  forProperty: Record<string, string[]>
+}
+
+/**
+ * What Promote lists (task directory/52, Part 14). A plan for a category or a
+ * neighbourhood is there only when one of theirs is in it, the same rule the
+ * Feature windows follow. An event plan and a deal plan never name one, so
+ * they are there while the site sells them.
+ */
+export async function ownerSpotOffers(
+  userId: string,
+  workspaceId: string,
+  database: CustomShellDb = db
+): Promise<OwnerSpotOffers> {
+  const plans = (await listFeaturedPlans(workspaceId, { activeOnly: true }, database)).filter((plan) => plan.kind !== "person")
+  if (!plans.length) return { plans: [], forListing: {}, forProperty: {} }
+  const listings = await database
+    .select({ id: directoryListings.id, status: directoryListings.status })
+    .from(directoryClaims)
+    .innerJoin(directoryListings, eq(directoryListings.id, directoryClaims.listingId))
+    .where(
+      and(
+        eq(directoryClaims.userId, userId),
+        eq(directoryClaims.workspaceId, workspaceId),
+        eq(directoryClaims.status, "approved")
+      )
+    )
+  const published = listings.filter((listing) => listing.status === "published").map((listing) => listing.id)
+  const [filedUnder, properties, left] = await Promise.all([
+    published.length
+      ? database
+          .select({ listingId: categoryRelationships.contentId, categoryId: categoryRelationships.categoryId })
+          .from(categoryRelationships)
+          .where(
+            and(
+              eq(categoryRelationships.workspaceId, workspaceId),
+              eq(categoryRelationships.contentType, LISTING_CONTENT_TYPE),
+              inArray(categoryRelationships.contentId, published)
+            )
+          )
+      : [],
+    database
+      .select({ id: siteRealEstate.id, neighbourhoodId: siteRealEstate.neighbourhoodId })
+      .from(siteRealEstate)
+      .where(
+        and(
+          eq(siteRealEstate.ownerUserId, userId),
+          eq(siteRealEstate.workspaceId, workspaceId),
+          isNull(siteRealEstate.changesPropertyId)
+        )
+      ),
+    spotsLeftOnPlans(workspaceId, plans, database),
+  ])
+  const plansFor = (kind: FeaturedPlanKind, categoryIds: ReadonlySet<string>) =>
+    plans.filter((plan) => plan.kind === kind && planIsFor(plan, categoryIds)).map((plan) => plan.id)
+  const forListing = Object.fromEntries(
+    published.map((id) => [
+      id,
+      plansFor("listing", new Set(filedUnder.filter((row) => row.listingId === id).map((row) => row.categoryId))),
+    ])
+  )
+  const forProperty = Object.fromEntries(properties.map((property) => [property.id, plansFor("property", neighbourhoodOf(property))]))
+  const theirs = new Set([...Object.values(forListing), ...Object.values(forProperty)].flat())
+  return {
+    plans: plans
+      .filter((plan) => plan.kind === "event" || plan.kind === "deal" || theirs.has(plan.id))
+      .map((plan) => ({ ...plan, spotsLeft: left.get(plan.id) ?? null })),
+    forListing,
+    forProperty,
+  }
+}
+
+/** A featured spot somebody paid for, with what it was for. */
+export type BoughtSpot = {
+  id: string
+  kind: FeaturedPlanKind
+  /** The listing it was bought through, or null on a person's own page. */
+  listingId: string | null
+  title: string
+  slug: string
+  planName: string
+  amountTotal: number
+  currency: string
+  status: "active" | "expired" | "revoked"
+  boughtAt: Date
+  startsAt: Date
+  /** When it came off the page, or will. */
+  endsAt: Date
+  renewal: FeaturedRenewal | null
+}
+
+/** Every spot this account paid for on one site, newest first. Its own alone, whoever owns the listing now. */
+export async function spotsBoughtBy(userId: string, workspaceId: string, database: CustomShellDb = db): Promise<BoughtSpot[]> {
+  const rows = await database
+    .select({
+      id: directoryFeaturedEntitlements.id,
+      kind: entitlementKind,
+      listingId: directoryClaims.listingId,
+      title: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteRealEstate.title}, nullif(${featuredPersonName}, ''), '')`,
+      slug: sql<string>`coalesce(${directoryListings.slug}, ${siteEvents.slug}, ${sitePromotions.slug}, ${siteRealEstate.slug}, ${directoryPeople.slug}, '')`,
+      planName: directoryFeaturedPlans.name,
+      amountTotal: directoryFeaturedEntitlements.amountTotal,
+      currency: directoryFeaturedEntitlements.currency,
+      status: derivedStatus,
+      boughtAt: directoryFeaturedEntitlements.createdAt,
+      startsAt: directoryFeaturedEntitlements.startsAt,
+      endsAt: directoryFeaturedEntitlements.endsAt,
+      revokedAt: directoryFeaturedEntitlements.revokedAt,
+      renewal: directoryFeaturedEntitlements.renewal,
+    })
+    .from(directoryFeaturedEntitlements)
+    .leftJoin(directoryClaims, eq(directoryClaims.id, directoryFeaturedEntitlements.claimId))
+    .leftJoin(directoryListings, eq(directoryListings.id, directoryFeaturedEntitlements.listingId))
+    .leftJoin(siteEvents, eq(siteEvents.id, directoryFeaturedEntitlements.eventId))
+    .leftJoin(sitePromotions, eq(sitePromotions.id, directoryFeaturedEntitlements.promotionId))
+    .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryFeaturedEntitlements.propertyId))
+    .leftJoin(directoryPeople, eq(directoryPeople.id, directoryFeaturedEntitlements.personId))
+    .innerJoin(directoryFeaturedPlans, eq(directoryFeaturedPlans.id, directoryFeaturedEntitlements.planId))
+    .where(
+      and(
+        eq(directoryFeaturedEntitlements.buyerUserId, userId),
+        eq(directoryFeaturedEntitlements.workspaceId, workspaceId)
+      )
+    )
+    .orderBy(desc(directoryFeaturedEntitlements.createdAt), asc(directoryFeaturedEntitlements.id))
+    .limit(100)
+  return rows.map(({ revokedAt, ...row }) => ({ ...row, endsAt: revokedAt && revokedAt < row.endsAt ? revokedAt : row.endsAt }))
 }
 
 /** Which categories a listing is filed under, as a set of ids. */
@@ -1195,7 +1355,7 @@ async function openFeaturedCheckout(
 
     if (session.payment_status === "paid") {
       await activateFeaturedSession(userId, session, database)
-      return { url: appUrlFor(`/my-listings?featured_session=${session.id}`) }
+      return { url: appUrlFor(`/my/business/promote?featured_session=${session.id}`) }
     }
     if (session.status === "expired") {
       await database
@@ -1266,8 +1426,8 @@ async function reserveCategorySpot(
   }
 }
 
-const FEATURED_SUCCESS_URL = "/my-listings?featured_session={CHECKOUT_SESSION_ID}"
-const FEATURED_CANCEL_URL = "/my-listings?featured_checkout=cancelled"
+const FEATURED_SUCCESS_URL = "/my/business/promote?featured_session={CHECKOUT_SESSION_ID}"
+const FEATURED_CANCEL_URL = "/my/business/promote?featured_checkout=cancelled"
 
 export async function createFeaturedCheckout(
   user: { id: string; email: string },
@@ -1430,7 +1590,7 @@ export async function activeEventSpot(
 }
 
 /**
- * An event this account sent in from My listings, approved, while the account
+ * An event this account sent in from the business dashboard, approved, while the account
  * still looks after the listing it was sent for. Found by the account on both
  * the suggestion and the claim, so another owner's event is simply not found.
  */
@@ -1694,7 +1854,7 @@ export async function activeDealSpot(
 }
 
 /**
- * A deal this account sent from My listings, while the account still looks
+ * A deal this account sent from the business dashboard, while the account still looks
  * after the listing it is at. `ownerUserId` is set only when an admin
  * approved the owner's deal, so an admin's own deal, another owner's deal and
  * the old owner's deal after a listing changes hands are simply not found.
@@ -2238,7 +2398,7 @@ async function neighbourhoodSpotsTaken(
 }
 
 /**
- * A property this account posted from My listings, while the account still
+ * A property this account posted from the business dashboard, while the account still
  * looks after the listing it was posted through. An admin's own property,
  * another agent's, one from the Post a property form and the old owner's
  * after a listing changes hands are simply not found.
@@ -3362,7 +3522,7 @@ export async function runFeaturedRenewalReminders(database: CustomShellDb = db) 
         subject: `${candidate.title}'s featured placement ends soon`,
         lines: [
           `${candidate.title}'s featured placement ends in ${threshold === 1 ? "about one day" : `about ${threshold} days`}.`,
-          "Open My listings if you would like to feature it again after it ends.",
+          "Open your business dashboard if you would like to feature it again after it ends.",
         ],
       }, database)
       await database

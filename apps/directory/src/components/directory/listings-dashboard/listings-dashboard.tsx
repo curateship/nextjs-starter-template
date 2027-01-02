@@ -20,6 +20,7 @@ import { OutreachSection } from "@/components/directory/listings-dashboard/secti
 import { PlacementsSection } from "@/components/directory/listings-dashboard/sections/placements-section"
 import { PromotionsSection } from "@/components/directory/listings-dashboard/sections/promotions-section"
 import { VotesSection } from "@/components/directory/listings-dashboard/sections/votes-section"
+import { QuestionsSection } from "@/components/directory/listings-dashboard/sections/questions-section"
 import { ReportsSection } from "@/components/directory/listings-dashboard/sections/reports-section"
 import { SavedSection } from "@/components/directory/listings-dashboard/sections/saved-section"
 import { SubmissionsSection } from "@/components/directory/listings-dashboard/sections/submissions-section"
@@ -116,6 +117,8 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
     middle = <ChangesSection key="changes" {...props} data={loaded.page} />
   } else if (loaded.section === "reports") {
     middle = <ReportsSection key="reports" {...props} data={loaded.page} />
+  } else if (loaded.section === "questions") {
+    middle = <QuestionsSection key="questions" {...props} data={loaded.page} />
   } else if (loaded.section === "duplicates") {
     middle = <DuplicatesSection key="duplicates" {...props} data={loaded.page} />
   } else if (loaded.section === "placements") {

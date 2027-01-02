@@ -4,7 +4,7 @@ import { directoryTitle } from "@/lib/directory/public-seo"
 
 /**
  * The browser tab of a page with no record of its own to name the site: "Your
- * viewing · Eat Drink Toronto", or "My listings · CMS" inside the app. The
+ * viewing · Eat Drink Toronto", or "the business dashboard · CMS" inside the app. The
  * name after the dot is the one the root route reads for this address, so it
  * is there on a dead link too.
  *

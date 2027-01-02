@@ -2,7 +2,7 @@
 
 These forms take something from a visitor or an owner: Add your listing,
 Suggest an event, the claim window ("Is this your business?"), Message the
-owner, Report a problem, an owner's event form on My listings, the Apply form
+owner, Report a problem, an owner's event form in the business dashboard, the Apply form
 on a job's page, Suggest a person, Send a tip, "Is this you?", Message on a person's page, an
 event's sign-up box, Claim this deal, and the email under
 an award's ballot. They behave alike.

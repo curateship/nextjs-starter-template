@@ -52,7 +52,7 @@ function PostPropertyRoute() {
             />
           }
           title="Post a property"
-          intro="For owners and landlords. An agent claims their listing instead, and posts from My listings."
+          intro="For owners and landlords. An agent claims their listing instead, and posts from their dashboard."
         />
       }
     >

@@ -73,7 +73,7 @@ async function page(search: Parameters<typeof readOpenRealEstate>[1] = {}) {
   return read.properties.map((each) => [each.title, each.featured])
 }
 
-/** A property the agent posted from My listings and an admin approved, so it is theirs and up. */
+/** A property the agent posted from the business dashboard and an admin approved, so it is theirs and up. */
 async function agentProperty(overrides: Parameters<typeof agentSend>[0] = {}) {
   const { database, alpha, agent, admin, claimId } = world
   const sent = await sendOwnerRealEstate(agent.id, claimId, agentSend(overrides), database)

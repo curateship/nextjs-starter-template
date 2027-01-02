@@ -16,7 +16,7 @@ import {
   readDirectoryNearRadius,
 } from "@/lib/directory/public-search"
 import { readDirectoryFieldFilters } from "@/lib/directory/field-filters"
-import { findCurrentUser } from "@/server/auth/security"
+import { findCurrentUser, isAdmin } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
 import { trackerAccessFor } from "@/server/city-tracker/access"
 import {
@@ -26,6 +26,7 @@ import {
   withJustOpened,
   type TrackerRow,
 } from "@/server/city-tracker/public-lists"
+import { changeToPreview } from "@/server/directory/claims"
 import { listingAwardBadges, type ListingAwardBadge } from "@/server/directory/awards"
 import {
   publicListingCardsByIds,
@@ -33,7 +34,9 @@ import {
   readDirectorySuggestions,
   readPublicBrowse,
   readPublicCategory,
+  previewListingChange,
   readPublicListing,
+  siteById,
   visitorSite,
   type PublicBrowse,
   type PublicCategoryPage,
@@ -48,6 +51,8 @@ import {
   DIRECTORY_DEAL_FILTERS,
   type DirectoryDealFilter,
 } from "@/lib/directory/listing-map"
+import { userGet } from "@/server/guards"
+import { findWorkspaceIdForRequest } from "@/server/workspaces/for-request"
 import { answerForRequest } from "@/server/workspaces/host"
 import { geocodeDirectoryPlace } from "@/server/directory/geocode"
 import { requireAppOrigin, requestIp } from "@/server/auth/origin"
@@ -444,118 +449,137 @@ export type ListingRealEstate = { cards: PublicRealEstateCard[]; total: number }
 /** How many properties a listing's page shows before "See all" (task real-estate/01, Part 22). */
 const PROPERTIES_ON_A_LISTING = 3
 
+/** One listing's page with the parts read for this visitor, after the listing's own cache. */
+export type DirectoryListingPage = PublicListingPage & {
+  whatsOn: ListingEvents | null
+  /** "Deals here": its live deals, or null while Deals is closed to this visitor. */
+  dealsHere: ListedDeal[] | null
+  /** The Follow button, or null while Deals is closed to this visitor. */
+  follow: ListingFollowState | null
+  /** "Winner, Best patio 2026": its readers' choice badges, kept for good. */
+  awards: ListingAwardBadge[]
+  /** "For sale and for rent": its newest properties, or null while Real estate is closed to this visitor. */
+  propertiesHere: ListingRealEstate | null
+  /** "People": who is there, or null while the People page is closed to this visitor. */
+  peopleHere: PeopleRow | null
+  /** "On City tracker: opened December 2026", or null with no place there and while the page is closed to this visitor. */
+  tracker: { path: string; words: string } | null
+}
+
+async function listingPageFor(
+  site: NonNullable<Awaited<ReturnType<typeof visitorSite>>>,
+  found: PublicListingPage,
+  viewer: { id: string } | null
+): Promise<DirectoryListingPage> {
+  // Who is there, and their names in the write-up as links (task
+  // people/01, Parts 8 and 42), read after the listing's cache because the
+  // People page has a switch of its own.
+  const peopleView = await peopleViewFor(site.id, async () => Boolean(viewer))
+  const [peopleHere, names] = peopleView
+    ? await Promise.all([
+        peopleAtListing(site.id, found.listing.id, peopleView),
+        namesAtListing(site.id, found.listing.id),
+      ])
+    : [null, []]
+  const tracker = (await trackerAccessFor(site.id, async () => Boolean(viewer))) ? await trackerLineOfListing(site.id, found.listing.id) : null
+  const page = { ...found, peopleHere, tracker, listing: { ...found.listing, body: linkNames(found.listing.body, names) } }
+  // Read after the listing's cache, so a badge shows the moment voting
+  // closes rather than when the cache runs out.
+  const awards = await listingAwardBadges(site.id, page.listing.id)
+  // A place that has shut has no deals to show, nothing on, and nothing
+  // worth following.
+  if (page.listing.closed) {
+    return { ...page, awards, whatsOn: null, dealsHere: null, follow: null, propertiesHere: null }
+  }
+  // The properties posted through this listing, with the Real estate
+  // page's own switch, read after the listing's cache like the rest.
+  const propertiesHere = (await realEstateAccessFor(site.id, async () => Boolean(viewer)))
+    ? await newestRealEstateCards(site.id, { listingId: page.listing.id, limit: PROPERTIES_ON_A_LISTING })
+    : null
+
+  // Read after the listing's two-minute cache, by the site's clock, and only
+  // when this visitor may see the Deals page, the switch every deal follows.
+  const dealsNow = await dealsClockFor(site.id, async () => Boolean(viewer))
+  const dealsHere = dealsNow
+    ? listedDealsAt(
+        await readListingDeals(site, page.listing.id, dealsNow),
+        dealsNow
+      )
+    : null
+  // Whether this person follows the listing, read here rather than cached
+  // with the page, so the button is right after a reload.
+  const follow: ListingFollowState | null = dealsNow
+    ? {
+        signedIn: Boolean(viewer),
+        following: viewer
+          ? await isFollowing(site.id, viewer.id, page.listing.id)
+          : false,
+      }
+    : null
+
+  // The same for events, with the Events page's own switch.
+  const access = await eventsAccessFor(site.id, async () => Boolean(viewer))
+  if (!access) return { ...page, awards, whatsOn: null, dealsHere, follow, propertiesHere }
+  const timeZone = await siteTimeZone(site.id)
+  const at = new Date()
+  const upcoming = await readUpcomingEvents(
+    site,
+    1,
+    wallClockAt(timeZone, at),
+    undefined,
+    { placeId: page.listing.id }
+  )
+  return {
+    ...page,
+    awards,
+    dealsHere,
+    follow,
+    propertiesHere,
+    whatsOn: {
+      events: await withFestivalNames(
+        site.id,
+        listedEventsAt(upcoming.events.slice(0, EVENTS_ON_A_LISTING), timeZone, at),
+        async () => Boolean(viewer)
+      ),
+      total: upcoming.total,
+      zone: timeZoneLabel(timeZone),
+    },
+  }
+}
+
 const readDirectoryListingFn = createServerFn({ method: "GET" })
   .inputValidator(z.object({ slug: slugInput }))
-  .handler(
-    async ({
-      data,
-    }): Promise<
-      | (PublicListingPage & {
-          whatsOn: ListingEvents | null
-          /** "Deals here": its live deals, or null while Deals is closed to this visitor. */
-          dealsHere: ListedDeal[] | null
-          /** The Follow button, or null while Deals is closed to this visitor. */
-          follow: ListingFollowState | null
-          /** "Winner, Best patio 2026": its readers' choice badges, kept for good. */
-          awards: ListingAwardBadge[]
-          /** "For sale and for rent": its newest properties, or null while Real estate is closed to this visitor. */
-          propertiesHere: ListingRealEstate | null
-          /** "People": who is there, or null while the People page is closed to this visitor. */
-          peopleHere: PeopleRow | null
-          /** "On City tracker: opened December 2026", or null with no place there and while the page is closed to this visitor. */
-          tracker: { path: string; words: string } | null
-        })
-      | null
-    > => {
-      const site = await visitorSite()
-      if (!site) return null
+  .handler(async ({ data }): Promise<DirectoryListingPage | null> => {
+    const site = await visitorSite()
+    if (!site) return null
 
-      // Who is reading, when they happen to be signed in. Read on the server from
-      // the session, never sent by the page — and used only to tell somebody
-      // where their *own* claim stands. A signed-out visitor gets the same page
-      // with nothing personal in it.
-      const viewer = await findCurrentUser().catch(() => null)
+    // Who is reading, when they happen to be signed in. Read on the server from
+    // the session, never sent by the page — and used only to tell somebody
+    // where their *own* claim stands. A signed-out visitor gets the same page
+    // with nothing personal in it.
+    const viewer = await findCurrentUser().catch(() => null)
+    const found = await readPublicListing(site, data.slug, { viewerId: viewer?.id ?? null })
+    return found && listingPageFor(site, found, viewer)
+  })
 
-      const found = await readPublicListing(site, data.slug, {
-        viewerId: viewer?.id ?? null,
-      })
-      if (!found) return null
-      // Who is there, and their names in the write-up as links (task
-      // people/01, Parts 8 and 42), read after the listing's cache because the
-      // People page has a switch of its own.
-      const peopleView = await peopleViewFor(site.id, async () => Boolean(viewer))
-      const [peopleHere, names] = peopleView
-        ? await Promise.all([
-            peopleAtListing(site.id, found.listing.id, peopleView),
-            namesAtListing(site.id, found.listing.id),
-          ])
-        : [null, []]
-      const tracker = (await trackerAccessFor(site.id, async () => Boolean(viewer))) ? await trackerLineOfListing(site.id, found.listing.id) : null
-      const page = { ...found, peopleHere, tracker, listing: { ...found.listing, body: linkNames(found.listing.body, names) } }
-      // Read after the listing's cache, so a badge shows the moment voting
-      // closes rather than when the cache runs out.
-      const awards = await listingAwardBadges(site.id, page.listing.id)
-      // A place that has shut has no deals to show, nothing on, and nothing
-      // worth following.
-      if (page.listing.closed) {
-        return { ...page, awards, whatsOn: null, dealsHere: null, follow: null, propertiesHere: null }
-      }
-      // The properties posted through this listing, with the Real estate
-      // page's own switch, read after the listing's cache like the rest.
-      const propertiesHere = (await realEstateAccessFor(site.id, async () => Boolean(viewer)))
-        ? await newestRealEstateCards(site.id, { listingId: page.listing.id, limit: PROPERTIES_ON_A_LISTING })
-        : null
+const previewChangeFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(z.object({ requestId: z.string().min(1).max(36) }))
+  .handler(async ({ data, context }): Promise<(DirectoryListingPage & { mine: boolean }) | null> => {
+    const change = await changeToPreview(data.requestId, {
+      userId: context.user.id,
+      adminOf: isAdmin(context.user) ? await findWorkspaceIdForRequest(context.user.id) : null,
+    })
+    const site = change && (await siteById(change.workspaceId))
+    const found = site && (await previewListingChange(site, change.listingId, change.changes))
+    // Following is the real page's business, so the button is left off.
+    return found ? { ...(await listingPageFor(site, found, context.user)), follow: null, mine: change.mine } : null
+  })
 
-      // Read after the listing's two-minute cache, by the site's clock, and only
-      // when this visitor may see the Deals page, the switch every deal follows.
-      const dealsNow = await dealsClockFor(site.id, async () => Boolean(viewer))
-      const dealsHere = dealsNow
-        ? listedDealsAt(
-            await readListingDeals(site, page.listing.id, dealsNow),
-            dealsNow
-          )
-        : null
-      // Whether this person follows the listing, read here rather than cached
-      // with the page, so the button is right after a reload.
-      const follow: ListingFollowState | null = dealsNow
-        ? {
-            signedIn: Boolean(viewer),
-            following: viewer
-              ? await isFollowing(site.id, viewer.id, page.listing.id)
-              : false,
-          }
-        : null
-
-      // The same for events, with the Events page's own switch.
-      const access = await eventsAccessFor(site.id, async () => Boolean(viewer))
-      if (!access) return { ...page, awards, whatsOn: null, dealsHere, follow, propertiesHere }
-      const timeZone = await siteTimeZone(site.id)
-      const at = new Date()
-      const upcoming = await readUpcomingEvents(
-        site,
-        1,
-        wallClockAt(timeZone, at),
-        undefined,
-        { placeId: page.listing.id }
-      )
-      return {
-        ...page,
-        awards,
-        dealsHere,
-        follow,
-        propertiesHere,
-        whatsOn: {
-          events: await withFestivalNames(
-            site.id,
-            listedEventsAt(upcoming.events.slice(0, EVENTS_ON_A_LISTING), timeZone, at),
-            async () => Boolean(viewer)
-          ),
-          total: upcoming.total,
-          zone: timeZoneLabel(timeZone),
-        },
-      }
-    }
-  )
+/** A listing as an owner's waiting change would make it. Only for that owner and the site's admins. */
+export function loadChangePreview(requestId: string) {
+  return previewChangeFn({ data: { requestId } })
+}
 
 /** One published or closed listing by its address, or null if there is not one. */
 export function loadDirectoryListing(slug: string) {

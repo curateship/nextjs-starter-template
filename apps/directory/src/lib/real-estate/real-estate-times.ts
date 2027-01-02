@@ -251,6 +251,8 @@ export type RealEstateViewing = {
   propertyEndedAt: Date | null
   name: string
   email: string
+  /** "2027-01-09" */
+  day: string
   /** "Sat, Jan 9, 2 PM", on the site's own clock. */
   when: string
   minutes: number

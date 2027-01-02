@@ -4,6 +4,7 @@ import {
   Loader2Icon,
   MapPinIcon,
   PlusIcon,
+  RotateCcwIcon,
   ScanLineIcon,
   SettingsIcon,
   TagIcon,
@@ -21,6 +22,7 @@ import {
   DealTimesCard,
   DealWordsCard,
 } from "@/components/promotions/deal-fields"
+import { ShareButtons } from "@/components/posts/public/post-share"
 import { COUNTER_TIP, CounterForm } from "@/components/promotions/counter-panel"
 import { WhoClaimedList } from "@/components/promotions/who-claimed"
 import { BoxProblem } from "@/components/shared/box-problem"
@@ -82,7 +84,7 @@ import { hasDealTimes } from "@/lib/promotions/deal-times"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * An owner's deals at their own listing, on My listings: the ones they have
+ * An owner's deals at their own listing, on the business dashboard: the ones they have
  * sent, each with where it stands, and "Add deal".
  *
  * Nothing here publishes anything. A new deal and every change go to the
@@ -96,19 +98,25 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 export function OwnerDealsCard({
   listing,
   owner,
+  fix,
   featuredOnSale,
 }: {
   listing: OwnedListing
   owner: OwnerDeals
+  /** The deal whose window opens with the page, from Needs you. */
+  fix?: string
   /** The site sells featured deals, so there is something behind Feature. */
   featuredOnSale: boolean
 }) {
-  /** The deal being changed or fixed, "new" for a new one, or null while closed. */
-  const [editing, setEditing] = React.useState<OwnerDeal | "new" | null>(null)
+  /** The deal the window is open on and what for, "new" for a new one, or null while closed. */
+  const [opened, setOpened] = React.useState<OpenedDeal | "new" | null>(() => {
+    const deal = owner.deals[listing.listingId]?.find((each) => each.requestId === fix)
+    return deal ? { deal, again: false } : null
+  })
   const [ending, setEnding] = React.useState<OwnerDeal | null>(null)
   const [withdrawing, setWithdrawing] = React.useState<OwnerDeal | null>(null)
   // Held through each window's closing fade, so its title never loses the name.
-  const lastEditing = useLastValue(editing)
+  const lastOpened = useLastValue(opened)
   const lastEnding = useLastValue(ending)
   const lastWithdrawing = useLastValue(withdrawing)
   const [withdrawBusy, setWithdrawBusy] = React.useState(false)
@@ -167,7 +175,7 @@ export function OwnerDealsCard({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setEditing("new")}
+              onClick={() => setOpened("new")}
             >
               <PlusIcon />
               Add deal
@@ -191,7 +199,8 @@ export function OwnerDealsCard({
                   siteUrl={listing.siteUrl}
                   canAct={dealsOn}
                   featuredOnSale={featuredOnSale}
-                  onChange={() => setEditing(deal)}
+                  onChange={() => setOpened({ deal, again: false })}
+                  onAgain={() => setOpened({ deal, again: true })}
                   onEnd={() => setEnding(deal)}
                   onWithdraw={() => setWithdrawing(deal)}
                   onClaims={() => setClaimsOf(deal)}
@@ -207,12 +216,12 @@ export function OwnerDealsCard({
       ) : null}
 
       <OwnerDealDialog
-        open={editing !== null}
+        open={opened !== null}
         listing={listing}
-        deal={lastEditing === "new" ? null : lastEditing}
+        from={lastOpened === "new" ? null : lastOpened}
         sellsMemberships={owner.sellsMemberships}
         zone={site?.zone ?? "the site's time zone"}
-        onClose={() => setEditing(null)}
+        onClose={() => setOpened(null)}
       />
       <OwnerClaimsDialog
         deal={claimsOf}
@@ -224,7 +233,7 @@ export function OwnerDealsCard({
           if (!next) setEnding(null)
         }}
         title={<WrappedTitle>End {lastEnding?.live?.content.title ?? "this deal"} now?</WrappedTitle>}
-        description={`It disappears from the Deals page straight away, and its page says it has ended.${lastEnding?.live?.featured ? " It stops being featured too, and a paid featured spot is not refunded." : ""} Only the admin can start it again.`}
+        description={`It disappears from the Deals page straight away, and its page says it has ended.${lastEnding?.live?.featured ? " It stops being featured too, and a paid featured spot is not refunded." : ""} To bring it back, click Run again and send it with new days.`}
         confirmLabel="End now"
         loading={endBusy}
         onConfirm={() => void endNow()}
@@ -268,6 +277,7 @@ function OwnerDealRow({
   canAct,
   featuredOnSale,
   onChange,
+  onAgain,
   onEnd,
   onWithdraw,
   onClaims,
@@ -280,6 +290,8 @@ function OwnerDealRow({
   featuredOnSale: boolean
   /** Opens the window: a change to a live deal, or a fix to one that was not approved. */
   onChange: () => void
+  /** Opens the window on a new deal that starts from this one. */
+  onAgain: () => void
   onEnd: () => void
   onWithdraw: () => void
   onClaims: () => void
@@ -289,7 +301,7 @@ function OwnerDealRow({
   const canFix = canAct && deal.sent !== null
   const canWithdraw = deal.status === "pending" || Boolean(live?.changeWaiting)
   return (
-    <li className="grid gap-1 px-4 py-3">
+    <li className="grid grid-cols-1 gap-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 truncate text-sm font-medium">
           {shownHeadline(deal.headline)} · {deal.title}
@@ -344,7 +356,7 @@ function OwnerDealRow({
           The admin has removed this deal.
         </p>
       ) : null}
-      {(live && !ended && canAct) || canFix || canWithdraw ? (
+      {(live && canAct) || canFix || canWithdraw ? (
         <div className="flex flex-wrap gap-2 pt-1">
           {live && !ended && canAct ? (
             <>
@@ -379,6 +391,12 @@ function OwnerDealRow({
               ) : null}
             </>
           ) : null}
+          {ended && canAct ? (
+            <Button type="button" variant="outline" size="sm" aria-label={`Run ${deal.title} again`} onClick={onAgain}>
+              <RotateCcwIcon />
+              Run again
+            </Button>
+          ) : null}
           {canFix ? (
             <Button type="button" variant="outline" size="sm" aria-label={`Fix ${deal.title}`} onClick={onChange}>
               <SettingsIcon />
@@ -399,9 +417,16 @@ function OwnerDealRow({
           ) : null}
         </div>
       ) : null}
+      {live && !ended ? (
+        <div className="flex flex-wrap gap-2 pt-1">
+          <ShareButtons title={deal.title} url={`${siteUrl}/deals/${live.slug}`} />
+        </div>
+      ) : null}
     </li>
   )
 }
+
+type OpenedDeal = { deal: OwnerDeal; again: boolean }
 
 /**
  * The owner's window for a new deal, a change to a live one, or a deal that
@@ -412,15 +437,15 @@ function OwnerDealRow({
 function OwnerDealDialog({
   open,
   listing,
-  deal,
+  from,
   sellsMemberships,
   zone,
   onClose,
 }: {
   open: boolean
   listing: OwnedListing
-  /** The deal being changed or fixed, or null for a new one. */
-  deal: OwnerDeal | null
+  /** The deal being changed or fixed, or the one to run again. Null for a new one. */
+  from: OpenedDeal | null
   /** The site sells a paid plan, so the "Members only" tick shows. */
   sellsMemberships: boolean
   /** The site's time zone in words, "Eastern Time". */
@@ -428,19 +453,27 @@ function OwnerDealDialog({
   onClose: () => void
 }) {
   const router = useRouter()
+  /** Run again is a new deal that starts from the old one. */
+  const again = from?.again ? from.deal : null
+  const deal = from && !from.again ? from.deal : null
   const live = deal?.live ?? null
-  const sent = live?.content ?? deal?.sent ?? null
-  const startWith = React.useMemo(
-    () => (sent ? dealContentFrom(sent) : blankDealContent()),
-    [sent]
-  )
+  const sent = from?.deal.live?.content ?? from?.deal.sent ?? null
+  const running = again !== null
+  const startWith = React.useMemo(() => {
+    if (!sent) return blankDealContent()
+    const copied = dealContentFrom(sent)
+    if (!running) return copied
+    // The old days are over, so it starts on the ones a new deal does.
+    const { startDate, endDate } = blankDealContent()
+    return { ...copied, startDate, endDate }
+  }, [sent, running])
   const [fields, setFields] = React.useState<DealContentFields>(startWith)
   const [tried, setTried] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [copying, setCopying] = React.useState(false)
 
   // Filled afresh each time the window opens, so a second deal starts clean.
-  const openKey = open ? (deal?.requestId ?? "new") : null
+  const openKey = open ? (from ? `${from.deal.requestId}:${from.again}` : "new") : null
   const [openedFor, setOpenedFor] = React.useState<string | null>(null)
   if (openedFor !== openKey) {
     setOpenedFor(openKey)
@@ -512,7 +545,7 @@ function OwnerDealDialog({
         <DialogContent variant="admin">
           <DialogHeader>
             <DialogTitle>
-              {deal ? <WrappedTitle>{`${live ? "Change" : "Fix"} ${deal.title}`}</WrappedTitle> : "Add a deal"}
+              {deal ? <WrappedTitle>{`${live ? "Change" : "Fix"} ${deal.title}`}</WrappedTitle> : again ? <WrappedTitle>{`Run ${again.title} again`}</WrappedTitle> : "Add a deal"}
             </DialogTitle>
             <DialogDescription>
               {live

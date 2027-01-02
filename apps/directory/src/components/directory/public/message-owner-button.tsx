@@ -5,6 +5,7 @@ import {
 } from "lucide-react"
 
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import { CharacterCount } from "@/components/shared/character-count"
 import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
 import {
@@ -37,6 +38,7 @@ import {
   OWNER_MESSAGE_MAX,
   OWNER_MESSAGE_NAME_MAX,
 } from "@/lib/directory/field-lengths"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -166,7 +168,11 @@ function MessageDialog({
     boxes.startAgain()
   }
 
-  const dirty = Boolean(name.trim() || email.trim() || message.trim())
+  const me = useKnownVisitor((who) => {
+    setName((was) => was || who.name)
+    setEmail((was) => was || who.email)
+  }, key)
+  const dirty = me.wrote(name) || me.wrote(email) || Boolean(message.trim())
 
   async function send() {
     dismissErrorToast()
@@ -266,6 +272,7 @@ function MessageDialog({
                       onChange={(event) => setEmail(event.target.value)}
                     />
                     <FieldProblem id="owner-message-email" problem={problems.email ?? null} />
+                    <OtherEmailNote who={me} email={email} />
                   </div>
                 </div>
               </CardContent>

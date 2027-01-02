@@ -21,6 +21,7 @@ import { readPageVisibility } from "@/server/content/pages"
 import { cleanOwnerMessageInput, countOwnerMessageAttempt } from "@/server/directory/owner-messages"
 import { visitorSite, type VisitorSite } from "@/server/directory/public"
 import { userGet } from "@/server/guards"
+import { dashboardSiteId } from "@/server/my-dashboard/who"
 import {
   APPLY_CLOSED,
   applyToJob,
@@ -209,18 +210,18 @@ export function askAboutThisJob(input: {
 const myApplicationsFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }): Promise<{ applications: MyApplication[]; jobsOn: boolean }> => {
-    const site = await visitorSite()
-    if (!site) return { applications: [], jobsOn: false }
+    const siteId = await dashboardSiteId(context.user)
+    if (!siteId) return { applications: [], jobsOn: false }
     const [applications, jobsPage] = await Promise.all([
-      myApplications(site.id, context.user.id),
-      readPageVisibility(site.id, "/jobs"),
+      myApplications(siteId, context.user.id),
+      readPageVisibility(siteId, "/jobs"),
     ])
     // The visitor is signed in, so a Jobs page kept for members is open to them.
     return { applications, jobsOn: jobsPage !== "off" }
   })
 
 /**
- * The jobs this account applied to while signed in, on the visited site, and
+ * The jobs this account applied to while signed in, on its own site, and
  * whether the Jobs page is there to link to.
  */
 export function loadMyApplications() {

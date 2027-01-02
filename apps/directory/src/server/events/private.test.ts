@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { createCategory } from "@/server/directory/categories"
 import { createListing } from "@/server/directory/listings"
 import { setContentCategories } from "@/server/directory/content-categories"
+import { directoryListings } from "@/server/directory/schema"
 import type { VisitorSite } from "@/server/directory/public"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
 import { createEvent, updateEvent } from "@/server/events/events"
@@ -97,6 +98,16 @@ const everyPublicRead: Record<
     (
       await publicReads.readUpcomingEvents(site, 1, siteNow, database)
     ).events.map((event) => event.slug),
+  // Both events are put at one listing first, so only the filter can leave one out.
+  eventsAtListings: async () => {
+    const place = await createListing(site.id, { title: "The Local" }, database)
+    await database.update(directoryListings).set({ status: "published" }).where(eq(directoryListings.id, place.id))
+    await database.update(siteEvents).set({ listingId: place.id })
+    const events = await publicReads.eventsAtListings(site.id, [place.id], siteNow, "2026-10-31", 20, database)
+    // Back where they were, for the reads after this one.
+    await database.update(siteEvents).set({ listingId: null })
+    return events.map((event) => event.slug)
+  },
   readEventsBetween: async () =>
     (
       await publicReads.readEventsBetween(
@@ -136,6 +147,10 @@ const everyPublicRead: Record<
   eventPagesThatExist: {
     notAList:
       "Which addresses open an event's page, for an old link or a link in a post, the same rule as readPublicEvent.",
+  },
+  siteTakesSignUps: { notAList: "Says yes or no, through the same filter." },
+  eventPathsById: {
+    notAList: "Where events open by their ids, for the one person who sent each of them in.",
   },
   eventsArePublic: { notAList: "Reads the Events page's switch." },
   findEventPlace: { notAList: "Finds a listing by its address, not events." },
@@ -262,9 +277,9 @@ describe("private events", () => {
   it("come back to every list when switched to public", async () => {
     await updateEvent(site.id, unlisted.id, { visibility: "public" }, database)
     resetPublicDirectoryCacheForTests()
-    for (const read of Object.values(everyPublicRead)) {
+    for (const [name, read] of Object.entries(everyPublicRead)) {
       if (typeof read === "function") {
-        expect(await read()).toContain(unlisted.slug)
+        expect(await read(), name).toContain(unlisted.slug)
       }
     }
   })

@@ -194,7 +194,7 @@ export async function handleRealEstateMailStop(request: Request, database: Custo
   }
   return page(
     "Real estate emails are stopped",
-    "Your alerts are deleted and you will not hear about your saved properties. They stay saved, and you can switch the emails back on from your saved page.",
+    "Your alerts are deleted and you will not hear about your saved properties. They stay saved, and you can switch the emails back on from your profile.",
     200
   )
 }

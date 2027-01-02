@@ -32,22 +32,22 @@ closed listing has no page to improve.
 
 Tyler's rule, 24 Nov 2026: "Only gaps they can fix".
 
-- **An owner's change form on My listings has a Photo box and an Opening
-  hours box**, and none for the description or the categories. So an owner sees
-  two of the four gaps.
+- **An owner sees two of the four gaps:** the photo and the opening hours. Both are also in
+  Needs you on their Overview (`front-dashboards.md`).
 - **A missing photo:** "Your listing has no photo yet. Add one here, then
   send the change for approval.", straight above the Photo box.
 - **Missing opening hours:** "Your listing has no opening hours yet. Add them
   here, then send the change for approval.", straight above the Opening hours
   box. The box joined the form on 23 Dec 2026 (`owner-opening-hours.md`), and
   until then an owner saw only the missing photo.
-- **The other two gaps are the site's team's** to fill.
+- **The other two gaps are the site's team's** to fill. An owner can ask for another
+  category, and is never told one is missing.
 
 ## Where it is in the code
 
 - `src/lib/directory/needs-work.ts`: the four gaps, their words,
   `listingGaps` for the open listing's orange lines, and `hasNoPhoto` and
-  `hasNoHours` for My listings. `needs-work.test.ts` holds `listingGaps`,
+  `hasNoHours` for the business dashboard. `needs-work.test.ts` holds `listingGaps`,
   `hasNoHours` and the filter's query to the same answer.
 - `src/server/directory/needs-work.ts`: the query.
 

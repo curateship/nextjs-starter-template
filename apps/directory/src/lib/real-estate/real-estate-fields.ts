@@ -89,7 +89,7 @@ export function endedWordsFor(property: { endReason: string | null; showAsEnded:
 }
 
 /**
- * A property's status in the words its poster reads, on My listings and on
+ * A property's status in the words its poster reads, on the business dashboard and on
  * the private page. They say what is being waited for, where the admin's own
  * labels only name the tab.
  */
@@ -108,7 +108,7 @@ export function posterStatusWords(status: RealEstateStatus, endReason: EndReason
   }
 }
 
-/** Who made a property: an admin in the dashboard, an agent on My listings, or anyone through the public form. */
+/** Who made a property: an admin in the dashboard, an agent on the business dashboard, or anyone through the public form. */
 const REAL_ESTATE_SOURCES = ["admin", "listing", "form"] as const
 export type RealEstateSource = (typeof REAL_ESTATE_SOURCES)[number]
 

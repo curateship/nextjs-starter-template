@@ -4,7 +4,7 @@ Directory admins can allow listing owners to share a small badge on another
 website. The switch is off by default: **Badges in the left ⋮ of Listings**. It saves
 immediately when changed.
 
-An owner of a published listing opens **My listings**, chooses the small badge
+An owner of a published listing opens the business dashboard, chooses the small badge
 or larger card, chooses light or dark, and copies the one-line frame code.
 "Copy code" reads "Copied" for two seconds. The
 badge shows the listing photo, name, site name, and a link back to the listing.

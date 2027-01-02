@@ -1,7 +1,7 @@
 import { plural } from "@/lib/format/plural"
 
 /**
- * An owner's line under a deal on My listings: "300 views all time · 45
+ * An owner's line under a deal on the business dashboard: "300 views all time · 45
  * tapped Show code". A deal with no Show code button says its views alone. It
  * says all time because an event's line beside it counts 30 days as well. Each number is
  * people, counted once a day each, so one person reloading the page all

@@ -34,7 +34,7 @@ import { getClaimErrorMessage } from "../directory/claims"
 export type { JobApplication, OwnerJob, OwnerJobs }
 
 /**
- * A listing owner's doors for their own jobs, on My listings (task jobs/01,
+ * A listing owner's doors for their own jobs, on the business dashboard (task jobs/01,
  * Parts 4 to 7 and 12). Every one needs a signed-in account, and each checks
  * on the server that the account looks after the listing, so an id sent by
  * hand for somebody else's gets nowhere. Refusals come back as words for the

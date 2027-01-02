@@ -28,10 +28,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { loadCurrentUser, logout } from "@/lib/api/auth/auth"
+import {
+  appPublicAccountLinks,
+  appPublicBell,
+  type PublicAccountLink,
+} from "@/lib/app-options"
 import { renderShellIcon } from "@/lib/custom-shell"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { isInternalHref, toLinkProps } from "@/lib/nav/nav-href"
+import { withReturnPath } from "@/lib/nav/return-path"
 import type {
   PublicHeaderBlur,
   PublicHeaderLogoSize,
@@ -48,6 +54,9 @@ import {
   type PublicUserPanel,
 } from "@/lib/pages/public-user-panel"
 import { cn } from "@/lib/utils"
+
+/** Fetched only for somebody signed in, in an app that has a bell here. */
+const PublicBell = React.lazy(() => import("@/components/shell/public-bell"))
 
 /**
  * The public header, drawn the way the directory app draws it: a translucent
@@ -259,6 +268,7 @@ export function PublicNavigation({
   showSearch: boolean
 }) {
   const pathname = useLocation({ select: (location) => location.pathname })
+  const here = useLocation({ select: (location) => location.href })
   const headerRef = React.useRef<HTMLElement>(null)
   const [menuState, setMenuState] = React.useState(false)
   const [siteSearch, setSiteSearch] = React.useState("")
@@ -277,6 +287,10 @@ export function PublicNavigation({
   // pass is what would make them flash on every page load. The slot stays
   // empty until the answer is in.
   const [authResolved, setAuthResolved] = React.useState(false)
+  // Null until the app has answered, and for good in an app with none.
+  const [appLinks, setAppLinks] = React.useState<
+    readonly PublicAccountLink[] | null
+  >(null)
 
   React.useEffect(() => {
     let active = true
@@ -294,6 +308,13 @@ export function PublicNavigation({
             : null
         )
         setAuthResolved(true)
+        if (!found) return
+        // After the photo is drawn, so the links never hold it up.
+        void appPublicAccountLinks()
+          .then((links) => {
+            if (active) setAppLinks(links)
+          })
+          .catch(() => {})
       })
       .catch(() => {
         if (active) setAuthResolved(true)
@@ -409,6 +430,13 @@ export function PublicNavigation({
           ) : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {appLinks?.map((link) => (
+          <DropdownMenuItem key={link.href} asChild>
+            <SavedLink href={link.href}>
+              <IconLabel icon={link.icon ?? ""} label={link.label} />
+            </SavedLink>
+          </DropdownMenuItem>
+        ))}
         {userPanel.links.map((link) => (
           <DropdownMenuItem key={link.id} asChild>
             <SavedLink href={link.href}>
@@ -416,9 +444,11 @@ export function PublicNavigation({
             </SavedLink>
           </DropdownMenuItem>
         ))}
-        <DropdownMenuItem asChild>
-          <Link to="/home">Dashboard</Link>
-        </DropdownMenuItem>
+        {appLinks ? null : (
+          <DropdownMenuItem asChild>
+            <Link to="/home">Dashboard</Link>
+          </DropdownMenuItem>
+        )}
         {user.role === "admin" ? (
           <DropdownMenuItem asChild>
             <Link to="/admin">
@@ -442,7 +472,9 @@ export function PublicNavigation({
   // everywhere, and with nothing to list the round button goes too.
   const guestActions = PUBLIC_USER_PANEL_BUTTON_KEYS.map(
     (key) => ({ key, ...userPanel[key] })
-  ).filter((action) => action.href)
+  )
+    .filter((action) => action.href)
+    .map((action) => ({ ...action, href: withReturnPath(action.href, here) }))
   const phoneGuestActions = guestActions.filter((action) => action.showOnPhone)
   const guestButtons = guestActions.length ? (
     <div className="flex items-center gap-2">
@@ -483,11 +515,20 @@ export function PublicNavigation({
       </DropdownMenuContent>
     </DropdownMenu>
   ) : null
+  const bell = appPublicBell()
   // The photo is the same control at every width, so it is mounted once. Only
   // the signed-out buttons differ: buttons on desktop, one round button on a
   // phone, and CSS picks which of those two is drawn.
-  const accountActions = !authResolved ? null : signedInMenu ? (
-    signedInMenu
+  const accountActions = !authResolved ? null : user ? (
+    <>
+      {bell ? (
+        // Holds the bell's place while its file arrives, so nothing moves.
+        <React.Suspense fallback={<span className="size-8" />}>
+          <PublicBell feedbackHref={bell.feedbackHref} />
+        </React.Suspense>
+      ) : null}
+      {signedInMenu}
+    </>
   ) : (
     <>
       <span className="hidden lg:block">{guestButtons}</span>

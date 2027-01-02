@@ -33,7 +33,7 @@ export function getFeaturedErrorMessage(error: unknown) {
     ["RATE_LIMITED", "Too many payment attempts. Wait a few minutes and try again."],
     ["BILLING_NOT_CONFIGURED", "Stripe is not configured yet."],
     ["CHECKOUT_FAILED", "Stripe could not start checkout. Please try again."],
-    ["CHECKOUT_NOT_FOUND", "Stripe could not find that checkout. Please try again from My listings."],
+    ["CHECKOUT_NOT_FOUND", "Stripe could not find that checkout. Please try again from your dashboard."],
     ["CHECKOUT_ALREADY_STARTED", "Another checkout is already open for this listing, event, deal, property or page."],
     ["CHECKOUT_PAYMENT_PROCESSING", "Stripe is still processing that payment. Try again shortly."],
     ["No such subscription", "Stripe could not find this monthly plan. Please try again."],
@@ -138,7 +138,7 @@ const loadFeaturedOnSaleFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(({ context }) => featuredOnSaleFor(context.user.id))
 
-/** What this account could buy a featured spot for, read once for My listings. */
+/** What this account could buy a featured spot for, read once for the business dashboard. */
 export function loadFeaturedOnSale() {
   return loadFeaturedOnSaleFn()
 }

@@ -1225,7 +1225,7 @@ export async function updateEvent(
 }
 
 /**
- * Each event's address and status by id, for My listings to link an owner's
+ * Each event's address and status by id, for the business dashboard to link an owner's
  * approved events. Only the ids asked for, which come from the owner's own
  * suggestions.
  */
@@ -1240,6 +1240,8 @@ export async function eventLinksByIds(
       status: EventStatus
       takesSignUps: boolean
       seats: number | null
+      coverImage: string
+      hasEndTime: boolean
     }
   >
 > {
@@ -1252,6 +1254,8 @@ export async function eventLinksByIds(
       status: siteEvents.status,
       takesSignUps: siteEvents.takesSignUps,
       seats: siteEvents.seats,
+      coverImage: siteEvents.coverImage,
+      endTime: siteEvents.endTime,
     })
     .from(siteEvents)
     .where(inArray(siteEvents.id, unique))
@@ -1263,6 +1267,8 @@ export async function eventLinksByIds(
         status: row.status === "published" ? "published" : "draft",
         takesSignUps: row.takesSignUps,
         seats: row.seats,
+        coverImage: row.coverImage,
+        hasEndTime: row.endTime !== null,
       },
     ])
   )

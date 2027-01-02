@@ -33,7 +33,7 @@ import { isOwnedImageUrl } from "@/server/media/library"
 import { customShellUsers } from "@/server/schema"
 
 /**
- * Events a listing's owner sends from My listings for their own place.
+ * Events a listing's owner sends from the business dashboard for their own place.
  *
  * They go into the same queue as the public's suggestions, marked as from the
  * owner. The place is always the owner's listing and cannot be anything else:
@@ -225,7 +225,7 @@ export async function sendOwnerEvent(
 }
 
 /**
- * One of this account's own events from My listings, never a change request
+ * One of this account's own events from the business dashboard, never a change request
  * and never anybody else's. The claim on its listing has to be approved
  * still, so a listing that changed hands is out of reach.
  */
@@ -252,7 +252,7 @@ async function ownersOwnEvent(
 }
 
 const NOT_YOURS = "That is not one of your events any more."
-const DEALT_WITH = "An admin has just looked at this one. Open My listings again."
+const DEALT_WITH = "An admin has just looked at this one. Load the page again."
 
 /** Counts one send, and says so in words once there have been too many this hour. */
 async function tooManySends(userId: string, what: string, database: CustomShellDb): Promise<string | null> {
@@ -489,15 +489,16 @@ export async function ownerEventPeople(
   return peopleStillToCome(found.row.workspaceId, [found.row.eventId], database, at)
 }
 
-/** Somebody coming to an owner's event, as My listings lists them. */
+/** Somebody coming to an owner's event, as the business dashboard lists them. */
 export type OwnerEventPerson = {
   name: string
   email: string
   /** Their answer to the event's question, or empty. */
   answer: string
+  signedUpAt: Date
 }
 
-/** One of the owner's events as My listings shows it. */
+/** One of the owner's events as the business dashboard shows it. */
 export type OwnerEvent = {
   id: string
   status: EventSubmissionStatus
@@ -520,6 +521,12 @@ export type OwnerEvent = {
   views: EventViews | null
   /** A change the owner asked for is waiting for an admin. */
   changeWaiting: boolean
+  /** The admin's note on the newest change, when it was not approved, "" with no note. Null otherwise. */
+  changeRefused: string | null
+  /** When the admin turned down the event, or its newest change. */
+  refusedAt: Date | null
+  /** What its page on the site has none of. Empty for one with no page. */
+  missing: ("photo" | "endTime")[]
   /** Approved, then taken back to Draft, so it is not on the site. */
   withdrawn: boolean
   /** Its day has been by the site's clock, and so has every later date of a repeat. */
@@ -535,10 +542,10 @@ export type OwnerEvent = {
   createdAt: Date
 }
 
-/** How many of an owner's events My listings shows for each listing. */
+/** How many of an owner's events the business dashboard shows for each listing. */
 const OWNER_EVENTS_SHOWN = 20
 
-/** What My listings needs for one site the owner has a listing on. */
+/** What the business dashboard needs for one site the owner has a listing on. */
 export type OwnerSite = {
   /** False while the site's Events page is switched off, and then there is no Add event. */
   eventsOn: boolean
@@ -609,22 +616,28 @@ export async function ownerEventsFor(
     .limit(500)
 
   const eventIds = rows.map((row) => row.eventId ?? "")
-  const [links, featured, dates, waitingChanges] = await Promise.all([
+  const [links, featured, dates, changes] = await Promise.all([
     eventLinksByIds(eventIds, database),
     featuredEventIds(eventIds, database),
     publishedDatesOf(eventIds, database),
     database
-      .select({ eventId: eventSubmissions.changesEventId })
+      .select({
+        eventId: eventSubmissions.changesEventId,
+        status: eventSubmissions.status,
+        reviewNote: eventSubmissions.reviewNote,
+        reviewedAt: eventSubmissions.reviewedAt,
+      })
       .from(eventSubmissions)
       .where(
         and(
           eq(eventSubmissions.ownerUserId, userId),
-          eq(eventSubmissions.status, "pending"),
           isNotNull(eventSubmissions.changesEventId)
         )
-      ),
+      )
+      // Oldest first, so the newest change of each event is the one kept below.
+      .orderBy(asc(eventSubmissions.createdAt)),
   ])
-  const changeWaiting = new Set(waitingChanges.map((row) => row.eventId))
+  const latestChange = new Map(changes.map((row) => [row.eventId, row]))
   // Who is coming, read for this account's own published events only, so an
   // owner never sees the list of an event somebody else sent.
   const withSignUps = rows.flatMap((row) => {
@@ -648,6 +661,7 @@ export async function ownerEventsFor(
         name: eventSignUps.name,
         email: eventSignUps.email,
         answer: eventSignUps.answer,
+        signedUpAt: eventSignUps.createdAt,
       })
       .from(eventSignUps)
       .where(
@@ -695,6 +709,8 @@ export async function ownerEventsFor(
       }),
     ]
     const timeZone = timeZones.get(row.workspaceId) ?? DEFAULT_SITE_TIME_ZONE
+    const change = row.eventId ? latestChange.get(row.eventId) : undefined
+    const changeRefused = change?.status === "rejected"
     list.push({
       id: row.id,
       status: row.status as EventSubmissionStatus,
@@ -708,7 +724,12 @@ export async function ownerEventsFor(
       eventSlug: published ? link.slug : null,
       eventId: published ? row.eventId : null,
       featured: published && featured.has(row.eventId ?? ""),
-      changeWaiting: changeWaiting.has(row.eventId),
+      changeWaiting: change?.status === "pending",
+      changeRefused: changeRefused ? change.reviewNote : null,
+      refusedAt: row.status === "rejected" ? row.reviewedAt : changeRefused ? change.reviewedAt : null,
+      missing: published
+        ? [...(link.coverImage ? [] : (["photo"] as const)), ...(link.hasEndTime ? [] : (["endTime"] as const))]
+        : [],
       withdrawn: row.status === "approved" && link?.status === "draft",
       ended: row.status === "approved" && when.every((date) => eventHasEnded(date, timeZone, at)),
       signUps:

@@ -24,7 +24,7 @@ forms stand beside the property and the buttons are gone.
 
 - **The label says what is counted, so the figure is bare:** "3" over
   Bedrooms and "2.5" over Bathrooms. A studio says "Studio". Cards, Compare and
-  My listings have no label beside the number, so they still say "3 bedrooms"
+  the business dashboard have no label beside the number, so they still say "3 bedrooms"
   or "3 bd".
 - **Every heading on the page is the same weight.** The shell's card titles are
   lighter than "What's nearby" and "Similar properties", so this page makes its

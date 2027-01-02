@@ -25,7 +25,7 @@ type PurchaseState = {
 }
 
 /**
- * The owner's Feature button on My listings, for a listing or one of their
+ * The owner's Feature button on the business dashboard, for a listing or one of their
  * events, deals or properties, and for somebody's own page. The plans load when it first opens, and a plan's
  * button goes straight to Stripe's checkout.
  */
@@ -182,7 +182,7 @@ const NOTHING_ON_SALE = {
  * reading a greyed row wants the reason first, and the length of a spot they
  * cannot buy is not the reason.
  */
-function planTerms(plan: FeaturedPlanOffer) {
+export function planTerms(plan: FeaturedPlanOffer) {
   if (plan.spotsLeft === 0) return `Sold out in ${plan.categoryName}`
   const length = plan.renewsMonthly
     ? "Every month, cancel any time"

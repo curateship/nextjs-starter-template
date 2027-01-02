@@ -30,6 +30,8 @@ async function whoAnswers(workspaceId: string, jobId: string, at: Date, database
       applyBy: siteJobs.applyBy,
       applyEmail: siteJobs.applyEmail,
       posterEmail: customShellUsers.email,
+      ownerUserId: siteJobs.ownerUserId,
+      listingId: siteJobs.listingId,
     })
     .from(siteJobs)
     .leftJoin(directoryListings, listingOfJob)
@@ -80,6 +82,7 @@ export async function askAboutJob(
           "If you did not write to them, somebody typed your address into the form. You can ignore this email.",
         ],
       },
+      bell: { to: { userId: job.ownerUserId }, text: `New question about ${job.title}`, listingId: job.listingId },
     },
     options
   )

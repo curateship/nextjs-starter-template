@@ -91,6 +91,8 @@ describe("an owner's new job", () => {
     const id = idOf(await send())
     const answer = await decide(id, false, "Say which shifts.")
     expect(answer.mail[0]!.lines.join(" ")).toContain("Say which shifts.")
+    // At the listing it is for: an owner can have several.
+    expect(answer.mail[0]!.action?.url).toMatch(new RegExp(`/my/business/jobs\\?listing=${world.harbour.id}$`))
     expect(await jobTabCounts(alpha.id, {}, database)).toEqual({ open: 0, waiting: 0, closed: 0, draft: 0 })
     expect((await card())[0]).toMatchObject({ status: "refused", reviewNote: "Say which shifts." })
     expect(idOf(await changeOwnerJob(world.owner.id, id, lineCook({ shifts: ["evenings"] }), database))).toBe(id)

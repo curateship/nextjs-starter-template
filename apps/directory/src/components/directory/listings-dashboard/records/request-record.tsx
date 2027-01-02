@@ -4,6 +4,7 @@ import { OpeningRecord } from "@/components/crm/record-frame"
 import { ChangeRecord } from "@/components/directory/listings-dashboard/records/change-record"
 import { ClaimRecord } from "@/components/directory/listings-dashboard/records/claim-record"
 import { DealRequestRecord } from "@/components/directory/listings-dashboard/records/deal-request-record"
+import { QuestionRecord } from "@/components/directory/listings-dashboard/records/question-record"
 import { ReportRecord } from "@/components/directory/listings-dashboard/records/report-record"
 import { useRequestLinks } from "@/components/directory/listings-dashboard/records/request-links"
 import { SubmissionRecord } from "@/components/directory/listings-dashboard/records/submission-record"
@@ -34,6 +35,8 @@ export function ListingRequestRecord({ request, requests }: { request: ListingRe
       return <DealRequestRecord row={request.row} {...rest} />
     case "reports":
       return <ReportRecord row={request.row} {...rest} />
+    case "questions":
+      return <QuestionRecord row={request.row} {...rest} />
   }
 }
 

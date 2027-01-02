@@ -45,6 +45,8 @@ import { tellAdminsAboutPerson } from "@/server/directory/notify"
 import type { VisitorSite } from "@/server/directory/public"
 import { directorySettingsFor } from "@/server/directory/settings"
 import { adminGet, adminPost, userGet, userPost } from "@/server/guards"
+import { ringBell } from "@/server/my-dashboard/notices"
+import { onTheirSite } from "@/server/my-dashboard/who"
 import { readerSiteUrl } from "@/server/posts/own-links"
 import type { ListingChoice } from "@/server/posts/posts"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
@@ -144,7 +146,7 @@ const thisIsMeFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ personId: id, listingId: id }))
   .handler(async ({ data, context }): Promise<void> => {
-    // The site is the listing's own, not the visited one: My listings holds every site's.
+    // The site is the listing's own, not the visited one, so the answer never depends on the address it came from.
     const person = (await claimableAtOwnListings(context.user.id)).find(
       (each) => each.personId === data.personId && each.listingId === data.listingId
     )
@@ -160,7 +162,7 @@ export function claimThroughListing(input: { personId: string; listingId: string
 }
 
 // ---------------------------------------------------------------------------
-// My listings
+// The business dashboard
 // ---------------------------------------------------------------------------
 
 export type MyPersonPages = { pages: OwnPersonPage[]; claimable: OwnListingPerson[] }
@@ -171,7 +173,7 @@ const loadMyPagesFn = createServerFn({ method: "GET" })
     // First, so a page accepted from "This is me" is in the list below.
     await takeOverPages(context.user.id)
     const [pages, claimable] = await Promise.all([personPagesOf(context.user.id), claimableAtOwnListings(context.user.id)])
-    return { pages, claimable }
+    return { pages: await onTheirSite(context.user, pages), claimable: await onTheirSite(context.user, claimable) }
   })
 
 export function loadMyPersonPages() {
@@ -228,7 +230,7 @@ const findPlacesFn = createServerFn({ method: "GET" })
     return placesToPick(context.user.id, data.claimId, data.search)
   })
 
-/** The published listings of the page's own site, for "Add a place" on My listings. */
+/** The published listings of the page's own site, for "Add a place" on the business dashboard. */
 export function findPlacesForMyPage(claimId: string, search: string) {
   return findPlacesFn({ data: { claimId, search } })
 }
@@ -321,6 +323,12 @@ const decideClaimFn = createServerFn({ method: "POST" })
     const site = await workspaceIdForRequest(context.user.id)
     const { claim, personName } = await reviewPersonClaim(site, data.id, { ...data, reviewerId: context.user.id })
     const yes = data.decision === "approve"
+    await ringBell({
+      siteId: site,
+      to: { userId: claim.userId },
+      text: yes ? `You now look after ${personName}'s page` : `Your request for ${personName}'s page was not approved`,
+      href: yes ? "/my/business/people" : "/my",
+    })
     return {
       emailed: await emailedAnswer({
         workspaceId: site,
@@ -329,11 +337,11 @@ const decideClaimFn = createServerFn({ method: "POST" })
         lines: yes
           ? [
               `Your request for ${personName}'s page was approved.`,
-              "Open My listings, signed in with the account you asked from, to change what the page says. An admin checks each change before it goes live.",
+              "Open your dashboard, signed in with the account you asked from, to change what the page says. An admin checks each change before it goes live.",
               claim.reviewNote,
             ].filter(Boolean)
           : [`We can't hand you ${personName}'s page at the moment.`, claim.reviewNote || NOT_AGREED],
-        action: yes ? { label: "Open My listings", url: `${await readerSiteUrl(site)}/my-listings` } : undefined,
+        action: yes ? { label: "Open your dashboard", url: `${await readerSiteUrl(site)}/my/business/people` } : undefined,
       }),
     }
   })
@@ -348,7 +356,17 @@ const decideEditFn = createServerFn({ method: "POST" })
   .inputValidator(answer)
   .handler(async ({ data, context }): Promise<{ personId: string; emailed: boolean }> => {
     const site = await workspaceIdForRequest(context.user.id)
-    const { personId, personName, contactEmail } = await reviewPersonEdit(site, data.id, { ...data, reviewerId: context.user.id })
+    const { personId, personName, contactEmail, userId } = await reviewPersonEdit(site, data.id, {
+      ...data,
+      reviewerId: context.user.id,
+    })
+    await ringBell({
+      siteId: site,
+      to: { userId },
+      text:
+        data.decision === "approve" ? `Your changes to ${personName}'s page are live` : `Your changes to ${personName}'s page were not made`,
+      href: "/my/business/people",
+    })
     return {
       personId,
       emailed: await emailedAnswer({

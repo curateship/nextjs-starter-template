@@ -26,6 +26,7 @@ import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import type { PersonClaimDoor } from "@/lib/directory-people/person-owner"
 import { PERSON_EMAIL_MAX, PERSON_LINK_MAX } from "@/lib/directory-people/person-fields"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -41,7 +42,7 @@ const linkRow = `${LISTING_ROW_CLASS} w-full text-left hover:bg-accent/40 ${focu
  * people/01, Parts 49 and 51), with one answer for each way things stand:
  *
  * - somebody else looks after the page: nothing, because the tick says so;
- * - the reader does: the way to My listings;
+ * - the reader does: the way to their business dashboard;
  * - they have asked: where it stands;
  * - signed out: the way to sign in and come back;
  * - they look after a listing this person works at: "This is me", with no
@@ -54,7 +55,7 @@ export function PersonClaimButton({ person, door, startOpen = false }: { person:
 
   if (door.mine === "approved") {
     return (
-      <Link to="/my-listings" className={linkRow}>
+      <Link to="/my/business/people" search={{}} className={linkRow}>
         <UserRoundCheckIcon className="size-4 shrink-0" aria-hidden="true" />
         You look after this page
       </Link>
@@ -106,7 +107,7 @@ function ThisIsMe({ person, listing, startOpen }: { person: Who; listing: { id: 
   )
 }
 
-/** The yes behind "This is me", here and on My listings (Part 51). An admin still answers it. */
+/** The yes behind "This is me", here and on the business dashboard (Part 51). An admin still answers it. */
 export function ThisIsMeQuestion({
   person,
   listing,
@@ -232,6 +233,10 @@ function ClaimDialog({
     }
   }
 
+  const me = useKnownVisitor((who) => {
+    if (!replacing) setTyped((was) => ({ ...was, contactEmail: was.contactEmail || who.email }))
+  }, open)
+
   const email = typed.contactEmail.trim()
   const wrong: { email?: string } = !email
     ? { email: "An email is needed, so we can check it is yours." }
@@ -239,7 +244,9 @@ function ClaimDialog({
       ? {}
       : { email: "That does not look like an email address." }
   const problem = boxes.shown(wrong).email
-  const dirty = (Object.keys(EMPTY) as (keyof Typed)[]).some((box) => typed[box].trim() !== start[box].trim())
+  const dirty = (Object.keys(EMPTY) as (keyof Typed)[]).some(
+    (box) => typed[box].trim() !== start[box].trim() && me.wrote(typed[box])
+  )
 
   const send = () => {
     dismissErrorToast()

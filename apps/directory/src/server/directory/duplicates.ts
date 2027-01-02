@@ -388,6 +388,13 @@ export async function mergeListings(
       `)
     }
 
+    // One open "this place closed" from an owner is the most a listing holds.
+    await run(sql`
+      DELETE FROM directory_listing_reports AS moving
+      WHERE moving.listing_id = ${mergeId} AND moving.from_owner AND moving.status = 'open'
+        AND EXISTS (SELECT 1 FROM directory_listing_reports AS staying WHERE staying.listing_id = ${keepId} AND staying.from_owner AND staying.status = 'open')
+    `)
+
     // Moved straight across: nothing here can be held twice.
     for (const table of [
       "directory_claims",
@@ -397,6 +404,8 @@ export async function mergeListings(
       "directory_listing_reports",
       "directory_submissions",
       "directory_person_suggestions",
+      "directory_owner_questions",
+      "directory_spot_waits",
       "events",
       "event_submissions",
       "promotions",

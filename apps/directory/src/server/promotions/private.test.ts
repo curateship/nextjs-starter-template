@@ -149,6 +149,9 @@ const everyPublicRead: Record<
       await publicReads.dealHeadlinesFor(site.id, listingIds, now, database)
     ).values(),
   ],
+  siteHasDeals: { notADealRead: "Says yes or no, through the same filter." },
+  dealsRunningAt: async () =>
+    (await publicReads.dealsRunningAt(site.id, listingIds, now, database)).map((deal) => deal.slug),
   readNewestDeals: async () =>
     (await publicReads.readNewestDeals(site, now, { limit: 12 }, database)).map(
       (deal) => deal.slug

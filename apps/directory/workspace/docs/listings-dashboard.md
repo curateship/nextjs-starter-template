@@ -38,6 +38,7 @@ other seven dashboards, such as the left panel, the ⋮, saving and Needs you, i
 | Owner changes | Listings' tabs | Changes owners asked for |
 | Deals from owners | Listings' tabs | Deals and changes to deals owners sent |
 | Reports | Listings' tabs | Problems visitors reported, on every kind of page |
+| Questions from owners | Listings' tabs | What owners asked the admin, each with one answer |
 | Duplicates | Listings' tabs | Pairs of listings that look like the same place |
 
 - **Some names changed on 31 Dec 2026 and the addresses didn't.** Deals was

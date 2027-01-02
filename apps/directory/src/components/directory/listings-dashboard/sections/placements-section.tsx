@@ -75,7 +75,7 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
       }}
       end={({ id }) => revokeFeatured(id)}
       describeError={getFeaturedErrorMessage}
-      none="Nothing is featured now. A listing's owner can pay for a spot from My listings."
+      none="Nothing is featured now. A listing's owner can pay for a spot from their dashboard."
     />
   )
 }

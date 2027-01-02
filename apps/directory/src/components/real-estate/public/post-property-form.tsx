@@ -16,6 +16,7 @@ import {
 } from "@/lib/api/real-estate/posting"
 import { formCustomValues } from "@/lib/directory/custom-fields"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { keepPickedFiles } from "@/lib/real-estate/picked-files"
 import {
   CONFIRM_DAYS,
@@ -54,6 +55,10 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
   const [draft, setDraft] = React.useState(start)
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
+  const me = useKnownVisitor((who) => {
+    setName((was) => was || who.name)
+    setEmail((was) => was || who.email)
+  })
   const [owns, setOwns] = React.useState(false)
   const [photos, setPhotos] = React.useState<File[]>([])
   const [trap, setTrap] = React.useState("")
@@ -66,7 +71,7 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
 
   const update = (patch: Partial<RealEstateDraft>) => setDraft((current) => ({ ...current, ...patch }))
   const problems = ownerFormProblems(draft, { name, email, owns, tried })
-  const dirty = photos.length > 0 || owns || Boolean(name || email) || JSON.stringify(draft) !== JSON.stringify(start)
+  const dirty = photos.length > 0 || owns || me.wrote(name) || me.wrote(email) || JSON.stringify(draft) !== JSON.stringify(start)
   const leave = () => void navigate({ to: "/real-estate", search: {} })
 
   async function send() {
@@ -180,7 +185,7 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
             onChange={setOwns}
           />
           <p className="text-sm text-muted-foreground">
-            An agent or a brokerage claims their listing on {form.siteName} instead, and posts from My listings.
+            An agent or a brokerage claims their listing on {form.siteName} instead, and posts from their dashboard.
           </p>
         </PosterCard>
       </RealEstatePosterCards>

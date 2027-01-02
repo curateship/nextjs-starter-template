@@ -41,6 +41,7 @@ import {
 } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
 import { sendDirectoryEmail } from "@/server/directory/mail"
+import { ringBell } from "@/server/my-dashboard/notices"
 
 /**
  * Events the public suggested on the Suggest an event page.
@@ -77,7 +78,7 @@ export type EventSubmission = {
   description: string
   /** Where an admin can look at the photo, or null with none. */
   photoUrl: string | null
-  /** Sent by the listing's owner from My listings, not the public form. */
+  /** Sent by the listing's owner from the business dashboard, not the public form. */
   fromOwner: boolean
   /** The owner's listing, which is the place. Null for the public's. */
   listingId: string | null
@@ -667,7 +668,7 @@ export async function reviewEventSubmission(
         .where(stillPending)
         .returning()
       if (!updated) throw new Error("Somebody has already dealt with this one.")
-      // The owner's own record takes the change too, so My listings shows the
+      // The owner's own record takes the change too, so the business dashboard shows the
       // event as it is now and its Change opens with what is live.
       await tx
         .update(eventSubmissions)
@@ -788,6 +789,24 @@ export async function decideEventSubmission(
     database
   )
 
+  const yes = input.decision === "approve"
+  await ringBell(
+    {
+      siteId: workspaceId,
+      to: submission.fromOwner && submission.listingId ? { ownerOfListing: submission.listingId } : { email: submission.submitterEmail },
+      text: submission.changes
+        ? yes
+          ? `Your change to ${submission.title} is live`
+          : `Your change to ${submission.title} was not made`
+        : !yes
+          ? `${submission.title} was not added`
+          : submission.fromOwner
+            ? `${submission.title} is on the Events page`
+            : `${submission.title} was accepted`,
+      href: submission.fromOwner && submission.listingId ? `/my/business/events?listing=${submission.listingId}` : "/my/sent",
+    },
+    database
+  )
   let emailed = false
   try {
     const sent = await send(

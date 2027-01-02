@@ -16,6 +16,9 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   tracker and Newsletters share: the left panel, Needs you, the open record, copies,
   featured spots, types, and the test that keeps them the same. Read it before any
   dashboard's own file.
+- `front-dashboards.md`: the member dashboard at `/my`, the business dashboard at
+  `/my/business` and the admin's summary page at `/my/site`: what each has, whose records
+  they show, and where the old addresses go.
 - `listings-dashboard.md` — what only the Listings dashboard does: its lists and tabs,
   the featured plans, requests, the open listing's lines, how a map pin fills in from
   the street address, and where the old Listings pages' addresses go.
@@ -119,7 +122,7 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   search, the sitemap and the feed, Google's event markup, the share card,
   adding events to a calendar or subscribing to them, duplicating an event,
   private events, the Suggest an event form with its review queue,
-  listing owners adding events from My listings, the Draft events
+  listing owners adding events from the business dashboard, the Draft events
   automation step that reads a page and drafts the events on it,
   reporting a problem on an event, free sign-ups with a seat limit, the
   waiting list that offers a freed seat to the front of the queue by email,
@@ -177,13 +180,13 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   with locked files, the stages, views, and the 90 and 30 days they are kept.
 - `real-estate-saves-and-alerts.md`: saving a property into the visitor's
   own lists, "Email me new ones" on the Real estate page, the emails about a
-  saved property, the one real estate email a day, the Real estate emails
+  saved property, the one real estate email a day, the Real estate alerts
   card on the Saved page, and the stop link.
 - `real-estate-featured.md`: featured properties: the admin's free switch,
   a plan an agent pays for, the top of one neighbourhood, Featured
   properties, and why a spot ends.
 - `real-estate-posting.md`: who posts properties and what they pay: the
-  settings, an agent's properties on My listings with what Ontario asks,
+  settings, an agent's properties in the business dashboard with what Ontario asks,
   the Post a property form, the confirm link, the private link, approving and
   paying, the unpaid return, the emails, and the invitation to post
   properties.
@@ -222,11 +225,11 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   the same place and why the rule needs the same street address, Not a
   duplicate, and everything a merge moves, refuses and forwards.
 - `needs-work.md` — Needs work in Listings' Filter: the four gaps a published listing can
-  have, filling them in place, and the two gaps an owner sees on My listings.
-- `owner-opening-hours.md` — the Opening hours box on My listings: what an
+  have, filling them in place, and the two gaps an owner sees in the business dashboard.
+- `owner-opening-hours.md` — the Opening hours box in the business dashboard: what an
   owner sends, the day that is refused for missing a time, what the server
   cleans, and the two weeks the admin reads before approving.
-- `where-my-listing-ranks.md` — the line on My listings that says where an
+- `where-my-listing-ranks.md` — the line in the business dashboard that says where an
   owner's listing stands in its category over 30 days, and why only the top
   ten say anything.
 - [No success toasts](no-success-toasts.md): nothing pops up when something works, and errors and part-done work still say so.

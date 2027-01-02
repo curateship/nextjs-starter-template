@@ -33,7 +33,7 @@ import { JOB_HOURS_LABELS, JOB_OPEN_DAYS, payText } from "@/lib/jobs/job-fields"
 import { focusRing } from "@/lib/layout/focus-ring"
 
 /**
- * "Jobs at Harbour Table" on My listings (task jobs/01, Parts 4 to 7): the
+ * "Jobs at Harbour Table" on the business dashboard (task jobs/01, Parts 4 to 7): the
  * jobs an owner has posted at their own listing, each with where it stands,
  * and "Add job", drawn as the deals above it are.
  *
@@ -44,15 +44,23 @@ import { focusRing } from "@/lib/layout/focus-ring"
 export function OwnerJobsCard({
   listing,
   owner,
+  fix,
+  fresh,
   onApplicants,
 }: {
   listing: OwnedListing
   owner: OwnerJobs
+  /** The job whose window opens with the page, from Needs you. */
+  fix?: string
+  /** How many applicants nobody has looked at, by job. The left list adds them up. */
+  fresh?: Map<string, number>
   onApplicants: (jobId: string) => void
 }) {
   const router = useRouter()
   /** The job being changed or fixed, "new" for a new one, or null while closed. */
-  const [editing, setEditing] = React.useState<OwnerJob | "new" | null>(null)
+  const [editing, setEditing] = React.useState<OwnerJob | "new" | null>(
+    () => owner.jobs[listing.listingId]?.find((job) => job.id === fix) ?? null
+  )
   // Held through each window's closing fade, so its words stay.
   const lastEditing = useLastValue(editing)
   const [filling, setFilling] = React.useState<OwnerJob | null>(null)
@@ -118,6 +126,7 @@ export function OwnerJobsCard({
                 <OwnerJobRow
                   key={job.id}
                   job={job}
+                  fresh={fresh?.get(job.id) ?? 0}
                   siteUrl={listing.siteUrl}
                   canAct={jobsOn}
                   busy={busy}
@@ -201,6 +210,7 @@ function datesOf(job: OwnerJob): string {
 
 function OwnerJobRow({
   job,
+  fresh,
   siteUrl,
   canAct,
   busy,
@@ -212,6 +222,8 @@ function OwnerJobRow({
   onApplicants,
 }: {
   job: OwnerJob
+  /** Its applicants nobody has looked at. */
+  fresh: number
   siteUrl: string
   /** The site's Jobs page is on, so there is somewhere for a job to go. */
   canAct: boolean
@@ -236,7 +248,7 @@ function OwnerJobRow({
   const canWithdraw = waiting || (open && changeWaiting)
   const line = [payText(details), details.hours ? JOB_HOURS_LABELS[details.hours] : ""].filter(Boolean).join(" · ")
   return (
-    <li className="grid gap-1 px-4 py-3">
+    <li className="grid grid-cols-1 gap-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 truncate text-sm font-medium">{details.title}</span>
         <Badge variant={badge.variant}>{badge.words}</Badge>
@@ -273,11 +285,12 @@ function OwnerJobRow({
               type="button"
               variant="outline"
               size="sm"
-              aria-label={`${job.applicants.toLocaleString()} ${plural(job.applicants, "applicant")} for ${details.title}`}
+              aria-label={`${job.applicants.toLocaleString()} ${plural(job.applicants, "applicant")}${fresh ? `, ${fresh.toLocaleString()} new,` : ""} for ${details.title}`}
               onClick={onApplicants}
             >
               <UsersIcon />
               {job.applicants.toLocaleString()} {plural(job.applicants, "applicant")}
+              {fresh ? `, ${fresh.toLocaleString()} new` : null}
             </Button>
           ) : null}
           {canChange ? (

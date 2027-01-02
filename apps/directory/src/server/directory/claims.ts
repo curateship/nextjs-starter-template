@@ -12,7 +12,14 @@ import type {
 } from "@/lib/directory/review-status"
 import type { RequestSort } from "@/lib/directory/request-sort"
 import { CLAIM_MESSAGE_MAX } from "@/lib/directory/field-lengths"
-import { cleanListingHours, type ListingHours } from "@/lib/directory/listing-details"
+import {
+  cleanChangedCustomValues,
+  cleanCustomValues,
+  mergeCustomValues,
+  type CustomSection,
+  type CustomValues,
+} from "@/lib/directory/custom-fields"
+import { cleanListingGallery, cleanListingHours, type ListingHours } from "@/lib/directory/listing-details"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import {
   cleanWrittenPageBody,
@@ -23,16 +30,21 @@ import { db, type CustomShellDb } from "@/server/db"
 import { fireClaimApproved } from "@/server/directory/automation-events"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { pinListingFromAddress } from "@/server/directory/listing-pin"
-import { updateListing } from "@/server/directory/listings"
+import { listCustomSections } from "@/server/directory/custom-sections"
+import { categoriesForListing, findListing, setListingCategories, updateListing } from "@/server/directory/listings"
 import {
+  categories,
+  categoryRelationships,
   directoryClaims,
   directoryFeaturedEntitlements,
   directoryListings,
   directoryOwnerEditRequests,
   directorySettings,
+  LISTING_CONTENT_TYPE,
   type DirectoryClaimRow,
 } from "@/server/directory/schema"
 import { awardsForOwnedListings, type OwnedListingAwards } from "@/server/directory/awards"
+import { directorySettingsFor } from "@/server/directory/settings"
 import { directorySiteUrl } from "@/server/directory/site-url"
 import { requestOrder } from "@/server/directory/request-order"
 import { isUniqueClash } from "@/server/directory/unique-clash"
@@ -642,6 +654,11 @@ export type OwnedListing = {
   contactLinks: ContactLinks
   body: WrittenPageNode
   hours: ListingHours
+  gallery: string[]
+  /** Its answers to the site's own fields. */
+  customValues: CustomValues
+  /** Its main category, or null for a listing filed nowhere. */
+  category: { id: string; name: string } | null
   siteName: string
   siteId: string
   siteUrl: string
@@ -775,6 +792,30 @@ export async function listingsOwnedBy(
     )
   )
 
+  const siteIds = [...new Set(rows.map((row) => row.listing.workspaceId))]
+  const sectionsOf = new Map(
+    await Promise.all(siteIds.map(async (id) => [id, await listCustomSections(id, database)] as const))
+  )
+  const mainCategories = new Map(
+    (
+      await database
+        .select({ listingId: categoryRelationships.contentId, id: categories.id, name: categories.name })
+        .from(categoryRelationships)
+        .innerJoin(categories, eq(categories.id, categoryRelationships.categoryId))
+        .where(
+          and(
+            inArray(categoryRelationships.workspaceId, siteIds),
+            eq(categoryRelationships.contentType, LISTING_CONTENT_TYPE),
+            eq(categoryRelationships.isPrimary, true),
+            inArray(
+              categoryRelationships.contentId,
+              rows.map((row) => row.listing.id)
+            )
+          )
+        )
+    ).map(({ listingId, ...category }) => [listingId, category])
+  )
+
   const siteUrlOf = (row: (typeof rows)[number]) =>
     directorySiteUrl({ subdomain: row.siteSubdomain, customDomain: row.siteCustomDomain || null })
   const awards = await awardsForOwnedListings(
@@ -790,6 +831,7 @@ export async function listingsOwnedBy(
 
   return rows.map((row, index) => {
     const change = newestChange.get(row.claimId)
+    const sections = sectionsOf.get(row.listing.workspaceId) ?? []
     return {
       claimId: row.claimId,
       listingId: row.listing.id,
@@ -806,12 +848,15 @@ export async function listingsOwnedBy(
       contactLinks: cleanContactLinks(row.listing.contactLinks),
       body: cleanWrittenPageBody(row.listing.body),
       hours: cleanListingHours(row.listing.hours),
+      gallery: cleanListingGallery(row.listing.gallery),
+      customValues: cleanCustomValues(sections, row.listing.customValues),
+      category: mainCategories.get(row.listing.id) ?? null,
       siteName: row.siteName,
       siteId: row.listing.workspaceId,
       siteUrl: siteUrlOf(row),
       badgesEnabled: row.badgesEnabled ?? false,
       pendingRequestId: change?.status === "pending" ? change.id : null,
-      pendingChanges: change?.status === "pending" ? readChanges(change.changes) : null,
+      pendingChanges: change?.status === "pending" ? readChanges(change.changes, sections) : null,
       changeRefused: change?.status === "rejected" ? change.reviewNote : null,
       rank: ranks[index] ?? null,
       awards: awards.get(row.listing.id) ?? { open: [], badges: [] },
@@ -824,10 +869,11 @@ export async function listingsOwnedBy(
  * cleaners again because the database hands their keys back in an order of
  * its own, and the card compares them with the listing's as text.
  */
-function readChanges(stored: unknown): OwnerChanges {
+function readChanges(stored: unknown, sections: CustomSection[]): OwnerChanges {
   const changes = { ...(stored as OwnerChanges | null) }
   if (changes.contactLinks) changes.contactLinks = cleanContactLinks(changes.contactLinks)
   if (changes.hours) changes.hours = cleanListingHours(changes.hours)
+  if (changes.customValues) changes.customValues = cleanChangedCustomValues(sections, changes.customValues)
   return changes
 }
 
@@ -847,6 +893,12 @@ export type OwnerChanges = {
   body?: WrittenPageNode
   /** The whole week, never one day: a day left out of it is a closed day. */
   hours?: ListingHours
+  /** Every photo it would have after the main one, in order. */
+  gallery?: string[]
+  /** Only the site's own fields that changed, an emptied one as its blank. */
+  customValues?: CustomValues
+  /** The category that takes the place of its main one. */
+  categoryId?: string
 }
 
 /**
@@ -869,6 +921,9 @@ export async function requestOwnerEdit(
     contactLinks?: unknown
     body?: unknown
     hours?: unknown
+    gallery?: unknown
+    customValues?: unknown
+    categoryId?: string
   },
   database: CustomShellDb = db
 ): Promise<{ id: string; listingTitle: string; workspaceId: string }> {
@@ -917,6 +972,19 @@ export async function requestOwnerEdit(
   if (changes.hours !== undefined) {
     proposed.hours = cleanListingHours(changes.hours)
   }
+  if (changes.gallery !== undefined) proposed.gallery = cleanListingGallery(changes.gallery)
+  if (changes.customValues !== undefined) {
+    const sections = await listCustomSections(claim.claim.workspaceId, database)
+    const answers = cleanChangedCustomValues(sections, changes.customValues)
+    if (Object.keys(answers).length) proposed.customValues = answers
+  }
+  if (changes.categoryId !== undefined) {
+    const choices = await ownerCategoryChoices(claim.claim.workspaceId, database)
+    if (!choices.some((choice) => choice.id === changes.categoryId)) {
+      throw new Error("That category is not on this site any more. Pick another.")
+    }
+    proposed.categoryId = changes.categoryId
+  }
 
   if (Object.keys(proposed).length === 0) {
     throw new Error("Nothing has been changed yet.")
@@ -951,6 +1019,69 @@ export async function requestOwnerEdit(
     listingTitle: claim.listingTitle,
     workspaceId: claim.claim.workspaceId,
   }
+}
+
+/**
+ * The categories an owner may ask to move to: the site's own, without its
+ * neighbourhoods, which say where a place is and not what it is.
+ */
+export async function ownerCategoryChoices(
+  workspaceId: string,
+  database: CustomShellDb = db
+): Promise<{ id: string; name: string }[]> {
+  const [settings, rows] = await Promise.all([
+    directorySettingsFor(workspaceId, database),
+    database
+      .select({ id: categories.id, name: categories.name, parentId: categories.parentId })
+      .from(categories)
+      .where(eq(categories.workspaceId, workspaceId))
+      .orderBy(asc(categories.name)),
+  ])
+  const neighbourhoods = settings.neighbourhoodCategoryId
+  return rows
+    .filter((row) => !neighbourhoods || (row.id !== neighbourhoods && row.parentId !== neighbourhoods))
+    .map(({ id, name }) => ({ id, name }))
+}
+
+/**
+ * Moves a listing to the category its owner asked for: it takes the place of
+ * the main one, and every other category stays. A featured spot bought on the
+ * old category's page ends with the move, because it can show nowhere else,
+ * and a monthly one is stopped by the background check that stops every
+ * revoked spot still charging (`featured-renewals.ts`).
+ */
+async function moveToCategory(
+  workspaceId: string,
+  listingId: string,
+  categoryId: string,
+  adminId: string,
+  tx: CustomShellDb
+): Promise<void> {
+  const filed = await categoriesForListing(workspaceId, listingId, tx)
+  const old = filed.find((row) => row.isPrimary)?.categoryId
+  if (old === categoryId) return
+  const [category] = await tx
+    .select({ name: categories.name })
+    .from(categories)
+    .where(and(eq(categories.id, categoryId), eq(categories.workspaceId, workspaceId)))
+    .limit(1)
+  if (!category) throw new Error("The category they asked for has been deleted. Reject this change, or add the category again.")
+  const others = filed.map((row) => row.categoryId).filter((id) => id !== old)
+  await setListingCategories(workspaceId, listingId, [categoryId, ...others], categoryId, tx)
+  if (!old) return
+  const at = now()
+  await tx
+    .update(directoryFeaturedEntitlements)
+    .set({ status: "revoked", revokedByUserId: adminId, revokedAt: at, revokeNote: `The listing moved to ${category.name}.`.slice(0, 500), updatedAt: at })
+    .where(
+      and(
+        eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
+        eq(directoryFeaturedEntitlements.listingId, listingId),
+        eq(directoryFeaturedEntitlements.categoryId, old),
+        eq(directoryFeaturedEntitlements.status, "active"),
+        gt(directoryFeaturedEntitlements.endsAt, at)
+      )
+    )
 }
 
 /**
@@ -993,6 +1124,8 @@ export type EditRequestSummary = {
   ownerName: string
   ownerEmail: string
   changes: OwnerChanges
+  /** The category it is in now and the one they ask for, by name, and the featured spot that ends with the move. Null while none is asked. */
+  move: { from: string; to: string; spotEnding: string | null } | null
   status: EditRequestStatus
   reviewNote: string
   createdAt: Date
@@ -1031,6 +1164,30 @@ export async function listEditRequests(
       listingImage: directoryListings.featuredImage,
       ownerName: customShellUsers.name,
       ownerEmail: customShellUsers.email,
+      moveTo: sql<string | null>`(
+        select name from categories
+        where workspace_id = ${directoryOwnerEditRequests.workspaceId}
+          and id = ${directoryOwnerEditRequests.changes} ->> 'categoryId'
+      )`,
+      moveFrom: sql<string | null>`(
+        select now_in.name from category_relationships cr
+        inner join categories now_in on now_in.id = cr.category_id
+        where cr.content_id = ${directoryOwnerEditRequests.listingId}
+          and cr.content_type = ${LISTING_CONTENT_TYPE} and cr.is_primary
+        limit 1
+      )`,
+      // Only a spot on the page of the category it would leave.
+      spotEnding: sql<string | null>`(
+        select fc.name from directory_featured_entitlements fe
+        inner join category_relationships cr
+          on cr.content_id = fe.listing_id and cr.content_type = ${LISTING_CONTENT_TYPE}
+          and cr.category_id = fe.category_id and cr.is_primary
+        inner join categories fc on fc.id = fe.category_id
+        where fe.listing_id = ${directoryOwnerEditRequests.listingId}
+          and fe.status = 'active' and fe.ends_at > now()
+          and fe.category_id <> ${directoryOwnerEditRequests.changes} ->> 'categoryId'
+        limit 1
+      )`,
       total: sql<number>`count(*) over ()::int`,
     })
     .from(directoryOwnerEditRequests)
@@ -1063,12 +1220,38 @@ export async function listEditRequests(
     ownerName: row.ownerName,
     ownerEmail: row.ownerEmail,
     changes: (row.request.changes ?? {}) as OwnerChanges,
+    move: (row.request.changes as OwnerChanges | null)?.categoryId
+      ? { from: row.moveFrom ?? "", to: row.moveTo ?? "A category that has been deleted", spotEnding: row.request.status === "pending" ? row.spotEnding : null }
+      : null,
     status: row.request.status as EditRequestStatus,
     reviewNote: row.request.reviewNote,
     createdAt: row.request.createdAt,
     reviewedAt: row.request.reviewedAt,
   }))
   return { requests, total: rows[0]?.total ?? 0 }
+}
+
+/**
+ * A change that waits, for its preview: only for the owner who sent it, or an
+ * admin working on its site. Anybody else gets the same null as for a change
+ * that never was.
+ */
+export async function changeToPreview(
+  requestId: string,
+  reader: { userId: string; adminOf: string | null },
+  database: CustomShellDb = db
+): Promise<{ workspaceId: string; listingId: string; changes: OwnerChanges; mine: boolean } | null> {
+  const [found] = await database
+    .select({ request: directoryOwnerEditRequests, ownerId: directoryClaims.userId, claim: directoryClaims.status })
+    .from(directoryOwnerEditRequests)
+    .innerJoin(directoryClaims, eq(directoryClaims.id, directoryOwnerEditRequests.claimId))
+    .where(and(eq(directoryOwnerEditRequests.id, requestId), eq(directoryOwnerEditRequests.status, "pending")))
+    .limit(1)
+  if (!found) return null
+  const { workspaceId, listingId, changes } = found.request
+  const mine = found.ownerId === reader.userId && found.claim === "approved"
+  if (!mine && reader.adminOf !== workspaceId) return null
+  return { workspaceId, listingId, changes: readChanges(changes, await listCustomSections(workspaceId, database)) ?? {}, mine }
 }
 
 /**
@@ -1146,8 +1329,15 @@ export async function reviewEditRequest(
   // still said "waiting" would come back to the admin a second time and be
   // applied twice.
   await database.transaction(async (tx) => {
-    const changes = (found.request.changes ?? {}) as OwnerChanges
-    await updateListing(workspaceId, found.request.listingId, changes, tx)
+    const { categoryId, customValues, ...changes } = (found.request.changes ?? {}) as OwnerChanges
+    const listing = customValues ? await findListing(workspaceId, found.request.listingId, tx) : null
+    await updateListing(
+      workspaceId,
+      found.request.listingId,
+      { ...changes, ...(listing && customValues ? { customValues: mergeCustomValues(listing.customValues, customValues) } : {}) },
+      tx
+    )
+    if (categoryId) await moveToCategory(workspaceId, found.request.listingId, categoryId, input.reviewerId, tx)
 
     const [updated] = await tx
       .update(directoryOwnerEditRequests)

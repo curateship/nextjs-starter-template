@@ -20,7 +20,7 @@ arrow.
 
 | Dashboard | Rows before the toggles | Toggles and their rows |
 | --- | --- | --- |
-| Listings | Claims, Time zone, Clear cached pages | **Directory page:** Page, Title and intro, Listing order, Category cards, Map, Search by town. **Listing pages:** Neighbourhoods, Messages, Badges. **Deals and awards:** Deals title and intro, Deals sign-up box, Awards title and intro |
+| Listings | Claims, Time zone, Clear cached pages | **Directory page:** Page, Title and intro, Listing order, Category cards, Map, Search by town. **Listing pages:** Neighbourhoods, Messages, Badges. **Deals and awards:** Deals title and intro, Deals sign-up box, Awards title and intro. **Member and business dashboards:** Member title and intro, Business title and intro |
 | Events | Time zone | **Events page:** Page, Title and intro, Festivals title and intro, Sign-up box |
 | Jobs | Pay shown | **Jobs page:** Page, Title and intro, Sign-up box |
 | Posts | Time zone | **Posts page:** Page, Title and intro, Cards, Large first post, Posts on top. **Post pages:** Cover image, one for each extra, Sign-up box |
@@ -45,6 +45,8 @@ arrow.
   somebody typed.
 - **The title** is the heading, the browser tab and the trail on that page. The
   trail on a page under it, such as one job, keeps the plain name.
+- **The member and business dashboards** have a title and intro too, saved with the others.
+  `front-dashboards.md` says where each shows.
 - **Limits:** 60 characters for a title and 200 for the line under it.
 - **Events always keeps its line about the time zone,** under whatever is typed.
 - **Saved in** `directory_settings.page_words` (migration 0193, which only adds the

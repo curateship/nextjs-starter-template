@@ -36,6 +36,7 @@ import { sendDirectoryEmail } from "@/server/directory/mail"
 import type { VisitorSite } from "@/server/directory/public"
 import { adminGet, adminPost } from "@/server/guards"
 import { getStorageSettingsStatus } from "@/server/media/storage-settings"
+import { ringBell } from "@/server/my-dashboard/notices"
 import { readerSiteUrl } from "@/server/posts/own-links"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
@@ -284,12 +285,18 @@ const decideFn = createServerFn({ method: "POST" })
       : live
         ? [
             `Your page is on the site, and it is yours to look after.`,
-            `Sign in or make an account with this email address (${answered.contactEmail}), then open My listings to change what the page says.`,
+            `Sign in or make an account with this email address (${answered.contactEmail}), then open your dashboard to change what the page says.`,
             note,
           ]
         : thisIsMe
           ? ["What you sent was accepted. Your page goes up once we have finished it.", note]
           : [`What you sent about ${personName} was accepted. The page goes up once we have finished it.`, note]
+    await ringBell({
+      siteId: site,
+      to: { email: answered.contactEmail },
+      text: !person ? `${personName} was not added` : live ? "Your page is up" : `${personName} was accepted`,
+      href: live ? "/my/business/people" : "/my/sent",
+    })
     return {
       person: person && { id: person.id, published: person.published },
       emailed: await emailedAnswer({
@@ -297,7 +304,7 @@ const decideFn = createServerFn({ method: "POST" })
         to: answered.contactEmail,
         subject: live ? "Your page is up" : `About ${personName}`,
         lines: lines.filter(Boolean),
-        action: live && person ? { label: "Open My listings", url: `${url}/my-listings` } : (pointTo ?? undefined),
+        action: live && person ? { label: "Open your dashboard", url: `${url}/my/business/people` } : (pointTo ?? undefined),
       }),
     }
   })

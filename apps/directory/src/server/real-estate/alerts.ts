@@ -10,6 +10,7 @@ import { readDeal } from "@/lib/real-estate/real-estate-fields"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { categories } from "@/server/directory/schema"
+import { isUniqueClash } from "@/server/directory/unique-clash"
 import { siteForJobs } from "@/server/jobs/site"
 import { listRealEstateKinds } from "@/server/real-estate/kinds"
 import { siteNeighbourhoods } from "@/server/real-estate/neighbourhoods"
@@ -128,7 +129,13 @@ export async function realEstateMailChoices(
 }
 
 /** One site's real estate emails for an account, as its saved page shows them. */
-export type SiteRealEstateMail = RealEstateMailChoices & { siteId: string; siteName: string; siteUrl: string }
+export type SiteRealEstateMail = RealEstateMailChoices & {
+  siteId: string
+  siteName: string
+  siteUrl: string
+  /** The site's neighbourhoods, for changing an alert's. */
+  areas: { name: string; slug: string }[]
+}
 
 /**
  * Every site this account has asked for real estate emails from, by name:
@@ -142,11 +149,18 @@ export async function realEstateMailForUser(userId: string, database: CustomShel
     .where(eq(realEstateMailReaders.userId, userId))
   const sites = await Promise.all(
     readers.map(async ({ siteId }) => {
-      const [site, choices] = await Promise.all([
+      const [site, choices, areas] = await Promise.all([
         siteForJobs(siteId, database),
         realEstateMailChoices(siteId, userId, database),
+        siteNeighbourhoods(siteId, database),
       ])
-      return { siteId, siteName: site.name, siteUrl: site.url, ...choices }
+      return {
+        siteId,
+        siteName: site.name,
+        siteUrl: site.url,
+        areas: areas.map(({ name, slug }) => ({ name, slug })),
+        ...choices,
+      }
     })
   )
   return sites.sort((a, b) => a.siteName.localeCompare(b.siteName))
@@ -192,6 +206,50 @@ export async function createRealEstateAlert(
       createdAt: at,
     })
     .onConflictDoNothing()
+  return realEstateMailChoices(workspaceId, userId, database)
+}
+
+/** What Change on an alert can set. The rest of it, its tab and its kind, stays. */
+export type RealEstateAlertChange = Pick<RealEstateAlertSearch, "area" | "min" | "max" | "beds">
+
+/**
+ * Changes one of this account's own alerts (task directory/52, Part 47). It
+ * starts again from now: a changed alert must not email properties that were
+ * already up, which is what `createdAt` decides in `alert-mail.ts`.
+ */
+export async function changeRealEstateAlert(
+  workspaceId: string,
+  userId: string,
+  alertId: string,
+  change: RealEstateAlertChange,
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<RealEstateMailChoices> {
+  const areas = change.area ? await siteNeighbourhoods(workspaceId, database) : []
+  const neighbourhoodId = areas.find((each) => each.slug === change.area)?.id ?? null
+  if (change.area && !neighbourhoodId) throw new Error("That neighbourhood is not on this site any more. Pick another.")
+  if (change.min !== undefined && change.max !== undefined && change.min > change.max) {
+    throw new Error("The lowest price is above the highest one.")
+  }
+  try {
+    const [changed] = await database
+      .update(realEstateAlerts)
+      .set({
+        neighbourhoodId,
+        minCents: change.min === undefined ? null : change.min * 100,
+        maxCents: change.max === undefined ? null : change.max * 100,
+        beds: change.beds ?? null,
+        createdAt: at,
+      })
+      .where(
+        and(eq(realEstateAlerts.id, alertId), eq(realEstateAlerts.workspaceId, workspaceId), eq(realEstateAlerts.userId, userId))
+      )
+      .returning({ id: realEstateAlerts.id })
+    if (!changed) throw new Error("That alert is not here any more.")
+  } catch (error) {
+    if (isUniqueClash(error, "ux_real_estate_alerts_same")) throw new Error("You already have an alert for exactly that.")
+    throw error
+  }
   return realEstateMailChoices(workspaceId, userId, database)
 }
 

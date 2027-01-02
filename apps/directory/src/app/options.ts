@@ -29,6 +29,7 @@ import {
 } from "@/lib/directory/front-page-kinds"
 import { DIRECTORY_AUTOMATION_NODES } from "@/lib/directory/automation-nodes"
 import { draftEventsNode } from "@/lib/events/draft-events-step"
+import { accountLinks } from "@/lib/my-dashboard/entries"
 import { newsletterBlockLabel, newsletterBlockName } from "@/lib/newsletters/block-kinds"
 import { NEWSLETTER_BLOCKS } from "@/lib/newsletters/block-types"
 import { writeNewsletterNode } from "@/lib/newsletters/write-newsletter-step"
@@ -264,5 +265,26 @@ export const appOptions: AppOptions = {
      * `workspace`, so a shell update still has something to merge into.
      */
     word: { one: "site", many: "sites" },
+  },
+  /**
+   * The public top bar for somebody signed in (task directory/52, Stage 2): the
+   * bell, and links to the two front dashboards in place of Dashboard.
+   */
+  publicHeader: {
+    bell: { feedbackHref: (id) => `/my?feedback=${encodeURIComponent(id)}` },
+    accountLinks: async () => {
+      const { loadAccountMenu } = await import("@/lib/api/my-dashboard/my-dashboard")
+      return accountLinks(await loadAccountMenu())
+    },
+  },
+  notifications: {
+    /** Where one of this app's notices goes. Its words are the shell's own row, so they need no asking. */
+    detailsFor: async (notices) => {
+      const ids = notices.filter((notice) => notice.type === "app_activity").map((notice) => notice.id)
+      if (!ids.length) return {}
+      const { loadNoticeLinks } = await import("@/lib/api/my-dashboard/my-dashboard")
+      const links = await loadNoticeLinks(ids)
+      return Object.fromEntries(Object.entries(links).map(([id, href]) => [id, { href }]))
+    },
   },
 }

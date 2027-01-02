@@ -658,6 +658,33 @@ export function cleanCustomValues(
   return values
 }
 
+/**
+ * Only the answers sent, each cleaned, with an emptied one kept as its blank.
+ * An owner's change holds what they changed and nothing else, so `mergeCustomValues`
+ * can lay it over whatever the listing says by the time it is approved.
+ */
+export function cleanChangedCustomValues(sections: CustomSection[], raw: unknown): CustomValues {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, Record<string, unknown> | null | undefined>
+  const cleaned = cleanCustomValues(sections, raw)
+  const values: CustomValues = {}
+  for (const section of sections) {
+    const sent = source[section.slug]
+    if (!sent || typeof sent !== "object") continue
+    for (const field of section.fields) {
+      if (!Object.hasOwn(sent, field.key)) continue
+      ;(values[section.slug] ??= {})[field.key] = cleaned[section.slug]?.[field.key] ?? blankCustomValue(field)
+    }
+  }
+  return values
+}
+
+/** Answers with an owner's changed ones laid over them. */
+export function mergeCustomValues(saved: CustomValues, changed: CustomValues): CustomValues {
+  const merged = { ...saved }
+  for (const [section, answers] of Object.entries(changed)) merged[section] = { ...merged[section], ...answers }
+  return merged
+}
+
 function cleanRepeaterRows(
   field: CustomRepeaterField,
   value: unknown

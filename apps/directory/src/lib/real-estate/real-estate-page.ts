@@ -84,7 +84,7 @@ export type RealEstatePageSearch = {
 const TAB_ONLY_KEYS = ["min", "max", "free", "furnished", "pets"] as const satisfies readonly (keyof RealEstatePageSearch)[]
 
 const MAX_PLACE_LENGTH = 120
-const MAX_DOLLARS = PRICE_MAX_CENTS / 100
+export const MAX_DOLLARS = PRICE_MAX_CENTS / 100
 
 function readDollars(value: unknown): number | undefined {
   const amount = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN

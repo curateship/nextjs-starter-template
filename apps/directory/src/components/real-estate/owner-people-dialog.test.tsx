@@ -29,7 +29,7 @@ import type * as React from "react"
 import { OwnerPeopleDialog } from "@/components/real-estate/owner-people-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
-/** An agent's windows of people on My listings (task polish/18, Parts 9 and 25). */
+/** An agent's windows of people on the business dashboard (task polish/18, Parts 9 and 25). */
 
 let root: Root
 beforeEach(() => {

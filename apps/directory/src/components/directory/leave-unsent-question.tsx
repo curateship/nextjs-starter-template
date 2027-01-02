@@ -5,16 +5,28 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { listOfWords } from "@/lib/directory/awards"
 
 /**
- * Asks before My listings is left with changes nobody sent (task polish/38,
- * Part 32). One for the whole page, naming the listings that have some.
+ * Asks before the business dashboard's Listing or People is left with changes
+ * nobody sent (task polish/38, Part 32). One for the whole page, naming the
+ * listings that have some.
  *
- * - The page's own windows live in its address (`?applicants=`, `?enquiries=`
- *   and the rest). Opening one stays on the page, so nothing is asked.
+ * - Picking another listing at the top keeps the address and swaps the boxes
+ *   under it, so it asks too.
+ * - Anything else in the address is a window over the page, and asks nothing.
  * - Closing the tab, or going to another site, gets the browser's question.
  */
-export function LeaveUnsentQuestion({ titles }: { titles: string[] }) {
+export function LeaveUnsentQuestion({
+  titles,
+  listingId,
+}: {
+  titles: string[]
+  /** The listing the boxes are about, on a page that shows one of several. */
+  listingId?: string
+}) {
   const blocker = useBlocker({
-    shouldBlockFn: leavesThePage,
+    shouldBlockFn: ({ current, next }) => {
+      const asked = (next.search as { listing?: string } | undefined)?.listing
+      return current.pathname !== next.pathname || (listingId !== undefined && asked !== undefined && asked !== listingId)
+    },
     enableBeforeUnload: true,
     disabled: titles.length === 0,
     withResolver: true,
@@ -33,6 +45,3 @@ export function LeaveUnsentQuestion({ titles }: { titles: string[] }) {
     />
   )
 }
-
-const leavesThePage = ({ current, next }: { current: { pathname: string }; next: { pathname: string } }) =>
-  current.pathname !== next.pathname

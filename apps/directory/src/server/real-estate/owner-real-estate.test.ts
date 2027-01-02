@@ -231,6 +231,8 @@ describe("a change to an active property", () => {
     const change = idOf(await changeOwnerRealEstate(agent.id, id, agentSend({ title: "Brick house, reduced" }), database))
     const answer = await decide(change, false, "Keep the title as it was.")
     expect(answer.mail[0]!.lines.join(" ")).toContain("Keep the title as it was.")
+    // On the site their account is on, at the listing it was posted through.
+    expect(answer.mail[0]!.action?.url).toBe(`${world.alpha.url}/my/business/properties?listing=${world.realty.id}`)
     expect((await propertyRow(database, id))!.title).toBe("Brick house")
     expect((await card())[0]).toMatchObject({ change: { status: "refused", note: "Keep the title as it was." } })
   })

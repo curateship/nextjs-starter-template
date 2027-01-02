@@ -59,6 +59,9 @@ three boxes, limits, human check and 30 days, and rows in the same table with th
 person in place of the listing. Its switch is Messages in People's left ⋮,
 and they can turn it off for their own page (`people-claims.md`).
 
+**The owner reads them in the business dashboard too,** under Messages, for the same 30 days
+(`front-dashboards.md`). One whose email never arrived says so there.
+
 There is no admin screen for these rows yet. Questions from "Ask about this
 job" are kept in the same table, with the job in place of the listing
 (`jobs.md`).

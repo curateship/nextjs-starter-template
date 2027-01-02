@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto"
 
-import { and, asc, count, eq, isNull, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm"
 
 import { cleanListingHours } from "@/lib/directory/listing-details"
 import {
@@ -342,6 +342,69 @@ export async function listClaims(
     .orderBy(asc(promotionClaims.createdAt), asc(promotionClaims.id))
 }
 
+/** One deal code of a member's own, for their dashboard. */
+export type MyDealCode = {
+  id: string
+  code: string
+  dealTitle: string
+  headline: string
+  listingTitle: string
+  claimedAt: Date
+  usedAt: Date | null
+  /** The deal's last day, "2026-10-12", or null for none. */
+  endDate: string | null
+  /** The deal is over by the site's clock. */
+  ended: boolean
+  /** The code's own page opens: the deal and its listing are both still published. */
+  opens: boolean
+}
+
+/**
+ * The codes claimed with this email on this site, the ones still good to use
+ * first, then newest first (task directory/52, Part 2). The caller proves the
+ * email is the reader's own (`confirmedEmail`).
+ */
+export async function myDealCodes(
+  siteId: string,
+  email: string,
+  at: Date = new Date(),
+  database: CustomShellDb = db
+): Promise<MyDealCode[]> {
+  const [rows, timeZone] = await Promise.all([
+    database
+      .select({
+        id: promotionClaims.id,
+        code: promotionClaims.code,
+        claimedAt: promotionClaims.createdAt,
+        usedAt: promotionClaims.usedAt,
+        dealTitle: sitePromotions.title,
+        headline: sitePromotions.headline,
+        startDate: sitePromotions.startDate,
+        endDate: sitePromotions.endDate,
+        times: sitePromotions.times,
+        endedAt: sitePromotions.endedAt,
+        dealStatus: sitePromotions.status,
+        listingTitle: directoryListings.title,
+        listingStatus: directoryListings.status,
+      })
+      .from(promotionClaims)
+      .innerJoin(sitePromotions, eq(sitePromotions.id, promotionClaims.promotionId))
+      .innerJoin(directoryListings, listingOfPromotion)
+      .where(and(eq(promotionClaims.workspaceId, siteId), eq(promotionClaims.email, email), holdsPlace))
+      .orderBy(desc(promotionClaims.createdAt), asc(promotionClaims.id))
+      .limit(200),
+    siteTimeZone(siteId, database),
+  ])
+  const now = wallClockAt(timeZone, at)
+  const codes = rows.map(({ startDate, times, endedAt, dealStatus, listingStatus, ...row }) => ({
+    ...row,
+    ended: dealStage({ startDate, endDate: row.endDate, endedAt, times: cleanListingHours(times) }, now) === "ended",
+    opens: dealStatus === "published" && listingStatus === "published",
+  }))
+  const good = (code: MyDealCode) => !code.usedAt && !code.ended && code.opens
+  return [...codes.filter(good), ...codes.filter((code) => !good(code))]
+}
+
 /** Takes somebody's claim away, which frees their place. */
 export async function removeClaim(
   workspaceId: string,
@@ -554,4 +617,35 @@ export async function markCodeUsed(
     done: marked.length > 0,
     found: await readCodeAtCounter(siteId, code, database),
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Codes claimed at each of these listings' deals in the last 30 days, and in the 30 before. Counts only, never who. */
+export async function codesClaimedAtListings(
+  siteId: string,
+  listingIds: string[],
+  at: Date = new Date(),
+  database: CustomShellDb = db
+): Promise<Map<string, { now: number; before: number }>> {
+  if (!listingIds.length) return new Map()
+  const month = new Date(at.getTime() - 30 * DAY_MS).toISOString()
+  const rows = await database
+    .select({
+      listingId: sitePromotions.listingId,
+      now: sql<number>`count(*) filter (where ${promotionClaims.createdAt} > ${month}::timestamptz)::int`,
+      before: sql<number>`count(*) filter (where ${promotionClaims.createdAt} <= ${month}::timestamptz)::int`,
+    })
+    .from(promotionClaims)
+    .innerJoin(sitePromotions, eq(sitePromotions.id, promotionClaims.promotionId))
+    .where(
+      and(
+        eq(promotionClaims.workspaceId, siteId),
+        inArray(sitePromotions.listingId, listingIds),
+        holdsPlace,
+        gt(promotionClaims.createdAt, new Date(at.getTime() - 60 * DAY_MS))
+      )
+    )
+    .groupBy(sitePromotions.listingId)
+  return new Map(rows.map(({ listingId, ...counts }) => [listingId, counts]))
 }

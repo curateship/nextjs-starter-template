@@ -23,6 +23,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { stageOrder, visitorOrder } from "@/server/directory/visitor-order"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { queueResumeDelete, resumesTaken, storeResume } from "@/server/jobs/resumes"
+import { ringBell } from "@/server/my-dashboard/notices"
 import { posterLinkFor } from "@/server/real-estate/enquiries"
 import type { SendRealEstateMail } from "@/server/real-estate/real-estate-mail"
 import { realEstateApplicationFiles, realEstateApplications, siteRealEstate } from "@/server/real-estate/schema"
@@ -185,6 +186,15 @@ export async function applyToRent(
   }
   if (!saved) return { sent: true, mailed: true }
 
+  await ringBell(
+    {
+      siteId: site.id,
+      to: { userId: property.ownerUserId },
+      text: `New application for ${property.title}`,
+      href: `/my/business/properties?applications=${property.id}`,
+    },
+    database
+  )
   const inMail = { workspaceId: site.id, title: property.title }
   const told = property.enquiryEmail
     ? await mailRentalApplicationToPoster(

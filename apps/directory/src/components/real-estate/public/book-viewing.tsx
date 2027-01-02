@@ -19,6 +19,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { bookViewingTime } from "@/lib/api/real-estate/visitor-forms"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import {
   ENQUIRY_EMAIL_MAX,
@@ -64,6 +65,10 @@ export function BookViewing({
   /** The time just booked, in its own words, kept after the list has read again. */
   const [booked, setBooked] = React.useState("")
   const [values, setValues] = React.useState(EMPTY)
+  const me = useKnownVisitor(({ name, email }) =>
+    setValues((was) => ({ ...was, name: was.name || name, email: was.email || email })),
+    picked
+  )
   const boxes = useLeftBoxes<Box>()
   const [sending, setSending] = React.useState(false)
   const humanCheck = React.useRef<HumanCheckHandle>(null)
@@ -159,7 +164,7 @@ export function BookViewing({
         </ul>
         <p className="text-xs text-muted-foreground">Click a time to book it. Each one says how long it runs before you confirm.</p>
       </CardContent>
-      <FormDialog open={picked !== null} dirty={Boolean(values.name.trim() || values.email.trim())} busy={sending} onClose={close}>
+      <FormDialog open={picked !== null} dirty={me.wrote(values.name) || me.wrote(values.email)} busy={sending} onClose={close}>
         {(requestClose) => (
           <DialogContent variant="admin" className="sm:max-w-lg">
             <DialogHeader>

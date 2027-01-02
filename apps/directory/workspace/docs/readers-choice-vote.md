@@ -190,13 +190,13 @@ gave.
 
 ## The owner's side
 
-- **While voting is open,** My listings shows each award the listing is on the
+- **While voting is open,** the business dashboard shows each award the listing is on the
   ballot for, with its "Vote for us" link and a **Print the poster** button.
   Both open the award's page with the owner's place already picked in every question
   it is on the ballot for. The poster is a plain page with "Vote for <place>",
   the questions, a black-on-white QR code of the link and when voting closes,
   so printing it prints nothing else. While the Awards page is switched off,
-  neither shows. The line on My listings, the poster and the email all name
+  neither shows. The line in the business dashboard, the poster and the email all name
   the site's time zone after the closing time, "5:00 PM Eastern Time", as the
   award's own page does. Copy link reads "Copied" for two seconds.
 - **When voting opens,** every approved owner with a listing on a ballot gets

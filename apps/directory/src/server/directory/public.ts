@@ -27,7 +27,9 @@ import {
 import {
   cleanCustomValues,
   customSectionsForDisplay,
+  mergeCustomValues,
   type CustomSectionView,
+  type CustomValues,
 } from "@/lib/directory/custom-fields"
 import {
   countedFieldFilters,
@@ -65,7 +67,7 @@ import {
 } from "@/lib/pages/site-search"
 import { appUrl } from "@/server/app-url"
 import { db, type CustomShellDb } from "@/server/db"
-import { claimedListingIds, claimStateFor } from "@/server/directory/claims"
+import { claimedListingIds, claimStateFor, type OwnerChanges } from "@/server/directory/claims"
 import { distanceKmFrom } from "@/server/directory/distance"
 import {
   activeFeaturedForListings,
@@ -1735,11 +1737,12 @@ async function readPublicListingUncached(
     .where(and(hasPageOnSite(site.id), eq(directoryListings.slug, slug)))
     .limit(1)
 
-  if (!row) return null
-  const closed = row.status === "closed"
-  const coordinates = cleanListingCoordinates(row.latitude, row.longitude)
+  return row ? listingPageFrom(site, row, await categoriesOnPage(site.id, row.id, database), database) : null
+}
 
-  const links = await database
+/** What a listing is filed under, its main category first. */
+function categoriesOnPage(siteId: string, listingId: string, database: CustomShellDb) {
+  return database
     .select({
       id: categories.id,
       name: categories.name,
@@ -1753,13 +1756,23 @@ async function readPublicListingUncached(
     .innerJoin(categories, eq(categories.id, categoryRelationships.categoryId))
     .where(
       and(
-        eq(categoryRelationships.workspaceId, site.id),
+        eq(categoryRelationships.workspaceId, siteId),
         eq(categoryRelationships.contentType, LISTING_CONTENT_TYPE),
-        eq(categoryRelationships.contentId, row.id)
+        eq(categoryRelationships.contentId, listingId)
       )
     )
     .orderBy(desc(categoryRelationships.isPrimary), asc(categories.name))
+}
 
+/** A listing's page from its row. A change that waits is laid over the row first, for its preview. */
+async function listingPageFrom(
+  site: VisitorSite,
+  row: typeof directoryListings.$inferSelect,
+  links: Awaited<ReturnType<typeof categoriesOnPage>>,
+  database: CustomShellDb
+): Promise<CachedPublicListingPage> {
+  const closed = row.status === "closed"
+  const coordinates = cleanListingCoordinates(row.latitude, row.longitude)
   const primary = links.find((link) => link.isPrimary) ?? links[0] ?? null
 
   const [settings, featured, sections] = await Promise.all([
@@ -1884,6 +1897,50 @@ export async function readPublicListing(
       open: ownerMessageOpen,
       humanCheckSiteKey: ownerMessageOpen ? getHumanCheckSiteKey() : null,
     },
+  }
+}
+
+/**
+ * The listing's page as it would be with an owner's waiting change made (task
+ * directory/52, Part 23). Who may see it is the caller's to check
+ * (`changeToPreview`). Never from or into the public cache, and with nothing
+ * on it that claims the page or writes to its owner.
+ */
+export async function previewListingChange(
+  site: VisitorSite,
+  listingId: string,
+  changes: OwnerChanges,
+  database: CustomShellDb = db
+): Promise<PublicListingPage | null> {
+  const [row] = await database
+    .select()
+    .from(directoryListings)
+    .where(and(eq(directoryListings.workspaceId, site.id), eq(directoryListings.id, listingId)))
+    .limit(1)
+  if (!row) return null
+  const { categoryId, customValues, ...rest } = changes
+  const [links, moved] = await Promise.all([
+    categoriesOnPage(site.id, row.id, database),
+    categoryId
+      ? database
+          .select({ id: categories.id, name: categories.name, slug: categories.slug, parentId: categories.parentId })
+          .from(categories)
+          .where(and(eq(categories.workspaceId, site.id), eq(categories.id, categoryId)))
+      : [],
+  ])
+  const filed = moved[0]
+    ? [{ ...moved[0], isPrimary: true }, ...links.filter((link) => !link.isPrimary && link.id !== moved[0]!.id)]
+    : links
+  const changed = {
+    ...row,
+    ...rest,
+    ...(customValues ? { customValues: mergeCustomValues((row.customValues ?? {}) as CustomValues, customValues) } : {}),
+  }
+  const { ownerMessagesEnabled: _switch, ...page } = await listingPageFrom(site, changed, filed, database)
+  return {
+    ...page,
+    claim: { ...page.claim, enabled: false, signedIn: true, claimed: true, mine: null },
+    ownerMessage: { open: false, humanCheckSiteKey: null },
   }
 }
 

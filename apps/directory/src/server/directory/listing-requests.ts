@@ -1,4 +1,4 @@
-import { and, eq, ilike, or, sql } from "drizzle-orm"
+import { and, eq, ilike, isNull, or, sql } from "drizzle-orm"
 import { unionAll } from "drizzle-orm/pg-core"
 
 import { LISTING_REQUEST_KINDS, type ListingNeed, type ListingRequestKind } from "@/lib/directory/listing-requests"
@@ -7,6 +7,8 @@ import type { RequestSort } from "@/lib/directory/request-sort"
 import type { DuplicateMatch } from "@/lib/directory/submission-duplicates"
 import { db, type CustomShellDb } from "@/server/db"
 import { type ClaimSummary, type EditRequestSummary, listClaims, listEditRequests } from "@/server/directory/claims"
+import { directoryOwnerQuestions } from "@/server/my-dashboard/schema"
+import { listQuestions, type QuestionSummary } from "@/server/my-dashboard/owner-questions"
 import { listReports, type ProblemReportSummary, reportSubjects } from "@/server/directory/reports"
 import { requestOrder } from "@/server/directory/request-order"
 import {
@@ -23,8 +25,8 @@ import { customShellUsers } from "@/server/schema"
 
 /**
  * Everything on the Listings dashboard that waits for an admin: submissions,
- * claims, owner changes, deals from owners and reports, as one list on Needs
- * you, and each of them read by its id (Tyler, 31 Dec 2026: "That should be
+ * claims, owner changes, deals from owners, reports and owners' questions, as
+ * one list on Needs you, and each of them read by its id (Tyler, 31 Dec 2026: "That should be
  * moved into a tab in the middle panel"). Every read is the site's own.
  */
 
@@ -157,7 +159,22 @@ export async function listingNeeds(
       )
       .from(directoryListingReports)
       .innerJoin(subject, eq(subject.id, directoryListingReports.id))
-      .where(and(eq(directoryListingReports.workspaceId, workspaceId), eq(directoryListingReports.status, "open")))
+      .where(and(eq(directoryListingReports.workspaceId, workspaceId), eq(directoryListingReports.status, "open"))),
+    database
+      .select(
+        needColumns({
+          kind: "questions",
+          id: directoryOwnerQuestions.id,
+          name: directoryListings.title,
+          image: directoryListings.featuredImage,
+          sender: accountName,
+          at: directoryOwnerQuestions.createdAt,
+        })
+      )
+      .from(directoryOwnerQuestions)
+      .innerJoin(directoryListings, eq(directoryListings.id, directoryOwnerQuestions.listingId))
+      .innerJoin(customShellUsers, eq(customShellUsers.id, directoryOwnerQuestions.userId))
+      .where(and(eq(directoryOwnerQuestions.workspaceId, workspaceId), isNull(directoryOwnerQuestions.answeredAt)))
   ).as("needs")
 
   const pattern = options.search?.trim() ? `%${options.search.trim()}%` : null
@@ -200,6 +217,7 @@ export async function listingRequest(
     changes: async () => (await listEditRequests(workspaceId, one, database)).requests.map((row) => ({ kind: "changes", row })),
     dealRequests: async () => (await listPromotionRequests(workspaceId, one, database)).requests.map((row) => ({ kind: "dealRequests", row })),
     reports: async () => (await listReports(workspaceId, one, database)).reports.map((row) => ({ kind: "reports", row })),
+    questions: async () => (await listQuestions(workspaceId, one, database)).questions.map((row) => ({ kind: "questions", row })),
   }
   const found = await Promise.all((kind ? [kind] : LISTING_REQUEST_KINDS).map((each) => read[each]()))
   return found.flat()[0] ?? null
@@ -212,3 +230,4 @@ export type ListingRequest =
   | { kind: "changes"; row: EditRequestSummary }
   | { kind: "dealRequests"; row: PromotionRequest }
   | { kind: "reports"; row: ProblemReportSummary }
+  | { kind: "questions"; row: QuestionSummary }

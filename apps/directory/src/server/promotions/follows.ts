@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
-import { and, eq } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
 
 import { escapeHtml } from "@/lib/email/escape-html"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { directoryListings } from "@/server/directory/schema"
+import { dealsRunningAt } from "@/server/promotions/public"
 import { listingFollows } from "@/server/promotions/schema"
 
 /**
@@ -90,6 +91,44 @@ export async function setFollowing(
     })
     .onConflictDoNothing()
   return { following: true }
+}
+
+/** A place somebody follows, for their dashboard. */
+export type MyFollow = {
+  listingId: string
+  title: string
+  /** Null while its page is not open to a visitor. */
+  slug: string | null
+  image: string
+  /** Deals running there today. */
+  deals: number
+}
+
+/** The places this account follows on this site, A to Z (task directory/52, Part 4). `now` is the site's wall clock. */
+export async function myFollows(siteId: string, userId: string, now: string, database: CustomShellDb = db): Promise<MyFollow[]> {
+  const rows = await database
+    .select({
+      listingId: directoryListings.id,
+      title: directoryListings.title,
+      slug: directoryListings.slug,
+      status: directoryListings.status,
+      image: directoryListings.featuredImage,
+    })
+    .from(listingFollows)
+    .innerJoin(directoryListings, eq(directoryListings.id, listingFollows.listingId))
+    .where(and(eq(listingFollows.workspaceId, siteId), eq(listingFollows.userId, userId)))
+    .orderBy(asc(directoryListings.title), asc(directoryListings.id))
+  const running = await dealsRunningAt(
+    siteId,
+    rows.map((row) => row.listingId),
+    now,
+    database
+  )
+  return rows.map(({ status, slug, ...row }) => ({
+    ...row,
+    slug: status === "published" ? slug : null,
+    deals: running.filter((deal) => deal.listingId === row.listingId).length,
+  }))
 }
 
 // ---------------------------------------------------------------------------

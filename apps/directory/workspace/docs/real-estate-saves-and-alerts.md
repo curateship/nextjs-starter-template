@@ -40,7 +40,7 @@ featured properties, the other half of the same slice.
 
 ## The Saved page
 
-`/saved-listings` shows each of the account's lists, site by site, with its
+`/my/saved` shows each of the account's lists, site by site, with its
 listings and then its properties.
 
 - **A property's line** is its photo, title, price and address. A hidden
@@ -51,8 +51,7 @@ listings and then its properties.
 - **The counts under a list's name** name both, "6 listings, 2 properties".
 - **A public list that holds a property says "Properties stay off your
   profile."** under its name.
-- **Each site with real estate emails has a Real estate emails card** under
-  its lists. The card is described below.
+- **The Real estate alerts card** is under the lists. It is described below.
 
 ## What an admin sees
 
@@ -91,21 +90,21 @@ The button sits beside Filters on the Real estate page.
 - **Only properties that go up after the alert is made are emailed.** What
   was already on the page is never sent.
 
-## The Real estate emails card
+## The Real estate alerts card
 
 On the Saved page, one card per site. Deleting a list on that page asks by the
 list's name, and says the listings and properties in it are not changed.
 
-- **The switch "Email me when a saved property changes"** is on to start
-  with. Off, a change is never emailed, and a change made while it was off is
-  not told later.
+- **The switch "Email me when a saved property changes"** is on Profile with the
+  member's other email switches (`front-dashboards.md`), and is on to start with.
+  Off, a change is never emailed, and a change made while it was off is not told
+  later.
+- **Change** on an alert sets its lowest and highest price, bedrooms, kind and
+  neighbourhood. It then counts as made at that moment, so a property already up is
+  never emailed. One that would match another alert is refused.
 - **Every alert is a line** in the words of its filters, "For rent, Condo,
   Leslieville, up to $2,500 a month, 2+ beds". A click opens the Real estate
   page on that tab and those filters. The bin beside it deletes the alert.
-- **Why it is on the Saved page and not the account page:** the account page
-  belongs to the shell, and the shell has no place there for an app's own
-  card. The task file says "on their account page". The Saved page is where
-  the properties themselves are.
 
 ## What counts as a change to a saved property
 
@@ -198,7 +197,7 @@ and two alerts, on Eat Drink Toronto. No email is sent locally for them.
    alert.
 3. Open http://localhost:3015/real-estate/semi-on-carlaw-avenue and click
    Save. The button then says Saved.
-4. Open http://localhost:3015/saved-listings for the saved properties, the
-   greyed ended ones and the Real estate emails card.
+4. Open http://localhost:3015/my/saved for the saved properties, the
+   greyed ended ones and the Real estate alerts card.
 5. Open http://localhost:3015/admin/listings?section=saved and click the list
    for its Properties card.

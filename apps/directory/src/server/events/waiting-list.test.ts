@@ -14,13 +14,16 @@ import {
 } from "@/server/events/events"
 import { eventSignUps } from "@/server/events/schema"
 import {
+  giveUpMySeat,
   listSignUps,
   listWaitingList,
+  mySignUps,
   removeSignUp,
   signUpBoxFor,
   signUpForEvent,
 } from "@/server/events/sign-ups"
 import {
+  claimMyOfferedSeat,
   claimOfferedSeat,
   holdUntil,
   runWaitingListPass,
@@ -502,5 +505,40 @@ describe("the admin's lists", () => {
       { email: "one@example.com", status: "cancelled" },
       { email: "two@example.com", status: "offered" },
     ])
+  })
+})
+
+describe("a member's own sign-ups", () => {
+  const mine = (email: string, at: Date = september23) => mySignUps(siteId, email, TORONTO, at, database)
+  /** A minute after everybody joined, so an offer's hold starts later than the sign-ups. */
+  const later = new Date(september23.getTime() + AN_HOUR)
+
+  it("show a seat, a place in line, and an offer with its deadline", async () => {
+    const event = await fullClassWithQueue(["one@example.com", "two@example.com"])
+    expect(await mine("seated@example.com")).toMatchObject([{ title: "Cooking class", status: "confirmed", place: null, started: false }])
+    expect(await mine("two@example.com")).toMatchObject([{ status: "waiting", place: 2 }])
+    const [seat] = await mine("seated@example.com")
+
+    // Nobody gives up a seat that is not theirs.
+    await expect(giveUpMySeat(siteId, "two@example.com", seat!.id, database)).rejects.toThrow("not on the list")
+    await giveUpMySeat(siteId, "seated@example.com", seat!.id, database)
+    expect(await mine("seated@example.com")).toEqual([])
+
+    // The freed seat is offered to the next in line, as it is from the emailed link.
+    await runWaitingListPass(later, database)
+    const [offer] = await mine("one@example.com", later)
+    expect(offer).toMatchObject({ status: "offered", place: null })
+    expect(offer!.offerEndsAt!.getTime()).toBeGreaterThan(later.getTime())
+    expect(await mine("one@example.com", new Date(offer!.offerEndsAt!.getTime() + 1))).toEqual([])
+    expect(await mine("two@example.com", later)).toMatchObject([{ status: "waiting", place: 1 }])
+
+    expect(await claimMyOfferedSeat(siteId, "two@example.com", offer!.id, later, database)).toEqual({ outcome: "unknown" })
+    expect(await claimMyOfferedSeat(siteId, "one@example.com", offer!.id, later, database)).toMatchObject({ outcome: "claimed" })
+    expect(await states(event.id)).toMatchObject([{ status: "cancelled" }, { status: "confirmed" }, { status: "waiting" }])
+  })
+
+  it("leave the list once the event is over", async () => {
+    await fullClassWithQueue([])
+    expect(await mine("seated@example.com", new Date("2026-10-02T05:00:00Z"))).toEqual([])
   })
 })

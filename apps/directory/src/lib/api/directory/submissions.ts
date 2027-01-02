@@ -15,6 +15,7 @@ import {
 } from "@/server/directory/submissions"
 import { type SubmissionRow, submissionRows } from "@/server/directory/listing-requests"
 import { publicCategories, visitorSite } from "@/server/directory/public"
+import { ringBell } from "@/server/my-dashboard/notices"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 export type { SubmissionRow }
@@ -237,6 +238,15 @@ const reviewSubmissionFn = createServerFn({ method: "POST" })
       }
     )
 
+    await ringBell({
+      siteId: site,
+      to: { email: submission.contactEmail },
+      text:
+        data.decision === "approve"
+          ? `${submission.businessName} was accepted`
+          : `${submission.businessName} was not added`,
+      href: "/my/sent",
+    })
     // Telling the sender is a courtesy, not part of the decision: a mail server
     // having a bad afternoon must not undo an approval that has already created
     // a listing. So the failure is caught and reported rather than thrown, and

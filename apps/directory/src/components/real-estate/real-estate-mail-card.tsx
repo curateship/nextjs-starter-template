@@ -1,54 +1,34 @@
 import * as React from "react"
-import { BellIcon, Trash2Icon } from "lucide-react"
+import { BellIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 
+import { ChangeAlertDialog } from "@/components/real-estate/change-alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Switch } from "@/components/ui/switch"
 import { getSaveErrorMessage } from "@/lib/api/directory/saves"
-import { deleteMyRealEstateAlert, setSavedPropertyEmails, type SiteRealEstateMail } from "@/lib/api/real-estate/saves"
+import { deleteMyRealEstateAlert, type SiteRealEstateMail } from "@/lib/api/real-estate/saves"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { focusRing } from "@/lib/layout/focus-ring"
-import { alertPath } from "@/lib/real-estate/real-estate-alerts"
+import { alertPath, type RealEstateAlert } from "@/lib/real-estate/real-estate-alerts"
 
 /**
- * One site's real estate emails on the saved page (task real-estate/01, Parts
- * 40 and 41): the switch for emails about saved properties, and the account's
- * alerts, each one deleted here. An alert is made on the Real estate page,
- * with "Email me new ones".
+ * One site's real estate alerts on the saved page (task real-estate/01, Part
+ * 40), each one changed and deleted here. An alert is made on the Real estate
+ * page, with "Email me new ones". The switch for emails about saved properties
+ * is on Profile, with every other email.
  */
 export function RealEstateMailCard({ site }: { site: SiteRealEstateMail }) {
   const [alerts, setAlerts] = React.useState(site.alerts)
-  const [savedChanges, setSavedChanges] = React.useState(site.savedChanges)
+  const [changing, setChanging] = React.useState<RealEstateAlert | null>(null)
   const [run, busy] = useAsyncAction(getSaveErrorMessage)
-  const switchId = `saved-property-emails-${site.siteId}`
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Real estate emails</CardTitle>
+        <CardTitle>Real estate alerts</CardTitle>
         <CardDescription>
           One email a day at most from {site.siteName}, naming every new match and every change. Every email has a stop link.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <div className="grid gap-1">
-          <div className="flex items-center gap-2">
-            <Switch
-              id={switchId}
-              checked={savedChanges}
-              disabled={busy}
-              onCheckedChange={(on) =>
-                void run(async () => {
-                  await setSavedPropertyEmails({ workspaceId: site.siteId, on })
-                  setSavedChanges(on)
-                })
-              }
-            />
-            <label htmlFor={switchId} className="text-sm font-medium">
-              Email me when a saved property changes
-            </label>
-          </div>
-          <p className="text-xs text-muted-foreground">A price drop, a new open house, and when it is sold or rented.</p>
-        </div>
         {alerts.length ? (
           <ul className="divide-y">
             {alerts.map((alert) => (
@@ -66,6 +46,16 @@ export function RealEstateMailCard({ site }: { site: SiteRealEstateMail }) {
                     <span className="text-xs text-muted-foreground">New matches are emailed to you</span>
                   </span>
                 </a>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  disabled={busy}
+                  aria-label={`Change the alert for ${alert.words}`}
+                  onClick={() => setChanging(alert)}
+                >
+                  <SettingsIcon />
+                </Button>
                 <Button
                   type="button"
                   size="icon"
@@ -89,6 +79,16 @@ export function RealEstateMailCard({ site }: { site: SiteRealEstateMail }) {
           </p>
         )}
       </CardContent>
+      {changing ? (
+        <ChangeAlertDialog
+          key={changing.id}
+          siteId={site.siteId}
+          alert={changing}
+          areas={site.areas}
+          onClose={() => setChanging(null)}
+          onChanged={setAlerts}
+        />
+      ) : null}
     </Card>
   )
 }

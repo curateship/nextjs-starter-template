@@ -171,7 +171,7 @@ export const siteRealEstate = pgTable(
     changesPropertyId: varchar("changes_property_id", { length: 36 }).references((): AnyPgColumn => siteRealEstate.id, {
       onDelete: "cascade",
     }),
-    /** Who made it: 'admin' in the dashboard, 'listing' for an agent on My listings, 'form' for anyone else. */
+    /** Who made it: 'admin' in the dashboard, 'listing' for an agent on the business dashboard, 'form' for anyone else. */
     source: varchar("source", { length: 10 }).notNull().default("admin"),
     /** The agent's account. A listing's next owner never sees these. */
     ownerUserId: varchar("owner_user_id", { length: 36 }).references(() => customShellUsers.id, { onDelete: "set null" }),

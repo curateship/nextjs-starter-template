@@ -422,6 +422,20 @@ export async function eventPagesThatExist(
   return rows.map((row) => row.slug)
 }
 
+/** Where each of these events opens, by id, for whoever sent them in. One that is not published is left out. */
+export async function eventPathsById(
+  siteId: string,
+  ids: string[],
+  database: CustomShellDb = db
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map()
+  const rows = await database
+    .select({ id: siteEvents.id, slug: siteEvents.slug })
+    .from(siteEvents)
+    .where(and(publishedEventsOnSite(siteId), inArray(siteEvents.id, ids)))
+  return new Map(rows.map((row) => [row.id, `/events/${row.slug}`]))
+}
+
 /**
  * Whether events may appear in places anyone can read without signing in:
  * search, the search box's suggestions, the sitemap, the feed and the share
@@ -1780,6 +1794,51 @@ export function readEventsBetween(
         : cards.map(withoutSeats)
     }
   )
+}
+
+/** Whether the site's Events page is on and has an event still to come that takes sign-ups. */
+export async function siteTakesSignUps(siteId: string, now: string, database: CustomShellDb = db): Promise<boolean> {
+  if ((await readPageVisibility(siteId, "/events", database)) === "off") return false
+  const [nowDay = "", nowTime = ""] = now.split("T")
+  const [one] = await database
+    .select({ id: siteEvents.id })
+    .from(siteEvents)
+    .where(and(listedEventsOnSite(siteId), notOverAt(nowDay, nowTime), eq(siteEvents.takesSignUps, true)))
+    .limit(1)
+  return one !== undefined
+}
+
+/**
+ * The events on at any of these listings from now to the end of `to`, soonest
+ * first, for a member's saved places (task directory/52, Part 13). One called
+ * off is left out. Not cached: the listings are one member's own.
+ */
+export async function eventsAtListings(
+  siteId: string,
+  listingIds: string[],
+  now: string,
+  to: string,
+  limit: number,
+  database: CustomShellDb = db
+): Promise<PublicEventCard[]> {
+  if (listingIds.length === 0) return []
+  const [nowDay = "", nowTime = ""] = now.split("T")
+  const rows = await database
+    .select(eventCardColumns)
+    .from(siteEvents)
+    .leftJoin(directoryListings, listingOfEvent)
+    .where(
+      and(
+        listedEventsOnSite(siteId),
+        notOverAt(nowDay, nowTime),
+        lte(siteEvents.startDate, to),
+        eq(siteEvents.scheduleStatus, "scheduled"),
+        inArray(siteEvents.listingId, listingIds)
+      )
+    )
+    .orderBy(...soonestFirst)
+    .limit(limit)
+  return rows.map(toEventCard).map(withoutSeats)
 }
 
 /**

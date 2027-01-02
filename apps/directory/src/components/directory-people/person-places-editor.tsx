@@ -71,7 +71,7 @@ function placeLine(place: PersonPlace): string | undefined {
 /**
  * A person's places, dragged into order: listings on this site, and typed ones
  * for a place that isn't listed (task people/01, Part 5). An admin has it in
- * the person's panel, and somebody with a claimed page on My listings.
+ * the person's panel, and somebody with a claimed page on the business dashboard.
  */
 export function PersonPlacesEditor({
   id,

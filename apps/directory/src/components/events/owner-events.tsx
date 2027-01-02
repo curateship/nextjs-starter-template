@@ -5,12 +5,14 @@ import {
   Loader2Icon,
   MapPinIcon,
   PlusIcon,
+  RotateCcwIcon,
   SettingsIcon,
   Trash2Icon,
 } from "lucide-react"
 
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
+import { ShareButtons } from "@/components/posts/public/post-share"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Badge } from "@/components/ui/badge"
@@ -65,7 +67,7 @@ import { useLastValue } from "@/lib/hooks/use-last-value"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * An owner's events at their own listing, on My listings: the ones they have
+ * An owner's events at their own listing, on the business dashboard: the ones they have
  * sent, each with where it stands, and "Add event".
  *
  * Nothing here publishes anything. Every event goes to the site's admin, and
@@ -84,18 +86,24 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 export function OwnerEventsCard({
   listing,
   owner,
+  fix,
   featuredOnSale,
 }: {
   listing: OwnedListing
   owner: OwnerEvents
+  /** The event whose window opens with the page, from Needs you. */
+  fix?: string
   /** The site sells featured events, so there is something behind Feature. */
   featuredOnSale: boolean
 }) {
   const router = useRouter()
-  const [adding, setAdding] = React.useState(false)
-  const [editing, setEditing] = React.useState<OwnerEvent | null>(null)
+  /** The event the window is open on and what for, "new" for a new one, or null while closed. */
+  const [opened, setOpened] = React.useState<OpenedEvent | "new" | null>(() => {
+    const event = owner.events[listing.listingId]?.find((each) => each.id === fix)
+    return event ? { event, again: false } : null
+  })
   // Held through each window's closing fade, so its words stay.
-  const lastOpened = useLastValue(adding ? "new" : editing)
+  const lastOpened = useLastValue(opened)
   const [withdrawing, setWithdrawing] = React.useState<{ event: OwnerEvent; people: string | null } | null>(null)
   const lastWithdrawing = useLastValue(withdrawing)
   const [run, busy] = useAsyncAction(getEventSubmissionErrorMessage)
@@ -118,7 +126,7 @@ export function OwnerEventsCard({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setAdding(true)}
+              onClick={() => setOpened("new")}
             >
               <PlusIcon />
               Add event
@@ -140,10 +148,10 @@ export function OwnerEventsCard({
                   key={event.id}
                   event={event}
                   siteUrl={listing.siteUrl}
-                  // A day already gone has nothing to feature. Today's event
-                  // may be over too; the button then says so when opened.
+                  // An event that is over has nothing to feature.
                   canFeature={
                     eventsOn &&
+                    !event.ended &&
                     event.eventId !== null &&
                     event.startDate >= (site?.today ?? "") &&
                     (event.featured || featuredOnSale)
@@ -153,7 +161,8 @@ export function OwnerEventsCard({
                     event.status === "pending" ||
                     (event.status === "approved" && !event.withdrawn)
                   }
-                  onChange={() => setEditing(event)}
+                  onChange={() => setOpened({ event, again: false })}
+                  onAgain={() => setOpened({ event, again: true })}
                   onWithdraw={() =>
                     void run(async () =>
                       setWithdrawing({
@@ -176,14 +185,11 @@ export function OwnerEventsCard({
 
       {site ? (
         <OwnerEventDialog
-          open={adding || editing !== null}
+          open={opened !== null}
           listing={listing}
           today={site.today}
-          editing={lastOpened === "new" ? null : lastOpened}
-          onClose={() => {
-            setAdding(false)
-            setEditing(null)
-          }}
+          from={lastOpened === "new" ? null : lastOpened}
+          onClose={() => setOpened(null)}
         />
       ) : null}
 
@@ -240,6 +246,7 @@ function OwnerEventRow({
   canChange,
   canWithdraw,
   onChange,
+  onAgain,
   onWithdraw,
 }: {
   event: OwnerEvent
@@ -248,12 +255,13 @@ function OwnerEventRow({
   canChange: boolean
   canWithdraw: boolean
   onChange: () => void
+  onAgain: () => void
   onWithdraw: () => void
 }) {
   const eventId = event.eventId
   const badge = badgeOf(event)
   return (
-    <li className="grid gap-1 px-4 py-3">
+    <li className="grid grid-cols-1 gap-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 truncate text-sm font-medium">
           {event.title}
@@ -283,6 +291,12 @@ function OwnerEventRow({
           The admin said: {event.reviewNote}
         </p>
       ) : null}
+      {event.changeRefused !== null ? (
+        <p className="text-xs whitespace-pre-wrap text-muted-foreground">
+          Your last change was not made.
+          {event.changeRefused ? ` The admin said: ${event.changeRefused}` : ""}
+        </p>
+      ) : null}
       {event.signUps ? <OwnerWhoIsComing signUps={event.signUps} /> : null}
       {(canFeature && eventId) || canChange || canWithdraw ? (
         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -296,6 +310,12 @@ function OwnerEventRow({
               start={(planId) => startEventFeaturedCheckout(eventId, planId)}
             />
           ) : null}
+          {canChange && event.ended ? (
+            <Button type="button" variant="outline" size="sm" aria-label={`Run ${event.title} again`} onClick={onAgain}>
+              <RotateCcwIcon />
+              Run again
+            </Button>
+          ) : null}
           {canChange ? (
             <Button type="button" variant="outline" size="sm" aria-label={`${event.status === "rejected" ? "Fix" : "Change"} ${event.title}`} onClick={onChange}>
               <SettingsIcon />
@@ -308,6 +328,11 @@ function OwnerEventRow({
               Withdraw
             </Button>
           ) : null}
+        </div>
+      ) : null}
+      {event.eventSlug && !event.ended ? (
+        <div className="flex flex-wrap gap-2 pt-1">
+          <ShareButtons title={event.title} url={`${siteUrl}/events/${event.eventSlug}`} />
         </div>
       ) : null}
     </li>
@@ -385,6 +410,14 @@ const BLANK: Fields = {
   description: "",
 }
 
+type OpenedEvent = { event: OwnerEvent; again: boolean }
+
+/** The old event with its day left to pick, which is the one thing that has to change. */
+function copyForAnotherDay(event: OwnerEvent): Fields {
+  const { title, startTime, endTime, description } = event
+  return { title, startDate: "", startTime, endTime: endTime ?? "", description }
+}
+
 /**
  * The owner's Add event window. The same boxes and the same check as the
  * Suggest an event page, less the place and the person, which come from the
@@ -394,16 +427,19 @@ function OwnerEventDialog({
   open,
   listing,
   today,
-  editing,
+  from,
   onClose,
 }: {
   open: boolean
   listing: OwnedListing
   today: string
-  /** The event being changed or fixed, or null to add a new one. */
-  editing: OwnerEvent | null
+  /** The event being changed or fixed, or the one to run again. Null to add a new one. */
+  from: OpenedEvent | null
   onClose: () => void
 }) {
+  /** Run again is a new event that starts from the old one. */
+  const again = from?.again ? from.event : null
+  const editing = from && !from.again ? from.event : null
   const router = useRouter()
   const [fields, setFields] = React.useState<Fields>(BLANK)
   const [coverImage, setCoverImage] = React.useState("")
@@ -425,9 +461,11 @@ function OwnerEventDialog({
               endTime: editing.endTime ?? "",
               description: editing.description,
             }
-          : BLANK
+          : again
+            ? copyForAnotherDay(again)
+            : BLANK
       )
-      setCoverImage(editing?.coverImage ?? "")
+      setCoverImage(from?.event.coverImage ?? "")
       setTried(false)
     }
   }
@@ -449,7 +487,9 @@ function OwnerEventDialog({
       fields.endTime !== (editing.endTime ?? "") ||
       fields.description !== editing.description ||
       coverImage !== editing.coverImage
-    : Object.values(fields).some((value) => value.trim()) || Boolean(coverImage)
+    : again
+      ? JSON.stringify(fields) !== JSON.stringify(copyForAnotherDay(again)) || coverImage !== again.coverImage
+      : Object.values(fields).some((value) => value.trim()) || Boolean(coverImage)
 
   async function send() {
     dismissErrorToast()
@@ -492,6 +532,8 @@ function OwnerEventDialog({
             <DialogTitle>
               {editing ? (
                 <WrappedTitle>{`${editing.status === "rejected" ? "Fix" : "Change"} ${editing.title}`}</WrappedTitle>
+              ) : again ? (
+                <WrappedTitle>{`Run ${again.title} again`}</WrappedTitle>
               ) : (
                 "Add an event"
               )}

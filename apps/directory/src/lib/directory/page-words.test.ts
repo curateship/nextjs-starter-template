@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { movedAppSettingsTab } from "@/lib/app-options"
-import { cleanPageWords, PAGE_INTRO_MAX, PAGE_TITLE_MAX, shownPageWords, WORDED_PAGES } from "@/lib/directory/page-words"
+import { cleanPageWords, PAGE_INTRO_MAX, PAGE_TITLE_MAX, shownPageWords, withFirstName, WORDED_PAGES } from "@/lib/directory/page-words"
 import { DASHBOARD_SETTINGS } from "@/lib/directory/setting-names"
 
 describe("the public pages' own words", () => {
@@ -10,6 +10,13 @@ describe("the public pages' own words", () => {
     expect(shownPageWords("jobs", none.jobs, "Eat Drink")).toEqual({ title: "Jobs", intro: "Open jobs at places on Eat Drink." })
     const typed = cleanPageWords({ jobs: { title: "  Work   here ", intro: " " } })
     expect(shownPageWords("jobs", typed.jobs, "Eat Drink")).toEqual({ title: "Work here", intro: "Open jobs at places on Eat Drink." })
+  })
+
+  it("puts a member's first name where {name} is, and leaves no gap without one", () => {
+    expect(withFirstName("Hi {name}", "Sam Lee")).toBe("Hi Sam")
+    expect(withFirstName("Hi {name}", " ")).toBe("Hi")
+    expect(withFirstName("Hi {name}, welcome back", "")).toBe("Hi, welcome back")
+    expect(withFirstName("Your account", "Sam")).toBe("Your account")
   })
 
   it("cuts what is too long and drops what it doesn't know", () => {

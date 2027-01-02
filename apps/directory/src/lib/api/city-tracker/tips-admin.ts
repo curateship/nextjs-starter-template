@@ -4,6 +4,7 @@ import { z } from "zod"
 import { answerTip, findTip, type TipAnswer, type TrackerTip } from "@/server/city-tracker/tips"
 import { emailedAnswer } from "@/server/directory-people/answer-email"
 import { adminGet, adminPost } from "@/server/guards"
+import { ringBell } from "@/server/my-dashboard/notices"
 import { readerSiteUrl } from "@/server/posts/own-links"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
@@ -37,6 +38,12 @@ const answerFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ emailed: boolean; placeId: string | null }> => {
     const site = await workspaceIdForRequest(context.user.id)
     const { contactEmail, name, used, note, placeId } = await answerTip(site, data.id, data.answer, context.user.id)
+    await ringBell({
+      siteId: site,
+      to: { email: contactEmail },
+      text: used ? `Your tip about ${name} was used` : `Your tip about ${name} was not used`,
+      href: "/my/sent",
+    })
     return {
       placeId,
       emailed: await emailedAnswer({

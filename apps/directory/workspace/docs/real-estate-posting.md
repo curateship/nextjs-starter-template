@@ -42,7 +42,7 @@ itself (`dashboard-settings.md`).
 
 ## An agent's properties
 
-- **Where:** My listings shows a card "Properties at <listing>" under the
+- **Where:** the business dashboard shows a card "Properties at <listing>" under the
   listing's jobs. A listing gets the card when its Type is ticked, or when it
   already has properties.
 - **Add property** opens a window with the property's own boxes and a card
@@ -117,7 +117,7 @@ itself (`dashboard-settings.md`).
 - **What it asks:** the property's boxes, up to 10 photos, the poster's name
   and email, and the tick "I own this property, or I am its landlord."
 - **It is not for agents.** The page says an agent claims their listing and
-  posts from My listings, so an agent's ad always carries what Ontario asks.
+  posts from the business dashboard, so an agent's ad always carries what Ontario asks.
 - **Photos** are JPG, PNG or WebP, up to 5 MB each. The first is the main
   photo. The server checks each file really is a picture.
 - **Some pictures can't be used:** the good ones picked with them are kept, up
@@ -302,7 +302,7 @@ can't take a payment right now" and the public form is off until keys are
 saved in Settings → Payments.
 
 1. Open http://localhost:3015/admin/real-estate?setting=who-can-add
-2. Open http://localhost:3015/my-listings and find "Properties at 43 Down".
+2. Open http://localhost:3015/my/business/properties and find "Properties at 43 Down".
    Five properties show the five states.
 3. Open http://localhost:3015/admin/real-estate?tab=waiting. Garden suite on
    Shaw warns about the same address. Two storey in Roncesvalles is approved

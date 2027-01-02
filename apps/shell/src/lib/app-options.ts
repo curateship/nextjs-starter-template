@@ -64,6 +64,7 @@ export type AppOptions = {
    */
   publicTheme?: Partial<PublicTheme>
   header?: HeaderOptions
+  publicHeader?: PublicHeaderOptions
   landing?: LandingOptions
   pages?: PagesOptions
   automations?: AutomationOptions
@@ -247,6 +248,36 @@ type HeaderOptions = {
    * is what every app starts with.
    */
   quickSettings?: readonly AppQuickSetting[]
+}
+
+/** One of the app's own links in the public header's account menu. */
+export type PublicAccountLink = {
+  label: string
+  /** A page of this app, starting with a slash. */
+  href: string
+  /** A shell icon name, drawn before the label. */
+  icon?: string
+}
+
+/** What the app adds to the public header for somebody signed in. */
+type PublicHeaderOptions = {
+  /**
+   * Puts the bell beside the account photo. The tray is the signed-in header's
+   * own, so the app only says which page shows one piece of feedback, since a
+   * public page has no feedback window. Unset draws no bell.
+   */
+  bell?: { feedbackHref: (feedbackId: string) => string }
+  /**
+   * The account menu's links for the person who opened it, above the ones an
+   * admin saved. They take the place of the shell's own Dashboard link,
+   * because an app that answers here knows where this person's dashboard is.
+   *
+   * Asked in the browser once somebody is known to be signed in, so a visitor
+   * costs nothing. It is wording and never a permission: every page a link
+   * opens still checks who is asking. Unset, or a failed answer, keeps
+   * Dashboard.
+   */
+  accountLinks?: () => Promise<readonly PublicAccountLink[]>
 }
 
 /**
@@ -1029,6 +1060,19 @@ export function appHeaderLeftContentForRole(
   const action = options.header?.leftContent
   if (!action || !roleListed(action.roles, role)) return null
   return action
+}
+
+/** The bell in the public header, or null for a header without one. */
+export function appPublicBell(options: AppOptions = appOptions) {
+  return options.publicHeader?.bell ?? null
+}
+
+/** The app's account menu links for whoever is signed in, or null to keep Dashboard. */
+export async function appPublicAccountLinks(
+  options: AppOptions = appOptions
+): Promise<readonly PublicAccountLink[] | null> {
+  const links = await options.publicHeader?.accountLinks?.()
+  return links?.length ? links : null
 }
 
 /**

@@ -29,6 +29,7 @@ import {
   useEventSubmission,
   type EventSubmissionBox,
 } from "@/components/events/public/use-event-submission"
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import {
   EVENT_SUBMISSION_TRAP,
   type EventSubmissionForm as FormInfo,
@@ -167,6 +168,7 @@ export function EventSubmissionFields({
             hint="We email you once, when your suggestion has been looked at."
             {...field("submitterEmail")}
           />
+          <OtherEmailNote who={box.me} email={box.values.submitterEmail} />
         </CardContent>
       </Card>
     </>

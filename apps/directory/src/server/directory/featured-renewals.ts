@@ -162,7 +162,7 @@ async function tellOwnerTheSpotEnded(entitlementId: string, database: CustomShel
         subject: `${row.title} is no longer featured`,
         lines: [
           `The card on file was declined for this month's featured placement of ${row.title}, so the placement has ended and the monthly plan is cancelled.`,
-          "You will not be charged again. Open My listings to feature it again with another card.",
+          "You will not be charged again. Open your business dashboard to feature it again with another card.",
         ],
       },
       database
@@ -352,7 +352,7 @@ export async function handleFeaturedStripeEvent(
       return false
     }
     // Paid even if the owner shut the tab on Stripe's page, so the spot is
-    // written now rather than whenever they come back to My listings.
+    // written now rather than whenever they come back to the business dashboard.
     if (session.payment_status !== "paid") return true
     try {
       await activateFeaturedSession(session.metadata.userId ?? "", session, database, client)

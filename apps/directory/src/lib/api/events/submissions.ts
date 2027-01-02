@@ -50,7 +50,7 @@ import { createErrorMessage } from "../error-message"
 export type { EventSubmission, EventSubmissionStatus }
 
 /**
- * The Suggest an event page's two doors, My listings' two for an owner's own
+ * The Suggest an event page's two doors, the business dashboard' two for an owner's own
  * events, and the admin queue's two.
  *
  * The public two are open to anybody, which is the feature, and are written
@@ -278,7 +278,7 @@ const sendOwnerEventFn = createServerFn({ method: "POST" })
   )
 
 /**
- * An owner's event for their own listing, from My listings. It waits for an
+ * An owner's event for their own listing, from the business dashboard. It waits for an
  * admin, and approving it publishes it with the listing as the place.
  */
 export function sendEventForMyListing(input: {
@@ -337,7 +337,7 @@ const changeOwnerEventFn = createServerFn({ method: "POST" })
   )
 
 /**
- * An owner changing one of their own events from My listings. A waiting one
+ * An owner changing one of their own events from the business dashboard. A waiting one
  * changes in the queue; a published one waits for an admin to approve the
  * change, and stays as it is until then; one that was not approved goes back
  * in the queue.

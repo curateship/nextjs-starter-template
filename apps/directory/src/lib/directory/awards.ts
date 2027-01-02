@@ -134,7 +134,7 @@ export type RankedCount = {
 
 /**
  * Who places, from each listing's votes. Equal votes share a place, the same
- * rule the rank line on My listings keeps: two listings can both be 2nd, and
+ * rule the rank line on the business dashboard keeps: two listings can both be 2nd, and
  * the next one is then 4th. 1st is the winner, 2nd and 3rd are finalists, so
  * a tie can make two winners or three finalists. A listing nobody voted for
  * never places.

@@ -402,7 +402,7 @@ export function fireClaimApproved(
 
 /**
  * An event reached the review queue: suggested on the Suggest an event page,
- * or sent by a listing's owner from My listings (Tyler, 19 Nov 2026: "Event
+ * or sent by a listing's owner from the business dashboard (Tyler, 19 Nov 2026: "Event
  * suggested"). Keyed to the suggestion, so it starts each flow once. An
  * owner's change to an event already on the site is not a new suggestion and
  * never fires it.

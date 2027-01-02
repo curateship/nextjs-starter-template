@@ -1,4 +1,4 @@
-import { BadgeCheckIcon, InboxIcon, type LucideIcon, PencilRulerIcon, TagIcon } from "lucide-react"
+import { BadgeCheckIcon, CircleHelpIcon, InboxIcon, type LucideIcon, PencilRulerIcon, TagIcon } from "lucide-react"
 
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { REPORTED } from "@/components/directory/listings-dashboard/records/request-links"
@@ -22,6 +22,7 @@ const KINDS: Record<ListingRequestKind, { word: string; icon: LucideIcon }> = {
   changes: { word: "Owner change", icon: PencilRulerIcon },
   dealRequests: { word: "Deal", icon: TagIcon },
   reports: { word: "Report", icon: InboxIcon },
+  questions: { word: "Question", icon: CircleHelpIcon },
 }
 
 const wordOf = (need: ListingNeed) => (need.change ? "Change to a deal" : KINDS[need.kind].word)
@@ -83,7 +84,7 @@ export function NeedsSection({ data, search, frame, onChanged }: SectionProps<Li
           q.trim() ? (
             <NoMatches words={q} noun="requests" onClear={() => setListSearch({ q: undefined, page: undefined })} />
           ) : (
-            "Nothing needs you. Submissions, claims, owners' changes, their deals and reports appear here."
+            "Nothing needs you. Submissions, claims, owners' changes, their deals and questions, and reports appear here."
           )
         }
       />

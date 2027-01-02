@@ -449,7 +449,7 @@ reviewed like the rest.
 - **Who claimed.** The admin's window lists each person's name, email, code
   and day, and can take a claim away, which frees the place so the same email
   can claim again. Taking one away asks first, naming the person, the same as
-  taking somebody off an event's list. The owner's "Who claimed" on My listings is the same list,
+  taking somebody off an event's list. The owner's "Who claimed" in the business dashboard is the same list,
   read-only, for their own deals only.
 - **The claim cards follow the deal's boxes as they are now.** Switching
   claims on shows the counter and Who claimed at once, and a new limit shows
@@ -503,7 +503,7 @@ owner points a phone camera at the QR, which opens that same page with a
 - **The counter box belongs to one deal.** A real code for a different deal is
   refused by name instead of being marked used on the deal that happens to be
   open, the same rule the old app's door screen had for events.
-- **Where it is.** The owner's is "At the counter" on each deal in My listings,
+- **Where it is.** The owner's is "At the counter" on each deal in the business dashboard,
   which also holds "Who claimed"; the admin's is the same box in the open
   deal's Check a code card. Both say how many are claimed and how many of
   those are used: "Free coffee with any cake. 3 of 5 codes claimed, 1 used."
@@ -524,8 +524,8 @@ owner points a phone camera at the QR, which opens that same page with a
 ## Views and Show code taps
 
 Each deal has two numbers: how many people opened its page, and how many of
-them tapped Show code. The owner sees both under each of their deals on My
-listings, as "300 views all time · 45 tapped Show code". It says "all time"
+them tapped Show code. The owner sees both under each of their deals in the
+business dashboard, as "300 views all time · 45 tapped Show code". It says "all time"
 because an event beside it counts its last 30 days. The admin's list has a Views
 column and a Show code column, and both sort the whole list biggest first.
 
@@ -551,7 +551,7 @@ column and a Show code column, and both sort the whole list biggest first.
 - **Over all time.** The numbers are every day added up, ended deals included,
   so an owner can see how a past deal did before running it again.
 - **No code, no tap number.** A deal with no code, or one that gives each
-  visitor their own, has no Show code button. My listings shows its views
+  visitor their own, has no Show code button. The business dashboard shows its views
   alone, and the admin column says "No code". A deal that had a code and taps
   before the code was removed keeps showing those taps.
 - **The owner sees only their own deals' numbers**, because the numbers come
@@ -596,6 +596,9 @@ gets an email when that listing publishes a new deal.
   20% off", then one line per deal with its headline, title, days and address,
   and a button to the deal, or to the listing's page when there are several.
   When the directory is closed to visitors the button goes to the Deals page.
+- **Following with the emails off.** A member can stop these emails on Profile and
+  keep the follows. On again, only deals from then on are sent
+  (`front-dashboards.md`).
 - **One-tap unfollow, no sign-in.** Every email ends with "Stop following Ramen
   Ya" and carries the headers that make an inbox's own Unsubscribe button work.
   The link is signed with the site's secret, so it can only ever end the one
@@ -615,7 +618,7 @@ gets an email when that listing publishes a new deal.
 
 ## Owners post, change and end deals
 
-A listing's owner has a "Deals at <listing>" card on My listings, under their
+A listing's owner has a "Deals at <listing>" card in the business dashboard, under their
 events. They write a deal in the same boxes the admin's window has, less the
 listing, the address part and the status.
 
@@ -678,8 +681,8 @@ other deal.
 
 - **The admin's switch:** the Featured line on the open deal. It is free and works on any deal, an owner's too. The row
   says "Featured" under the title while either kind of spot is on.
-- **The owner's button:** each of an owner's approved, live deals on My
-  listings has "Feature this deal", beside Change and End now, while the site
+- **The owner's button:** each of an owner's approved, live deals in the
+  business dashboard has "Feature this deal", beside Change and End now, while the site
   sells a plan for deals. It opens the
   site's deal plans, and a plan goes straight to Stripe's checkout, the same
   checkout a listing's spot uses. It says "Featured now" once the deal is
@@ -751,7 +754,7 @@ unlock" where Show code would be. The button opens the Pricing page.
   means signed in, which is a different thing. The screens say "paying
   members" wherever the two could be mixed up.
 - **The tick.** "Members only" is its own card in the admin's deal window and
-  in the owner's window on My listings, under Claims. It shows only while the
+  in the owner's window in the business dashboard, under Claims. It shows only while the
   site sells a paid plan: payments on and a public plan with a price. A deal
   already kept for members keeps the card after payments go off, so it can be
   opened up again. The server refuses the tick while nothing is sold, on a

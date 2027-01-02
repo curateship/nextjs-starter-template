@@ -4,9 +4,10 @@ import { WrittenPageBody } from "@/components/pages/written-page-body"
 import {
   type EditRequestSummary,
 } from "@/lib/api/directory/claims"
+import { answerText, type CustomSection, type CustomValues, isBlankValue } from "@/lib/directory/custom-fields"
 import { menuLinkLabel } from "@/lib/directory/contact-links"
 import { formatListingDayHours, LISTING_WEEKDAY_LABELS, LISTING_WEEKDAYS } from "@/lib/directory/listing-details"
-import { OWNER_EDITABLE_FIELDS } from "@/lib/directory/review-status"
+import type { OwnerEditableField } from "@/lib/directory/review-status"
 
 /**
  * What an owner wants changed, drawn for the Owner changes row of the
@@ -18,12 +19,46 @@ import { OWNER_EDITABLE_FIELDS } from "@/lib/directory/review-status"
  * and it going live.
  */
 
+/** One side of a change to the photos. The ones the other side has not are named, so an added and a removed photo stand out. */
+export function ChangedGallery({ photos, other, otherwise }: { photos: string[]; other: string[]; otherwise: "New" | "Removed" }) {
+  if (!photos.length) return "None"
+  return (
+    <ul className="flex flex-wrap gap-2 text-xs whitespace-normal">
+      {photos.map((url, index) => (
+        <li key={url} className="grid justify-items-center gap-1">
+          <img src={url} alt={`${index + 1} of ${photos.length}`} className="size-14 rounded border object-cover" />
+          {other.includes(url) ? null : <span>{otherwise}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** One side of the site's own fields: only the ones asked about, each under its label. */
+export function ChangedAnswers({ sections, asked, values }: { sections: CustomSection[] | null; asked: CustomValues; values: CustomValues }) {
+  if (!sections) return "Reading…"
+  const fields = sections.flatMap((section) =>
+    section.fields.filter((field) => asked[section.slug]?.[field.key] !== undefined).map((field) => ({ field, value: values[section.slug]?.[field.key] }))
+  )
+  return (
+    <dl className="grid gap-1 text-sm whitespace-normal">
+      {fields.map(({ field, value }) => (
+        <div key={field.id}>
+          <dt className="text-muted-foreground">{field.label}</dt>
+          <dd className="wrap-anywhere">{value === undefined || isBlankValue(field, value) ? "Empty" : answerText(field, value)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 /** Each kind of field drawn as what it is, rather than as raw stored data. */
 export function ChangedValue({
   field,
   changes,
 }: {
-  field: (typeof OWNER_EDITABLE_FIELDS)[number]["key"]
+  /** The photos, the category and the site's own fields have pieces of their own. */
+  field: Exclude<OwnerEditableField, "gallery" | "categoryId" | "customValues">
   changes: EditRequestSummary["changes"]
 }) {
   if (field === "featuredImage") {

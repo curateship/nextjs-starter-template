@@ -40,6 +40,7 @@ export function useRequestLinks() {
         return row.listing ? [link("listing", row.listing.id)] : []
       case "claims":
       case "changes":
+      case "questions":
         return [link("listing", row.listingId)]
       case "dealRequests":
         return [

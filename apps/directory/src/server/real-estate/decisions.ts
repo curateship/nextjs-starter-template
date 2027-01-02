@@ -4,11 +4,11 @@ import type Stripe from "stripe"
 import { wallClockAt } from "@/lib/events/event-time"
 import { dayText } from "@/lib/real-estate/real-estate-fields"
 import { feeText } from "@/lib/real-estate/real-estate-settings"
-import { appUrlFor } from "@/server/app-url"
 import { db, type CustomShellDb } from "@/server/db"
 import { siteTimeZone } from "@/server/directory/settings"
 import { prepareFeaturedPropertiesForDeletion } from "@/server/directory/featured"
 import { siteForJobs } from "@/server/jobs/site"
+import { ringBell } from "@/server/my-dashboard/notices"
 import {
   closeOpenCheckouts,
   postingPaymentFromEvent,
@@ -42,14 +42,18 @@ import { customShellUsers } from "@/server/schema"
 
 type Site = { id: string; name: string; url: string }
 
+/** The agent's Properties page, opened at the listing it was posted through: an owner can have several. */
+const ownersProperties = ({ lister }: Pick<SiteRealEstate, "lister">) =>
+  `/my/business/properties${lister.listingId ? `?listing=${lister.listingId}` : ""}` as const
+
 /**
  * Where an email about this property goes, and where its poster looks after
- * it: My listings for an agent, their private page for somebody with no
+ * it: the business dashboard for an agent, their private page for somebody with no
  * account. Null for an admin's own property, which nobody is emailed about.
  */
 async function posterOf(
   site: Site,
-  property: Pick<SiteRealEstate, "id" | "source" | "ownerUserId" | "posterEmail">,
+  property: Pick<SiteRealEstate, "id" | "source" | "ownerUserId" | "posterEmail" | "lister">,
   database: CustomShellDb = db
 ): Promise<{ to: string; homeUrl: string; homeLabel: string; privateUrl: string } | null> {
   if (property.source === "form") {
@@ -64,7 +68,7 @@ async function posterOf(
     .from(customShellUsers)
     .where(eq(customShellUsers.id, property.ownerUserId))
     .limit(1)
-  return owner ? { to: owner.email, homeUrl: appUrlFor("/my-listings"), homeLabel: "Open My listings", privateUrl: "" } : null
+  return owner ? { to: owner.email, homeUrl: `${site.url}${ownersProperties(property)}`, homeLabel: "Open your dashboard", privateUrl: "" } : null
 }
 
 /** The decision, then the email about it. `emailed` is whether the poster was actually told. */
@@ -81,6 +85,17 @@ export async function decideRealEstate(
     ? await approveRealEstate(site.id, id, input.adminId, database, options.at)
     : await rejectRealEstate(site.id, id, input.note ?? "", input.adminId, database, options.at)
 
+  if (sent.source === "listing") {
+    await ringBell(
+      {
+        siteId: site.id,
+        to: { userId: sent.ownerUserId },
+        text: `${decided.change ? "Your change to " : ""}${sent.title} was ${decided.approved ? "" : "not "}approved`,
+        href: ownersProperties(sent),
+      },
+      database
+    )
+  }
   const poster = await posterOf(site, sent, database)
   if (!poster) return { ...decided, emailed: false }
   const live = decided.approved ? await findRealEstate(site.id, decided.propertyId, database) : null

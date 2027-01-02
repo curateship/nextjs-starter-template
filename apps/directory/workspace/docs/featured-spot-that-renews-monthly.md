@@ -11,7 +11,7 @@ plan made before this stays one-off, and one-off plans work exactly as before.
   the suggested 3 days. If the card still hasn't paid by then, the spot ends,
   the plan is cancelled in Stripe so no later retry charges them, and the
   owner gets one email.
-- **The owner cancels on My listings**, with a Cancel renewal button on the
+- **The owner cancels in the business dashboard**, with a Cancel renewal button on the
   listing's card. Not on Stripe's own page. Tyler, 4 Dec 2026.
 - **Stripe tells Directory through the shell's webhook**, by a hook the shell
   now offers every app (`billing.onStripeEvent`). Tyler, 4 Dec 2026, picking
@@ -124,7 +124,7 @@ still catches both, but only once the paid month has run out.
 - `src/server/directory/featured.ts`: the subscription checkout and the first
   month.
 - `src/app/server-options.ts`: the webhook hook and the background worker.
-- `src/components/directory/my-listings.tsx`: the owner's renewal line and
+- `src/components/my-dashboard/listing-promote.tsx`: the owner's renewal line and
   Cancel renewal.
 - `src/components/directory/listings-dashboard/featured-plans.tsx` and
   `sections/placements-section.tsx`: the admin's Charges setting and the Renews dates.
@@ -141,9 +141,9 @@ terminal and paste the `whsec_…` it prints into the site's Stripe settings
    row reads "$49/mo". Put it on sale. (The "Local check, 30
    days" plan already there was made by an old local check with an id that
    isn't real, so it can't be saved at all: use a new plan.)
-2. As the listing's owner, open http://localhost:3015/my-listings and press
+2. As the listing's owner, open http://localhost:3015/my/business/promote and press
    Feature this listing. The plan reads "Every month, cancel any time". Pay
-   with Stripe's test card 4242 4242 4242 4242. Back on My listings the card
+   with Stripe's test card 4242 4242 4242 4242. Back on Promote the card
    reads "Renews every month" with Cancel renewal.
 3. Start a new month now:
    `stripe subscriptions update sub_… --billing-cycle-anchor=now --proration-behavior=none`.

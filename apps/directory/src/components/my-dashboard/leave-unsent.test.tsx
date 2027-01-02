@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act } from "react"
-import type * as React from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-type Move = { current: { pathname: string }; next: { pathname: string } }
+type Place = { pathname: string; search?: { listing?: string } }
+type Move = { current: Place; next: Place }
 const router = vi.hoisted(() => ({
   options: null as null | { disabled: boolean; enableBeforeUnload: boolean; shouldBlockFn: (move: Move) => boolean },
   status: "idle",
@@ -27,11 +27,14 @@ vi.mock("@/components/jobs/owner-applicants-dialog", () => ({ OwnerApplicantsDia
 vi.mock("@/components/real-estate/owner-people-dialog", () => ({ OwnerPeopleDialog: () => null }))
 vi.mock("@/components/directory/listing-views-panel", () => ({ ListingViewsPanel: () => null }))
 
-import { MyListings } from "@/components/directory/my-listings"
+import { BusinessContext } from "@/components/my-dashboard/business-layout"
+import { BusinessListing } from "@/components/my-dashboard/business-pages"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import type { OwnedListing } from "@/lib/api/directory/claims"
 import { blankListingHours } from "@/lib/directory/listing-details"
+import type { BusinessData } from "@/lib/my-dashboard/business"
 
-/** Leaving My listings with changes nobody sent asks first (task polish/38, Part 32). */
+/** Leaving the business dashboard with changes nobody sent asks first (task polish/38, Part 32). */
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const host = document.createElement("div")
@@ -48,6 +51,9 @@ const owned = (claimId: string, title: string, more: object = {}) => ({
   status: "published",
   featured: { active: false, endsAt: null, monthly: null },
   contactLinks: { address: "", menuLinks: [], socialLinks: [] },
+  gallery: [],
+  customValues: {},
+  category: null,
   body: { type: "doc", content: [] },
   hours: blankListingHours(),
   siteName: "Alpha",
@@ -61,22 +67,16 @@ const owned = (claimId: string, title: string, more: object = {}) => ({
   awards: { open: [], badges: [] },
   ...more,
 })
-const draw = () =>
+const diner = owned("diner", "Joe's Diner")
+const bar = owned("bar", "Joe's Bar", { pendingRequestId: "r1", pendingChanges: { title: "Joe's Wine Bar" } })
+const data = { desk: { words: { title: "", intro: "" }, inbox: [], form: { sections: [], categories: [] }, changes: [], questions: [], saidClosed: [] } } as unknown as BusinessData
+const draw = (listing: object = diner) =>
   act(async () =>
     root.render(
       <TooltipProvider>
-        <MyListings
-          {...({
-            listings: [owned("diner", "Joe's Diner"), owned("bar", "Joe's Bar", { pendingRequestId: "r1", pendingChanges: { title: "Joe's Wine Bar" } })],
-            people: { pages: [], claimable: [] },
-            ownerEvents: {},
-            ownerDeals: {},
-            ownerJobs: {},
-            ownerProperties: { mayPost: [], properties: {} },
-            onSale: { listingIds: [], propertyIds: [], eventSiteIds: [], dealSiteIds: [] },
-            directoryOn: true,
-          } as unknown as React.ComponentProps<typeof MyListings>)}
-        />
+        <BusinessContext.Provider value={{ data, listing: listing as OwnedListing, search: {} }}>
+          <BusinessListing />
+        </BusinessContext.Provider>
       </TooltipProvider>
     )
   )
@@ -98,7 +98,10 @@ afterEach(async () => {
   root = createRoot(host)
 })
 
-it("asks nothing while every card is as it opened, a waiting change too", async () => {
+it("asks nothing while the boxes are as they opened, a waiting change too", async () => {
+  await draw(bar)
+  expect(router.options!.disabled).toBe(true)
+  await draw()
   expect(router.options!.disabled).toBe(true)
   await type("owner-title-diner", "Joe's Cafe")
   expect(router.options!.disabled).toBe(false)
@@ -107,20 +110,23 @@ it("asks nothing while every card is as it opened, a waiting change too", async 
   expect(router.options!.disabled).toBe(true)
 })
 
-it("asks for another page, and never for this page's own windows", async () => {
+it("asks for another entry or another listing, and never for this page's own address", async () => {
   await type("owner-title-diner", "Joe's Cafe")
-  const move = (pathname: string) => router.options!.shouldBlockFn({ current: { pathname: "/my-listings" }, next: { pathname } })
-  expect(move("/my-listings")).toBe(false)
-  expect(move("/saved-listings")).toBe(true)
+  const here = "/my/business/listing"
+  const move = (pathname: string, listing?: string) =>
+    router.options!.shouldBlockFn({ current: { pathname: here }, next: { pathname, search: { listing } } })
+  expect(move(here)).toBe(false)
+  expect(move(here, "diner")).toBe(false)
+  expect(move(here, "bar")).toBe(true)
+  expect(move("/my/business/deals", "diner")).toBe(true)
 })
 
-it("names each listing with changes, and leaves only on Leave", async () => {
+it("names the listing with changes, and leaves only on Leave", async () => {
   await type("owner-title-diner", "Joe's Cafe")
-  await type("owner-title-bar", "Joe's Pub")
   router.status = "blocked"
   await draw()
   expect(document.querySelector("[role=dialog]")!.textContent).toContain("Leave without sending?")
-  expect(document.querySelector("[role=dialog]")!.textContent).toContain("Your changes to Joe's Diner and Joe's Bar have not been sent")
+  expect(document.querySelector("[role=dialog]")!.textContent).toContain("Your changes to Joe's Diner have not been sent")
   await act(async () => button("Keep editing").click())
   expect(router.reset).toHaveBeenCalled()
   expect(router.proceed).not.toHaveBeenCalled()

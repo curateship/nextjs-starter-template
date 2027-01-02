@@ -7,7 +7,7 @@ import { RowThumbnail } from "@/components/directory/row-thumbnail"
 import { decidePromotionRequestFor, getPromotionRequestErrorMessage, type PromotionRequestsPage } from "@/lib/api/promotions/requests"
 import { dealAdminDaysText } from "@/lib/promotions/deal-days"
 
-/** Deals from owners: the deals and changes listing owners send from My listings. */
+/** Deals from owners: the deals and changes listing owners send from the business dashboard. */
 export function DealRequestsSection({ data, ...section }: SectionProps<PromotionRequestsPage>) {
   return (
     <RequestSection

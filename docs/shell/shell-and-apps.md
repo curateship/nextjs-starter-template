@@ -199,6 +199,10 @@ the guess that one might:
   its last line: a pointer to a component that reads what it needs by itself
   after the page has loaded, and draws nothing when it has nothing to show.
   Directory uses it for its newsletter sign-up box
+- `pages.reservedPaths` (server): addresses the app keeps for screens that have no
+  row in Admin → Pages, such as `/my`. Nobody can write a page at one or under it.
+  Without this the page saves and the app's screen shows instead of it. Directory
+  keeps `/my`
 - `automations.nodes` — extra steps in the automation palette, each carrying its
   own icon and a pointer to its settings panel, paired with
 - `automations.executors` (server) — what those steps do when a flow reaches
@@ -292,6 +296,17 @@ the guess that one might:
   look. A row names roles when it is not for everybody. Unset leaves the menu
   holding colour mode alone, which is what the old standalone theme button was.
   Two rows sharing an id are refused out loud.
+- `publicHeader.bell`: the bell beside the account photo in the public top bar. It is
+  the signed-in header's own tray, fetched only for somebody signed in. The app
+  says which page shows one piece of feedback (`feedbackHref`), because a public
+  page has no feedback window. A notice about the plan goes to
+  `/home?account=billing`. Unset draws no bell. Directory uses it.
+- `publicHeader.accountLinks`: the account menu's links for the person who opens it,
+  above the ones an admin saved and in place of Dashboard. Asked in the browser
+  once somebody is known to be signed in, so they can differ per person, such as
+  Directory's My business for a listing's owner. It is wording and never a
+  permission: the pages still check who is asking. Unset, or an answer that
+  fails, keeps Dashboard.
 - `roles` — the app's own kinds of account beside admin and member, such as
   Project's `employee` or CMS's `venue_owner`. Each has an id (stored in
   `users.role`), a label, a `landing` page, the `features` of the shell it
@@ -451,6 +466,18 @@ save." Pomoder had built its admin settings as a page of its own,
 - **A task or plan that adds a setting names the tab it goes on.** A task that
   says "a card on `/admin/<app>-settings`" or "a Save button" is wrong before
   any code is written.
+
+### Signing in from the public top bar
+
+Sign in and Create an account carry the page they were clicked on, and signing in
+goes back to it (Tyler, 1 Jan 2027: "The page they were on"). It is every app's
+behaviour and not an option.
+
+- **Only the shell's own two addresses.** A button an admin pointed somewhere
+  else keeps that address as it is.
+- **Never back to a signed-out page,** such as Reset password or Maintenance. From
+  one of those, signing in goes to `/home` as before.
+- `withReturnPath` in `src/lib/nav/return-path.ts` decides.
 
 ### When an app needs an option that does not exist
 

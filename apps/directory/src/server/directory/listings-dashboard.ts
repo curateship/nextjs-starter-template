@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm"
 
 import type { ListingStatus } from "@/lib/directory/listing-status"
 import type { ListingsSection } from "@/lib/directory/listings-dashboard-search"
@@ -29,6 +29,7 @@ import {
   directorySubmissions,
 } from "@/server/directory/schema"
 import { siteEvents } from "@/server/events/schema"
+import { directoryOwnerQuestions } from "@/server/my-dashboard/schema"
 import { sitePosts } from "@/server/posts/schema"
 import { promotionRequests, sitePromotions } from "@/server/promotions/schema"
 
@@ -73,6 +74,7 @@ export async function listingsSectionCounts(
     changes,
     dealRequests,
     reports,
+    questions,
     duplicates,
     placements,
     saved,
@@ -120,6 +122,12 @@ export async function listingsSectionCounts(
         .from(directoryListingReports)
         .where(and(eq(directoryListingReports.workspaceId, workspaceId), eq(directoryListingReports.status, "open")))
     ),
+    countOf(
+      database
+        .select({ total })
+        .from(directoryOwnerQuestions)
+        .where(and(eq(directoryOwnerQuestions.workspaceId, workspaceId), isNull(directoryOwnerQuestions.answeredAt)))
+    ),
     duplicatePairCount(workspaceId, database),
     countOf(
       database
@@ -151,8 +159,9 @@ export async function listingsSectionCounts(
     changes,
     dealRequests,
     reports,
+    questions,
     duplicates,
-    needs: submissions + claims + changes + dealRequests + reports,
+    needs: submissions + claims + changes + dealRequests + reports + questions,
     placements,
     saved,
     outreach,

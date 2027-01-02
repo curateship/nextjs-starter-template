@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNotNull, lte } from "drizzle-orm"
+import { and, asc, count, eq, inArray, isNotNull, lte, type SQL } from "drizzle-orm"
 
 import {
   DEFAULT_SITE_TIME_ZONE,
@@ -455,11 +455,30 @@ export type ClaimOutcome =
  * out, and a link belonging to somebody an admin has removed each get a
  * sentence saying so, rather than the same shrug an invented token gets.
  */
-export async function claimOfferedSeat(
+export function claimOfferedSeat(
   token: string,
   at: Date = now(),
   database: CustomShellDb = db
 ): Promise<ClaimOutcome> {
+  return claimSeat(eq(eventSignUps.offerTokenHash, hashToken(token)), at, database)
+}
+
+/** The same for a signed-in member's own offer, from their dashboard (task directory/52). The caller proves the email is theirs. */
+export function claimMyOfferedSeat(
+  siteId: string,
+  email: string,
+  signUpId: string,
+  at: Date = now(),
+  database: CustomShellDb = db
+): Promise<ClaimOutcome> {
+  return claimSeat(
+    and(eq(eventSignUps.id, signUpId), eq(eventSignUps.workspaceId, siteId), eq(eventSignUps.email, email)),
+    at,
+    database
+  )
+}
+
+async function claimSeat(which: SQL | undefined, at: Date, database: CustomShellDb): Promise<ClaimOutcome> {
   const [row] = await database
     .select({
       id: eventSignUps.id,
@@ -481,7 +500,7 @@ export async function claimOfferedSeat(
       customShellWorkspaces,
       eq(customShellWorkspaces.id, eventSignUps.workspaceId)
     )
-    .where(eq(eventSignUps.offerTokenHash, hashToken(token)))
+    .where(which)
     .limit(1)
   if (!row) return { outcome: "unknown" }
 

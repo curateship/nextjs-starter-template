@@ -25,10 +25,11 @@ import {
 } from "@/server/jobs/jobs"
 import { isAJob } from "@/server/jobs/place"
 import { jobApplications, siteJobs } from "@/server/jobs/schema"
+import { ringBell } from "@/server/my-dashboard/notices"
 import { customShellUsers } from "@/server/schema"
 
 /**
- * Jobs a listing's owner posts from My listings (task jobs/01, Parts 4 to 7
+ * Jobs a listing's owner posts from the business dashboard (task jobs/01, Parts 4 to 7
  * and 12), the same rules as the owner's deals
  * (`server/promotions/owner-requests.ts`).
  *
@@ -353,7 +354,7 @@ export async function withdrawOwnerJob(
 }
 
 // ---------------------------------------------------------------------------
-// The card on My listings
+// The card on the business dashboard
 // ---------------------------------------------------------------------------
 
 /** One of the owner's jobs, as the "Jobs at" card shows it. */
@@ -367,6 +368,8 @@ export type OwnerJob = {
   closedAt: Date | null
   /** The admin's note on a job that was not approved. */
   reviewNote: string
+  /** When the admin turned down the job, or its change. */
+  refusedAt: Date | null
   /** Everybody who applied, those already deleted included. */
   applications: number
   /** How many can still be opened. */
@@ -383,7 +386,7 @@ export type OwnerJobs = {
   sites: Record<string, { jobsOn: boolean }>
 }
 
-/** How many jobs My listings shows for one listing. */
+/** How many jobs the business dashboard shows for one listing. */
 const OWNER_JOBS_SHOWN = 20
 
 const CARD_ORDER: Record<JobStatus, number> = { open: 0, unpaid: 1, waiting: 1, refused: 2, closed: 3, draft: 4 }
@@ -412,7 +415,7 @@ export async function ownerJobsFor(userId: string, database: CustomShellDb = db)
   const [rows, changes, people] = await Promise.all([
     readJobs(and(mine, isAJob), database, { order: [desc(siteJobs.createdAt)], limit: 500 }),
     database
-      .select({ jobId: siteJobs.changesJobId, status: siteJobs.status, note: siteJobs.reviewNote })
+      .select({ jobId: siteJobs.changesJobId, status: siteJobs.status, note: siteJobs.reviewNote, reviewedAt: siteJobs.reviewedAt })
       .from(siteJobs)
       .where(and(mine, isNotNull(siteJobs.changesJobId))),
     database
@@ -441,6 +444,7 @@ export async function ownerJobsFor(userId: string, database: CustomShellDb = db)
       closesAt: job.closesAt,
       closedAt: job.closedAt,
       reviewNote: job.status === "refused" ? job.reviewNote : "",
+      refusedAt: job.status === "refused" ? job.reviewedAt : change?.status === "refused" ? change.reviewedAt : null,
       applications: job.applications,
       applicants: peopleOf.get(job.id) ?? 0,
       change: change ? { status: change.status === "waiting" ? "waiting" : "refused", note: change.note } : null,
@@ -509,6 +513,16 @@ export async function decideJob(
     ? await approveJob(site.id, id, input.adminId, database)
     : await rejectJob(site.id, id, input.note ?? "", input.adminId, database)
 
+  const href = `/my/business/jobs?listing=${sent.place.listingId}` as const
+  await ringBell(
+    {
+      siteId: site.id,
+      to: { userId: sent.ownerUserId },
+      text: `${decided.change ? "Your change to " : ""}${sent.title} was ${decided.approved ? "" : "not "}approved`,
+      href,
+    },
+    database
+  )
   const [owner] = sent.ownerUserId
     ? await database
         .select({ email: customShellUsers.email })
@@ -525,7 +539,7 @@ export async function decideJob(
           change: decided.change,
           approved: decided.approved,
           note: input.approve ? "" : (input.note ?? "").trim(),
-          url: live ? `${site.url}/jobs/${live.slug}` : `${site.url}/my-listings`,
+          url: live ? `${site.url}/jobs/${live.slug}` : `${site.url}${href}`,
         },
         options.send,
         database

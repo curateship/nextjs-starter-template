@@ -9,6 +9,7 @@ import { loadListingTypes, type ListingType } from "@/lib/api/directory/listing-
 import { loadListingsPage, type ListingsPage } from "@/lib/api/directory/listings"
 import { type ListingNeedsPage, loadListingNeeds } from "@/lib/api/directory/listing-requests"
 import { loadOutreach } from "@/lib/api/directory/outreach"
+import { loadQuestionsPage } from "@/lib/api/my-dashboard/owner"
 import { loadListingReportsPage } from "@/lib/api/directory/reports"
 import { loadSavesAdmin, SAVED_COLLECTION_SORT_COLUMNS } from "@/lib/api/directory/saves"
 import { loadSubmissionsPage } from "@/lib/api/directory/submissions"
@@ -30,7 +31,7 @@ import { type ListingRequestKind, requestStatus } from "@/lib/directory/listing-
 import { INVITATION_STATUSES, invitationSortOf } from "@/lib/directory/invitation-sort"
 import { requestSortOf } from "@/lib/directory/request-sort"
 import { LISTING_REPORT_STATUSES } from "@/lib/directory/report-reasons"
-import { EDIT_REQUEST_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-status"
+import { EDIT_REQUEST_STATUSES, QUESTION_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-status"
 
 /**
  * What the route reads for the row showing. Each row reads only its own
@@ -51,6 +52,7 @@ export type ListingsLoaded =
   | { section: "changes"; page: EditRequestsPage }
   | { section: "dealRequests"; page: PromotionRequestsPage }
   | { section: "reports"; page: Awaited<ReturnType<typeof loadListingReportsPage>> }
+  | { section: "questions"; page: Awaited<ReturnType<typeof loadQuestionsPage>> }
   | { section: "duplicates"; page: DuplicatesPage }
   | { section: "placements"; featured: Awaited<ReturnType<typeof loadFeaturedAdmin>> }
   | { section: "saved"; saves: Awaited<ReturnType<typeof loadSavesAdmin>> }
@@ -135,6 +137,8 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
         section,
         page: await loadListingReportsPage({ ...paging, ...requestsAsked(search, section, LISTING_REPORT_STATUSES), kind: search.kind }),
       }
+    case "questions":
+      return { section, page: await loadQuestionsPage({ ...paging, ...requestsAsked(search, section, QUESTION_STATUSES) }) }
     case "duplicates":
       return { section, page: await loadDuplicatesPage({ ...paging, direction: search.direction }) }
     case "placements":

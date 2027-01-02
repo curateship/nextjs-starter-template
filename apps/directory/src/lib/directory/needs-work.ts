@@ -58,9 +58,10 @@ export function listingGaps(listing: {
 }
 
 /**
- * The two gaps a listing's owner can fill from My listings are the photo and
- * the opening hours: their change form has a box for each, and none for the
- * write-up or the categories (Tyler, 24 Nov 2026: "Only gaps they can fix").
+ * An owner is asked for the photo and the opening hours and nothing else
+ * (Tyler, 24 Nov 2026: "Only gaps they can fix"). Their change form has no box
+ * for the write-up. It can ask to move to another category, but filing a
+ * listing that has none is the admin's job.
  */
 export function hasNoPhoto(listing: { featuredImage: string }): boolean {
   return !listing.featuredImage.trim()

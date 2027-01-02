@@ -19,6 +19,7 @@ import {
 } from "@/lib/jobs/application-fields"
 import { readJobStatus, type JobStatus } from "@/lib/jobs/job-fields"
 import { resumeProblem, resumeTypeOf } from "@/lib/jobs/resume-files"
+import { APPLICATION_ALREADY_GONE } from "@/lib/my-dashboard/sentences"
 import { appUrlFor } from "@/server/app-url"
 import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
@@ -31,6 +32,7 @@ import { mailApplicationReceived, mailApplicationToEmployer, mailNotAFit, type S
 import { isAJob, jobPlaceName, listingOfJob } from "@/server/jobs/place"
 import { queueResumeDelete, resumesTaken, storeResume } from "@/server/jobs/resumes"
 import { jobApplications, siteJobs } from "@/server/jobs/schema"
+import { ringBell } from "@/server/my-dashboard/notices"
 
 /**
  * People who applied on the site (task jobs/01, Parts 9 to 14).
@@ -200,6 +202,15 @@ export async function applyToJob(
   if (!saved) return { sent: true, mailed: true }
 
   const mailJob = { workspaceId: site.id, title: job.title, placeName: job.placeName }
+  await ringBell(
+    {
+      siteId: site.id,
+      to: { userId: job.ownerUserId },
+      text: `New applicant for ${job.title}`,
+      href: `/my/business/jobs?applicants=${job.id}`,
+    },
+    database
+  )
   const told = job.applyEmail
     ? await mailApplicationToEmployer(
         {
@@ -208,7 +219,7 @@ export async function applyToJob(
           to: job.applyEmail,
           applicant: { name, email, note, question: job.question, answer, hasResume: file !== null },
           url: job.ownerUserId
-            ? `${site.url}/my-listings?applicants=${job.id}`
+            ? `${site.url}/my/business/jobs?applicants=${job.id}`
             : appUrlFor(`/admin/jobs?section=applications&open=${id}`),
           urlLabel: "Open the application",
         },
@@ -473,6 +484,30 @@ export async function markNotAFit(
   )
   if (!emailed) await database.update(jobApplications).set({ refusalSentAt: null }).where(thisOne)
   return { emailed }
+}
+
+/**
+ * Takes one of this account's own applications back (task directory/52, Part
+ * 25). The employer no longer sees it, and its résumé goes the way every
+ * deleted application's does.
+ */
+export async function withdrawMyApplication(
+  workspaceId: string,
+  userId: string,
+  applicationId: string,
+  database: CustomShellDb = db
+): Promise<void> {
+  const [gone] = await database
+    .delete(jobApplications)
+    .where(
+      and(
+        eq(jobApplications.id, applicationId),
+        eq(jobApplications.workspaceId, workspaceId),
+        eq(jobApplications.userId, userId)
+      )
+    )
+    .returning({ id: jobApplications.id })
+  if (!gone) throw new Error(APPLICATION_ALREADY_GONE)
 }
 
 /** Deletes applications. A trigger queues their files, and the next pass deletes those from storage. */

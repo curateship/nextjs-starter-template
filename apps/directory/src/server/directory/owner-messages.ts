@@ -26,6 +26,7 @@ import {
   directoryOwnerMessages,
 } from "@/server/directory/schema"
 import { directorySettingsFor } from "@/server/directory/settings"
+import { ringBell, type NoticeTo } from "@/server/my-dashboard/notices"
 
 /**
  * "Message the owner": a visitor writes to whoever looks after a listing, and
@@ -214,6 +215,8 @@ export async function passMessageOn(
     from: OwnerMessageInput
     to: Pick<DirectoryEmail, "to" | "subject" | "lines" | "action">
     copy: Pick<DirectoryEmail, "subject" | "lines">
+    /** The notice in the bell of whoever it is for, and the listing it opens Messages at. */
+    bell: { to: NoticeTo; text: string; listingId?: string | null }
   },
   options: PassOnOptions = {}
 ): Promise<void> {
@@ -242,6 +245,9 @@ export async function passMessageOn(
   })
 
   if (error) throw new Error(OWNER_MESSAGE_FAILED)
+
+  const { listingId, ...bell } = message.bell
+  await ringBell({ siteId, ...bell, href: `/my/business/messages${listingId ? `?listing=${listingId}` : ""}` }, database)
 
   try {
     await send({ workspaceId: siteId, to: from.email, ...message.copy }, database)
@@ -285,6 +291,7 @@ export async function sendOwnerMessage(
           "If you did not write to them, somebody typed your address into the form. You can ignore this email.",
         ],
       },
+      bell: { to: { ownerOfListing: listingId }, text: `New message about ${owner.title}`, listingId },
     },
     options
   )

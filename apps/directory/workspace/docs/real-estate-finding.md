@@ -175,7 +175,7 @@ Each of these follows the Real estate page's switch in Admin → Pages.
 - **Whoever ticked it can untick it later.** An admin has **Stop showing as
   Sold** or **Stop showing as Rented** in the property's ⋮ menu. An agent has
   **Stop showing it as sold** or **Stop showing it as rented** on the
-  property's card on My listings, and so has somebody on their private page. The property stays ended and leaves the
+  property's card in the business dashboard, and so has somebody on their private page. The property stays ended and leaves the
   page at once.
 
 ## Typical prices by area

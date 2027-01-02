@@ -47,7 +47,7 @@ import {
 } from "@/server/test-support"
 
 /**
- * A listing's owner posting deals from My listings, changing them and ending
+ * A listing's owner posting deals from the business dashboard, changing them and ending
  * them early: only their own listing, reviewed every time except "End now",
  * and published when approved.
  */

@@ -143,9 +143,9 @@ export type SiteRealEstate = RealEstateDetails & {
   endsAt: Date | null
   endedAt: Date | null
   createdByUserId: string | null
-  /** Who made it: an admin, an agent on My listings, or somebody through the public form. */
+  /** Who made it: an admin, an agent on the business dashboard, or somebody through the public form. */
   source: RealEstateSource
-  /** The agent's account, for a property from My listings. */
+  /** The agent's account, for a property from the business dashboard. */
   ownerUserId: string | null
   /** Somebody with no account, through Post a property. */
   posterName: string

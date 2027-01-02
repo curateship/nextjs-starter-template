@@ -514,7 +514,7 @@ export async function takeOverPages(userId: string, database: CustomShellDb = db
   for (const { sent } of waiting) {
     const at = now()
     given += await database.transaction(async (tx) => {
-      // Written first: two tabs opening My listings at once give one claim.
+      // Written first: two tabs opening the business dashboard at once give one claim.
       const [mine] = await tx
         .update(directoryPersonSuggestions)
         .set({ handedOverAt: at })

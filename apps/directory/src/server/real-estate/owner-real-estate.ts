@@ -41,7 +41,7 @@ import { listingMayPostRealEstate, listingsThatMayPost } from "@/server/real-est
 import { replaceUnits, unitsProblem } from "@/server/real-estate/units"
 
 /**
- * Properties an agent posts from My listings (task real-estate/01, Part 10),
+ * Properties an agent posts from the business dashboard (task real-estate/01, Part 10),
  * the same rules as an owner's jobs (`server/jobs/owner-jobs.ts`).
  *
  * Every new property and every change waits for an admin. Mark as sold, Mark
@@ -494,7 +494,7 @@ export async function postOwnerRealEstateAgain(
 }
 
 // ---------------------------------------------------------------------------
-// The card on My listings
+// The card on the business dashboard
 // ---------------------------------------------------------------------------
 
 /** One of the agent's properties, as the "Properties at" card shows it. */
@@ -509,6 +509,8 @@ export type OwnerProperty = {
   endedAt: Date | null
   /** The admin's note on a property that was not approved. */
   reviewNote: string
+  /** When the admin turned down the property, or its change. */
+  refusedAt: Date | null
   /** The price waiting to be paid, once it is approved. */
   feeCents: number | null
   feeCurrency: string | null
@@ -531,7 +533,7 @@ export type OwnerProperties = {
   sites: Record<string, { on: boolean }>
 }
 
-/** How many properties My listings shows for one listing. */
+/** How many properties the business dashboard shows for one listing. */
 const OWNER_PROPERTIES_SHOWN = 30
 
 const CARD_ORDER: Record<RealEstateStatus, number> = {
@@ -564,7 +566,7 @@ export async function ownerPropertiesFor(userId: string, database: CustomShellDb
   const [rows, changes] = await Promise.all([
     readRealEstate(and(mine, isAProperty), database, { order: [desc(siteRealEstate.createdAt)], limit: 500 }),
     database
-      .select({ propertyId: siteRealEstate.changesPropertyId, status: siteRealEstate.status, note: siteRealEstate.reviewNote })
+      .select({ propertyId: siteRealEstate.changesPropertyId, status: siteRealEstate.status, note: siteRealEstate.reviewNote, reviewedAt: siteRealEstate.reviewedAt })
       .from(siteRealEstate)
       .where(and(mine, isNotNull(siteRealEstate.changesPropertyId))),
   ])
@@ -602,7 +604,7 @@ export async function ownerPropertiesFor(userId: string, database: CustomShellDb
 
 function ownerPropertyOf(
   property: SiteRealEstate,
-  change: { status: string; note: string } | null,
+  change: { status: string; note: string; reviewedAt: Date | null } | null,
   counts: RealEstateCounts | null,
   featured: boolean
 ): OwnerProperty {
@@ -617,6 +619,7 @@ function ownerPropertyOf(
     endsAt: property.endsAt,
     endedAt: property.endedAt,
     reviewNote: property.status === "refused" ? property.reviewNote : "",
+    refusedAt: property.status === "refused" ? property.reviewedAt : change && change.status !== "waiting" ? change.reviewedAt : null,
     feeCents: property.status === "unpaid" ? property.feeCents : null,
     feeCurrency: property.status === "unpaid" ? property.feeCurrency : null,
     change: change ? { status: change.status === "waiting" ? "waiting" : "refused", note: change.note } : null,

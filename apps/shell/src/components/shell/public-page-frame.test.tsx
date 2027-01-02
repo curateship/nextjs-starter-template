@@ -92,8 +92,8 @@ vi.mock("@tanstack/react-router", () => ({
       </a>
     )
   },
-  useLocation: ({ select }: { select: (value: { pathname: string }) => string }) =>
-    select({ pathname: router.pathname }),
+  useLocation: ({ select }: { select: (value: { pathname: string; href: string }) => string }) =>
+    select({ pathname: router.pathname, href: router.pathname }),
   useNavigate: () => router.navigate,
   useRouterState: ({
     select,

@@ -10,6 +10,7 @@ import { PropertyFact, PropertyLong } from "@/components/shared/property-rows"
 import { answerActions } from "@/components/shared/three-panel/request-answer"
 import { RequestRecord, type Standing } from "@/components/shared/three-panel/requests-list"
 import { closeListingReport, getListingReportErrorMessage, type ProblemReportSummary } from "@/lib/api/directory/reports"
+import { formatDate } from "@/lib/format/format-time"
 import { forgetListings } from "@/lib/directory/listing-cache"
 import { LISTING_REPORT_STATUS_LABELS, REPORT_KIND_LABELS, REPORT_REASON_LABELS } from "@/lib/directory/report-reasons"
 
@@ -22,7 +23,7 @@ export const reportStanding = (row: ProblemReportSummary): Standing => ({
 })
 
 /**
- * A problem a visitor reported. Neither answer touches the page: Mark fixed
+ * A problem a visitor reported, or an owner saying their place has closed. Neither answer touches the page: Mark fixed
  * says it is already corrected, and Dismiss that there was nothing to correct.
  * No email goes to anybody, so there is no note to write.
  */
@@ -81,7 +82,11 @@ export function ReportRecord({ row, requests, actions }: RequestRecordProps<Prob
       ]}
       actions={actions}
     >
-      <PropertyFact icon={<CircleAlertIcon />} label="Problem" value={REPORT_REASON_LABELS[row.reason]} />
+      {row.fromOwner ? <PropertyFact icon={<StoreIcon />} label="Sent by" value="The owner of this listing" /> : null}
+      {row.ownerSaysRightAt ? (
+        <PropertyFact icon={<StoreIcon />} label="The owner" value={`Says the page is right, ${formatDate(row.ownerSaysRightAt)}`} />
+      ) : null}
+      <PropertyFact icon={<CircleAlertIcon />} label="Problem" value={row.fromOwner ? "The owner says this place closed" : REPORT_REASON_LABELS[row.reason]} />
       <PropertyFact icon={<FlagIcon />} label="About" value={REPORT_KIND_LABELS[row.kind]} />
       <PropertyFact icon={<MailIcon />} label="Email" value={row.reporterEmail ? <ContactLink value={row.reporterEmail} /> : "None"} tone={row.reporterEmail ? "plain" : "empty"} />
       {/* Plain text, never markup, so nothing a stranger sent can draw anything. */}

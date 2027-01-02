@@ -649,7 +649,7 @@ const SPOT_RULES: Partial<Record<FeaturedPlanKind, string>> = {
     "An event's spot starts when the owner pays and ends when the event ends. Featured events sit soonest first among themselves.",
   deal: "A deal's spot starts when the owner pays and runs for these days, or until the deal ends if that comes first. End now ends it too, with no refund.",
   property:
-    "A property's spot starts when its agent pays and runs for these days, or until the property ends if that comes first. Only a listing's owner can buy one, for a property they posted from My listings.",
+    "A property's spot starts when its agent pays and runs for these days, or until the property ends if that comes first. Only a listing's owner can buy one, for a property they posted from their dashboard.",
   person:
-    "A person's spot starts when they pay and runs for these days. It ends sooner, with no refund, if they come off the lists. Only somebody with a claimed page can buy one, from My listings.",
+    "A person's spot starts when they pay and runs for these days. It ends sooner, with no refund, if they come off the lists. Only somebody with a claimed page can buy one, from their dashboard.",
 }

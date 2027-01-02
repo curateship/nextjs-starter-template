@@ -78,7 +78,7 @@ describe("the open listing's amber lines", () => {
       const row = (await missing()).listings.find((each) => each.id === listing.id)
       const panel = await gapsOnThePanel(listing.id)
       expect(panel).toEqual(row?.gaps ?? [])
-      // The owner's "no opening hours yet" line on My listings goes by the row's rule too.
+      // The owner's "no opening hours yet" line on the business dashboard goes by the row's rule too.
       expect(hasNoHours((await findListing(site, listing.id, database))!)).toBe((row?.gaps ?? []).includes("hours"))
       counts.push(panel.length)
     }

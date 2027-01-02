@@ -115,6 +115,11 @@ which is what the Edit the listing button opens. A button that offered to apply
 a stranger's words to a public page would be the thing this whole feature exists
 to avoid.
 
+**The owner sees two kinds.** Wrong opening hours and wrong phone or address also show in
+Needs you in the business dashboard, with the note and never the visitor's email. The window
+tells the visitor so. "The page is right" takes it off the owner's list and tells the admin
+on the report. Only the admin closes it.
+
 Nothing is emailed to the reporter either way. A report is a tip-off, not a
 support ticket.
 

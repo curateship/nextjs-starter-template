@@ -33,7 +33,7 @@ where such a spot shows.
 
 ## What the owner sees
 
-The Feature button on My listings shows a category plan only when their listing
+Promote in the business dashboard shows a category plan only when their listing
 is actually in that category. A Bakeries plan is not on a restaurant's list at
 all, and asking for it directly is refused with "This listing is not in
 Bakeries, so it cannot buy the top of that page."
@@ -46,6 +46,13 @@ call on 2 Oct 2026. Hiding it would leave an owner who was told about the plan
 with no idea where it went, and the greyed row tells them the spot exists and
 is worth coming back for. The reason is also a tooltip on the row, which is how
 a keyboard reaches it.
+
+**Tell me when one is free** sits beside a sold out spot since 2 Jan 2027. Everybody
+waiting is told at once by one email, and the first to pay gets it. The server looks every
+few minutes (`src/server/directory/featured-waits.ts`).
+
+**A listing that moves to another category loses its spot** on the old one's page, with no
+refund. The owner's form says so before they ask, and the spot ends when the admin approves.
 
 A listing still holds one paid spot at a time. A bakery with a Bakeries spot
 running cannot also buy a site-wide one until the first ends, which is the same

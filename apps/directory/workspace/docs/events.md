@@ -66,7 +66,7 @@ published event has its own page at `/events/<address>`.
 - **An event plan is one price per event**, like "$25 to feature an event",
   with no number of days. Chosen on 24 Sep 2026. The spot runs from the payment
   to the end of the event, whether that is 2 days or 3 weeks away.
-- **An owner can pay to feature only an event they sent in** from My listings.
+- **An owner can pay to feature only an event they sent in** from the business dashboard.
   Chosen on 24 Sep 2026. An event an admin wrote at their place has no Feature
   button for them.
 - **A featured repeating event puts only its next date on top.** Chosen on
@@ -1559,7 +1559,7 @@ The owner of a claimed listing adds events at their own place from My
 listings, like a café adding its Friday open mic, without emailing anyone.
 They go into the same queue, and every one is read by an admin.
 
-- **Where:** each listing on My listings has an "Events at Café Luna" card
+- **Where:** each listing in the business dashboard has an "Events at Café Luna" card
   under it, with "Add event". The card lists the events that account sent for
   that listing, newest first, 20 at most.
 - **The window:** the name of the event, a description, a photo, the day, and
@@ -1608,7 +1608,7 @@ They go into the same queue, and every one is read by an admin.
   owner's event is reviewed: the event stays as it is, the row says "Change
   waiting for approval", and the admins are emailed. A second change while
   the first waits replaces it, so the admin reads one. Once approved, the
-  owner's own record takes the change too, so My listings shows what is live.
+  owner's own record takes the change too, so the business dashboard shows what is live.
   A withdrawn event cannot be changed until an admin publishes it again.
 - **Withdraw:** asks first. A waiting one leaves the queue at once. A
   published one goes back to Draft at once and is marked "Withdrawn", and any
@@ -2128,7 +2128,7 @@ same as a date with somebody signed up.
 ## View counts
 
 Admin → Events has a Views column, and an owner sees the same numbers under
-each of their published events on My listings. Both read the traffic the site
+each of their published events in the business dashboard. Both read the traffic the site
 already keeps, so nothing new is recorded and no visitor is identified.
 
 - **What is counted:** visits to the event's own page, `/events/<address>`, in

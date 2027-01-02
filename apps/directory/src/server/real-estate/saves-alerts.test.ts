@@ -24,6 +24,7 @@ import {
   runRealEstateMailPass,
 } from "@/server/real-estate/alert-mail"
 import {
+  changeRealEstateAlert,
   createRealEstateAlert,
   deleteRealEstateAlert,
   realEstateMailChoices,
@@ -275,6 +276,36 @@ describe("alerts", () => {
       await createRealEstateAlert(alpha.id, visitor.id, { max: max * 100_000 }, database)
     }
     await expect(createRealEstateAlert(alpha.id, visitor.id, {}, database)).rejects.toThrow("20 alerts here already")
+  })
+})
+
+describe("changing an alert", () => {
+  it("takes a new price and bedrooms, and never emails a property that was already up", async () => {
+    const { alpha, beta, database } = world
+    const { alerts } = await createRealEstateAlert(alpha.id, visitor.id, { max: 100 }, database)
+    await activeProperty(world)
+
+    const at = clockTo(1)
+    const change = (input: Parameters<typeof changeRealEstateAlert>[3], userId = visitor.id, siteId = alpha.id) =>
+      changeRealEstateAlert(siteId, userId, alerts[0]!.id, input, database, at)
+    const other = await insertUser(database)
+    await expect(change({}, other.id)).rejects.toThrow("not here any more")
+    await expect(change({}, visitor.id, beta.id)).rejects.toThrow("not here any more")
+    await expect(change({ area: "nowhere" })).rejects.toThrow("not on this site any more")
+    await expect(change({ min: 500, max: 400 })).rejects.toThrow("above the highest")
+    expect((await change({})).alerts).toMatchObject([{ id: alerts[0]!.id, search: { max: undefined, beds: undefined } }])
+
+    expect(await pass(3)).toBe(0)
+    await activeProperty(world, house({ title: "New since" }), clockTo(4))
+    expect(await pass(6)).toBe(1)
+  })
+
+  it("says so when it would be the same as another one", async () => {
+    const { alpha, database } = world
+    await createRealEstateAlert(alpha.id, visitor.id, { beds: 2 }, database)
+    const { alerts } = await createRealEstateAlert(alpha.id, visitor.id, { beds: 3 }, database)
+    const three = alerts.find((alert) => alert.search.beds === 3)!
+    await expect(changeRealEstateAlert(alpha.id, visitor.id, three.id, { beds: 2 }, database)).rejects.toThrow("already have an alert")
   })
 })
 

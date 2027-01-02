@@ -6,7 +6,7 @@ import { awardsAccessFor, readAwardPoster, type AwardPoster } from "@/server/dir
 import type { VisitorSite } from "@/server/directory/public"
 
 /**
- * The poster an owner prints from My listings while a vote is open: "Vote for
+ * The poster an owner prints from the business dashboard while a vote is open: "Vote for
  * Cafe Uno", the questions it is on the ballot for, a QR of the owner's "Vote
  * for us" link, and when voting closes (Tyler's pick, 13 Dec 2026: "Vote for
  * us link and QR poster").

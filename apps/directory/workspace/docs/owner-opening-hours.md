@@ -1,6 +1,6 @@
 # An owner's opening hours
 
-An owner sets their listing's opening hours from My listings. The hours go to
+An owner sets their listing's opening hours from the business dashboard. The hours go to
 the site's admin first, and they reach the public page when the admin approves
 them. Tyler picked "Owners set opening hours" on 23 Dec 2026.
 
@@ -62,7 +62,7 @@ This covers every box on the card, not only the hours.
   with changes, with Keep editing and Leave. Closing the browser tab gets the
   browser's own question.
 - **The page's own windows don't ask.** Opening Applicants, Enquiries, Viewings
-  or Applications stays on My listings, and what was typed is still there after.
+  or Applications stays in the business dashboard, and what was typed is still there after.
 
 `src/components/directory/leave-unsent-question.tsx` asks.
 
@@ -91,7 +91,7 @@ reads is what would go live.
 
 ## Where it is in the code
 
-- `src/components/directory/my-listings.tsx`: `OwnedListingCard` holds the
+- `src/components/my-dashboard/owned-listing.tsx`: `OwnedListingCard` holds the
   week, compares it with the listing's own and sends it.
 - `src/components/shared/weekday-hours-fields.tsx`: the week of boxes, shared
   with the admin's record and a deal's times.
@@ -108,7 +108,7 @@ reads is what would go live.
 ## Checking it
 
 1. Sign in as the owner of a listing and open
-   `http://localhost:3015/my-listings`. The local test account owns 43 Down on
+   `http://localhost:3015/my/business/listing`. The local test account owns 43 Down on
    Eat Drink Toronto.
 2. Tick Monday in Opening hours and click "Send these changes for approval".
    The "A change is waiting to be read" badge appears and nothing pops up.
@@ -121,5 +121,5 @@ reads is what would go live.
 5. Rub out one of a ticked day's times and click the button. The words under
    that day name it, the cursor is in the empty box, and nothing is sent.
 6. Send new hours, reload the page, change the name and send again. The owner
-   change in the admin holds both. Click Withdraw change on My listings and
+   change in the admin holds both. Click Withdraw change in the business dashboard and
    confirm: the badge goes, and so does the row in the admin.

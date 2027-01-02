@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog"
 import { CharacterCount } from "@/components/shared/character-count"
 import { FormTextField } from "@/components/directory/public/form-text-field"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -287,6 +288,17 @@ function ClaimDialog({
       boxes.startAgain()
     }
   }
+
+  useKnownVisitor((who) => {
+    if (replacing) return
+    const fill = (was: ClaimValues) => ({
+      ...was,
+      contactEmail: was.contactEmail || who.email,
+      claimantName: was.claimantName || who.name,
+    })
+    setValues(fill)
+    setOpened(fill)
+  }, key)
 
   const email = contactEmail.trim()
   const wrong: Partial<Record<"email" | "name", string>> = {

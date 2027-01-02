@@ -217,6 +217,12 @@ type PagesServerOptions = {
    * row that only holds words.
    */
   frontPageRowReaders?: Record<string, AppFrontPageRowReader>
+  /**
+   * Addresses this app keeps for screens that are not in Admin → Pages, such
+   * as `/my`. No page can be written at one or anywhere under it. Without this
+   * such a page saves and the screen shows instead of it.
+   */
+  reservedPaths?: readonly `/${string}`[]
 }
 
 type SitemapServerOptions = {
@@ -426,6 +432,13 @@ export function appFrontPageRowReader(
   options: AppServerOptions = appServerOptions
 ): AppFrontPageRowReader | null {
   return options.pages?.frontPageRowReaders?.[appKind] ?? null
+}
+
+/** The addresses the app keeps from pages an admin writes. */
+export function appReservedPaths(
+  options: AppServerOptions = appServerOptions
+): readonly string[] {
+  return options.pages?.reservedPaths ?? []
 }
 
 export function appAutomationExecutors(

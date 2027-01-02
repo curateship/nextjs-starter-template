@@ -68,6 +68,10 @@ export type ProblemReport = {
   note: string
   reporterEmail: string
   status: ListingReportStatus
+  /** The listing's own owner sent it, saying the place has closed. */
+  fromOwner: boolean
+  /** When the listing's owner answered that the page is right as it is. */
+  ownerSaysRightAt: Date | null
   closedAt: Date | null
   createdAt: Date
 }
@@ -108,6 +112,8 @@ function toReport(row: DirectoryListingReportRow): ProblemReport {
     note: row.note,
     reporterEmail: row.reporterEmail,
     status: row.status as ListingReportStatus,
+    fromOwner: row.fromOwner,
+    ownerSaysRightAt: row.ownerSaysRightAt,
     closedAt: row.closedAt,
     createdAt: row.createdAt,
   }

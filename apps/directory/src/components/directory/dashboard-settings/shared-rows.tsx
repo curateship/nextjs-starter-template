@@ -88,7 +88,7 @@ export function PageWordsRow({ id = "title", page, label = "Title and intro", ti
       id={id}
       icon={<HeadingIcon />}
       label={label}
-      value={shownPageWords(page, data.words[page], data.about.siteName).title}
+      value={shownPageWords(page, data.words[page], data.about.siteName).title || "None"}
       view={(leave) => <PageWordsView page={page} title={label} tip={tip} onLeave={leave} />}
     />
   )
@@ -124,7 +124,7 @@ function PageWordsView({ page, title, tip, onLeave }: { page: WordedPage; title:
         <Input
           id={`${page}-title`}
           maxLength={PAGE_TITLE_MAX}
-          placeholder={start.title}
+          placeholder={start.title || "None"}
           value={draft.title}
           onChange={(event) => setDraft({ ...draft, title: event.target.value })}
         />

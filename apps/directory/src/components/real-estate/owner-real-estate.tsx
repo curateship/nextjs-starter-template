@@ -59,7 +59,7 @@ import {
 import { feeText, UNPAID_DAYS } from "@/lib/real-estate/real-estate-settings"
 
 /**
- * "Properties at Harbour Realty" on My listings (task real-estate/01, Parts
+ * "Properties at Harbour Realty" on the business dashboard (task real-estate/01, Parts
  * 10 and 12): the properties an agent has posted at their own listing, each
  * with where it stands, and "Add property", drawn as the jobs above it are.
  *
@@ -76,11 +76,14 @@ import { feeText, UNPAID_DAYS } from "@/lib/real-estate/real-estate-settings"
 export function OwnerRealEstateCard({
   listing,
   owner,
+  fix,
   featuredOnSale,
   onPeople,
 }: {
   listing: OwnedListing
   owner: OwnerProperties
+  /** The property whose window opens with the page, from Needs you. */
+  fix?: string
   /** The properties with a featured plan they can buy, by id. */
   featuredOnSale: string[]
   /** Opens one of a property's three lists of people. The page's address holds which. */
@@ -88,7 +91,9 @@ export function OwnerRealEstateCard({
 }) {
   const router = useRouter()
   /** The property being changed or fixed, "new" for a new one, or null while closed. */
-  const [editing, setEditing] = React.useState<OwnerProperty | "new" | null>(null)
+  const [editing, setEditing] = React.useState<OwnerProperty | "new" | null>(
+    () => owner.properties[listing.listingId]?.find((property) => property.id === fix) ?? null
+  )
   /** The property whose open houses and viewing times are open. */
   const [timing, setTiming] = React.useState<OwnerProperty | null>(null)
   const [ending, setEnding] = React.useState<{ property: OwnerProperty; how: "done" | "down" } | null>(null)
@@ -399,7 +404,7 @@ function OwnerPropertyRow({
     ] as const
   ).filter((each) => each.count > 0)
   return (
-    <li className="grid gap-1 px-4 py-3">
+    <li className="grid grid-cols-1 gap-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 truncate text-sm font-medium">{details.title}</span>
         <Badge variant={badge.variant}>{badge.words}</Badge>

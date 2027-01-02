@@ -29,6 +29,10 @@ import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
+import { Route as MyRouteImport } from './routes/my'
+import { Route as MyApplicationsRouteImport } from './routes/my-applications'
+import { Route as MyEnquiriesRouteImport } from './routes/my-enquiries'
+import { Route as MyListingsRouteImport } from './routes/my-listings'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PostAPropertyRouteImport } from './routes/post-a-property'
 import { Route as PostsRouteImport } from './routes/posts'
@@ -39,6 +43,7 @@ import { Route as ReportUnwantedSignInRouteImport } from './routes/report-unwant
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RevokeEmailChangeRouteImport } from './routes/revoke-email-change'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SavedListingsRouteImport } from './routes/saved-listings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SendATipRouteImport } from './routes/send-a-tip'
 import { Route as SignInLinkRouteImport } from './routes/sign-in-link'
@@ -49,10 +54,6 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedChangelogRouteImport } from './routes/_authenticated/changelog'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
-import { Route as AuthenticatedMyApplicationsRouteImport } from './routes/_authenticated/my-applications'
-import { Route as AuthenticatedMyEnquiriesRouteImport } from './routes/_authenticated/my-enquiries'
-import { Route as AuthenticatedMyListingsRouteImport } from './routes/_authenticated/my-listings'
-import { Route as AuthenticatedSavedListingsRouteImport } from './routes/_authenticated/saved-listings'
 import { Route as AuthenticatedWorkspacesRouteImport } from './routes/_authenticated/workspaces'
 import { Route as ApiDirectoryOutreachUnsubscribeRouteImport } from './routes/api/directory-outreach-unsubscribe'
 import { Route as ApiDirectoryVerifyRouteImport } from './routes/api/directory-verify'
@@ -63,6 +64,7 @@ import { Route as ApiMemberDealMailStopRouteImport } from './routes/api/member-d
 import { Route as ApiNewsletterConfirmRouteImport } from './routes/api/newsletter-confirm'
 import { Route as ApiRealEstateMailStopRouteImport } from './routes/api/real-estate-mail-stop'
 import { Route as AwardsSlugRouteImport } from './routes/awards_.$slug'
+import { Route as ChangePreviewIdRouteImport } from './routes/change-preview.$id'
 import { Route as CityTrackerSitemapsChunkRouteImport } from './routes/city-tracker-sitemaps.$chunk'
 import { Route as CityTrackerSlugRouteImport } from './routes/city-tracker_.$slug'
 import { Route as CityTrackerNeighbourhoodsRouteImport } from './routes/city-tracker_.neighbourhoods'
@@ -74,6 +76,9 @@ import { Route as EventsSlugRouteImport } from './routes/events_.$slug'
 import { Route as FestivalsSlugRouteImport } from './routes/festivals_.$slug'
 import { Route as JobSitemapsChunkRouteImport } from './routes/job-sitemaps.$chunk'
 import { Route as JobsSlugRouteImport } from './routes/jobs_.$slug'
+import { Route as MyMemberRouteImport } from './routes/my/_member'
+import { Route as MyBusinessRouteImport } from './routes/my/business'
+import { Route as MySiteRouteImport } from './routes/my/site'
 import { Route as PeopleSitemapsChunkRouteImport } from './routes/people-sitemaps.$chunk'
 import { Route as PeopleSlugRouteImport } from './routes/people_.$slug'
 import { Route as PersonPreviewIdRouteImport } from './routes/person-preview.$id'
@@ -153,6 +158,25 @@ import { Route as EventsSlugCalendarDoticsRouteImport } from './routes/events_.$
 import { Route as EventsShareImageSlugRouteImport } from './routes/events_.share-image.$slug'
 import { Route as FestivalsSlugCalendarDoticsRouteImport } from './routes/festivals_.$slug.calendar[.]ics'
 import { Route as FestivalsShareImageSlugRouteImport } from './routes/festivals_.share-image.$slug'
+import { Route as MyMemberIndexRouteImport } from './routes/my/_member.index'
+import { Route as MyMemberApplicationsRouteImport } from './routes/my/_member.applications'
+import { Route as MyMemberCodesRouteImport } from './routes/my/_member.codes'
+import { Route as MyMemberEnquiriesRouteImport } from './routes/my/_member.enquiries'
+import { Route as MyMemberEventsRouteImport } from './routes/my/_member.events'
+import { Route as MyMemberHelpRouteImport } from './routes/my/_member.help'
+import { Route as MyMemberProfileRouteImport } from './routes/my/_member.profile'
+import { Route as MyMemberSavedRouteImport } from './routes/my/_member.saved'
+import { Route as MyMemberSentRouteImport } from './routes/my/_member.sent'
+import { Route as MyBusinessIndexRouteImport } from './routes/my/business.index'
+import { Route as MyBusinessDealsRouteImport } from './routes/my/business.deals'
+import { Route as MyBusinessEventsRouteImport } from './routes/my/business.events'
+import { Route as MyBusinessHelpRouteImport } from './routes/my/business.help'
+import { Route as MyBusinessJobsRouteImport } from './routes/my/business.jobs'
+import { Route as MyBusinessListingRouteImport } from './routes/my/business.listing'
+import { Route as MyBusinessMessagesRouteImport } from './routes/my/business.messages'
+import { Route as MyBusinessPeopleRouteImport } from './routes/my/business.people'
+import { Route as MyBusinessPromoteRouteImport } from './routes/my/business.promote'
+import { Route as MyBusinessPropertiesRouteImport } from './routes/my/business.properties'
 import { Route as PeopleContactCardSlugRouteImport } from './routes/people_.contact-card.$slug'
 import { Route as PeopleRoleSlugRouteImport } from './routes/people_.role.$slug'
 import { Route as PeopleShareImageSlugRouteImport } from './routes/people_.share-image.$slug'
@@ -275,6 +299,26 @@ const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
   path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MyRoute = MyRouteImport.update({
+  id: '/my',
+  path: '/my',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyApplicationsRoute = MyApplicationsRouteImport.update({
+  id: '/my-applications',
+  path: '/my-applications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyEnquiriesRoute = MyEnquiriesRouteImport.update({
+  id: '/my-enquiries',
+  path: '/my-enquiries',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyListingsRoute = MyListingsRouteImport.update({
+  id: '/my-listings',
+  path: '/my-listings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PeopleRoute = PeopleRouteImport.update({
   id: '/people',
   path: '/people',
@@ -323,6 +367,11 @@ const RevokeEmailChangeRoute = RevokeEmailChangeRouteImport.update({
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SavedListingsRoute = SavedListingsRouteImport.update({
+  id: '/saved-listings',
+  path: '/saved-listings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SearchRoute = SearchRouteImport.update({
@@ -375,29 +424,6 @@ const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   path: '/home',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedMyApplicationsRoute =
-  AuthenticatedMyApplicationsRouteImport.update({
-    id: '/my-applications',
-    path: '/my-applications',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedMyEnquiriesRoute =
-  AuthenticatedMyEnquiriesRouteImport.update({
-    id: '/my-enquiries',
-    path: '/my-enquiries',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedMyListingsRoute = AuthenticatedMyListingsRouteImport.update({
-  id: '/my-listings',
-  path: '/my-listings',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedSavedListingsRoute =
-  AuthenticatedSavedListingsRouteImport.update({
-    id: '/saved-listings',
-    path: '/saved-listings',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedWorkspacesRoute = AuthenticatedWorkspacesRouteImport.update({
   id: '/workspaces',
   path: '/workspaces',
@@ -447,6 +473,11 @@ const ApiRealEstateMailStopRoute = ApiRealEstateMailStopRouteImport.update({
 const AwardsSlugRoute = AwardsSlugRouteImport.update({
   id: '/awards_/$slug',
   path: '/awards/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChangePreviewIdRoute = ChangePreviewIdRouteImport.update({
+  id: '/change-preview/$id',
+  path: '/change-preview/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CityTrackerSitemapsChunkRoute =
@@ -505,6 +536,20 @@ const JobsSlugRoute = JobsSlugRouteImport.update({
   id: '/jobs_/$slug',
   path: '/jobs/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const MyMemberRoute = MyMemberRouteImport.update({
+  id: '/_member',
+  getParentRoute: () => MyRoute,
+} as any)
+const MyBusinessRoute = MyBusinessRouteImport.update({
+  id: '/business',
+  path: '/business',
+  getParentRoute: () => MyRoute,
+} as any)
+const MySiteRoute = MySiteRouteImport.update({
+  id: '/site',
+  path: '/site',
+  getParentRoute: () => MyRoute,
 } as any)
 const PeopleSitemapsChunkRoute = PeopleSitemapsChunkRouteImport.update({
   id: '/people-sitemaps/$chunk',
@@ -939,6 +984,101 @@ const FestivalsShareImageSlugRoute = FestivalsShareImageSlugRouteImport.update({
   path: '/festivals/share-image/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MyMemberIndexRoute = MyMemberIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyMemberApplicationsRoute = MyMemberApplicationsRouteImport.update({
+  id: '/applications',
+  path: '/applications',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyMemberCodesRoute = MyMemberCodesRouteImport.update({
+  id: '/codes',
+  path: '/codes',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyMemberEnquiriesRoute = MyMemberEnquiriesRouteImport.update({
+  id: '/enquiries',
+  path: '/enquiries',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyMemberEventsRoute = MyMemberEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyMemberHelpRoute = MyMemberHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyMemberProfileRoute = MyMemberProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyMemberSavedRoute = MyMemberSavedRouteImport.update({
+  id: '/saved',
+  path: '/saved',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyMemberSentRoute = MyMemberSentRouteImport.update({
+  id: '/sent',
+  path: '/sent',
+  getParentRoute: () => MyMemberRoute,
+} as any)
+const MyBusinessIndexRoute = MyBusinessIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessDealsRoute = MyBusinessDealsRouteImport.update({
+  id: '/deals',
+  path: '/deals',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessEventsRoute = MyBusinessEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessHelpRoute = MyBusinessHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessJobsRoute = MyBusinessJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessListingRoute = MyBusinessListingRouteImport.update({
+  id: '/listing',
+  path: '/listing',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessMessagesRoute = MyBusinessMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessPeopleRoute = MyBusinessPeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessPromoteRoute = MyBusinessPromoteRouteImport.update({
+  id: '/promote',
+  path: '/promote',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
+const MyBusinessPropertiesRoute = MyBusinessPropertiesRouteImport.update({
+  id: '/properties',
+  path: '/properties',
+  getParentRoute: () => MyBusinessRoute,
+} as any)
 const PeopleContactCardSlugRoute = PeopleContactCardSlugRouteImport.update({
   id: '/people_/contact-card/$slug',
   path: '/people/contact-card/$slug',
@@ -1082,6 +1222,10 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/my': typeof MyRouteWithChildren
+  '/my-applications': typeof MyApplicationsRoute
+  '/my-enquiries': typeof MyEnquiriesRoute
+  '/my-listings': typeof MyListingsRoute
   '/people': typeof PeopleRoute
   '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
@@ -1092,6 +1236,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/revoke-email-change': typeof RevokeEmailChangeRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/saved-listings': typeof SavedListingsRoute
   '/search': typeof SearchRoute
   '/send-a-tip': typeof SendATipRoute
   '/sign-in-link': typeof SignInLinkRoute
@@ -1102,10 +1247,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/changelog': typeof AuthenticatedChangelogRoute
   '/home': typeof AuthenticatedHomeRoute
-  '/my-applications': typeof AuthenticatedMyApplicationsRoute
-  '/my-enquiries': typeof AuthenticatedMyEnquiriesRoute
-  '/my-listings': typeof AuthenticatedMyListingsRoute
-  '/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/directory-outreach-unsubscribe': typeof ApiDirectoryOutreachUnsubscribeRoute
   '/api/directory-verify': typeof ApiDirectoryVerifyRoute
@@ -1116,6 +1257,7 @@ export interface FileRoutesByFullPath {
   '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards/$slug': typeof AwardsSlugRouteWithChildren
+  '/change-preview/$id': typeof ChangePreviewIdRoute
   '/city-tracker-sitemaps/$chunk': typeof CityTrackerSitemapsChunkRoute
   '/city-tracker/$slug': typeof CityTrackerSlugRoute
   '/city-tracker/neighbourhoods': typeof CityTrackerNeighbourhoodsRoute
@@ -1127,6 +1269,8 @@ export interface FileRoutesByFullPath {
   '/festivals/$slug': typeof FestivalsSlugRouteWithChildren
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs/$slug': typeof JobsSlugRoute
+  '/my/business': typeof MyBusinessRouteWithChildren
+  '/my/site': typeof MySiteRoute
   '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
   '/people/$slug': typeof PeopleSlugRoute
   '/person-preview/$id': typeof PersonPreviewIdRoute
@@ -1205,6 +1349,23 @@ export interface FileRoutesByFullPath {
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals/share-image/$slug': typeof FestivalsShareImageSlugRoute
+  '/my/applications': typeof MyMemberApplicationsRoute
+  '/my/codes': typeof MyMemberCodesRoute
+  '/my/enquiries': typeof MyMemberEnquiriesRoute
+  '/my/events': typeof MyMemberEventsRoute
+  '/my/help': typeof MyMemberHelpRoute
+  '/my/profile': typeof MyMemberProfileRoute
+  '/my/saved': typeof MyMemberSavedRoute
+  '/my/sent': typeof MyMemberSentRoute
+  '/my/business/deals': typeof MyBusinessDealsRoute
+  '/my/business/events': typeof MyBusinessEventsRoute
+  '/my/business/help': typeof MyBusinessHelpRoute
+  '/my/business/jobs': typeof MyBusinessJobsRoute
+  '/my/business/listing': typeof MyBusinessListingRoute
+  '/my/business/messages': typeof MyBusinessMessagesRoute
+  '/my/business/people': typeof MyBusinessPeopleRoute
+  '/my/business/promote': typeof MyBusinessPromoteRoute
+  '/my/business/properties': typeof MyBusinessPropertiesRoute
   '/people/contact-card/$slug': typeof PeopleContactCardSlugRoute
   '/people/role/$slug': typeof PeopleRoleSlugRoute
   '/people/share-image/$slug': typeof PeopleShareImageSlugRoute
@@ -1215,6 +1376,8 @@ export interface FileRoutesByFullPath {
   '/real-estate/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
   '/real-estate/share-image/$slug': typeof RealEstateShareImageSlugRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/my/': typeof MyMemberIndexRoute
+  '/my/business/': typeof MyBusinessIndexRoute
   '/account/billing/success': typeof AuthenticatedAccountBillingSuccessRoute
   '/admin/newsletter/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
   '/admin/pages/edit': typeof AuthenticatedAdminPagesEditRoute
@@ -1249,6 +1412,10 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/my': typeof MyMemberIndexRoute
+  '/my-applications': typeof MyApplicationsRoute
+  '/my-enquiries': typeof MyEnquiriesRoute
+  '/my-listings': typeof MyListingsRoute
   '/people': typeof PeopleRoute
   '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
@@ -1259,6 +1426,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/revoke-email-change': typeof RevokeEmailChangeRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/saved-listings': typeof SavedListingsRoute
   '/search': typeof SearchRoute
   '/send-a-tip': typeof SendATipRoute
   '/sign-in-link': typeof SignInLinkRoute
@@ -1268,10 +1436,6 @@ export interface FileRoutesByTo {
   '/account': typeof AuthenticatedAccountRouteWithChildren
   '/changelog': typeof AuthenticatedChangelogRoute
   '/home': typeof AuthenticatedHomeRoute
-  '/my-applications': typeof AuthenticatedMyApplicationsRoute
-  '/my-enquiries': typeof AuthenticatedMyEnquiriesRoute
-  '/my-listings': typeof AuthenticatedMyListingsRoute
-  '/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/directory-outreach-unsubscribe': typeof ApiDirectoryOutreachUnsubscribeRoute
   '/api/directory-verify': typeof ApiDirectoryVerifyRoute
@@ -1282,6 +1446,7 @@ export interface FileRoutesByTo {
   '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards/$slug': typeof AwardsSlugRouteWithChildren
+  '/change-preview/$id': typeof ChangePreviewIdRoute
   '/city-tracker-sitemaps/$chunk': typeof CityTrackerSitemapsChunkRoute
   '/city-tracker/$slug': typeof CityTrackerSlugRoute
   '/city-tracker/neighbourhoods': typeof CityTrackerNeighbourhoodsRoute
@@ -1293,6 +1458,7 @@ export interface FileRoutesByTo {
   '/festivals/$slug': typeof FestivalsSlugRouteWithChildren
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs/$slug': typeof JobsSlugRoute
+  '/my/site': typeof MySiteRoute
   '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
   '/people/$slug': typeof PeopleSlugRoute
   '/person-preview/$id': typeof PersonPreviewIdRoute
@@ -1371,6 +1537,23 @@ export interface FileRoutesByTo {
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals/share-image/$slug': typeof FestivalsShareImageSlugRoute
+  '/my/applications': typeof MyMemberApplicationsRoute
+  '/my/codes': typeof MyMemberCodesRoute
+  '/my/enquiries': typeof MyMemberEnquiriesRoute
+  '/my/events': typeof MyMemberEventsRoute
+  '/my/help': typeof MyMemberHelpRoute
+  '/my/profile': typeof MyMemberProfileRoute
+  '/my/saved': typeof MyMemberSavedRoute
+  '/my/sent': typeof MyMemberSentRoute
+  '/my/business/deals': typeof MyBusinessDealsRoute
+  '/my/business/events': typeof MyBusinessEventsRoute
+  '/my/business/help': typeof MyBusinessHelpRoute
+  '/my/business/jobs': typeof MyBusinessJobsRoute
+  '/my/business/listing': typeof MyBusinessListingRoute
+  '/my/business/messages': typeof MyBusinessMessagesRoute
+  '/my/business/people': typeof MyBusinessPeopleRoute
+  '/my/business/promote': typeof MyBusinessPromoteRoute
+  '/my/business/properties': typeof MyBusinessPropertiesRoute
   '/people/contact-card/$slug': typeof PeopleContactCardSlugRoute
   '/people/role/$slug': typeof PeopleRoleSlugRoute
   '/people/share-image/$slug': typeof PeopleShareImageSlugRoute
@@ -1381,6 +1564,7 @@ export interface FileRoutesByTo {
   '/real-estate/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
   '/real-estate/share-image/$slug': typeof RealEstateShareImageSlugRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
+  '/my/business': typeof MyBusinessIndexRoute
   '/account/billing/success': typeof AuthenticatedAccountBillingSuccessRoute
   '/admin/newsletter/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
   '/admin/pages/edit': typeof AuthenticatedAdminPagesEditRoute
@@ -1417,6 +1601,10 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/my': typeof MyRouteWithChildren
+  '/my-applications': typeof MyApplicationsRoute
+  '/my-enquiries': typeof MyEnquiriesRoute
+  '/my-listings': typeof MyListingsRoute
   '/people': typeof PeopleRoute
   '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
@@ -1427,6 +1615,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/revoke-email-change': typeof RevokeEmailChangeRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/saved-listings': typeof SavedListingsRoute
   '/search': typeof SearchRoute
   '/send-a-tip': typeof SendATipRoute
   '/sign-in-link': typeof SignInLinkRoute
@@ -1437,10 +1626,6 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/changelog': typeof AuthenticatedChangelogRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
-  '/_authenticated/my-applications': typeof AuthenticatedMyApplicationsRoute
-  '/_authenticated/my-enquiries': typeof AuthenticatedMyEnquiriesRoute
-  '/_authenticated/my-listings': typeof AuthenticatedMyListingsRoute
-  '/_authenticated/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/_authenticated/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/directory-outreach-unsubscribe': typeof ApiDirectoryOutreachUnsubscribeRoute
   '/api/directory-verify': typeof ApiDirectoryVerifyRoute
@@ -1451,6 +1636,7 @@ export interface FileRoutesById {
   '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards_/$slug': typeof AwardsSlugRouteWithChildren
+  '/change-preview/$id': typeof ChangePreviewIdRoute
   '/city-tracker-sitemaps/$chunk': typeof CityTrackerSitemapsChunkRoute
   '/city-tracker_/$slug': typeof CityTrackerSlugRoute
   '/city-tracker_/neighbourhoods': typeof CityTrackerNeighbourhoodsRoute
@@ -1462,6 +1648,9 @@ export interface FileRoutesById {
   '/festivals_/$slug': typeof FestivalsSlugRouteWithChildren
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs_/$slug': typeof JobsSlugRoute
+  '/my/_member': typeof MyMemberRouteWithChildren
+  '/my/business': typeof MyBusinessRouteWithChildren
+  '/my/site': typeof MySiteRoute
   '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
   '/people_/$slug': typeof PeopleSlugRoute
   '/person-preview/$id': typeof PersonPreviewIdRoute
@@ -1540,6 +1729,23 @@ export interface FileRoutesById {
   '/events_/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals_/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals_/share-image/$slug': typeof FestivalsShareImageSlugRoute
+  '/my/_member/applications': typeof MyMemberApplicationsRoute
+  '/my/_member/codes': typeof MyMemberCodesRoute
+  '/my/_member/enquiries': typeof MyMemberEnquiriesRoute
+  '/my/_member/events': typeof MyMemberEventsRoute
+  '/my/_member/help': typeof MyMemberHelpRoute
+  '/my/_member/profile': typeof MyMemberProfileRoute
+  '/my/_member/saved': typeof MyMemberSavedRoute
+  '/my/_member/sent': typeof MyMemberSentRoute
+  '/my/business/deals': typeof MyBusinessDealsRoute
+  '/my/business/events': typeof MyBusinessEventsRoute
+  '/my/business/help': typeof MyBusinessHelpRoute
+  '/my/business/jobs': typeof MyBusinessJobsRoute
+  '/my/business/listing': typeof MyBusinessListingRoute
+  '/my/business/messages': typeof MyBusinessMessagesRoute
+  '/my/business/people': typeof MyBusinessPeopleRoute
+  '/my/business/promote': typeof MyBusinessPromoteRoute
+  '/my/business/properties': typeof MyBusinessPropertiesRoute
   '/people_/contact-card/$slug': typeof PeopleContactCardSlugRoute
   '/people_/role/$slug': typeof PeopleRoleSlugRoute
   '/people_/share-image/$slug': typeof PeopleShareImageSlugRoute
@@ -1550,6 +1756,8 @@ export interface FileRoutesById {
   '/real-estate_/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
   '/real-estate_/share-image/$slug': typeof RealEstateShareImageSlugRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/my/_member/': typeof MyMemberIndexRoute
+  '/my/business/': typeof MyBusinessIndexRoute
   '/_authenticated/account/billing_/success': typeof AuthenticatedAccountBillingSuccessRoute
   '/_authenticated/admin/newsletter_/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
   '/_authenticated/admin/pages_/edit': typeof AuthenticatedAdminPagesEditRoute
@@ -1586,6 +1794,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/my'
+    | '/my-applications'
+    | '/my-enquiries'
+    | '/my-listings'
     | '/people'
     | '/post-a-property'
     | '/posts'
@@ -1596,6 +1808,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/revoke-email-change'
     | '/robots.txt'
+    | '/saved-listings'
     | '/search'
     | '/send-a-tip'
     | '/sign-in-link'
@@ -1606,10 +1819,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/changelog'
     | '/home'
-    | '/my-applications'
-    | '/my-enquiries'
-    | '/my-listings'
-    | '/saved-listings'
     | '/workspaces'
     | '/api/directory-outreach-unsubscribe'
     | '/api/directory-verify'
@@ -1620,6 +1829,7 @@ export interface FileRouteTypes {
     | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards/$slug'
+    | '/change-preview/$id'
     | '/city-tracker-sitemaps/$chunk'
     | '/city-tracker/$slug'
     | '/city-tracker/neighbourhoods'
@@ -1631,6 +1841,8 @@ export interface FileRouteTypes {
     | '/festivals/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs/$slug'
+    | '/my/business'
+    | '/my/site'
     | '/people-sitemaps/$chunk'
     | '/people/$slug'
     | '/person-preview/$id'
@@ -1709,6 +1921,23 @@ export interface FileRouteTypes {
     | '/events/share-image/$slug'
     | '/festivals/$slug/calendar.ics'
     | '/festivals/share-image/$slug'
+    | '/my/applications'
+    | '/my/codes'
+    | '/my/enquiries'
+    | '/my/events'
+    | '/my/help'
+    | '/my/profile'
+    | '/my/saved'
+    | '/my/sent'
+    | '/my/business/deals'
+    | '/my/business/events'
+    | '/my/business/help'
+    | '/my/business/jobs'
+    | '/my/business/listing'
+    | '/my/business/messages'
+    | '/my/business/people'
+    | '/my/business/promote'
+    | '/my/business/properties'
     | '/people/contact-card/$slug'
     | '/people/role/$slug'
     | '/people/share-image/$slug'
@@ -1719,6 +1948,8 @@ export interface FileRouteTypes {
     | '/real-estate/neighbourhood/$slug'
     | '/real-estate/share-image/$slug'
     | '/admin/'
+    | '/my/'
+    | '/my/business/'
     | '/account/billing/success'
     | '/admin/newsletter/$broadcastId'
     | '/admin/pages/edit'
@@ -1753,6 +1984,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/my'
+    | '/my-applications'
+    | '/my-enquiries'
+    | '/my-listings'
     | '/people'
     | '/post-a-property'
     | '/posts'
@@ -1763,6 +1998,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/revoke-email-change'
     | '/robots.txt'
+    | '/saved-listings'
     | '/search'
     | '/send-a-tip'
     | '/sign-in-link'
@@ -1772,10 +2008,6 @@ export interface FileRouteTypes {
     | '/account'
     | '/changelog'
     | '/home'
-    | '/my-applications'
-    | '/my-enquiries'
-    | '/my-listings'
-    | '/saved-listings'
     | '/workspaces'
     | '/api/directory-outreach-unsubscribe'
     | '/api/directory-verify'
@@ -1786,6 +2018,7 @@ export interface FileRouteTypes {
     | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards/$slug'
+    | '/change-preview/$id'
     | '/city-tracker-sitemaps/$chunk'
     | '/city-tracker/$slug'
     | '/city-tracker/neighbourhoods'
@@ -1797,6 +2030,7 @@ export interface FileRouteTypes {
     | '/festivals/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs/$slug'
+    | '/my/site'
     | '/people-sitemaps/$chunk'
     | '/people/$slug'
     | '/person-preview/$id'
@@ -1875,6 +2109,23 @@ export interface FileRouteTypes {
     | '/events/share-image/$slug'
     | '/festivals/$slug/calendar.ics'
     | '/festivals/share-image/$slug'
+    | '/my/applications'
+    | '/my/codes'
+    | '/my/enquiries'
+    | '/my/events'
+    | '/my/help'
+    | '/my/profile'
+    | '/my/saved'
+    | '/my/sent'
+    | '/my/business/deals'
+    | '/my/business/events'
+    | '/my/business/help'
+    | '/my/business/jobs'
+    | '/my/business/listing'
+    | '/my/business/messages'
+    | '/my/business/people'
+    | '/my/business/promote'
+    | '/my/business/properties'
     | '/people/contact-card/$slug'
     | '/people/role/$slug'
     | '/people/share-image/$slug'
@@ -1885,6 +2136,7 @@ export interface FileRouteTypes {
     | '/real-estate/neighbourhood/$slug'
     | '/real-estate/share-image/$slug'
     | '/admin'
+    | '/my/business'
     | '/account/billing/success'
     | '/admin/newsletter/$broadcastId'
     | '/admin/pages/edit'
@@ -1920,6 +2172,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/my'
+    | '/my-applications'
+    | '/my-enquiries'
+    | '/my-listings'
     | '/people'
     | '/post-a-property'
     | '/posts'
@@ -1930,6 +2186,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/revoke-email-change'
     | '/robots.txt'
+    | '/saved-listings'
     | '/search'
     | '/send-a-tip'
     | '/sign-in-link'
@@ -1940,10 +2197,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/changelog'
     | '/_authenticated/home'
-    | '/_authenticated/my-applications'
-    | '/_authenticated/my-enquiries'
-    | '/_authenticated/my-listings'
-    | '/_authenticated/saved-listings'
     | '/_authenticated/workspaces'
     | '/api/directory-outreach-unsubscribe'
     | '/api/directory-verify'
@@ -1954,6 +2207,7 @@ export interface FileRouteTypes {
     | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards_/$slug'
+    | '/change-preview/$id'
     | '/city-tracker-sitemaps/$chunk'
     | '/city-tracker_/$slug'
     | '/city-tracker_/neighbourhoods'
@@ -1965,6 +2219,9 @@ export interface FileRouteTypes {
     | '/festivals_/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs_/$slug'
+    | '/my/_member'
+    | '/my/business'
+    | '/my/site'
     | '/people-sitemaps/$chunk'
     | '/people_/$slug'
     | '/person-preview/$id'
@@ -2043,6 +2300,23 @@ export interface FileRouteTypes {
     | '/events_/share-image/$slug'
     | '/festivals_/$slug/calendar.ics'
     | '/festivals_/share-image/$slug'
+    | '/my/_member/applications'
+    | '/my/_member/codes'
+    | '/my/_member/enquiries'
+    | '/my/_member/events'
+    | '/my/_member/help'
+    | '/my/_member/profile'
+    | '/my/_member/saved'
+    | '/my/_member/sent'
+    | '/my/business/deals'
+    | '/my/business/events'
+    | '/my/business/help'
+    | '/my/business/jobs'
+    | '/my/business/listing'
+    | '/my/business/messages'
+    | '/my/business/people'
+    | '/my/business/promote'
+    | '/my/business/properties'
     | '/people_/contact-card/$slug'
     | '/people_/role/$slug'
     | '/people_/share-image/$slug'
@@ -2053,6 +2327,8 @@ export interface FileRouteTypes {
     | '/real-estate_/neighbourhood/$slug'
     | '/real-estate_/share-image/$slug'
     | '/_authenticated/admin/'
+    | '/my/_member/'
+    | '/my/business/'
     | '/_authenticated/account/billing_/success'
     | '/_authenticated/admin/newsletter_/$broadcastId'
     | '/_authenticated/admin/pages_/edit'
@@ -2089,6 +2365,10 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MaintenanceRoute: typeof MaintenanceRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
+  MyRoute: typeof MyRouteWithChildren
+  MyApplicationsRoute: typeof MyApplicationsRoute
+  MyEnquiriesRoute: typeof MyEnquiriesRoute
+  MyListingsRoute: typeof MyListingsRoute
   PeopleRoute: typeof PeopleRoute
   PostAPropertyRoute: typeof PostAPropertyRoute
   PostsRoute: typeof PostsRoute
@@ -2099,6 +2379,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   RevokeEmailChangeRoute: typeof RevokeEmailChangeRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SavedListingsRoute: typeof SavedListingsRoute
   SearchRoute: typeof SearchRoute
   SendATipRoute: typeof SendATipRoute
   SignInLinkRoute: typeof SignInLinkRoute
@@ -2114,6 +2395,7 @@ export interface RootRouteChildren {
   ApiNewsletterConfirmRoute: typeof ApiNewsletterConfirmRoute
   ApiRealEstateMailStopRoute: typeof ApiRealEstateMailStopRoute
   AwardsSlugRoute: typeof AwardsSlugRouteWithChildren
+  ChangePreviewIdRoute: typeof ChangePreviewIdRoute
   CityTrackerSitemapsChunkRoute: typeof CityTrackerSitemapsChunkRoute
   CityTrackerSlugRoute: typeof CityTrackerSlugRoute
   CityTrackerNeighbourhoodsRoute: typeof CityTrackerNeighbourhoodsRoute
@@ -2318,6 +2600,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/my': {
+      id: '/my'
+      path: '/my'
+      fullPath: '/my'
+      preLoaderRoute: typeof MyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-applications': {
+      id: '/my-applications'
+      path: '/my-applications'
+      fullPath: '/my-applications'
+      preLoaderRoute: typeof MyApplicationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-enquiries': {
+      id: '/my-enquiries'
+      path: '/my-enquiries'
+      fullPath: '/my-enquiries'
+      preLoaderRoute: typeof MyEnquiriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-listings': {
+      id: '/my-listings'
+      path: '/my-listings'
+      fullPath: '/my-listings'
+      preLoaderRoute: typeof MyListingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/people': {
       id: '/people'
       path: '/people'
@@ -2386,6 +2696,13 @@ declare module '@tanstack/react-router' {
       path: '/robots.txt'
       fullPath: '/robots.txt'
       preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/saved-listings': {
+      id: '/saved-listings'
+      path: '/saved-listings'
+      fullPath: '/saved-listings'
+      preLoaderRoute: typeof SavedListingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/search': {
@@ -2458,34 +2775,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHomeRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/my-applications': {
-      id: '/_authenticated/my-applications'
-      path: '/my-applications'
-      fullPath: '/my-applications'
-      preLoaderRoute: typeof AuthenticatedMyApplicationsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/my-enquiries': {
-      id: '/_authenticated/my-enquiries'
-      path: '/my-enquiries'
-      fullPath: '/my-enquiries'
-      preLoaderRoute: typeof AuthenticatedMyEnquiriesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/my-listings': {
-      id: '/_authenticated/my-listings'
-      path: '/my-listings'
-      fullPath: '/my-listings'
-      preLoaderRoute: typeof AuthenticatedMyListingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/saved-listings': {
-      id: '/_authenticated/saved-listings'
-      path: '/saved-listings'
-      fullPath: '/saved-listings'
-      preLoaderRoute: typeof AuthenticatedSavedListingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/workspaces': {
       id: '/_authenticated/workspaces'
       path: '/workspaces'
@@ -2554,6 +2843,13 @@ declare module '@tanstack/react-router' {
       path: '/awards/$slug'
       fullPath: '/awards/$slug'
       preLoaderRoute: typeof AwardsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/change-preview/$id': {
+      id: '/change-preview/$id'
+      path: '/change-preview/$id'
+      fullPath: '/change-preview/$id'
+      preLoaderRoute: typeof ChangePreviewIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/city-tracker-sitemaps/$chunk': {
@@ -2632,6 +2928,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/jobs/$slug'
       preLoaderRoute: typeof JobsSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/my/_member': {
+      id: '/my/_member'
+      path: ''
+      fullPath: '/my'
+      preLoaderRoute: typeof MyMemberRouteImport
+      parentRoute: typeof MyRoute
+    }
+    '/my/business': {
+      id: '/my/business'
+      path: '/business'
+      fullPath: '/my/business'
+      preLoaderRoute: typeof MyBusinessRouteImport
+      parentRoute: typeof MyRoute
+    }
+    '/my/site': {
+      id: '/my/site'
+      path: '/site'
+      fullPath: '/my/site'
+      preLoaderRoute: typeof MySiteRouteImport
+      parentRoute: typeof MyRoute
     }
     '/people-sitemaps/$chunk': {
       id: '/people-sitemaps/$chunk'
@@ -3186,6 +3503,139 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FestivalsShareImageSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/my/_member/': {
+      id: '/my/_member/'
+      path: '/'
+      fullPath: '/my/'
+      preLoaderRoute: typeof MyMemberIndexRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/_member/applications': {
+      id: '/my/_member/applications'
+      path: '/applications'
+      fullPath: '/my/applications'
+      preLoaderRoute: typeof MyMemberApplicationsRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/_member/codes': {
+      id: '/my/_member/codes'
+      path: '/codes'
+      fullPath: '/my/codes'
+      preLoaderRoute: typeof MyMemberCodesRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/_member/enquiries': {
+      id: '/my/_member/enquiries'
+      path: '/enquiries'
+      fullPath: '/my/enquiries'
+      preLoaderRoute: typeof MyMemberEnquiriesRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/_member/events': {
+      id: '/my/_member/events'
+      path: '/events'
+      fullPath: '/my/events'
+      preLoaderRoute: typeof MyMemberEventsRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/_member/help': {
+      id: '/my/_member/help'
+      path: '/help'
+      fullPath: '/my/help'
+      preLoaderRoute: typeof MyMemberHelpRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/_member/profile': {
+      id: '/my/_member/profile'
+      path: '/profile'
+      fullPath: '/my/profile'
+      preLoaderRoute: typeof MyMemberProfileRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/_member/saved': {
+      id: '/my/_member/saved'
+      path: '/saved'
+      fullPath: '/my/saved'
+      preLoaderRoute: typeof MyMemberSavedRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/_member/sent': {
+      id: '/my/_member/sent'
+      path: '/sent'
+      fullPath: '/my/sent'
+      preLoaderRoute: typeof MyMemberSentRouteImport
+      parentRoute: typeof MyMemberRoute
+    }
+    '/my/business/': {
+      id: '/my/business/'
+      path: '/'
+      fullPath: '/my/business/'
+      preLoaderRoute: typeof MyBusinessIndexRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/deals': {
+      id: '/my/business/deals'
+      path: '/deals'
+      fullPath: '/my/business/deals'
+      preLoaderRoute: typeof MyBusinessDealsRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/events': {
+      id: '/my/business/events'
+      path: '/events'
+      fullPath: '/my/business/events'
+      preLoaderRoute: typeof MyBusinessEventsRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/help': {
+      id: '/my/business/help'
+      path: '/help'
+      fullPath: '/my/business/help'
+      preLoaderRoute: typeof MyBusinessHelpRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/jobs': {
+      id: '/my/business/jobs'
+      path: '/jobs'
+      fullPath: '/my/business/jobs'
+      preLoaderRoute: typeof MyBusinessJobsRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/listing': {
+      id: '/my/business/listing'
+      path: '/listing'
+      fullPath: '/my/business/listing'
+      preLoaderRoute: typeof MyBusinessListingRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/messages': {
+      id: '/my/business/messages'
+      path: '/messages'
+      fullPath: '/my/business/messages'
+      preLoaderRoute: typeof MyBusinessMessagesRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/people': {
+      id: '/my/business/people'
+      path: '/people'
+      fullPath: '/my/business/people'
+      preLoaderRoute: typeof MyBusinessPeopleRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/promote': {
+      id: '/my/business/promote'
+      path: '/promote'
+      fullPath: '/my/business/promote'
+      preLoaderRoute: typeof MyBusinessPromoteRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
+    '/my/business/properties': {
+      id: '/my/business/properties'
+      path: '/properties'
+      fullPath: '/my/business/properties'
+      preLoaderRoute: typeof MyBusinessPropertiesRouteImport
+      parentRoute: typeof MyBusinessRoute
+    }
     '/people_/contact-card/$slug': {
       id: '/people_/contact-card/$slug'
       path: '/people/contact-card/$slug'
@@ -3480,10 +3930,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedChangelogRoute: typeof AuthenticatedChangelogRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
-  AuthenticatedMyApplicationsRoute: typeof AuthenticatedMyApplicationsRoute
-  AuthenticatedMyEnquiriesRoute: typeof AuthenticatedMyEnquiriesRoute
-  AuthenticatedMyListingsRoute: typeof AuthenticatedMyListingsRoute
-  AuthenticatedSavedListingsRoute: typeof AuthenticatedSavedListingsRoute
   AuthenticatedWorkspacesRoute: typeof AuthenticatedWorkspacesRoute
   AuthenticatedChangelogWhatsNewRoute: typeof AuthenticatedChangelogWhatsNewRoute
 }
@@ -3493,10 +3939,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedChangelogRoute: AuthenticatedChangelogRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
-  AuthenticatedMyApplicationsRoute: AuthenticatedMyApplicationsRoute,
-  AuthenticatedMyEnquiriesRoute: AuthenticatedMyEnquiriesRoute,
-  AuthenticatedMyListingsRoute: AuthenticatedMyListingsRoute,
-  AuthenticatedSavedListingsRoute: AuthenticatedSavedListingsRoute,
   AuthenticatedWorkspacesRoute: AuthenticatedWorkspacesRoute,
   AuthenticatedChangelogWhatsNewRoute: AuthenticatedChangelogWhatsNewRoute,
 }
@@ -3504,6 +3946,78 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
   AuthenticatedRouteChildren,
 )
+
+interface MyMemberRouteChildren {
+  MyMemberApplicationsRoute: typeof MyMemberApplicationsRoute
+  MyMemberCodesRoute: typeof MyMemberCodesRoute
+  MyMemberEnquiriesRoute: typeof MyMemberEnquiriesRoute
+  MyMemberEventsRoute: typeof MyMemberEventsRoute
+  MyMemberHelpRoute: typeof MyMemberHelpRoute
+  MyMemberProfileRoute: typeof MyMemberProfileRoute
+  MyMemberSavedRoute: typeof MyMemberSavedRoute
+  MyMemberSentRoute: typeof MyMemberSentRoute
+  MyMemberIndexRoute: typeof MyMemberIndexRoute
+}
+
+const MyMemberRouteChildren: MyMemberRouteChildren = {
+  MyMemberApplicationsRoute: MyMemberApplicationsRoute,
+  MyMemberCodesRoute: MyMemberCodesRoute,
+  MyMemberEnquiriesRoute: MyMemberEnquiriesRoute,
+  MyMemberEventsRoute: MyMemberEventsRoute,
+  MyMemberHelpRoute: MyMemberHelpRoute,
+  MyMemberProfileRoute: MyMemberProfileRoute,
+  MyMemberSavedRoute: MyMemberSavedRoute,
+  MyMemberSentRoute: MyMemberSentRoute,
+  MyMemberIndexRoute: MyMemberIndexRoute,
+}
+
+const MyMemberRouteWithChildren = MyMemberRoute._addFileChildren(
+  MyMemberRouteChildren,
+)
+
+interface MyBusinessRouteChildren {
+  MyBusinessDealsRoute: typeof MyBusinessDealsRoute
+  MyBusinessEventsRoute: typeof MyBusinessEventsRoute
+  MyBusinessHelpRoute: typeof MyBusinessHelpRoute
+  MyBusinessJobsRoute: typeof MyBusinessJobsRoute
+  MyBusinessListingRoute: typeof MyBusinessListingRoute
+  MyBusinessMessagesRoute: typeof MyBusinessMessagesRoute
+  MyBusinessPeopleRoute: typeof MyBusinessPeopleRoute
+  MyBusinessPromoteRoute: typeof MyBusinessPromoteRoute
+  MyBusinessPropertiesRoute: typeof MyBusinessPropertiesRoute
+  MyBusinessIndexRoute: typeof MyBusinessIndexRoute
+}
+
+const MyBusinessRouteChildren: MyBusinessRouteChildren = {
+  MyBusinessDealsRoute: MyBusinessDealsRoute,
+  MyBusinessEventsRoute: MyBusinessEventsRoute,
+  MyBusinessHelpRoute: MyBusinessHelpRoute,
+  MyBusinessJobsRoute: MyBusinessJobsRoute,
+  MyBusinessListingRoute: MyBusinessListingRoute,
+  MyBusinessMessagesRoute: MyBusinessMessagesRoute,
+  MyBusinessPeopleRoute: MyBusinessPeopleRoute,
+  MyBusinessPromoteRoute: MyBusinessPromoteRoute,
+  MyBusinessPropertiesRoute: MyBusinessPropertiesRoute,
+  MyBusinessIndexRoute: MyBusinessIndexRoute,
+}
+
+const MyBusinessRouteWithChildren = MyBusinessRoute._addFileChildren(
+  MyBusinessRouteChildren,
+)
+
+interface MyRouteChildren {
+  MyMemberRoute: typeof MyMemberRouteWithChildren
+  MyBusinessRoute: typeof MyBusinessRouteWithChildren
+  MySiteRoute: typeof MySiteRoute
+}
+
+const MyRouteChildren: MyRouteChildren = {
+  MyMemberRoute: MyMemberRouteWithChildren,
+  MyBusinessRoute: MyBusinessRouteWithChildren,
+  MySiteRoute: MySiteRoute,
+}
+
+const MyRouteWithChildren = MyRoute._addFileChildren(MyRouteChildren)
 
 interface AwardsSlugRouteChildren {
   AwardsSlugPosterRoute: typeof AwardsSlugPosterRoute
@@ -3574,6 +4088,10 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MaintenanceRoute: MaintenanceRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
+  MyRoute: MyRouteWithChildren,
+  MyApplicationsRoute: MyApplicationsRoute,
+  MyEnquiriesRoute: MyEnquiriesRoute,
+  MyListingsRoute: MyListingsRoute,
   PeopleRoute: PeopleRoute,
   PostAPropertyRoute: PostAPropertyRoute,
   PostsRoute: PostsRoute,
@@ -3584,6 +4102,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   RevokeEmailChangeRoute: RevokeEmailChangeRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SavedListingsRoute: SavedListingsRoute,
   SearchRoute: SearchRoute,
   SendATipRoute: SendATipRoute,
   SignInLinkRoute: SignInLinkRoute,
@@ -3599,6 +4118,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNewsletterConfirmRoute: ApiNewsletterConfirmRoute,
   ApiRealEstateMailStopRoute: ApiRealEstateMailStopRoute,
   AwardsSlugRoute: AwardsSlugRouteWithChildren,
+  ChangePreviewIdRoute: ChangePreviewIdRoute,
   CityTrackerSitemapsChunkRoute: CityTrackerSitemapsChunkRoute,
   CityTrackerSlugRoute: CityTrackerSlugRoute,
   CityTrackerNeighbourhoodsRoute: CityTrackerNeighbourhoodsRoute,

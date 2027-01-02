@@ -1,67 +1,117 @@
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { HouseIcon } from "lucide-react"
 
+import { AskFirstButton, MemberListCard, MemberRow, MemberRowLine } from "@/components/my-dashboard/member-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { cancelMyBooking, getMemberErrorMessage, type MySentMessage, type MyViewing } from "@/lib/api/my-dashboard/member"
 import { formatDate } from "@/lib/format/format-time"
-import { focusRing } from "@/lib/layout/focus-ring"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { ENQUIRY_KEEP_DAYS, type MyEnquiry } from "@/lib/real-estate/enquiry-fields"
 
 /**
- * My enquiries (task real-estate/01, Part 33): the properties a signed-in
- * visitor asked about while signed in, and whether each is still up. It never
- * shows a stage: what a poster does with an enquiry is theirs to say.
+ * Enquiries: the viewings a member booked, the properties they asked about
+ * (task real-estate/01, Part 33) and the messages they sent (task
+ * directory/52, Parts 18 and 44). It never shows a stage: what a poster does
+ * with an enquiry is theirs to say.
  */
 export function MyEnquiries({
   enquiries,
+  viewings,
+  messages,
   propertiesOn,
 }: {
   enquiries: MyEnquiry[]
+  viewings: MyViewing[]
+  messages: MySentMessage[]
   /** The Real estate page is there for this visitor, so an empty list can link to it. */
   propertiesOn: boolean
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{enquiries.length ? "My enquiries" : "No enquiries yet"}</CardTitle>
-        <CardDescription>
+    <>
+      {viewings.length ? <ViewingsCard viewings={viewings} /> : null}
+      {/* A site with no property has nothing to ask about, and its member is here for their messages. */}
+      {enquiries.length || propertiesOn || !messages.length ? (
+        <MemberListCard
+          title={enquiries.length ? "My enquiries" : "No enquiries yet"}
+          line={
+            enquiries.length
+              ? `The properties you asked about while signed in. We delete each enquiry ${ENQUIRY_KEEP_DAYS} days after its property comes off the site.`
+              : "Ask about a property while you are signed in, and it is listed here."
+          }
+          action={
+            !enquiries.length && propertiesOn ? (
+              <Button asChild variant="outline">
+                <Link to="/real-estate" search={{}}>
+                  <HouseIcon />
+                  See properties
+                </Link>
+              </Button>
+            ) : null
+          }
+        >
           {enquiries.length
-            ? `The properties you asked about while signed in. We delete each enquiry ${ENQUIRY_KEEP_DAYS} days after its property comes off the site.`
-            : "Ask about a property while you are signed in, and it is listed here."}
-        </CardDescription>
-      </CardHeader>
-      {!enquiries.length && propertiesOn ? (
-        <CardContent>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/real-estate" search={{}}>
-              <HouseIcon />
-              See properties
-            </Link>
-          </Button>
-        </CardContent>
+            ? enquiries.map((enquiry) => (
+                <MemberRow
+                  key={enquiry.id}
+                  name={enquiry.propertyTitle}
+                  href={`/real-estate/${enquiry.propertySlug}`}
+                  badge={<Badge variant={enquiry.up ? "secondary" : "outline"}>{enquiry.up ? "Still up" : enquiry.endedWords}</Badge>}
+                >
+                  <MemberRowLine>Asked {formatDate(enquiry.askedAt)}.</MemberRowLine>
+                </MemberRow>
+              ))
+            : null}
+        </MemberListCard>
       ) : null}
-      {enquiries.length ? (
-        <CardContent>
-          <ul className="-mx-4 divide-y border-t">
-            {enquiries.map((enquiry) => (
-              <li key={enquiry.id} className="grid gap-1 px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to="/real-estate/$slug"
-                    params={{ slug: enquiry.propertySlug }}
-                    className={`min-w-0 rounded-sm text-sm wrap-anywhere font-medium underline-offset-4 hover:underline ${focusRing}`}
-                  >
-                    {enquiry.propertyTitle}
-                  </Link>
-                  <Badge variant={enquiry.up ? "secondary" : "outline"}>{enquiry.up ? "Still up" : enquiry.endedWords}</Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">Asked {formatDate(enquiry.askedAt)}.</p>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
+      {messages.length ? (
+        <MemberListCard
+          title="Messages you sent"
+          line="What you wrote to a business, an employer or a person with this account's email. We keep each one for 30 days."
+        >
+          {messages.map((message) => (
+            <MemberRow key={message.id} name={message.about} href={message.href}>
+              <p className="text-sm whitespace-pre-line wrap-anywhere">{message.message}</p>
+              <MemberRowLine>Sent {formatDate(message.sentAt)}.</MemberRowLine>
+            </MemberRow>
+          ))}
+        </MemberListCard>
       ) : null}
-    </Card>
+    </>
+  )
+}
+
+function ViewingsCard({ viewings }: { viewings: MyViewing[] }) {
+  const router = useRouter()
+  const [run, busy] = useAsyncAction(getMemberErrorMessage)
+  return (
+    <MemberListCard title="Viewings you booked" line="Each one leaves this list once its time has passed.">
+      {viewings.map((viewing) => (
+        <MemberRow
+          key={viewing.id}
+          name={viewing.propertyTitle}
+          href={`/real-estate/${viewing.propertySlug}`}
+          actions={
+            <AskFirstButton
+              label="Cancel the viewing"
+              of={viewing.propertyTitle}
+              title="Cancel this viewing?"
+              description="We email whoever posted the property, and the time is free for somebody else."
+              confirmLabel="Cancel the viewing"
+              cancelLabel="Keep it"
+              busy={busy}
+              onConfirm={() =>
+                run(async () => {
+                  await cancelMyBooking(viewing.id)
+                  await router.invalidate()
+                })
+              }
+            />
+          }
+        >
+          <MemberRowLine>{viewing.when}</MemberRowLine>
+        </MemberRow>
+      ))}
+    </MemberListCard>
   )
 }

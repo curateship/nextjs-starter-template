@@ -39,7 +39,7 @@ A card beside every property that is up, with Name, Email and Message.
 
 ## My enquiries
 
-`/my-enquiries` lists the properties a signed-in account asked about on this
+`/my/enquiries` lists the properties a signed-in account asked about on this
 site, newest first, each "Still up" or what its page now says: Sold, Rented or
 No longer available.
 
@@ -47,17 +47,19 @@ No longer available.
   account can open the Real estate page.
 - **It never shows a stage.** What a poster does with an enquiry is theirs to
   say.
+- **Viewings booked** are on the same page, each with Cancel until its time has
+  passed. It does what the emailed link does.
 - **A line goes when its enquiry is deleted,** 90 days after the property
   ends. The page says so.
-- **Nothing links to it yet.** Like My applications, an admin adds it to the
-  member left menu in Settings.
+- **Where it is:** Enquiries in the member dashboard's left list
+  (`front-dashboards.md`). The entry shows once the site has a property.
 
 ## Open houses
 
 Times anybody can come to. Nobody books.
 
 - **Who sets them:** an admin from the open property's Open houses line, and
-  an agent from "Open houses and viewing times" on My listings. Somebody who
+  an agent from "Open houses and viewing times" in the business dashboard. Somebody who
   posted through the form with a private link cannot.
 - **No review.** An agent's open house goes up when it is saved. It is a time,
   not a claim about the property.
@@ -178,7 +180,7 @@ exception.
 
 - **An admin's own property:** the dashboard's Messages, a tab for each kind. The poster's email has a link that opens the one it is
   about.
-- **An agent's property:** My listings. Each active or ended property has
+- **An agent's property:** the business dashboard. Each active or ended property has
   buttons with their numbers, such as "3 enquiries", "2 viewings" and "1
   application". Each opens a window of those people, where the agent sets a
   stage and downloads files. The window is in the address, so the email's link
@@ -246,7 +248,7 @@ The background job that ends properties also deletes these.
 - `src/lib/api/real-estate/visitor-forms.ts`: the five doors a visitor uses.
   Each is listed in `src/app/open-endpoints.ts` with its reason.
 - `src/lib/api/real-estate/people.ts`: the admin's doors. An agent's are in
-  `owner.ts` beside the rest of My listings.
+  `owner.ts` beside the rest of the business dashboard.
 - `src/components/real-estate/public/`: `ask-about-property.tsx`,
   `book-viewing.tsx`, `apply-to-rent.tsx` and `open-house-lines.tsx`.
 - `src/components/real-estate/real-estate-times-dialog.tsx`: the one window
@@ -275,5 +277,5 @@ The background job that ends properties also deletes these.
   `http://eat-drink-toronto.localhost:3015/real-estate`
 - The rows: `http://localhost:3015/admin/real-estate?section=enquiries`,
   `?section=viewings` and `?section=applications`
-- An agent's buttons: `http://localhost:3015/my-listings`
-- `http://localhost:3015/my-enquiries`
+- An agent's buttons: `http://localhost:3015/my/business/properties`
+- `http://localhost:3015/my/enquiries`

@@ -28,7 +28,7 @@ import {
 
 /**
  * The parts of a job that take more than one box, drawn once for the open job
- * on the dashboard and for the owner's window on My listings.
+ * on the dashboard and for the owner's window on the business dashboard.
  */
 
 export type JobFieldsProps = {

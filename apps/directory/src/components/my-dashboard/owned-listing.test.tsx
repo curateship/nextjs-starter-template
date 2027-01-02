@@ -5,12 +5,15 @@ import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/api/directory/featured", () => ({
-  loadFeaturedPurchase: vi.fn(),
   getFeaturedErrorMessage: String,
   confirmFeatured: vi.fn(),
   startFeaturedCheckout: vi.fn(),
+  startEventFeaturedCheckout: vi.fn(),
+  startDealFeaturedCheckout: vi.fn(),
+  startPropertyFeaturedCheckout: vi.fn(),
   cancelFeaturedMonthly: vi.fn(),
 }))
+vi.mock("@/components/directory/listing-views-panel", () => ({ ListingViewsPanel: () => null }))
 const invalidate = vi.fn(async () => undefined)
 vi.mock("@tanstack/react-router", async (actual) => ({
   ...(await actual<typeof import("@tanstack/react-router")>()),
@@ -25,11 +28,16 @@ vi.mock("@/lib/api/directory/claims", async (actual) => ({
   withdrawMyListingChange: vi.fn(),
 }))
 import { proposeListingChange, withdrawMyListingChange, type OwnedListing } from "@/lib/api/directory/claims"
-import { cancelFeaturedMonthly, loadFeaturedPurchase } from "@/lib/api/directory/featured"
-import { FeaturedPurchase, MyListings, OwnedListingCard } from "@/components/directory/my-listings"
+import { cancelFeaturedMonthly } from "@/lib/api/directory/featured"
+import type { OwnerDesk } from "@/lib/api/my-dashboard/owner"
 import { SavedListings } from "@/components/directory/saved-listings"
+import { BusinessContext, BusinessLayout } from "@/components/my-dashboard/business-layout"
+import { BusinessOverview } from "@/components/my-dashboard/business-pages"
+import { ListingPromote } from "@/components/my-dashboard/listing-promote"
+import { OwnedListingCard } from "@/components/my-dashboard/owned-listing"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { blankListingHours, type ListingHours } from "@/lib/directory/listing-details"
+import type { BusinessData } from "@/lib/my-dashboard/business"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const host = document.createElement("div")
@@ -42,13 +50,52 @@ afterEach(async () => {
   vi.resetAllMocks()
 })
 
+function owned(hours: Partial<ListingHours> = {}): OwnedListing {
+  return {
+    claimId: "claim",
+    listingId: "listing",
+    title: "Joe's Diner",
+    slug: "joes-diner",
+    metaDescription: "",
+    featuredImage: "/media/joes.jpg",
+    status: "published",
+    featured: { active: false, endsAt: null, monthly: null },
+    contactLinks: { address: "1 High Street", menuLinks: [], socialLinks: [] },
+    gallery: [],
+    customValues: {},
+    category: null,
+    body: { type: "doc", content: [] },
+    hours: { ...blankListingHours(), ...hours },
+    siteName: "Alpha",
+    siteId: "alpha",
+    siteUrl: "http://alpha.test",
+    badgesEnabled: false,
+    pendingRequestId: null,
+    pendingChanges: null,
+    changeRefused: null,
+    rank: null,
+    awards: { open: [], badges: [] },
+  }
+}
+
+/** An owner with no deal, event, job or property, so a page shows only what is about the listing. */
+const noRecords = {
+  listings: [],
+  deals: { deals: {}, sites: {} },
+  events: { events: {}, sites: {} },
+  jobs: { jobs: {}, sites: {} },
+  properties: { properties: {}, sites: {} },
+  people: { pages: [], claimable: [] },
+  desk: { inbox: [], reports: [], saidClosed: [], changes: [], questions: [], endingSpots: [], numbers: {}, timeZone: "America/Toronto", help: false, words: { title: "", intro: "" }, form: { sections: [], categories: [] } },
+} as unknown as BusinessData
+
 describe("an empty page of somebody's own", () => {
   const link = () => host.querySelector('a[href="/directory"]')?.textContent
-  const nothing = { listings: [], people: { pages: [], claimable: [] }, ownerEvents: {}, ownerDeals: {}, ownerJobs: {}, ownerProperties: {} } as unknown as React.ComponentProps<typeof MyListings>
+  const nothing = { listings: [], people: { pages: [], claimable: [] } } as unknown as BusinessData
 
   it.each([
-    ["Saved listings", (on: boolean) => <SavedListings initial={[]} mail={[]} directoryOn={on} />, "click its bookmark"],
-    ["My listings", (on: boolean) => <MyListings {...nothing} directoryOn={on} />, 'click "Is this your business?" on its page'],
+    ["Saved listings", (on: boolean) => <SavedListings initial={[]} mail={[]} follows={[]} mapKey={null} directoryOn={on} />, "click its bookmark"],
+    ["the business dashboard", (on: boolean) => <BusinessLayout data={{ ...nothing, directoryOn: on }} search={{}} siteName="Alpha" />, 'click "Is this your business?" on its page'],
   ] as const)("leads from %s to the directory, only where there is one", async (_name, page, words) => {
     await act(async () => root.render(page(true)))
     expect(link()).toBe("Browse the directory")
@@ -58,61 +105,37 @@ describe("an empty page of somebody's own", () => {
   })
 })
 
-describe("owner featured status", () => {
-  it.each([true, false])("shows loader status before opening, active=%s", async (active) => {
-    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active, endsAt: null, monthly: null }} />))
-    expect(host.textContent).toContain(active ? "Featured now" : "Feature this listing")
-    expect(loadFeaturedPurchase).not.toHaveBeenCalled()
-  })
+describe("the business Overview and the monthly spot", () => {
+  const promote = (monthly: NonNullable<OwnedListing["featured"]["monthly"]>) => (
+    <TooltipProvider>
+      <ListingPromote
+        listing={{ ...owned(), featured: { active: true, endsAt: monthly.endsAt, monthly } }}
+        data={noRecords}
+        promote={{ offers: { plans: [], forListing: {}, forProperty: {} }, waiting: [], purchases: [] }}
+      />
+    </TooltipProvider>
+  )
 
-  it("has no button with nothing on sale, and keeps where it ranks and a spot it already has", async () => {
-    const draw = (active: boolean, note: string | null) =>
-      act(async () => root.render(<FeaturedPurchase listingId="listing" onSale={false} featured={{ active, endsAt: null, monthly: null }} note={note} />))
-    await draw(false, null)
-    expect(host.textContent).toBe("")
-    await draw(false, "2nd most viewed in Soup over the last 30 days.")
-    expect(host.textContent).toBe("2nd most viewed in Soup over the last 30 days.")
-    await draw(true, null)
-    expect(host.textContent).toContain("Featured now")
-  })
-
-  it.each([true, false])("updates the label and popover together, active=%s", async (active) => {
-    vi.mocked(loadFeaturedPurchase).mockResolvedValue({ active, plans: [] })
-    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: !active, endsAt: null, monthly: null }} />))
-    await act(async () => host.querySelector("button")!.click())
-    expect(host.textContent).toContain(active ? "Featured now" : "Feature this listing")
-    expect(document.body.textContent).toContain(active ? "This listing is already featured." : "This site is not offering featured placement yet.")
-  })
-
-  it("says where the listing ranks above the button, and nothing when there is no rank", async () => {
-    await act(async () =>
-      root.render(
-        <FeaturedPurchase onSale listingId="listing" featured={{ active: false, endsAt: null, monthly: null }} note="2nd most viewed in Soup over the last 30 days." />
+  it("says where the listing ranks on Overview, and nothing when there is no rank", async () => {
+    const draw = (rank: OwnedListing["rank"]) =>
+      act(async () =>
+        root.render(
+          <BusinessContext.Provider value={{ data: noRecords, listing: { ...owned(), rank }, search: {} }}>
+            <BusinessOverview />
+          </BusinessContext.Provider>
+        )
       )
-    )
-    const line = host.querySelector("p")
-    expect(line?.textContent).toBe("2nd most viewed in Soup over the last 30 days.")
-    expect(line?.nextElementSibling?.textContent).toContain("Feature this listing")
-    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: false, endsAt: null, monthly: null }} note={null} />))
-    expect(host.querySelector("p")).toBeNull()
-  })
-
-  it("keeps known status on a load failure and allows retry", async () => {
-    vi.mocked(loadFeaturedPurchase).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ active: false, plans: [] })
-    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: true, endsAt: null, monthly: null }} />))
-    await act(async () => host.querySelector("button")!.click())
-    expect(host.textContent).toContain("Featured now")
-    const retry = Array.from(document.querySelectorAll("button")).find(button => button.textContent === "Try again")!
-    expect(retry).toBeDefined()
-    await act(async () => retry.click())
-    expect(host.textContent).toContain("Feature this listing")
+    await draw({ position: 2, category: "Soup" })
+    expect(host.textContent).toContain("2nd most viewed in Soup over the last 30 days.")
+    await draw(null)
+    expect(host.textContent).not.toContain("most viewed")
   })
 
   it("says when a monthly spot renews and cancels it only after asking", async () => {
     const paidThrough = new Date(Date.now() + 10 * 86_400_000).toISOString()
     const monthly = { id: "spot", renewal: "on" as const, paidThrough, endsAt: paidThrough }
     vi.mocked(cancelFeaturedMonthly).mockResolvedValue(undefined)
-    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: true, endsAt: paidThrough, monthly }} />))
+    await act(async () => root.render(promote(monthly)))
     expect(host.textContent).toContain("Renews every month. Next payment")
     const cancel = Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "Cancel renewal")!
     await act(async () => cancel.click())
@@ -127,7 +150,7 @@ describe("owner featured status", () => {
   it("says a cancelled monthly spot won't renew and offers no button", async () => {
     const paidThrough = new Date(Date.now() + 10 * 86_400_000).toISOString()
     const monthly = { id: "spot", renewal: "cancelled" as const, paidThrough, endsAt: paidThrough }
-    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: true, endsAt: paidThrough, monthly }} />))
+    await act(async () => root.render(promote(monthly)))
     expect(host.textContent).toContain("It won't renew.")
     expect(Array.from(host.querySelectorAll("button")).some((button) => button.textContent === "Cancel renewal")).toBe(false)
   })
@@ -139,35 +162,11 @@ describe("owner featured status", () => {
  */
 describe("an owner's opening hours", () => {
   const nineToFive = { open: "09:00", close: "17:00" }
-  function owned(hours: Partial<ListingHours> = {}): OwnedListing {
-    return {
-      claimId: "claim",
-      listingId: "listing",
-      title: "Joe's Diner",
-      slug: "joes-diner",
-      metaDescription: "",
-      featuredImage: "/media/joes.jpg",
-      status: "published",
-      featured: { active: false, endsAt: null, monthly: null },
-      contactLinks: { address: "1 High Street", menuLinks: [], socialLinks: [] },
-      body: { type: "doc", content: [] },
-      hours: { ...blankListingHours(), ...hours },
-      siteName: "Alpha",
-      siteId: "alpha",
-      siteUrl: "http://alpha.test",
-      badgesEnabled: false,
-      pendingRequestId: null,
-      pendingChanges: null,
-      changeRefused: null,
-      rank: null,
-      awards: { open: [], badges: [] },
-    }
-  }
-  const draw = (listing: OwnedListing) =>
+  const draw = (listing: OwnedListing, form: OwnerDesk["form"] = { sections: [], categories: [] }) =>
     act(async () =>
       root.render(
         <TooltipProvider>
-          <OwnedListingCard listing={listing} featuredOnSale />
+          <OwnedListingCard listing={listing} form={form} />
         </TooltipProvider>
       )
     )
@@ -186,7 +185,7 @@ describe("an owner's opening hours", () => {
 
   it("draws the listing's week, with a closed day's times switched off", async () => {
     await draw(owned({ tuesday: nineToFive }))
-    expect(host.querySelector("[role=group]")?.getAttribute("aria-labelledby")).toBe("owner-hours-claim-label")
+    expect(box("tuesday").closest("[role=group]")?.getAttribute("aria-labelledby")).toBe("owner-hours-claim-label")
     expect(host.querySelector("#owner-hours-claim-label")?.textContent).toBe("Opening hours")
     expect(box("tuesday").getAttribute("aria-checked")).toBe("true")
     expect(box("tuesday-open").value).toBe("09:00")
@@ -321,5 +320,26 @@ describe("an owner's opening hours", () => {
     await draw(owned())
     await draw({ ...owned(), contactLinks: { address: "9 Low Road", menuLinks: [], socialLinks: [] } })
     expect(field("address").value).toBe("9 Low Road")
+  })
+
+  const wifi = { id: "f", key: "wifi", label: "Wifi", type: "text" }
+  const sections = [{ id: "s", slug: "good_to_know", name: "Good to know", fields: [wifi, { ...wifi, id: "g", key: "parking", label: "Parking" }] }] as unknown as OwnerDesk["form"]["sections"]
+
+  it("sends only the answer that changed from the site's own fields", async () => {
+    vi.mocked(proposeListingChange).mockResolvedValue({ id: "request" })
+    await draw({ ...owned(), customValues: { good_to_know: { wifi: "Yes", parking: "No" } } }, { sections, categories: [] })
+    expect(host.textContent).toContain("Good to know")
+    await typeInto(host.querySelector<HTMLInputElement>("#owner-claim-good_to_know-parking")!, "Out back")
+    await send()
+    expect(proposeListingChange).toHaveBeenCalledWith({ claimId: "claim", customValues: { good_to_know: { parking: "Out back" } } })
+  })
+
+  it("warns that a paid spot ends with a move, and links a waiting change to its preview", async () => {
+    const cafes = { id: "cafes", name: "Cafes" }
+    const featured = { active: true, endsAt: null, monthly: null }
+    const moving = waiting({ category: cafes, featured, pendingChanges: { categoryId: "bars" } })
+    await draw(moving, { sections: [], categories: [cafes, { id: "bars", name: "Bars" }] })
+    expect(host.textContent).toContain("Moving ends a featured spot you bought in Cafes.")
+    expect([...host.querySelectorAll("a")].map((each) => each.getAttribute("href"))).toContain("/change-preview/request-1")
   })
 })

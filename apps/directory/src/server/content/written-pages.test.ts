@@ -76,6 +76,14 @@ describe("which addresses may be claimed", () => {
     }
   })
 
+  it("refuses an address the app keeps, and nothing that only starts like it", () => {
+    for (const path of ["/my", "/my/about"]) {
+      expect(writtenPagePathProblem(path, ["/my"]), path).toContain("the app itself")
+      expect(writtenPagePathProblem(path, []), path).toBeNull()
+    }
+    expect(writtenPagePathProblem("/myths", ["/my"])).toBeNull()
+  })
+
   it("refuses an address that is not one", () => {
     expect(writtenPagePathProblem("/")).toContain("something after the slash")
     expect(writtenPagePathProblem("/what is this")).toContain("letters, numbers")

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, lt, or } from "drizzle-orm"
+import { and, asc, eq, gt, isNull, lt, notExists, or } from "drizzle-orm"
 
 import { wallClockAt } from "@/lib/events/event-time"
 import { dealDaysText } from "@/lib/promotions/deal-days"
@@ -11,6 +11,7 @@ import { sendDirectoryEmail } from "@/server/directory/mail"
 import { directoryListings } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
 import { directorySiteUrl } from "@/server/directory/site-url"
+import { directoryMemberChoices } from "@/server/my-dashboard/schema"
 import { buildUnfollowUrl } from "@/server/promotions/follows"
 import {
   dealsPublishedSince,
@@ -140,6 +141,19 @@ async function mailOneSite(
           or(
             isNull(listingFollows.claimedAt),
             lt(listingFollows.claimedAt, claimExpired)
+          ),
+          // Switched off on their Profile. Their follows stay.
+          notExists(
+            database
+              .select({ one: directoryMemberChoices.userId })
+              .from(directoryMemberChoices)
+              .where(
+                and(
+                  eq(directoryMemberChoices.workspaceId, siteId),
+                  eq(directoryMemberChoices.userId, listingFollows.userId),
+                  eq(directoryMemberChoices.followMail, false)
+                )
+              )
           )
         )
       )

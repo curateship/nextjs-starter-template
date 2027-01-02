@@ -3,6 +3,7 @@ import { Loader2Icon, MailIcon } from "lucide-react"
 
 import { FieldProblem } from "@/components/directory/public/field-problem"
 import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import { CharacterCount } from "@/components/shared/character-count"
 import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
 import { Button } from "@/components/ui/button"
@@ -20,6 +21,7 @@ import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { askAboutThisJob, type PublicJob } from "@/lib/api/jobs/public"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { OWNER_MESSAGE_MAX, OWNER_MESSAGE_NAME_MAX } from "@/lib/directory/field-lengths"
 import { getOwnerMessageErrorMessage, ownerMessageProblems } from "@/lib/directory/owner-message-sentences"
@@ -38,6 +40,10 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
   const [open, setOpen] = React.useState(false)
   const [sent, setSent] = React.useState(false)
   const [values, setValues] = React.useState(EMPTY)
+  const me = useKnownVisitor(({ name, email }) =>
+    setValues((was) => ({ ...was, name: was.name || name, email: was.email || email })),
+    open
+  )
   const [sending, setSending] = React.useState(false)
   const humanCheck = React.useRef<HumanCheckHandle>(null)
   const boxes = useLeftBoxes<keyof typeof EMPTY>()
@@ -101,7 +107,7 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
         <MailIcon className="size-4 shrink-0" aria-hidden="true" />
         Ask about this job
       </button>
-      <FormDialog open={open} dirty={Object.values(values).some((value) => value.trim())} busy={sending} onClose={close}>
+      <FormDialog open={open} dirty={Object.values(values).some(me.wrote)} busy={sending} onClose={close}>
         {(requestClose) => (
           <DialogContent variant="admin" className="sm:max-w-lg">
             <DialogHeader>
@@ -145,6 +151,7 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
                         onChange={set("email")}
                       />
                       <FieldProblem id="ask-email" problem={problems.email ?? null} />
+                      <OtherEmailNote who={me} email={values.email} />
                     </div>
                   </div>
                   <div className="relative grid gap-2">

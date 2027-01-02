@@ -19,7 +19,7 @@ and suggestion.
 ## "This is me", for a listing's owner
 
 An owner with an approved claim on a listing gets "This is me" on the people who
-work there, on My listings and on the person's page.
+work there, in the business dashboard and on the person's page.
 
 - **No second email.** The listing's claim proved them already. It still waits for
   an admin, and it says which listing proved it.
@@ -30,7 +30,7 @@ work there, on My listings and on the person's page.
 
 ## Changing the page
 
-My listings has a "Your page" card.
+The business dashboard has a "Your page" card.
 
 - **They can change everything but** their roles, the address, Featured, and
   whether the page is up. Other names, places, areas and the site's own fields
@@ -84,7 +84,7 @@ People, ⋮ after the tabs, Invitations.
 
 - **Off until an admin turns it on,** as Messages in People's left ⋮. It shows
   only on a page somebody looks after.
-- **The person can turn it off** on My listings. It counts at once.
+- **The person can turn it off** in the business dashboard. It counts at once.
 - **The limits, the human check and the 30 days** are Message the owner's
   (`message-the-owner.md`).
 
@@ -92,7 +92,7 @@ People, ⋮ after the tabs, Invitations.
 
 - **An admin's switch is free** and has no end date.
 - **A plan for People** is made with the site's other featured plans, with a price
-  and days. Only somebody who looks after their page can buy one, on My listings.
+  and days. Only somebody who looks after their page can buy one, in the business dashboard.
   The money goes to the site's own Stripe account.
 - **Featured people lead** the People page, its groups and the role pages, with a
   "Featured" tag. The home page rows keep the order picked there.
@@ -103,7 +103,7 @@ People, ⋮ after the tabs, Invitations.
 ## The badge
 
 - **Off until an admin turns it on,** as Badges in People's left ⋮.
-- **Somebody copies it from My listings,** light or dark. It shows the photo, or
+- **Somebody copies it from the business dashboard,** light or dark. It shows the photo, or
   initials on the main role's colour, the name and the site's name, and links to
   the page (`embeddable-listing-badge.md`).
 - **Off the lists or unpublished,** it answers not found.

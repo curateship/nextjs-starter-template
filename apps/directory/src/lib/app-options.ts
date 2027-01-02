@@ -64,6 +64,7 @@ export type AppOptions = {
    */
   publicTheme?: Partial<PublicTheme>
   header?: HeaderOptions
+  publicHeader?: PublicHeaderOptions
   landing?: LandingOptions
   pages?: PagesOptions
   automations?: AutomationOptions
@@ -249,6 +250,36 @@ type HeaderOptions = {
   quickSettings?: readonly AppQuickSetting[]
 }
 
+/** One of the app's own links in the public header's account menu. */
+export type PublicAccountLink = {
+  label: string
+  /** A page of this app, starting with a slash. */
+  href: string
+  /** A shell icon name, drawn before the label. */
+  icon?: string
+}
+
+/** What the app adds to the public header for somebody signed in. */
+type PublicHeaderOptions = {
+  /**
+   * Puts the bell beside the account photo. The tray is the signed-in header's
+   * own, so the app only says which page shows one piece of feedback, since a
+   * public page has no feedback window. Unset draws no bell.
+   */
+  bell?: { feedbackHref: (feedbackId: string) => string }
+  /**
+   * The account menu's links for the person who opened it, above the ones an
+   * admin saved. They take the place of the shell's own Dashboard link,
+   * because an app that answers here knows where this person's dashboard is.
+   *
+   * Asked in the browser once somebody is known to be signed in, so a visitor
+   * costs nothing. It is wording and never a permission: every page a link
+   * opens still checks who is asking. Unset, or a failed answer, keeps
+   * Dashboard.
+   */
+  accountLinks?: () => Promise<readonly PublicAccountLink[]>
+}
+
 /**
  * The little the shell says about a notice when it asks the app about it: what
  * it is, and the words it already carries.
@@ -400,6 +431,7 @@ type SettingsOptions = {
    * Where a Settings page this app used to have lives now, by its old id, so
    * its old address still lands. A dashboard's own settings are in its left ⋮,
    * and `?setting=` opens one row of it (`docs/shell/three-panel-pieces.md`).
+   * An id the shell uses, or one that is still a tab, is refused out loud.
    */
   moved?: Readonly<Record<string, { to: string; search?: Record<string, string> }>>
 }
@@ -1030,6 +1062,19 @@ export function appHeaderLeftContentForRole(
   return action
 }
 
+/** The bell in the public header, or null for a header without one. */
+export function appPublicBell(options: AppOptions = appOptions) {
+  return options.publicHeader?.bell ?? null
+}
+
+/** The app's account menu links for whoever is signed in, or null to keep Dashboard. */
+export async function appPublicAccountLinks(
+  options: AppOptions = appOptions
+): Promise<readonly PublicAccountLink[] | null> {
+  const links = await options.publicHeader?.accountLinks?.()
+  return links?.length ? links : null
+}
+
 /**
  * The kinds of front page row this app adds, in the order it wrote them.
  *
@@ -1321,8 +1366,8 @@ export const REPLACEABLE_SETTINGS_TAB_IDS: readonly string[] = [
 ]
 
 /** Where an app's old Settings page went, or null for one that never moved. */
-export function movedAppSettingsTab(tab: string) {
-  const moved = appOptions.settings?.moved
+export function movedAppSettingsTab(tab: string, options: AppOptions = appOptions) {
+  const moved = options.settings?.moved
   return moved && Object.hasOwn(moved, tab) ? moved[tab]! : null
 }
 
@@ -1360,6 +1405,11 @@ export function appSettingsTabs(
       )
     }
     seen.add(tab.id)
+  }
+  for (const id of Object.keys(options.settings?.moved ?? {})) {
+    if (seen.has(id) || shellIds.includes(id)) {
+      throw new Error(`The Settings tab "${id}" is still there, so its address can't go somewhere else.`)
+    }
   }
 
   return tabs

@@ -65,6 +65,7 @@ import {
   type ReportReason,
   type TrackerReportReason,
 } from "@/lib/directory/report-reasons"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -247,7 +248,8 @@ function ReportProblemDialog({
     boxes.startAgain()
   }
 
-  const dirty = Boolean(note.trim() || email.trim())
+  const me = useKnownVisitor((who) => setEmail((was) => was || who.email), key)
+  const dirty = me.wrote(email) || Boolean(note.trim())
 
   async function send() {
     dismissErrorToast()
@@ -333,6 +335,9 @@ function ReportProblemDialog({
             <DialogDescription>
               About {title}. This goes to the people who run the site. The page
               does not change until one of them fixes it.
+              {kind === "listing" && (reason === "wrong_hours" || reason === "wrong_contact")
+                ? " If somebody from the place looks after this page, they can read your note too, but never your email."
+                : null}
             </DialogDescription>
           </DialogHeader>
 

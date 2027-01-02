@@ -19,6 +19,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { visitorOrder } from "@/server/directory/visitor-order"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
+import { ringBell } from "@/server/my-dashboard/notices"
 import { posterLinkFor } from "@/server/real-estate/enquiries"
 import type { SendRealEstateMail } from "@/server/real-estate/real-estate-mail"
 import { realEstateViewingBookings, realEstateViewingTimes, siteRealEstate } from "@/server/real-estate/schema"
@@ -115,6 +116,15 @@ export async function bookViewing(
   clearPublicDirectoryCache(site.id)
 
   const { property, when } = taken
+  await ringBell(
+    {
+      siteId: site.id,
+      to: { userId: property.ownerUserId },
+      text: `New viewing booked at ${property.title}`,
+      href: `/my/business/properties?viewings=${property.id}`,
+    },
+    database
+  )
   const inMail = { workspaceId: site.id, title: property.title }
   if (property.enquiryEmail) {
     await mailViewingToPoster(
@@ -170,7 +180,10 @@ export async function readViewingCancelLink(
   database: CustomShellDb = db,
   at: Date = now()
 ): Promise<ViewingCancelLink> {
-  if (!cancelTokenMatches(bookingId, token)) return { state: "gone" }
+  return cancelTokenMatches(bookingId, token) ? readBooking(siteId, bookingId, database, at) : { state: "gone" }
+}
+
+async function readBooking(siteId: string, bookingId: string, database: CustomShellDb, at: Date): Promise<ViewingCancelLink> {
   const booking = await bookingFor(siteId, bookingId, database)
   if (!booking) return { state: "gone" }
   const { wallClock } = await siteClock(siteId, database, at)
@@ -187,11 +200,66 @@ export async function cancelViewingBooking(
   site: { id: string },
   bookingId: string,
   token: string,
-  options: { database?: CustomShellDb; send?: SendRealEstateMail; at?: Date } = {}
+  options: CancelOptions = {}
 ): Promise<ViewingCancelLink> {
+  if (!cancelTokenMatches(bookingId, token)) return { state: "gone" }
+  return cancelBooking(site, bookingId, options)
+}
+
+type CancelOptions = { database?: CustomShellDb; send?: SendRealEstateMail; at?: Date }
+
+/** A viewing this account booked, or that was booked with its confirmed email. */
+export const bookedBy = (userId: string, email: string | null) =>
+  or(eq(realEstateViewingBookings.userId, userId), email ? eq(realEstateViewingBookings.email, email) : undefined)
+
+/** The viewings a member has booked and not been to yet, soonest first (task directory/52, Part 44). */
+export async function myViewings(
+  siteId: string,
+  userId: string,
+  email: string | null,
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<Pick<RealEstateViewing, "id" | "propertyTitle" | "propertySlug" | "day" | "when">[]> {
+  const { wallClock } = await siteClock(siteId, database, at)
+  const found = await readViewings(
+    and(
+      eq(realEstateViewingBookings.workspaceId, siteId),
+      bookedBy(userId, email),
+      stillToCome(realEstateViewingTimes.day, realEstateViewingTimes.starts, wallClock)
+    ),
+    wallClock,
+    database,
+    { limit: 100 }
+  )
+  return found.map(({ id, propertyTitle, propertySlug, day, when }) => ({ id, propertyTitle, propertySlug, day, when }))
+}
+
+/** Cancels one of a member's own viewings, the same as the link in its email does. */
+export async function cancelMyViewing(
+  site: { id: string },
+  bookingId: string,
+  who: { userId: string; email: string | null },
+  options: CancelOptions = {}
+): Promise<ViewingCancelLink> {
+  const [mine] = await (options.database ?? db)
+    .select({ id: realEstateViewingBookings.id })
+    .from(realEstateViewingBookings)
+    .where(
+      and(
+        eq(realEstateViewingBookings.id, bookingId),
+        eq(realEstateViewingBookings.workspaceId, site.id),
+        bookedBy(who.userId, who.email)
+      )
+    )
+    .limit(1)
+  return mine ? cancelBooking(site, bookingId, options) : { state: "gone" }
+}
+
+/** The booking goes, the time is free again, and whoever posted the property is emailed. The caller has checked who asks. */
+async function cancelBooking(site: { id: string }, bookingId: string, options: CancelOptions): Promise<ViewingCancelLink> {
   const database = options.database ?? db
   const at = options.at ?? now()
-  const link = await readViewingCancelLink(site.id, bookingId, token, database, at)
+  const link = await readBooking(site.id, bookingId, database, at)
   if (link.state !== "ready") return link
   const booking = await bookingFor(site.id, bookingId, database)
   const [gone] = await database
@@ -260,6 +328,7 @@ async function readViewings(
   return (await query).map(({ day, starts, propertyStatus, ...row }) => ({
     ...row,
     propertyEnded: propertyStatus === "ended",
+    day,
     when: viewingTimeText({ day, starts: toClock(starts) }),
     passed: timeHasPassed(day, starts, wallClock),
   }))

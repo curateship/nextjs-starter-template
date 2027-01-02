@@ -1,7 +1,7 @@
 # Where my listing ranks
 
-My listings tells an owner where their listing stands in its category, on
-the line above the Feature button (Tyler's pick, 24 Nov 2026: "Where my
+The business dashboard tells an owner where their listing stands in its category, at
+the top of Overview, over the views chart (Tyler's pick, 24 Nov 2026: "Where my
 listing ranks"): "2nd most viewed in Soup over the last 30 days."
 
 ## The rule
@@ -17,8 +17,8 @@ listing ranks"): "2nd most viewed in Soup over the last 30 days."
   published listings show no line. "1st of 2" tells an owner nothing.
 - **Equal views share a place.** Two listings can both be 2nd, and the next
   one is then 4th.
-- **Beside the Feature button**, inside its block, because the point of
-  knowing the rank is the top spot the button sells.
+- **On Overview, since 2 Jan 2027.** It sat beside the Feature button on My
+  listings, and that button is under Promote now.
 
 ## What was left out
 
@@ -35,11 +35,11 @@ listing ranks"): "2nd most viewed in Soup over the last 30 days."
 - `listingCategoryRank` in `src/server/directory/views.ts`: the count.
 - `listingsOwnedBy` in `src/server/directory/claims.ts`: each owned
   listing's rank, read with the page.
-- `FeaturedPurchase`'s `note` in `src/components/directory/my-listings.tsx`:
-  the line.
+- `BusinessOverview` in `src/components/my-dashboard/business-pages.tsx`: the
+  line.
 
 ## Checking it
 
-Open `http://localhost:3015/my-listings` signed in as the local admin, who
+Open `http://localhost:3015/my/business` signed in as the local admin, who
 owns 43 Down. With the sample views seeded on 24 Nov 2026, it reads "2nd
-most viewed in Soup over the last 30 days." above Feature this listing.
+most viewed in Soup over the last 30 days." at the top of Overview.

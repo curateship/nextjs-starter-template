@@ -11,6 +11,7 @@ import {
   createAward,
   findAwardForEdit,
   listingAwardBadges,
+  myAwardVotes,
   readPublicAward,
   searchBallot,
   setAwardsStatus,
@@ -817,4 +818,28 @@ it("keeps a new question's id the form named, so a second save changes nothing",
   const theirs = await database.select().from(directoryAwardQuestions).where(eq(directoryAwardQuestions.awardId, other.id))
   expect(theirs).toHaveLength(1)
   expect(theirs[0]!.id).not.toBe(id)
+})
+
+describe("the awards a member voted in", () => {
+  it("names their picks at once, the winner only once it is counted, and never a number", async () => {
+    const pizza = await category(alpha, "Pizza")
+    const [slice, crust] = [await place(alpha, "Slice", [pizza.id]), await place(alpha, "Crust", [pizza.id])]
+    const award = await vote(alpha, [["Best pizza", pizza.id]])
+    const questionId = award.questions[0]!.id
+    await sendAndConfirm(alpha, award.id, [{ questionId, listingId: crust.id }], "maya@example.com")
+    for (const email of ["a@example.com", "b@example.com"]) {
+      await sendAndConfirm(alpha, award.id, [{ questionId, listingId: slice.id }], email)
+    }
+
+    expect(await myAwardVotes(alpha.id, "maya@example.com", database, DURING)).toMatchObject([
+      { title: "Best of 2026", stage: "open", picks: [{ question: "Best pizza", pick: "Crust", winners: null }] },
+    ])
+    expect((await myAwardVotes(alpha.id, "maya@example.com", database, AFTER))[0]!.picks[0]!.winners).toBeNull()
+    await settleAward(alpha.id, award.id, database, AFTER)
+    const [settled] = await myAwardVotes(alpha.id, "maya@example.com", database, AFTER)
+    expect(settled!.picks).toEqual([{ question: "Best pizza", pick: "Crust", winners: ["Slice"] }])
+
+    expect(await myAwardVotes(beta.id, "maya@example.com", database, AFTER)).toEqual([])
+    expect(await myAwardVotes(alpha.id, "nobody@example.com", database, AFTER)).toEqual([])
+  })
 })

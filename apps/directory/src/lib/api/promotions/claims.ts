@@ -184,7 +184,7 @@ const ownerListFn = createServerFn({ method: "GET" })
     return claims
   })
 
-/** Who claimed one of the owner's own deals, for My listings. */
+/** Who claimed one of the owner's own deals, for the business dashboard. */
 export function loadMyDealClaims(promotionId: string) {
   return ownerListFn({ data: { promotionId } })
 }

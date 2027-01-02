@@ -1385,13 +1385,15 @@ export async function listingAwardBadges(
   })
 }
 
-/** What My listings shows about votes for one owned listing. */
+/** What the business dashboard shows about votes for one owned listing. */
 export type OwnedListingAwards = {
   /** Votes open now with this listing on a ballot: its "Vote for us" link and poster. */
   open: {
     awardTitle: string
     voteUrl: string
     posterUrl: string
+    /** "2026-12-31" */
+    closesDay: string
     closesText: string
     /** The site's time zone in words, "Eastern Time". */
     zone: string
@@ -1439,6 +1441,7 @@ export async function awardsForOwnedListings(
           awardTitle: award.title,
           voteUrl: `${listing.siteUrl}${awardPagePath(award.slug, listing.slug)}`,
           posterUrl: `${listing.siteUrl}${awardPosterPath(award.slug, listing.slug)}`,
+          closesDay: award.closesDate,
           closesText: awardClosesText(award),
           zone: timeZoneLabel(timeZone),
           questions: titles,
@@ -1453,6 +1456,90 @@ export async function awardsForOwnedListings(
     if (entry) entry.badges = badges
   }
   return out
+}
+
+/** One award a member voted in, for their dashboard. */
+export type MyAwardVotes = {
+  id: string
+  title: string
+  slug: string
+  stage: AwardStage
+  /** "Friday, December 18 at 5 PM", in the site's zone. */
+  closesText: string
+  picks: {
+    question: string
+    /** What they voted for. */
+    pick: string
+    /** The winners, A to Z, or null until the award has closed and been counted. */
+    winners: string[] | null
+  }[]
+}
+
+/**
+ * The awards this email voted in, newest first, with its own picks (task
+ * directory/52, Part 29). Before an award closes it names the picks and
+ * nothing else, and after it closes it names the winners and never a number:
+ * Tyler's rule is "Order only". The caller proves the email is the reader's
+ * own (`confirmedEmail`).
+ */
+export async function myAwardVotes(
+  siteId: string,
+  email: string,
+  database: CustomShellDb = db,
+  at: Date = new Date()
+): Promise<MyAwardVotes[]> {
+  const [votes, timeZone] = await Promise.all([
+    database
+      .select({
+        award: directoryAwards,
+        questionId: directoryAwardQuestions.id,
+        question: directoryAwardQuestions.title,
+        pick: directoryListings.title,
+      })
+      .from(directoryAwardVotes)
+      .innerJoin(directoryAwards, eq(directoryAwards.id, directoryAwardVotes.awardId))
+      .innerJoin(directoryAwardQuestions, eq(directoryAwardQuestions.id, directoryAwardVotes.questionId))
+      .innerJoin(directoryListings, eq(directoryListings.id, directoryAwardVotes.listingId))
+      .where(and(publishedOnSite(siteId), eq(directoryAwardVotes.email, email)))
+      .orderBy(desc(directoryAwards.opensDate), asc(directoryAwards.id), asc(directoryAwardQuestions.position)),
+    siteTimeZone(siteId, database),
+  ])
+  if (!votes.length) return []
+  const places = await database
+    .select({ questionId: directoryAwardPlaces.questionId, title: directoryListings.title })
+    .from(directoryAwardPlaces)
+    .innerJoin(directoryListings, eq(directoryListings.id, directoryAwardPlaces.listingId))
+    .where(
+      and(
+        eq(directoryAwardPlaces.workspaceId, siteId),
+        eq(directoryAwardPlaces.place, "winner"),
+        inArray(
+          directoryAwardPlaces.awardId,
+          votes.map((vote) => vote.award.id)
+        )
+      )
+    )
+    .orderBy(asc(directoryListings.title))
+  const mine = new Map<string, MyAwardVotes>()
+  for (const { award, questionId, question, pick } of votes) {
+    const stage = awardStage(award, timeZone, at)
+    const counted = stage === "closed" && award.resultsAt !== null
+    const entry = mine.get(award.id) ?? {
+      id: award.id,
+      title: award.title,
+      slug: award.slug,
+      stage,
+      closesText: awardClosesText(award),
+      picks: [],
+    }
+    entry.picks.push({
+      question,
+      pick,
+      winners: counted ? places.filter((place) => place.questionId === questionId).map((place) => place.title) : null,
+    })
+    mine.set(award.id, entry)
+  }
+  return [...mine.values()]
 }
 
 /** The words for a website badge that asks for one of the listing's own badges, or null. */

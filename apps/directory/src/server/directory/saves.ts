@@ -3,8 +3,10 @@ import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 import { standingLabel, type TrackerFace } from "@/lib/city-tracker/tracker-fields"
 import { standingDateText } from "@/lib/city-tracker/tracker-timeline"
 import { cleanContactLinks } from "@/lib/directory/contact-links"
+import { cleanListingHours, listingHoursStatus } from "@/lib/directory/listing-details"
 import type { ListingTypeColor } from "@/lib/directory/listing-types"
 import { LEFT_REASON_PAGE_WORDS, personFullName, type PhotoFocus } from "@/lib/directory-people/person-fields"
+import { wallClockAt } from "@/lib/events/event-time"
 import { endedWordsFor, priceText, shownAddressText } from "@/lib/real-estate/real-estate-fields"
 import { now, uuid } from "@/server/auth/security"
 import { placesByIds } from "@/server/city-tracker/places"
@@ -17,6 +19,7 @@ import {
   directorySaveItems,
 } from "@/server/directory/schema"
 import { customShellContacts, customShellUsers, customShellWorkspaces } from "@/server/schema"
+import { siteTimeZone } from "@/server/directory/settings"
 import { directorySiteUrl } from "@/server/directory/site-url"
 import { isUniqueClash } from "@/server/directory/unique-clash"
 import {
@@ -26,6 +29,7 @@ import {
 } from "@/server/directory/public"
 import { readPeople } from "@/server/directory-people/people"
 import { directoryPeople } from "@/server/directory-people/schema"
+import { memberChoices } from "@/server/my-dashboard/choices"
 import { isAProperty } from "@/server/real-estate/lister"
 import { siteRealEstate } from "@/server/real-estate/schema"
 
@@ -62,6 +66,10 @@ export type SavedListing = {
   url: string
   featuredImage: string
   address: string
+  /** "Open now · closes 10 PM" by the site's clock. Empty for a place with no hours. */
+  openText: string
+  /** Where its pin goes. Null for a place with no spot on the map. */
+  pin: { latitude: number; longitude: number } | null
   savedAt: Date
 }
 
@@ -144,6 +152,8 @@ export type PublicSavedCollection = {
 
 export type PublicSavedProfile = {
   site: PublicSite
+  /** Whose lists these are, once they chose to say so on their Profile. */
+  owner: { name: string; photo: string } | null
   collections: PublicSavedCollection[]
 }
 
@@ -590,6 +600,12 @@ async function savedPlacesIn(siteUrls: ReadonlyMap<string, string>, database: Cu
   return found
 }
 
+/** The words the listing's own page says, or nothing for one that never gave its hours. */
+function openTextOf(stored: unknown, wallClock: string): string {
+  const hours = cleanListingHours(stored)
+  return Object.values(hours).some(Boolean) ? listingHoursStatus(hours, wallClock) : ""
+}
+
 /** All saved folders for an account, grouped by site by the caller. */
 export async function savedCollectionsForUser(
   userId: string,
@@ -609,6 +625,9 @@ export async function savedCollectionsForUser(
       slug: directoryListings.slug,
       featuredImage: directoryListings.featuredImage,
       contactLinks: directoryListings.contactLinks,
+      hours: directoryListings.hours,
+      latitude: directoryListings.latitude,
+      longitude: directoryListings.longitude,
       savedAt: directorySaveItems.createdAt,
     })
     .from(directorySaveCollections)
@@ -638,6 +657,15 @@ export async function savedCollectionsForUser(
       desc(directorySaveItems.createdAt)
     )
 
+  // Each site's own clock: a place is open or not where it is, never where the reader is.
+  const at = now()
+  const clocks = new Map(
+    await Promise.all(
+      [...new Set(rows.map((row) => row.siteId))].map(
+        async (siteId) => [siteId, wallClockAt(await siteTimeZone(siteId, database), at)] as const
+      )
+    )
+  )
   const collections = new Map<string, SavedCollection>()
   for (const row of rows) {
     let collection = collections.get(row.collectionId)
@@ -669,6 +697,8 @@ export async function savedCollectionsForUser(
         url: `${collection.siteUrl}/directory/${row.slug}`,
         featuredImage: row.featuredImage ?? "",
         address: cleanContactLinks(row.contactLinks).address,
+        openText: openTextOf(row.hours, clocks.get(row.siteId) ?? ""),
+        pin: row.latitude !== null && row.longitude !== null ? { latitude: row.latitude, longitude: row.longitude } : null,
         savedAt: row.savedAt,
       })
     }
@@ -685,6 +715,37 @@ export async function savedCollectionsForUser(
     collection.places = places.get(collection.id) ?? []
   }
   return [...collections.values()]
+}
+
+/**
+ * Moves one saved thing to another of this account's lists, or adds it to a
+ * second one with `keep` (task directory/52, Part 26). A new list is named
+ * instead of picked. Something already in the other list is there once.
+ */
+export async function moveSavedItem(
+  workspaceId: string,
+  userId: string,
+  input: { fromId: string; to: { listId: string } | { newName: string }; keep: boolean; subject: SaveSubject },
+  database: CustomShellDb = db
+): Promise<void> {
+  await database.transaction(async (tx) => {
+    await editableSaveCollection(workspaceId, input.fromId, tx, userId)
+    const mine = and(
+      eq(directorySaveItems.workspaceId, workspaceId),
+      eq(directorySaveItems.userId, userId),
+      eq(directorySaveItems.collectionId, input.fromId),
+      itemHolds(input.subject)
+    )
+    const [item] = await tx.select({ id: directorySaveItems.id }).from(directorySaveItems).where(mine).limit(1)
+    if (!item) throw new Error("That is not in this list any more.")
+    if ("newName" in input.to) {
+      await createSaveCollectionHolding(workspaceId, userId, input.to.newName, input.subject, tx)
+    } else {
+      await editableSaveCollection(workspaceId, input.to.listId, tx, userId)
+      await setSubjectSaved(workspaceId, userId, { collectionId: input.to.listId, saved: true }, input.subject, tx)
+    }
+    if (!input.keep) await tx.delete(directorySaveItems).where(mine)
+  })
 }
 
 /** Change one list's public status after checking its owner and site. */
@@ -1129,6 +1190,9 @@ export async function savedCollectionForWorkspace(
         url: `${collection.siteUrl}/directory/${row.slug}`,
         featuredImage: row.featuredImage ?? "",
         address: cleanContactLinks(row.contactLinks).address,
+        // An admin's look at somebody's list. The hours and the map are on the member's own page.
+        openText: "",
+        pin: null,
         savedAt: row.savedAt,
       })
     }
@@ -1208,8 +1272,19 @@ export async function publicSavedProfile(
 
   return {
     site: { name: site.name, url: site.url },
+    owner: await namedOwner(site.id, profileId, database),
     collections: [...collections.values()],
   }
+}
+
+async function namedOwner(siteId: string, userId: string, database: CustomShellDb) {
+  if (!(await memberChoices(siteId, userId, database)).nameOnLists) return null
+  const [account] = await database
+    .select({ name: customShellUsers.name, photo: customShellUsers.avatarUrl })
+    .from(customShellUsers)
+    .where(eq(customShellUsers.id, userId))
+    .limit(1)
+  return account?.name.trim() ? { name: account.name.trim(), photo: account.photo ?? "" } : null
 }
 
 /** What an admin sees: the most-saved listings on the site currently selected. */

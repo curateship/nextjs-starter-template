@@ -1,12 +1,18 @@
 import { LISTING_REPORT_STATUS_LABELS, LISTING_REPORT_STATUSES, type ReportKind, type ReportReason } from "@/lib/directory/report-reasons"
-import { EDIT_REQUEST_STATUS_LABELS, EDIT_REQUEST_STATUSES, REVIEW_STATUS_LABELS } from "@/lib/directory/review-status"
+import {
+  EDIT_REQUEST_STATUS_LABELS,
+  EDIT_REQUEST_STATUSES,
+  QUESTION_STATUS_LABELS,
+  QUESTION_STATUSES,
+  REVIEW_STATUS_LABELS,
+} from "@/lib/directory/review-status"
 
 /**
  * What somebody can send that waits for an admin on the Listings dashboard's
  * Needs you tab. Each kind is also a list of its own there, under this name in
  * the address. Browser-safe.
  */
-export const LISTING_REQUEST_KINDS = ["submissions", "claims", "changes", "dealRequests", "reports"] as const
+export const LISTING_REQUEST_KINDS = ["submissions", "claims", "changes", "dealRequests", "reports", "questions"] as const
 
 export type ListingRequestKind = (typeof LISTING_REQUEST_KINDS)[number]
 
@@ -40,6 +46,7 @@ export const REQUEST_STATUSES: Record<ListingRequestKind, { value: string; label
   changes: DECIDED,
   dealRequests: DECIDED,
   reports: LISTING_REPORT_STATUSES.map((value) => ({ value, label: LISTING_REPORT_STATUS_LABELS[value] })),
+  questions: QUESTION_STATUSES.map((value) => ({ value, label: QUESTION_STATUS_LABELS[value] })),
 }
 
 /**

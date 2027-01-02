@@ -2,6 +2,7 @@ import { Loader2Icon } from "lucide-react"
 import * as React from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -31,6 +32,7 @@ import {
   SUBMISSION_FIELDS,
   type SubmissionFieldName,
 } from "@/lib/directory/submission-fields"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -46,6 +48,7 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  */
 export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
   const [values, setValues] = React.useState(emptySubmissionValues())
+  const me = useKnownVisitor((who) => setValues((was) => ({ ...was, contactEmail: was.contactEmail || who.email })))
   const [chosen, setChosen] = React.useState<string[]>([])
   const [sending, setSending] = React.useState(false)
   const [sent, setSent] = React.useState(false)
@@ -54,7 +57,7 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
   const [leaving, setLeaving] = React.useState(false)
   const navigate = useNavigate()
   const leave = () => void navigate({ to: "/directory" })
-  const dirty = chosen.length > 0 || Object.values(values).some((value) => value.trim())
+  const dirty = chosen.length > 0 || Object.values(values).some(me.wrote)
   /** Which fields have been left, so nothing is marked wrong while it is typed. */
   const [touched, setTouched] = React.useState<Set<SubmissionFieldName>>(
     new Set()
@@ -218,6 +221,7 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
                   />
                 )}
                 <FieldProblem id={id} problem={problem} />
+                {field.name === "contactEmail" ? <OtherEmailNote who={me} email={values.contactEmail} /> : null}
               </div>
             )
           })}

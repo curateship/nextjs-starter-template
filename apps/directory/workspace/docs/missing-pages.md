@@ -23,9 +23,9 @@ thing is missing, and links to that list.
 ## The browser tab
 
 A page with no record of its own to name it says its own name and then the
-site's or the app's: "My listings · CMS", "Your viewing · Eat Drink Toronto".
+site's or the app's: "Your business · CMS", "Your viewing · Eat Drink Toronto".
 
-- **Which pages:** My listings, Saved, My applications, My enquiries, the
+- **Which pages:** the business dashboard, Saved, My applications, My enquiries, the
   Listings, Events, Posts, Jobs and Real estate dashboards, and the four pages
   opened from Real estate emails, which stay out of search engines.
 - **`titleHere` finds the name after the dot.** On a first load the router asks

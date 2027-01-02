@@ -6,6 +6,7 @@ import { DirectorySuggestionList, useDirectorySuggestions } from "@/components/d
 import { FieldProblem } from "@/components/directory/public/field-problem"
 import { FormTextField } from "@/components/directory/public/form-text-field"
 import { PhotoFileField } from "@/components/directory/public/photo-file-field"
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import { CharacterCount } from "@/components/shared/character-count"
 import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
 import { Button } from "@/components/ui/button"
@@ -34,6 +35,7 @@ import {
   personName,
 } from "@/lib/directory-people/person-fields"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { POST_PHOTO_TYPES, POST_TRAP, postPhotoProblem } from "@/lib/real-estate/post-a-property"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -60,6 +62,7 @@ type Boxes = typeof EMPTY
  */
 export function SuggestPersonForm({ form }: { form: FormInfo }) {
   const [typed, setTyped] = React.useState<Boxes>(EMPTY)
+  const me = useKnownVisitor((who) => setTyped((was) => ({ ...was, contactEmail: was.contactEmail || who.email })))
   const [thisIsMe, setThisIsMe] = React.useState(false)
   const [photo, setPhoto] = React.useState<File | null>(null)
   const [trap, setTrap] = React.useState("")
@@ -82,7 +85,7 @@ export function SuggestPersonForm({ form }: { form: FormInfo }) {
         : { contactEmail: "That does not look like an email address." }),
   }
   const problems = boxes.shown(wrong)
-  const dirty = thisIsMe || photo !== null || Object.values(typed).some((value) => value.trim())
+  const dirty = thisIsMe || photo !== null || Object.values(typed).some(me.wrote)
   const leave = () => void navigate({ to: "/people" })
   const box = (name: keyof Boxes, max: number) => ({
     id: `suggest-person-${name}`,
@@ -269,6 +272,7 @@ export function SuggestPersonForm({ form }: { form: FormInfo }) {
             problem={problems.contactEmail}
             onBlur={() => boxes.leave("contactEmail")}
           />
+          <OtherEmailNote who={me} email={typed.contactEmail} />
         </CardContent>
       </Card>
 

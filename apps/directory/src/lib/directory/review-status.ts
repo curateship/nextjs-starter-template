@@ -48,14 +48,22 @@ export const EDIT_REQUEST_STATUS_LABELS: Record<EditRequestStatus, string> = {
   rejected: "Rejected",
 }
 
+/** A question an owner asked the admin (task directory/52, Part 28). It has one answer and no yes or no. */
+export const QUESTION_STATUSES = ["waiting", "answered"] as const
+export type QuestionStatus = (typeof QUESTION_STATUSES)[number]
+export const QUESTION_STATUS_LABELS: Record<QuestionStatus, string> = { waiting: "Waiting", answered: "Answered" }
+
 /** Which fields an owner may propose a change to, and what each is called. */
 export const OWNER_EDITABLE_FIELDS = [
   { key: "title", label: "Name" },
   { key: "metaDescription", label: "Short description" },
   { key: "featuredImage", label: "Photo" },
+  { key: "gallery", label: "More photos" },
+  { key: "categoryId", label: "Category" },
   { key: "contactLinks", label: "Contact details" },
   { key: "body", label: "Description" },
   { key: "hours", label: "Opening hours" },
+  { key: "customValues", label: "More about the place" },
 ] as const
 
 export type OwnerEditableField = (typeof OWNER_EDITABLE_FIELDS)[number]["key"]

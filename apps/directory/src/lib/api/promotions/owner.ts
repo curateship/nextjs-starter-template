@@ -29,7 +29,7 @@ import { getClaimErrorMessage } from "../directory/claims"
 export type { OwnerDeal, OwnerDealContent, OwnerDeals }
 
 /**
- * A listing owner's doors for their own deals, on My listings. Every one needs
+ * A listing owner's doors for their own deals, on the business dashboard. Every one needs
  * a signed-in account, and each checks on the server that the account looks
  * after the listing, so an id sent by hand for somebody else's gets nowhere.
  * Refusals come back as words for the owner rather than as failures.

@@ -94,7 +94,7 @@ const click = (name: string) => act(async () => button(name).click())
 /** The heading of the confirm window whose button says this. */
 const windowOf = (confirmLabel: string) => button(`Yes: ${confirmLabel}`).closest("section")!
 
-describe("the Properties card on My listings", () => {
+describe("the Properties card in the business dashboard", () => {
   const property = (title: string, over: Partial<OwnerProperty> = {}): OwnerProperty => ({
     id: title,
     slug: "a-home",
@@ -105,6 +105,7 @@ describe("the Properties card on My listings", () => {
     endsAt: null,
     endedAt: null,
     reviewNote: "",
+    refusedAt: null,
     feeCents: null,
     feeCurrency: null,
     change: null,
@@ -241,9 +242,9 @@ describe("My enquiries with nothing in it", () => {
   const links = () => [...document.querySelectorAll("a")].map((each) => each.getAttribute("href"))
 
   it("links to the properties only while their page is there", async () => {
-    await draw(<MyEnquiries enquiries={[]} propertiesOn />)
+    await draw(<MyEnquiries enquiries={[]} viewings={[]} messages={[]} propertiesOn />)
     expect(links()).toEqual(["/real-estate"])
-    await draw(<MyEnquiries enquiries={[]} propertiesOn={false} />)
+    await draw(<MyEnquiries enquiries={[]} viewings={[]} messages={[]} propertiesOn={false} />)
     expect(links()).toEqual([])
   })
 })

@@ -57,7 +57,7 @@ import { getClaimErrorMessage } from "../directory/claims"
 export type { OwnerProperties, OwnerProperty }
 
 /**
- * An agent's doors for their own properties, on My listings (task
+ * An agent's doors for their own properties, on the business dashboard (task
  * real-estate/01, Parts 10 and 12). Every one needs a signed-in account, and
  * each checks on the server that the account looks after the listing, so an
  * id sent by hand for somebody else's gets nowhere. Refusals come back as
@@ -161,7 +161,7 @@ const payFn = createServerFn({ method: "POST" })
     const site = await siteForJobs(mine.workspaceId)
     const checkout = await startPostingCheckout(site, mine.id, "post", {
       email: context.user.email,
-      cancelUrl: appUrlFor("/my-listings"),
+      cancelUrl: appUrlFor("/my/business/properties"),
     })
     if (checkout.outcome === "refused") return { problem: checkout.problem }
     return { url: checkout.outcome === "pay" ? checkout.url : `${site.url}/real-estate/${mine.slug}` }

@@ -3,6 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { OtherEmailNote } from "@/components/my-dashboard/other-email-note"
 import { CopyCodeButton } from "@/components/promotions/public/copy-code-button"
 import { JoinToUnlock } from "@/components/promotions/public/members-only"
 import { Button } from "@/components/ui/button"
@@ -14,6 +15,7 @@ import {
   type ClaimAnswer,
 } from "@/lib/api/promotions/claims"
 import type { ClaimBox as ClaimBoxState } from "@/lib/api/promotions/public"
+import { useKnownVisitor } from "@/lib/hooks/use-known-visitor"
 import { focusRing } from "@/lib/layout/focus-ring"
 import {
   SIGN_UP_EMAIL_MAX,
@@ -48,6 +50,10 @@ export function ClaimBox({
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [trap, setTrap] = React.useState("")
+  const me = useKnownVisitor((who) => {
+    setName((was) => was || who.name)
+    setEmail((was) => was || who.email)
+  })
   const boxes = useLeftBoxes<"name" | "email">()
   const [sending, setSending] = React.useState(false)
   const [done, setDone] = React.useState<Extract<ClaimAnswer, { done: true }> | null>(null)
@@ -193,6 +199,7 @@ export function ClaimBox({
               onChange={(event) => setEmail(event.target.value)}
             />
             <FieldProblem id="deal-claim-email" problem={problems.email ?? null} />
+            <OtherEmailNote who={me} email={email} />
           </div>
           <Button type="submit" disabled={sending} className="w-fit">
             {sending ? <Loader2Icon className="size-4 animate-spin" /> : null}

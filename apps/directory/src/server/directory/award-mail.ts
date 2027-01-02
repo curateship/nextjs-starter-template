@@ -111,7 +111,7 @@ export function openingEmail(input: {
       ...input.listings.map(
         (listing) => `${listing.title} is on the ballot for ${listing.questions.join(", ")}. Share this link: ${linkFor(listing)}`
       ),
-      "Each link opens the award's page with your place already picked. My listings has a poster with a QR code to put up.",
+      "Each link opens the award's page with your place already picked. Your business dashboard has a poster with a QR code to put up, under Promote.",
       "The winner and two finalists in each question get a badge for good.",
     ],
     action: { label: input.listings.length === 1 ? "Open your vote link" : `Open ${first.title}'s vote link`, url: linkFor(first) },
@@ -132,7 +132,7 @@ export function resultsEmail(input: {
     lines: [
       `Voting in ${input.awardTitle} on ${input.siteName} has closed, and the results are in.`,
       ...input.places.map((place) => `${place.listingTitle}: ${place.label}.`),
-      "The badge now shows on your listing's page for good. If your site shows listing badges, My listings has a Winner or Finalist version for your own website.",
+      "The badge now shows on your listing's page for good. If your site shows listing badges, your business dashboard has a Winner or Finalist version for your own website, under Promote.",
     ],
     action: { label: "See the results", url: `${input.siteUrl}/awards/${input.awardSlug}` },
   }

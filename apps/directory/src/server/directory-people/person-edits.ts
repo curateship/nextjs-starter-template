@@ -279,7 +279,7 @@ export async function reviewPersonEdit(
   id: string,
   input: ClaimAnswer,
   database: CustomShellDb = db
-): Promise<{ personId: string; personName: string; contactEmail: string }> {
+): Promise<{ personId: string; personName: string; contactEmail: string; userId: string }> {
   const row = await readEdit(siteId, id, database)
   if (!row) throw new Error("That change is gone. They may have taken it back.")
   await database.transaction(async (tx) => {
@@ -318,7 +318,7 @@ export async function reviewPersonEdit(
     // After the answer is saved, because it asks another service and may take a while.
     await locatePersonPlaces(siteId, row.person.id, database)
   }
-  return { personId: row.person.id, personName: personName(row.person), contactEmail: row.claim.contactEmail }
+  return { personId: row.person.id, personName: personName(row.person), contactEmail: row.claim.contactEmail, userId: row.claim.userId }
 }
 
 /** The newest change on each of these claims: still waiting, or answered and how. */

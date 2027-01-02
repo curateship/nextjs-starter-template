@@ -31,7 +31,7 @@ export function mailApplicationToEmployer(
     job: JobInMail
     to: string
     applicant: { name: string; email: string; note: string; question: string; answer: string; hasResume: boolean }
-    /** Where the employer opens the application: My listings, or the dashboard. */
+    /** Where the employer opens the application: the business dashboard, or the admin's Jobs dashboard. */
     url: string
     urlLabel: string
   },
@@ -121,7 +121,7 @@ export async function tellAdminsAboutJob(
             : `A change to ${job.title} from the owner of ${job.placeName}`,
         lines: [
           kind === "new"
-            ? `The owner of ${job.placeName} sent ${job.title} from My listings. Approving it puts it up for 30 days.`
+            ? `The owner of ${job.placeName} sent ${job.title} from their dashboard. Approving it puts it up for 30 days.`
             : `The owner of ${job.placeName} asked to change ${job.title}. The live job stays as it is until you approve the change.`,
           "It is on the Waiting tab of Jobs.",
         ],
@@ -143,7 +143,7 @@ export function mailJobDecision(
     change: boolean
     approved: boolean
     note: string
-    /** The job's page once it is up, or My listings. */
+    /** The job's page once it is up, or the business dashboard. */
     url: string
   },
   send: SendJobMail = sendDirectoryEmail,
@@ -160,7 +160,7 @@ export function mailJobDecision(
         change
           ? `Your change to ${job.title} at ${job.placeName} was not approved. The job stays as it was.`
           : `${job.title} at ${job.placeName} was not approved, so it is not on the site.`,
-        change ? "You can send another change from My listings." : "You can fix it and send it again from My listings.",
+        change ? "You can send another change from your dashboard." : "You can fix it and send it again from your dashboard.",
       ]
   return trySend(
     {
@@ -168,7 +168,7 @@ export function mailJobDecision(
       to: input.to,
       subject: `${change ? "Your change to " : ""}${job.title} was ${approved ? "" : "not "}approved`,
       lines: [...lines, ...(note ? [`The admin wrote: ${note}`] : [])],
-      action: { label: approved ? "See the job" : "Open My listings", url: input.url },
+      action: { label: approved ? "See the job" : "Open your dashboard", url: input.url },
     },
     send,
     database

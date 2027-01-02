@@ -8,6 +8,7 @@ import {
   deleteSaveCollection,
   deleteSaveCollectionsAsAdmin,
   mostSavedListings,
+  moveSavedItem,
   publicSavedProfile,
   removeSavedItemAsAdmin,
   renameSaveCollection,
@@ -26,6 +27,7 @@ import {
   directoryListings,
   directorySaveCollections,
 } from "@/server/directory/schema"
+import { saveMemberChoices } from "@/server/my-dashboard/choices"
 import {
   createTestDatabase,
   insertUser,
@@ -453,5 +455,54 @@ describe("saved listings", () => {
     ).toEqual({
       saves: 2,
     })
+  })
+})
+
+describe("moving a saved place", () => {
+  it("goes to another list, stays in both, or starts a new one, and only in lists of its own account", async () => {
+    const [owner, stranger] = [await insertUser(database), await insertUser(database)]
+    const site = await insertWorkspace(database, { name: "Alpha" })
+    const cafe = await published(site.id, "Alpha cafe")
+    const [from] = await saveStateFor(site.id, owner.id, cafe.id, database)
+    await setListingSaved(site.id, owner.id, { listingId: cafe.id, collectionId: from!.id, saved: true }, database)
+    const subject = { listingId: cafe.id }
+    const names = async () =>
+      (await savedCollectionsForUser(owner.id, database))
+        .filter((list) => list.items.length)
+        .map((list) => list.name)
+        .sort()
+
+    await moveSavedItem(site.id, owner.id, { fromId: from!.id, to: { newName: "Date night" }, keep: true, subject }, database)
+    expect(await names()).toEqual(["Date night", "Saved"])
+    const dateNight = (await savedCollectionsForUser(owner.id, database)).find((list) => list.name === "Date night")!
+
+    // It is in the other list already, so moving it there leaves one of it.
+    await moveSavedItem(site.id, owner.id, { fromId: from!.id, to: { listId: dateNight.id }, keep: false, subject }, database)
+    expect(await names()).toEqual(["Date night"])
+    await expect(
+      moveSavedItem(site.id, owner.id, { fromId: from!.id, to: { listId: dateNight.id }, keep: false, subject }, database)
+    ).rejects.toThrow("not in this list any more")
+
+    const [theirs] = await saveStateFor(site.id, stranger.id, cafe.id, database)
+    await expect(
+      moveSavedItem(site.id, owner.id, { fromId: dateNight.id, to: { listId: theirs!.id }, keep: false, subject }, database)
+    ).rejects.toThrow()
+    expect(await names()).toEqual(["Date night"])
+  })
+})
+
+describe("whose public lists they are", () => {
+  it("names nobody until the member says so", async () => {
+    const owner = await insertUser(database, { name: "Maya Lee" })
+    const site = await insertWorkspace(database, { name: "Alpha" })
+    const cafe = await published(site.id, "Alpha cafe")
+    const [list] = await saveStateFor(site.id, owner.id, cafe.id, database)
+    await setSaveCollectionPublic(site.id, owner.id, list!.id, true, database)
+    const owned = async () => (await publicSavedProfile({ id: site.id, name: "Alpha", url: "https://alpha.test" }, owner.id, database))?.owner
+    expect(await owned()).toBeNull()
+    await saveMemberChoices(site.id, owner.id, { nameOnLists: true }, database)
+    expect(await owned()).toEqual({ name: "Maya Lee", photo: "" })
+    await saveMemberChoices(site.id, owner.id, { nameOnLists: false }, database)
+    expect(await owned()).toBeNull()
   })
 })

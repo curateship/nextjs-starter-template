@@ -1,7 +1,7 @@
 # Jobs
 
 A site can list jobs. Visitors read them at `/jobs` and apply on the site.
-Listing owners post jobs from My listings, and an admin approves each one.
+Listing owners post jobs from the business dashboard, and an admin approves each one.
 `jobs-dashboard.md` covers Admin → Jobs. Built 21 Dec 2026, task jobs/01.
 
 Paying for a job, featured jobs, filters on the Jobs page, alerts and saved
@@ -71,7 +71,7 @@ jobs are not built yet. They are Release 2 in the same task file.
 - **Deleting a listing** deletes its jobs, with everybody who applied. The
   warning counts both first. Merging two listings moves the jobs across.
 
-## Owners, on My listings
+## Owners, in the business dashboard
 
 - **The card "Jobs at …"** sits under the listing's deals. `Add job` sends a new
   job to the admin. The listing comes from the owner's approved claim, never
@@ -137,10 +137,12 @@ jobs are not built yet. They are Release 2 in the same task file.
   are not emailed again."
 - **When the email fails,** the stage still changes and an amber warning says
   "Marked as Not a fit, but the email could not be sent.", on the dashboard and
-  on My listings alike.
-- **My applications,** at `/my-applications`, lists the jobs a signed-in member
-  applied to and whether each is still open. It never shows a stage. Nothing
-  links to the page until an admin adds it to the member menu in Settings.
+  in the business dashboard alike.
+- **My applications,** at `/my/applications`, lists the jobs a signed-in member
+  applied to and whether each is still open. It never shows a stage. It is
+  Applications in the member dashboard (`front-dashboards.md`), shown once the
+  site has a job.
+  Withdraw asks first, then deletes the application and its résumé.
   With no applications it has a `See open jobs` button, unless the Jobs page
   is switched off.
 

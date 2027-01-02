@@ -156,7 +156,7 @@ function WhoCanAddView({ settings, onLeave }: Row & { onLeave: () => void }) {
   return (
     <SettingView
       title="Who can add properties"
-      tip="An owner whose listing has one of these types gets a Properties card on My listings. Tick none and only you add properties. Unticking a type leaves its properties up until they end."
+      tip="An owner whose listing has one of these types gets Properties in their business dashboard. Tick none and only you add properties. Unticking a type leaves its properties up until they end."
       state={state}
       onLeave={onLeave}
     >
@@ -352,7 +352,7 @@ export function PeopleToggles() {
             id="messages"
             icon={<MessageCircleIcon />}
             label="Messages"
-            tip="Visitors can message somebody who looks after their own page. The site emails it to them, and nobody sees their address. Each person can turn it off for their own page on My listings."
+            tip="Visitors can message somebody who looks after their own page. The site emails it to them, and nobody sees their address. Each person can turn it off for their own page in their dashboard."
             on={people.messages}
             onChange={(messages) => persist({ messages })}
           />
@@ -360,7 +360,7 @@ export function PeopleToggles() {
             id="badges"
             icon={<BadgeCheckIcon />}
             label="Badges"
-            tip="People can put a badge on their own website. Somebody who looks after their own page copies it on My listings. It links to their page here."
+            tip="People can put a badge on their own website. Somebody who looks after their own page copies it in their dashboard. It links to their page here."
             on={people.badges}
             onChange={(badges) => persist({ badges })}
           />

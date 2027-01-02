@@ -28,7 +28,7 @@ import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 async function whoReads(siteId: string, personId: string, database: CustomShellDb) {
   if (!(await readPeopleSettings(siteId, database)).messages) return null
   const [row] = await database
-    .select({ person: directoryPeople, email: directoryPersonClaims.contactEmail })
+    .select({ person: directoryPeople, email: directoryPersonClaims.contactEmail, userId: directoryPersonClaims.userId })
     .from(directoryPeople)
     .innerJoin(
       directoryPersonClaims,
@@ -38,7 +38,7 @@ async function whoReads(siteId: string, personId: string, database: CustomShellD
       and(listedPeopleOnSite(siteId), eq(directoryPeople.id, personId), eq(directoryPersonClaims.takesMessages, true))
     )
     .limit(1)
-  return row ? { name: personName(row.person), slug: row.person.slug, email: row.email } : null
+  return row ? { name: personName(row.person), slug: row.person.slug, email: row.email, userId: row.userId } : null
 }
 
 /** Whether the page shows its message button. It says yes or no and never who. */
@@ -69,7 +69,7 @@ export async function sendPersonMessage(
           `${name} wrote to you through your page on ${site.name}:`,
           ...message.split(/\r?\n/).filter((line) => line.trim()),
           `Reply to this email to answer ${name} at ${email}. Your reply goes straight to them, and ${site.name} does not see it.`,
-          `${site.name} passed this on because you look after the page. It never shows your email address to visitors. You can turn messages off on My listings.`,
+          `${site.name} passed this on because you look after the page. It never shows your email address to visitors. You can turn messages off in your dashboard.`,
         ],
         action: { label: "Open your page", url: `${site.url}/people/${person.slug}` },
       },
@@ -81,12 +81,13 @@ export async function sendPersonMessage(
           "If you did not write to them, somebody typed your address into the form. You can ignore this email.",
         ],
       },
+      bell: { to: { userId: person.userId }, text: `New message to ${person.name}` },
     },
     options
   )
 }
 
-/** Their own switch on My listings. It counts at once, with no approval. */
+/** Their own switch on the business dashboard. It counts at once, with no approval. */
 export async function setTakesMessages(userId: string, claimId: string, on: boolean, database: CustomShellDb = db): Promise<void> {
   const [row] = await database
     .update(directoryPersonClaims)

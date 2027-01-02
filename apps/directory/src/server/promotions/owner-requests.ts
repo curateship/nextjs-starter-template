@@ -19,6 +19,7 @@ import { directoryClaims, directoryListings } from "@/server/directory/schema"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { siteTimeZone } from "@/server/directory/settings"
 import { isOwnedImageUrl } from "@/server/media/library"
+import { ringBell } from "@/server/my-dashboard/notices"
 import { listClaims, type DealClaim } from "@/server/promotions/claims"
 import { dealCountsFor, shownCodeTaps } from "@/server/promotions/counts"
 import {
@@ -30,7 +31,7 @@ import { promotionRequests, sitePromotions } from "@/server/promotions/schema"
 import { customShellUsers } from "@/server/schema"
 
 /**
- * Deals a listing's owner sends from My listings for their own place, the
+ * Deals a listing's owner sends from the business dashboard for their own place, the
  * changes they send to them, and "End now".
  *
  * Every new deal and every change waits in `promotion_requests` for an admin,
@@ -220,11 +221,25 @@ export async function sendOwnerDeal(
   if (!claim) {
     return { outcome: "refused", problem: "You do not look after that listing." }
   }
+  // "Run again" copies an old deal, whose photo may be the admin's own upload.
+  const [copied] = input.coverImage
+    ? await database
+        .select({ cover: sitePromotions.coverImage })
+        .from(sitePromotions)
+        .where(
+          and(
+            eq(sitePromotions.ownerUserId, userId),
+            eq(sitePromotions.listingId, claim.listingId),
+            eq(sitePromotions.coverImage, input.coverImage)
+          )
+        )
+        .limit(1)
+    : []
   const checked = await checkOwnerSend(
     userId,
     claim.workspaceId,
     input,
-    { cover: "", membersOnly: false },
+    { cover: copied?.cover ?? "", membersOnly: false },
     database,
     at
   )
@@ -471,7 +486,7 @@ export type OwnerDealContent = {
   membersOnly: boolean
 }
 
-/** One thing an owner sent, as My listings shows it. */
+/** One thing an owner sent, as the business dashboard shows it. */
 export type OwnerDeal = {
   requestId: string
   status: "pending" | "approved" | "rejected"
@@ -481,6 +496,8 @@ export type OwnerDeal = {
   endDate: string | null
   /** The admin's note on a deal that was not approved. */
   reviewNote: string
+  /** When the admin turned down the deal, or its newest change. */
+  refusedAt: Date | null
   /** A deal that was not approved, as it was sent, so Fix opens filled in. Null on any other. */
   sent: OwnerDealContent | null
   /** The deal approving it made, while it exists. */
@@ -523,7 +540,7 @@ export type OwnerDeals = {
   sellsMemberships: boolean
 }
 
-/** How many deals My listings shows for one listing. */
+/** How many deals the business dashboard shows for one listing. */
 const OWNER_DEALS_SHOWN = 20
 
 /**
@@ -590,6 +607,7 @@ export async function ownerDealsFor(
             promotionId: promotionRequests.promotionId,
             status: promotionRequests.status,
             reviewNote: promotionRequests.reviewNote,
+            reviewedAt: promotionRequests.reviewedAt,
           })
           .from(promotionRequests)
           .where(
@@ -637,6 +655,7 @@ export async function ownerDealsFor(
       startDate: deal?.startDate ?? row.startDate,
       endDate: deal ? deal.endDate : row.endDate,
       reviewNote: row.status === "rejected" ? row.reviewNote : "",
+      refusedAt: row.status === "rejected" ? row.reviewedAt : change?.status === "rejected" ? change.reviewedAt : null,
       sent: row.status === "rejected" ? contentOf(row) : null,
       live:
         deal && times
@@ -860,6 +879,8 @@ async function reviewPromotionRequest(
   kind: "new" | "change"
   title: string
   ownerEmail: string
+  ownerUserId: string | null
+  listingId: string | null
   reviewNote: string
   promotionId: string | null
 }> {
@@ -900,6 +921,8 @@ async function reviewPromotionRequest(
     kind,
     title: row.title,
     ownerEmail: found.ownerEmail ?? "",
+    ownerUserId: row.ownerUserId,
+    listingId: row.listingId,
     reviewNote: note,
     promotionId,
   })
@@ -994,6 +1017,23 @@ export async function decidePromotionRequest(
 ): Promise<{ promotionId: string | null; emailed: boolean }> {
   const decided = await reviewPromotionRequest(workspaceId, id, input, database)
   const { title, kind, reviewNote } = decided
+  const yes = input.decision === "approve"
+  await ringBell(
+    {
+      siteId: workspaceId,
+      to: { userId: decided.ownerUserId },
+      text:
+        kind === "new"
+          ? yes
+            ? `${title} is on the Deals page`
+            : `${title} was not approved`
+          : yes
+            ? `Your change to ${title} is live`
+            : `Your change to ${title} was not made`,
+      href: `/my/business/deals?listing=${decided.listingId}`,
+    },
+    database
+  )
   let emailed = false
   if (decided.ownerEmail) {
     try {
@@ -1049,7 +1089,7 @@ export async function ownersDealSite(
 }
 
 /**
- * Who claimed one of the owner's own deals, for My listings. Only a deal this
+ * Who claimed one of the owner's own deals, for the business dashboard. Only a deal this
  * account sent and whose listing it still looks after; anything else is null.
  */
 export async function ownerDealClaims(

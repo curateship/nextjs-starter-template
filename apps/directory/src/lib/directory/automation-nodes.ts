@@ -94,7 +94,7 @@ export const DIRECTORY_TRIGGER_HINTS: Record<DirectoryTriggerKind, string> = {
   [FEATURED_ENDING_KIND]:
     "Starts once for each featured spot, when it has this many days left. The person is whoever bought the spot. The built-in renewal reminders still go as well, so a flow here can mean the owner gets two emails about the same spot.",
   [EVENT_SUGGESTED_KIND]:
-    "Starts once for each event that reaches the review queue, from the Suggest an event page or from a listing's owner on My listings. The person is whoever sent it. A change an owner asks for to an event already on the site does not start it. The admins' own email about it still goes as before.",
+    "Starts once for each event that reaches the review queue, from the Suggest an event page or from a listing's owner in their dashboard. The person is whoever sent it. A change an owner asks for to an event already on the site does not start it. The admins' own email about it still goes as before.",
 }
 
 /** Settings a trigger with nothing to set saves, so its schema is honest. */

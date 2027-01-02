@@ -45,9 +45,9 @@ selling a set number of spots.
   of the left panel, on Real estate and on Listings. A new plan is For
   Properties.
 - **A property plan has days.** It never renews by the month.
-- **Who can buy:** an agent, for a property they posted from My listings,
+- **Who can buy:** an agent, for a property they posted from the business dashboard,
   while they still look after that listing. The button is "Feature this
-  property" on the property's card on My listings.
+  property" on the property's card in the business dashboard.
 - **Somebody who posted through the Post a property form cannot buy a spot.**
   A payment needs an account and a listing the account looks after, and the
   form has neither. An admin can feature theirs for free.
@@ -111,7 +111,7 @@ running now.
 - **Admin → Listings → Featured listings** lists a property's paid spot beside
   listings', events' and deals', marked Property. "Open the property" in its
   menu opens the property. End the spot there does the same.
-- **My listings** marks the agent's property "Featured now".
+- **The business dashboard** marks the agent's property "Featured now".
 
 ## Deleting
 
@@ -148,7 +148,7 @@ with a made-up payment, so no money moved. Two plans are on sale.
    each with a Featured tag.
 2. Open http://localhost:3015/admin/real-estate?section=featured and click a
    row.
-3. Open http://localhost:3015/my-listings and click "Feature this property"
+3. Open http://localhost:3015/my/business/properties and click "Feature this property"
    on "Semi on Jones Avenue". Do not click a plan: that starts a payment.
 4. Open http://localhost:3015/admin/listings?section=placements for the paid
    spot marked Property.

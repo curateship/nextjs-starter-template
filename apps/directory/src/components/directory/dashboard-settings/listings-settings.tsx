@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowDownUpIcon, BadgeCheckIcon, EraserIcon, FileTextIcon, HeadingIcon, LayoutGridIcon, MapIcon, MapPinIcon, MapPinnedIcon, MessageCircleIcon, PanelTopIcon, TagIcon } from "lucide-react"
+import { ArrowDownUpIcon, BadgeCheckIcon, EraserIcon, FileTextIcon, HeadingIcon, LayoutDashboardIcon, LayoutGridIcon, MapIcon, MapPinIcon, MapPinnedIcon, MessageCircleIcon, PanelTopIcon, TagIcon } from "lucide-react"
 
 import { CategoryPicker } from "@/components/directory/category-picker"
 import { ClaimSettings } from "@/components/directory/listings-dashboard/claim-settings"
@@ -67,6 +67,20 @@ export function ListingsToggles() {
             <PageWordsRow id="deals-title" page="deals" label="Deals title and intro" />
             <SignUpBoxRow id="deals-box" place="deals" label="Deals sign-up box" />
             <PageWordsRow id="awards-title" page="awards" label="Awards title and intro" />
+          </MenuBand>
+          <MenuBand storageId="listings-front-dashboards" icon={<LayoutDashboardIcon />} title="Member and business dashboards">
+            <PageWordsRow
+              id="member-title"
+              page="my"
+              label="Member title and intro"
+              tip="The heading of a member's own dashboard. {name} is their first name. For a Help entry on both dashboards, write a page at /help in Admin, Pages."
+            />
+            <PageWordsRow
+              id="business-title"
+              page="my-business"
+              label="Business title and intro"
+              tip="The title shows over the business's name, which is always there. For a Help entry on both dashboards, write a page at /help in Admin, Pages."
+            />
           </MenuBand>
         </>
       )}

@@ -6,7 +6,7 @@
  * rest of their settings. Browser-safe: the ⋮, the server and the pages read it.
  */
 
-export const WORDED_PAGES = ["events", "festivals", "jobs", "deals", "awards", "real-estate", "people", "city-tracker"] as const
+export const WORDED_PAGES = ["events", "festivals", "jobs", "deals", "awards", "real-estate", "people", "city-tracker", "my", "my-business"] as const
 export type WordedPage = (typeof WORDED_PAGES)[number]
 
 export type PageWords = { title: string; intro: string }
@@ -24,6 +24,9 @@ const STARTING_TITLES: Record<WordedPage, string> = {
   "real-estate": "Real estate",
   people: "People",
   "city-tracker": "City tracker",
+  my: "Hi {name}",
+  // The business's own name is always there, so nothing stands over it until it is typed.
+  "my-business": "",
 }
 
 /** The line each page starts with. Events' own line about the time zone always stays, so it starts with no other. */
@@ -39,6 +42,10 @@ function startingIntro(page: WordedPage, siteName: string): string {
       return `The people behind the places on ${siteName}.`
     case "city-tracker":
       return "What is opening, closing and under construction."
+    case "my":
+      return `Your account on ${siteName}.`
+    case "my-business":
+      return `Your business on ${siteName}.`
     default:
       return ""
   }
@@ -67,6 +74,9 @@ export function shownPageWords(page: WordedPage, typed: PageWords, siteName: str
   const start = startingPageWords(page, siteName)
   return { title: typed.title || start.title, intro: typed.intro || start.intro }
 }
+
+/** "Hi {name}" with the reader's first name in it, and without one where the account has no name. */
+export const withFirstName = (title: string, name: string) => title.replace(/\s*\{name\}/g, (found) => found.replace("{name}", name.trim().split(/\s+/)[0] ?? "").trimEnd())
 
 /** The public pages with a dashboard of their own. Each can be switched off in Admin, Pages, and in that dashboard's ⋮. */
 export const DASHBOARD_PAGES = ["/directory", "/events", "/jobs", "/posts", "/real-estate", "/people", "/city-tracker"] as const

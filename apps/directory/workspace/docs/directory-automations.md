@@ -12,7 +12,7 @@ They sit in the canvas palette beside the shell's own triggers and steps.
 | Submission approved | An admin approves a submission and it becomes a published listing | The address that sent it in |
 | Claim approved | An admin approves somebody's claim on a listing | The new owner, at the address they proved when claiming |
 | Featured spot ending | A featured spot has the chosen number of days left (1 to 30, 7 to start) | Whoever bought the spot |
-| Event suggested | A listing's owner sends an event from My listings, or an admin approves one suggested on the Suggest an event page | Whoever sent it |
+| Event suggested | A listing's owner sends an event from the business dashboard, or an admin approves one suggested on the Suggest an event page | Whoever sent it |
 
 - **"Submission arrived" waits for the confirmed address.** An address nobody
   has confirmed may not belong to the person who typed it, so a flow never

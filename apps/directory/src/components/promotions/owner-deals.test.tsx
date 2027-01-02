@@ -28,7 +28,7 @@ import type { OwnerEvent } from "@/lib/api/events/submissions"
 import type { OwnerDeal } from "@/lib/api/promotions/owner"
 import { blankListingHours } from "@/lib/directory/listing-details"
 
-/** Withdraw and Fix on an owner's deals and events, on My listings (polish/21, Part 3). */
+/** Withdraw and Fix on an owner's deals and events, on the business dashboard (polish/21, Part 3). */
 
 const listing = { claimId: "claim", listingId: "l1", siteId: "s1", title: "Café Luna", siteName: "Alpha", siteUrl: "" } as OwnedListing
 const content = {
@@ -67,6 +67,7 @@ const deal = (over: Partial<OwnerDeal>): OwnerDeal => ({
   startDate: "2026-12-26",
   endDate: null,
   reviewNote: "",
+  refusedAt: null,
   sent: null,
   live: null,
   ...over,
@@ -98,9 +99,11 @@ it("gives each state its own buttons, each naming the deal", async () => {
   await show(deal({}))
   expect(rowButtons()).toEqual(["Withdraw Free cookie"])
   await show(deal({ status: "approved", live }))
-  expect(rowButtons()).toEqual(["Feature this deal, Free cookie", "Change Free cookie", "End Free cookie now"])
+  expect(rowButtons()).toEqual(["Feature this deal, Free cookie", "Change Free cookie", "End Free cookie now", "Copy link"])
   await show(deal({ status: "approved", live: { ...live, changeWaiting: true } }))
-  expect(rowButtons()).toEqual(["Feature this deal, Free cookie", "End Free cookie now", "Withdraw your change to Free cookie"])
+  expect(rowButtons()).toEqual(["Feature this deal, Free cookie", "End Free cookie now", "Withdraw your change to Free cookie", "Copy link"])
+  await show(deal({ status: "approved", live: { ...live, stage: "ended" } }))
+  expect(rowButtons()).toEqual(["Run Free cookie again"])
   await show(deal({ status: "rejected", reviewNote: "Say which days.", sent: content }))
   expect(rowButtons()).toEqual(["Fix Free cookie"])
   // With the Deals page off there is nowhere to send a fix, and Withdraw still works.

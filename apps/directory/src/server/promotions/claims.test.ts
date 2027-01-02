@@ -15,6 +15,7 @@ import {
   CLAIMS_CLOSED,
   listClaims,
   markCodeUsed,
+  myDealCodes,
   newClaimCode,
   readClaimPass,
   readCodeAtCounter,
@@ -388,5 +389,35 @@ describe("at the counter", () => {
     await createPromotion(site.id, userId, input(), database)
     expect(await readCodeAtCounter(site.id, "K7QX-P2MD", database)).toBeNull()
     expect(await readClaimPass(site.id, "K7QX-P2MD", database)).toBeNull()
+  })
+})
+
+describe("a member's own codes", () => {
+  it("lists the good ones first, and says which are used, over or no longer up", async () => {
+    const make = async (title: string, more: Partial<PromotionInput> = {}) => {
+      const deal = await createPromotion(site.id, userId, input({ title, claimLimit: "", ...more }), database)
+      await claimDeal(site.id, deal.id, { name: "Ana", email: "ana@example.com" }, visitor(), database)
+      return deal
+    }
+    const good = await make("Good", { endDate: "2026-10-06" })
+    await make("Over soon", { endDate: "2026-10-05" })
+    const used = await make("Used")
+    const hidden = await make("Hidden")
+    await claimDeal(site.id, good.id, { name: "Bo", email: "bo@example.com" }, visitor(), database)
+    const [row] = await listClaims(site.id, used.id, database)
+    await markCodeUsed(site.id, row!.code, userId, at, database)
+    await updatePromotion(site.id, hidden.id, input({ title: "Hidden", status: "draft" }), database)
+
+    const tomorrow = new Date("2026-10-06T16:00:00Z")
+    const codes = await myDealCodes(site.id, "ana@example.com", tomorrow, database)
+    expect(codes[0]).toMatchObject({ dealTitle: "Good", listingTitle: "The Bakery", endDate: "2026-10-06", ended: false, opens: true })
+    expect(Object.fromEntries(codes.map((code) => [code.dealTitle, [code.usedAt !== null, code.ended, code.opens]]))).toEqual({
+      Good: [false, false, true],
+      "Over soon": [false, true, true],
+      Used: [true, false, true],
+      Hidden: [false, false, false],
+    })
+    const beta = await insertWorkspace(database, { name: "Beta" })
+    expect(await myDealCodes(beta.id, "ana@example.com", tomorrow, database)).toEqual([])
   })
 })

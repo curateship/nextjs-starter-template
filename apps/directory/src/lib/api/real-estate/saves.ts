@@ -2,16 +2,17 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { alertSearchOf, type RealEstateAlertSearch } from "@/lib/real-estate/real-estate-alerts"
-import { readRealEstatePageSearch } from "@/lib/real-estate/real-estate-page"
+import { MAX_DOLLARS, readRealEstatePageSearch } from "@/lib/real-estate/real-estate-page"
 import { findCurrentUser } from "@/server/auth/security"
 import { visitorSite } from "@/server/directory/public"
 import { userGet, userPost } from "@/server/guards"
+import { onTheirSite } from "@/server/my-dashboard/who"
 import {
+  changeRealEstateAlert,
   createRealEstateAlert,
   deleteRealEstateAlert,
   realEstateMailChoices,
   realEstateMailForUser,
-  setSavedChangesMail,
   type RealEstateMailChoices,
   type SiteRealEstateMail,
 } from "@/server/real-estate/alerts"
@@ -113,9 +114,11 @@ export function loadMyAlertsHere() {
 
 const loadMyMailFn = createServerFn({ method: "GET" })
   .middleware([userGet])
-  .handler(async ({ context }): Promise<SiteRealEstateMail[]> => realEstateMailForUser(context.user.id))
+  .handler(async ({ context }): Promise<SiteRealEstateMail[]> =>
+    onTheirSite(context.user, await realEstateMailForUser(context.user.id))
+  )
 
-/** Every site's alerts and saved-property switch for this account, for the saved page. */
+/** This account's alerts and saved-property switch on its site, for the saved page. */
 export function loadMyRealEstateMail() {
   return loadMyMailFn()
 }
@@ -153,17 +156,33 @@ export function deleteMyRealEstateAlert(input: { workspaceId: string; alertId: s
   return deleteAlertFn({ data: input })
 }
 
-const setSavedChangesFn = createServerFn({ method: "POST" })
+const dollars = z.number().int().min(1).max(MAX_DOLLARS).optional()
+
+const changeAlertFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ workspaceId: id, on: z.boolean() }))
-  .handler(async ({ data, context }) => {
-    // Only for a site the account already hears from: its own row is what is switched.
-    const sites = await realEstateMailForUser(context.user.id)
-    if (!sites.some((site) => site.siteId === data.workspaceId)) throw new Error(NO_SITE)
-    await setSavedChangesMail(data.workspaceId, context.user.id, data.on)
+  .inputValidator(
+    z.object({
+      workspaceId: id,
+      alertId: id,
+      area: z.string().max(200).optional(),
+      beds: z.number().int().min(0).max(4).optional(),
+      min: dollars,
+      max: dollars,
+    })
+  )
+  .handler(async ({ data: { workspaceId, alertId, ...change }, context }): Promise<RealEstateMailChoices["alerts"]> => {
+    const choices = await changeRealEstateAlert(workspaceId, context.user.id, alertId, change)
+    return choices.alerts
   })
 
-/** Switches "Email me when a saved property changes" for one site. */
-export function setSavedPropertyEmails(input: { workspaceId: string; on: boolean }) {
-  return setSavedChangesFn({ data: input })
+/** Changes the area, bedrooms and price of one of the account's own alerts. What is left out means any. */
+export function changeMyRealEstateAlert(input: {
+  workspaceId: string
+  alertId: string
+  area?: string
+  beds?: number
+  min?: number
+  max?: number
+}) {
+  return changeAlertFn({ data: input })
 }

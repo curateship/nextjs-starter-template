@@ -62,7 +62,7 @@ featured properties, free from an admin or paid for by an agent.
   property ends, with its Keep it up link, and the emails about an admin's
   decision or a payment. A property's days keep counting while the page is
   off.
-- **Agents while it is off:** My listings says "<site> has its Real estate
+- **Agents while it is off:** the business dashboard says "<site> has its Real estate
   page switched off, so properties cannot be added here", and a featured spot
   cannot be bought.
 - **Admin → Real estate while it is off:** it works as usual, so an admin can

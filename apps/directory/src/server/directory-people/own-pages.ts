@@ -17,7 +17,7 @@ import { directorySiteUrl } from "@/server/directory/site-url"
 import { searchListingChoices, type ListingChoice } from "@/server/posts/posts"
 import { customShellWorkspaces } from "@/server/schema"
 
-/** "Your page" on My listings (task people/01, Part 49): everything this account's claimed pages show there. */
+/** "Your page" on the business dashboard (task people/01, Part 49): everything this account's claimed pages show there. */
 
 export type OwnPersonPage = {
   claimId: string

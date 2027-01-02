@@ -61,7 +61,7 @@ const BADGE = LISTING_BADGE_SIZES.badge
 const TYPED_PLACE = { listingId: null, listingSlug: null, listingStatus: null, image: "", latitude: null, longitude: null }
 
 /**
- * "Your page" on My listings (task people/01, Part 49): a claimed page's
+ * "Your page" on the business dashboard (task people/01, Part 49): a claimed page's
  * boxes, then how often it was opened. As with a listing, nothing typed here
  * changes the page. It goes to the site's admin first. The one thing that
  * counts at once is the switch for messages (Part 54).

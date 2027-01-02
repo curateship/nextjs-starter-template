@@ -109,6 +109,11 @@ type NotificationCenterProps = {
    */
   canOpenSettings?: boolean
   onOpenFeedback?: (feedbackId: string) => void
+  /**
+   * Opens the plan, for a page with no account window over it. Unset opens
+   * that window's Billing tab on the page already showing.
+   */
+  onOpenBilling?: () => void
 }
 
 export function NotificationCenter({
@@ -116,6 +121,7 @@ export function NotificationCenter({
   live = true,
   canOpenSettings = false,
   onOpenFeedback,
+  onOpenBilling,
 }: NotificationCenterProps) {
   const navigate = useNavigate()
   const [open, setOpen] = React.useState(false)
@@ -395,10 +401,12 @@ export function NotificationCenter({
             : { tab: "automations", open: action.automationId, full: true, pane: "runs", run: action.runId },
         })
       } else if (action.kind === "billing") {
-        void navigate({
-          to: ".",
-          search: (prev) => ({ ...prev, account: "billing" }),
-        })
+        if (onOpenBilling) onOpenBilling()
+        else
+          void navigate({
+            to: ".",
+            search: (prev) => ({ ...prev, account: "billing" }),
+          })
       } else if (action.kind === "crmThread") {
         void navigate({ to: "/admin/crm", search: { open: action.threadId } })
       } else {

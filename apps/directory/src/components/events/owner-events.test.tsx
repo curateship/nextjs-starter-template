@@ -31,7 +31,7 @@ import type { OwnerEvent, OwnerEvents } from "@/lib/api/events/submissions"
 import type { OwnedListing } from "@/lib/api/directory/claims"
 
 /**
- * The views line under an owner's own event on My listings: both counts on a
+ * The views line under an owner's own event on the business dashboard: both counts on a
  * published event, and nothing at all while it has no page.
  */
 
@@ -64,6 +64,9 @@ function ownerEvent(overrides: Partial<OwnerEvent>): OwnerEvent {
     description: "",
     coverImage: "",
     reviewNote: "",
+    changeRefused: null,
+    refusedAt: null,
+    missing: [],
     eventSlug: "open-mic",
     eventId: "event-1",
     featured: false,
@@ -121,6 +124,9 @@ describe("where an owner's event stands", () => {
   it("has a Feature button only with a plan on sale, or a spot it already has", async () => {
     await show([ownerEvent({})], false)
     expect(host.textContent).not.toContain("Feature")
+    // Over already, so there is nothing to sell.
+    await show([ownerEvent({ ended: true })])
+    expect(host.textContent).not.toContain("Feature")
     await show([ownerEvent({ featured: true })], false)
     expect(host.textContent).toContain("Featured now")
     await show([ownerEvent({})], true)
@@ -163,7 +169,7 @@ const button = (name: string) =>
 const click = (name: string) => act(async () => button(name)!.click())
 
 describe("who's coming", () => {
-  const people = (count: number) => Array.from({ length: count }, (_, index) => ({ name: `Guest ${index}`, email: `g${index}@x.com`, answer: "" }))
+  const people = (count: number) => Array.from({ length: count }, (_, index) => ({ name: `Guest ${index}`, email: `g${index}@x.com`, answer: "", signedUpAt: new Date(0) }))
   const names = () => [...host.querySelectorAll("li li")].length
 
   it("opens on five of a long list, and shows them all on a click", async () => {

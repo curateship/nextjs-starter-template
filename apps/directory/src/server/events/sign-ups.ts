@@ -4,6 +4,7 @@ import {
   count,
   eq,
   exists,
+  gt,
   inArray,
   isNull,
   lt,
@@ -15,6 +16,9 @@ import {
   eventHasStarted,
   signUpsCloseAt,
   signUpsHaveClosed,
+  toClock,
+  wallClockAt,
+  type EventWhen,
 } from "@/lib/events/event-time"
 import {
   cleanSignUpAnswer,
@@ -23,11 +27,15 @@ import {
   SIGN_UPS_PER_HOUR,
   signUpProblem,
 } from "@/lib/events/sign-up-fields"
-import { readScheduleStatus } from "@/lib/events/schedule-status"
+import { readScheduleStatus, type ScheduleStatus } from "@/lib/events/schedule-status"
+import { SEAT_ALREADY_GONE } from "@/lib/my-dashboard/sentences"
 import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { directoryListings } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
+import { notOverAt, publishedEventsOnSite } from "@/server/events/listed-events"
+import { listingOfEvent, livePlaceAddress, livePlaceName } from "@/server/events/place"
 import {
   eventSignUps,
   eventSubmissions,
@@ -109,7 +117,7 @@ const onTheList = inArray(eventSignUps.status, [
 ])
 
 /**
- * Whether a listing's owner sent this event from My listings, or the main
+ * Whether a listing's owner sent this event from the business dashboard, or the main
  * event of this date: an approved owner's submission names it. That owner
  * sees who is coming, so the sign-up box tells visitors.
  *
@@ -607,6 +615,114 @@ export async function removeSignUp(
   }
 }
 
+/** One event a member signed up for or waits for, for their dashboard. */
+export type MySignUp = EventWhen & {
+  id: string
+  title: string
+  slug: string
+  summary: string
+  placeName: string
+  placeAddress: string
+  status: "confirmed" | "waiting" | "offered"
+  /** Where they are in the line, from 1. Null unless they are waiting. */
+  place: number | null
+  /** When an offered seat passes to the next person. Null unless one is offered. */
+  offerEndsAt: Date | null
+  scheduleStatus: ScheduleStatus
+  /** It has started, so there is no seat left to give up. */
+  started: boolean
+}
+
+/**
+ * The events this email is signed up for or waiting for on this site, soonest
+ * first, until each one is over (task directory/52, Part 5). An offer that ran
+ * out a moment ago reads as waiting no more: the pass marks it within seconds.
+ * The caller proves the email is the reader's own (`confirmedEmail`).
+ */
+export async function mySignUps(
+  siteId: string,
+  email: string,
+  timeZone: string,
+  at: Date = new Date(),
+  database: CustomShellDb = db
+): Promise<MySignUp[]> {
+  const [nowDay = "", nowTime = ""] = wallClockAt(timeZone, at).split("T")
+  const rows = await database
+    .select({
+      id: eventSignUps.id,
+      eventId: eventSignUps.eventId,
+      status: eventSignUps.status,
+      offerEndsAt: eventSignUps.offerExpiresAt,
+      title: siteEvents.title,
+      slug: siteEvents.slug,
+      summary: siteEvents.summary,
+      placeName: livePlaceName,
+      placeAddress: livePlaceAddress,
+      startDate: siteEvents.startDate,
+      startTime: siteEvents.startTime,
+      endDate: siteEvents.endDate,
+      endTime: siteEvents.endTime,
+      scheduleStatus: siteEvents.scheduleStatus,
+    })
+    .from(eventSignUps)
+    .innerJoin(siteEvents, eq(siteEvents.id, eventSignUps.eventId))
+    .leftJoin(directoryListings, listingOfEvent)
+    .where(
+      and(
+        eq(eventSignUps.workspaceId, siteId),
+        eq(eventSignUps.email, email),
+        onTheList,
+        publishedEventsOnSite(siteId),
+        notOverAt(nowDay, nowTime)
+      )
+    )
+    .orderBy(asc(siteEvents.startDate), asc(siteEvents.startTime), asc(eventSignUps.id))
+    .limit(100)
+  const waitingFor = rows.filter((row) => row.status === "waiting").map((row) => row.eventId)
+  const queue = waitingFor.length
+    ? await database
+        .select({ id: eventSignUps.id, eventId: eventSignUps.eventId })
+        .from(eventSignUps)
+        .where(and(inArray(eventSignUps.eventId, waitingFor), isWaiting))
+        .orderBy(asc(eventSignUps.createdAt), asc(eventSignUps.id))
+    : []
+  return rows
+    .filter((row) => row.status !== "offered" || (row.offerEndsAt !== null && row.offerEndsAt > at))
+    .map(({ eventId, offerEndsAt, ...row }) => {
+      const when = {
+        startDate: row.startDate,
+        startTime: toClock(row.startTime),
+        endDate: row.endDate,
+        endTime: row.endTime ? toClock(row.endTime) : null,
+      }
+      const line = queue.filter((each) => each.eventId === eventId)
+      return {
+        ...row,
+        ...when,
+        status: row.status as MySignUp["status"],
+        place: row.status === "waiting" ? line.findIndex((each) => each.id === row.id) + 1 : null,
+        offerEndsAt: row.status === "offered" ? offerEndsAt : null,
+        scheduleStatus: readScheduleStatus(row.scheduleStatus),
+        started: eventHasStarted(when, timeZone, at),
+      }
+    })
+}
+
+/**
+ * Gives up a seat, a place in line or an offer. The background pass offers a
+ * seat that frees to the next person waiting, as it does for any other.
+ */
+export async function giveUpMySeat(siteId: string, email: string, signUpId: string, database: CustomShellDb = db): Promise<void> {
+  const [gone] = await database
+    .update(eventSignUps)
+    .set({ status: "cancelled", cancelledAt: new Date() })
+    .where(
+      and(eq(eventSignUps.id, signUpId), eq(eventSignUps.workspaceId, siteId), eq(eventSignUps.email, email), onTheList)
+    )
+    .returning({ id: eventSignUps.id })
+  if (!gone) throw new Error(SEAT_ALREADY_GONE)
+}
+
 /**
  * An event somebody is signed up for or waiting for. Changing a repeat keeps
  * such a date rather than deleting it, so nobody's place is thrown away.
@@ -618,4 +734,35 @@ export function holdsSignUps(database: CustomShellDb) {
       .from(eventSignUps)
       .where(and(eq(eventSignUps.eventId, siteEvents.id), onTheList))
   )
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** People who signed up to the events at each of these listings in the last 30 days, and in the 30 before. Counts only, never who. */
+export async function signUpsAtListings(
+  siteId: string,
+  listingIds: string[],
+  at: Date = new Date(),
+  database: CustomShellDb = db
+): Promise<Map<string, { now: number; before: number }>> {
+  if (!listingIds.length) return new Map()
+  const month = new Date(at.getTime() - 30 * DAY_MS).toISOString()
+  const rows = await database
+    .select({
+      listingId: siteEvents.listingId,
+      now: sql<number>`count(*) filter (where ${eventSignUps.createdAt} > ${month}::timestamptz)::int`,
+      before: sql<number>`count(*) filter (where ${eventSignUps.createdAt} <= ${month}::timestamptz)::int`,
+    })
+    .from(eventSignUps)
+    .innerJoin(siteEvents, eq(siteEvents.id, eventSignUps.eventId))
+    .where(
+      and(
+        eq(eventSignUps.workspaceId, siteId),
+        inArray(siteEvents.listingId, listingIds),
+        eq(eventSignUps.status, "confirmed"),
+        gt(eventSignUps.createdAt, new Date(at.getTime() - 60 * DAY_MS))
+      )
+    )
+    .groupBy(siteEvents.listingId)
+  return new Map(rows.flatMap(({ listingId, ...counts }) => (listingId ? [[listingId, counts]] : [])))
 }

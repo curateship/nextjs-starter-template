@@ -54,7 +54,7 @@ const takesFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ claimId: z.string().min(1).max(36), on: z.boolean() }))
   .handler(({ data, context }) => setTakesMessages(context.user.id, data.claimId, data.on))
 
-/** Their own switch on My listings, which counts at once. */
+/** Their own switch on the business dashboard, which counts at once. */
 export function saveTakesMessages(claimId: string, on: boolean) {
   return takesFn({ data: { claimId, on } })
 }

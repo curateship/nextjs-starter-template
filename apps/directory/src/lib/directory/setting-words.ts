@@ -6,7 +6,7 @@
 export const STARTING_CLAIM_WORDS = {
   claimButtonLabel: "Is this your business?",
   claimPendingMessage: "Thanks, we have your request. We check each one by hand and will email you when it is done.",
-  claimApprovedMessage: "You look after this listing. Open My listings to suggest a change.",
+  claimApprovedMessage: "You look after this listing. Open your dashboard to suggest a change.",
 }
 
 export const STARTING_BROWSE_TITLE = "Directory"

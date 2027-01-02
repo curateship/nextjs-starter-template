@@ -109,7 +109,7 @@ describe("a saved list", () => {
       people: [],
       places: [],
     }
-    await draw(<SavedListings initial={[list]} mail={[]} directoryOn />)
+    await draw(<SavedListings initial={[list]} mail={[]} follows={[]} mapKey={null} directoryOn />)
     await click("Delete Homes near the park")
     expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Delete "Homes near the park"?')
     expect(text()).toContain("Whatever was saved in it is not changed.")
@@ -180,7 +180,7 @@ describe("a shared saved list (task polish/38, Parts 17 and 20)", () => {
   it("says Copied once its link is on the clipboard", async () => {
     const write = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: write } })
-    await draw(<SavedListings initial={[list]} mail={[]} directoryOn />)
+    await draw(<SavedListings initial={[list]} mail={[]} follows={[]} mapKey={null} directoryOn />)
     await click("Copy link")
     expect(write).toHaveBeenCalledWith("http://site.test/@sam")
     expect(text()).toContain("Copied")
@@ -188,7 +188,7 @@ describe("a shared saved list (task polish/38, Parts 17 and 20)", () => {
   })
 
   it("asks for a name under the box when it is renamed to nothing", async () => {
-    await draw(<SavedListings initial={[list]} mail={[]} directoryOn />)
+    await draw(<SavedListings initial={[list]} mail={[]} follows={[]} mapKey={null} directoryOn />)
     await click("Edit Date night")
     await type("saved-list-name", " ")
     await click("Save changes")

@@ -314,9 +314,9 @@ export const eventSubmissions = pgTable(
       .notNull()
       .default(""),
     submitterEmail: varchar("submitter_email", { length: 255 }).notNull(),
-    /** Sent by the listing's owner from My listings, from 0090. */
+    /** Sent by the listing's owner from the business dashboard, from 0090. */
     fromOwner: boolean("from_owner").notNull().default(false),
-    /** The owner's account, so My listings shows them their own events only. */
+    /** The owner's account, so the business dashboard shows them their own events only. */
     ownerUserId: varchar("owner_user_id", { length: 36 }).references(
       () => customShellUsers.id,
       { onDelete: "set null" }

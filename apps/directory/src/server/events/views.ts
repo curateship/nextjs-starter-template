@@ -77,7 +77,7 @@ export function eventViewsKey(workspaceId: string, slug: string): string {
 
 /**
  * Both counts for a set of event pages, which may sit on several sites at
- * once. My listings needs that: one account can look after listings on more
+ * once. The business dashboard needs that: one account can look after listings on more
  * than one site, and traffic is kept per site.
  *
  * Pages with no traffic at all are left out of the map, so the caller decides
