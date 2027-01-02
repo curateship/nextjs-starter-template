@@ -12,6 +12,14 @@ import type { TrendLineEvent } from "@/lib/trade/trend-line-walk"
  * coin's symbol, and the wallet's own label, never an id.
  */
 
+/**
+ * How old a fill may be and still get a bell notice. Anything older is
+ * catch-up, a first sweep or a long reconnect, and belongs in the Journal, not
+ * in the bell. Comfortably wider than the sweep's own pacing, so a fill made
+ * while nobody was reading is still announced by the read that finds it.
+ */
+export const ANNOUNCED_IF_NEWER_MS = 15 * 60_000
+
 export type TradeNoticeLevel = "info" | "warning" | "critical"
 
 /**
@@ -234,7 +242,26 @@ export function fillWasExit(fill: {
 }
 
 /** One fill, said the moment it is written down. */
-export function fillNoticeWords(fill: {
+export function fillNoticeWords(
+  fill: FillToSay & {
+    /** The trader it was copied from, when a copy's order made it. */
+    copiedFrom?: string
+  }
+): TradeNoticeWords {
+  const words = ownFillWords(fill)
+  if (!fill.copiedFrom) return words
+  const copied = `Copied from ${fill.copiedFrom}`
+  const [price, wallet, outcome] = words.meta
+  return {
+    ...words,
+    // A fill that banked nothing has only "the order filled" to say, and that says no more.
+    body: fill.closedPnl === 0 ? `${copied}.` : `${words.body} ${copied}.`,
+    // One line that a narrow bell cuts off at the end, so the wallet goes last.
+    meta: fill.closedPnl === 0 ? [price, copied, wallet] : [price, outcome, copied, wallet],
+  }
+}
+
+type FillToSay = {
   marketKey: string
   side: "buy" | "sell"
   px: number
@@ -262,7 +289,9 @@ export function fillNoticeWords(fill: {
   liquidation: boolean
   walletLabel: string
   practice: boolean
-}): TradeNoticeWords {
+}
+
+function ownFillWords(fill: FillToSay): TradeNoticeWords {
   const coin = marketSymbol(fill.marketKey)
   const usd = formatUsdRounded(Math.abs(fill.px * fill.sz))
   const price = formatPrice(fill.px)

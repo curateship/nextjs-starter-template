@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 
 import type { WalletOrderFill } from "@/lib/protocols/contracts"
 import { marketKey as marketKeyOf, parseMarketKey } from "@/lib/protocols/contracts"
-import type { CopyNote } from "@/lib/trade/copy/copy-rules"
+import type { CopyNote, CopyOrderPart } from "@/lib/trade/copy/copy-rules"
 import type { LiveTrade } from "@/lib/trade/live-trades"
 import type { TradeSide } from "@/lib/trade/paper"
 import { coinsOfCopy } from "@/lib/copy-trade/copies"
@@ -72,16 +72,66 @@ export async function setRealMoneyCopying(
   cachedSwitch = null
 }
 
-/** Which copy an order belongs to, and the trader's trade it answers. */
+/** Which copy an order belongs to, the trader's trade it answers, and what it is for. */
 export type CopyOrderOwner = {
   copyId: string
   traderTrade?: WatchPlan["traderTrade"]
+  /** Left out for a close the exchange forced. */
+  part?: CopyOrderPart
 }
 
 export function copyOf(plan: WatchPlan): CopyOrderOwner | null {
-  return plan.copyId
-    ? { copyId: plan.copyId, traderTrade: plan.traderTrade }
-    : null
+  if (!plan.copyId) return null
+  return {
+    copyId: plan.copyId,
+    traderTrade: plan.traderTrade,
+    // A copy opens only where the wallet holds none of the coin.
+    part: plan.reduceOnly ? "sell" : plan.heldAtStart > 1e-9 ? "add" : "open",
+  }
+}
+
+/** A copy's order, as the bell says it. */
+export type CopiedOrder = {
+  copyId: string
+  /** The trader's Hyperliquid name, or their shortened address. */
+  trader: string
+  /** Null on an order from before 1 Jan 2027. */
+  part: CopyOrderPart | null
+  practiceBell: boolean
+}
+
+/** The orders among these that a copy sent, by order id. */
+export async function copiesOfOrders(
+  database: CustomShellDb,
+  userId: string,
+  walletId: string,
+  orderIds: readonly string[]
+): Promise<Map<string, CopiedOrder>> {
+  if (orderIds.length === 0) return new Map()
+  const rows = await database
+    .select({
+      orderId: tradeCopyOrders.orderId,
+      copyId: tradeCopyOrders.copyId,
+      part: tradeCopyOrders.part,
+      practiceBell: tradeCopies.practiceBell,
+      address: tradeCopies.traderAddress,
+      name: tradeTraderListings.name,
+    })
+    .from(tradeCopyOrders)
+    .innerJoin(tradeCopies, eq(tradeCopies.id, tradeCopyOrders.copyId))
+    .leftJoin(tradeTraderListings, eq(tradeTraderListings.address, tradeCopies.traderAddress))
+    .where(
+      and(
+        eq(tradeCopyOrders.userId, userId),
+        eq(tradeCopyOrders.walletId, walletId),
+        inArray(tradeCopyOrders.orderId, [...orderIds])
+      )
+    )
+  return new Map(
+    rows.flatMap(({ orderId, address, name, ...order }) =>
+      address ? [[orderId, { ...order, trader: traderName({ address, name }) }] as const] : []
+    )
+  )
 }
 
 /** One fill as both lanes write it. */
@@ -240,7 +290,8 @@ export async function recordFreshCopiedFills(
 /**
  * Writes down that a copy sent these orders, then catches any of their fills
  * that were already recorded. A real order can fill and be pushed back before
- * its id is written here, and that fill must still get its row.
+ * its id is written here, and that fill must still get its row. Answers whether
+ * there were any, because their bell rang without the trader's name.
  */
 export async function recordCopyOrders(
   database: CustomShellDb,
@@ -250,8 +301,8 @@ export async function recordCopyOrders(
     marketKey: string
     orderIds: readonly string[]
   }
-): Promise<void> {
-  if (input.orderIds.length === 0) return
+): Promise<boolean> {
+  if (input.orderIds.length === 0) return false
   await database
     .insert(tradeCopyOrders)
     .values(
@@ -263,10 +314,11 @@ export async function recordCopyOrders(
         marketKey: input.marketKey,
         traderAt: input.traderTrade?.at ?? null,
         traderPx: input.traderTrade?.px ?? null,
+        part: input.part ?? null,
       }))
     )
     .onConflictDoNothing()
-  if (input.wallet.kind !== "live") return
+  if (input.wallet.kind !== "live") return false
   const early = await database
     .select()
     .from(tradeLiveFills)
@@ -283,6 +335,7 @@ export async function recordCopyOrders(
     input.wallet,
     early.map((row) => ({ ...row, at: Number(row.at) }))
   )
+  return early.length > 0
 }
 
 /**
@@ -291,11 +344,12 @@ export async function recordCopyOrders(
  */
 export async function rememberCopyOrders(
   input: Parameters<typeof recordCopyOrders>[1]
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await recordCopyOrders(db, input)
+    return await recordCopyOrders(db, input)
   } catch (error) {
     recordEngineError("copy-ledger", "trade_copy_orders write failed", error)
+    return false
   }
 }
 

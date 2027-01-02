@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite"
 import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { CandleBar } from "@/lib/protocols/contracts"
 import { isMarketable } from "@/lib/trade/paper"
 import { CHASE_EVERY_MS, CHASE_PATIENCE_MS } from "@/lib/trade/signal-order"
 import type { WatchPlan } from "@/lib/trade/watch-order"
@@ -16,8 +17,10 @@ import {
   watchKeepsItsOwnStop,
 } from "@/server/trade/smart-watch"
 import {
+  tradePaperJournal,
   tradePaperOrders,
   tradePaperPositions,
+  tradePaperState,
   tradeSmartLadders,
   tradeWallets,
 } from "@/server/trade/schema"
@@ -66,12 +69,15 @@ vi.mock("@/server/protocols/registry", async (importOriginal) => ({
             .filter((id) => marks.has(id))
             .map((id) => [id, marks.get(id) as number])
         ),
-      candles: async () => [],
+      candles: async () => missedBars,
       roundPx: (px: number) => Math.round(px * 1000) / 1000,
     },
     account: { fetch: async () => null },
   }),
 }))
+
+/** What the price did while nobody was looking, for a settle that catches up. */
+let missedBars: CandleBar[] = []
 
 const BTC = "hyperliquid:mainnet:BTC"
 
@@ -169,6 +175,7 @@ async function expectFinished() {
 }
 
 beforeEach(async () => {
+  missedBars = []
   const testDb = await createTestDatabase()
   client = testDb.client
   database = testDb.db
@@ -723,6 +730,31 @@ describe("a copy's opening order", () => {
     const [moved] = await orders()
     expect(moved.px).toBeGreaterThan(first.px)
     expect((await row()).plan.aimedPx).toBe(aim)
+  })
+
+  it("never buys again what it bought and lost while nobody was looking", async () => {
+    await watchAt({ ...copyBuy, leverage: 10 })
+    await settle()
+    expect(await orders()).toHaveLength(1)
+    const bar = (minute: number, low: number) => ({
+      openTime: Date.now() + minute * 60_000, open: 100, high: 100, low, close: 100, volume: 1,
+    })
+    // Filled in the first minute, liquidated in the third, and back at $100.
+    missedBars = [bar(1, 99), bar(3, 50)]
+    await database
+      .insert(tradePaperState)
+      .values({ userId, walletId: "w1", settledTo: new Date() })
+      .onConflictDoUpdate({
+        target: [tradePaperState.userId, tradePaperState.walletId],
+        set: { settledTo: new Date() },
+      })
+    vi.setSystemTime(Date.now() + 5 * 60_000)
+    await settle()
+
+    const fills = await database.select().from(tradePaperJournal)
+    expect(fills.map((fill) => fill.reason)).toEqual(["order", "liquidated"])
+    await expectFinished()
+    expect(await orders()).toEqual([])
   })
 
   it("gives up once the price runs past the copier's allowance", async () => {

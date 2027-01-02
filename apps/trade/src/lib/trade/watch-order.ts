@@ -239,6 +239,8 @@ const watchPlanSchema = z.object({
    * rather than buying that back. Absent on every other watch.
    */
   peakHeld: z.number().optional(),
+  /** A copy's opening order found too little money and said so, which it does once. */
+  saidNoMoney: z.boolean().optional(),
   /**
    * The price this watch's first order went out at, for slippage (Tyler,
    * 10 Nov 2026: "aimed vs filled"). Set on the first send and kept through

@@ -56,6 +56,10 @@ describe("the dashboard's address", () => {
     // A day picked in the calendar narrows an opened trader's Trades, and only a real day does.
     expect(readCopyTradeSearch({ open: ADDRESS, full: "1", day: "2026-09-24" }).day).toBe("2026-09-24")
     expect(readCopyTradeSearch({ open: ADDRESS, full: "1", day: "2026-02-30" }).day).toBeUndefined()
+    const copied = { view: "copying", open: "one", full: "1", day: "2026-09-24" }
+    expect(readCopyTradeSearch(copied).day).toBe("2026-09-24")
+    expect(readCopyTradeSearch({ ...copied, tab: "skipped" }).day).toBeUndefined()
+    expect(readCopyTradeSearch({ ...copied, full: undefined }).day).toBeUndefined()
     expect(readCopyTradeSearch({ open: ADDRESS, day: "2026-09-24" }).day).toBeUndefined()
     expect(readCopyTradeSearch({ open: ADDRESS, full: "1", tab: "account", day: "2026-09-24" }).day).toBeUndefined()
     expect(readCopyTradeSearch({ open: ADDRESS, full: "1", tab: "account", trade })).toMatchObject({

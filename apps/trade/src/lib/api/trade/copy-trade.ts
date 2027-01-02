@@ -313,6 +313,8 @@ const copyRules = z.object({
   minTraderUsd: z.number().nullable(),
   priceAllowance: z.number(),
   lossLimitUsd: z.number().nullable(),
+  tradesPerDay: z.number().nullable(),
+  practiceBell: z.boolean(),
 })
 const copySettings = copyRules.extend({ walletId: id })
 export type CopyChoices = Required<CopySettings>

@@ -2029,6 +2029,10 @@ export const tradeCopies = pgTable(
     minTraderUsd: doublePrecision("min_trader_usd"),
     priceAllowance: doublePrecision("price_allowance").notNull(),
     lossLimitUsd: doublePrecision("loss_limit_usd"),
+    /** The most new trades in one Toronto day, or null for no limit. */
+    tradesPerDay: integer("trades_per_day"),
+    /** A practice copy rings for its trades too. A real wallet always does. */
+    practiceBell: boolean("practice_bell").notNull().default(false),
     status: varchar("status", { length: 8 })
       .$type<import("@/lib/trade/copy/copy-rules").CopyStatus>()
       .notNull(),
@@ -2202,12 +2206,19 @@ export const tradeCopyOrders = pgTable(
     /** The trader's trade this order answers. Null on one that answers none. */
     traderAt: bigint("trader_at", { mode: "number" }),
     traderPx: doublePrecision("trader_px"),
+    /** What the order was for. Null on orders from before 1 Jan 2027, and on a close the exchange forced. */
+    part: varchar("part", { length: 4 }).$type<
+      import("@/lib/trade/copy/copy-rules").CopyOrderPart
+    >(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.walletId, table.orderId] }),
+    index("trade_copy_orders_opens_idx")
+      .on(table.copyId)
+      .where(sql`${table.part} = 'open'`),
     foreignKey({
       columns: [table.userId, table.walletId],
       foreignColumns: [tradeWallets.userId, tradeWallets.id],

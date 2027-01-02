@@ -14,8 +14,8 @@ import { isDayKey } from "@/lib/trade/pnl/periods"
  * - `?open=` is the record on the right: a trader's address, or a copy's id.
  * - `?full=1` opens it in the middle: a trader's trades and account, or what a
  *   copy copied and skipped. `?tab=` is the second of those two.
- * - `?day=` lists only the trades that finished that day, picked in the
- *   trader's calendar.
+ * - `?day=` lists only one day's trades, picked in the calendar: a trader's that
+ *   finished that day, or a copy's that bought or sold on it.
  * - `?trade=` is the trade open in the big window, out of the list in the middle.
  * - The Traders table's period, filters and sort are the rest
  *   (`filters.ts`), so a reload and a pasted link show the same rows.
@@ -93,6 +93,7 @@ export function readCopyTradeSearch(search: Record<string, unknown>): CopyTradeS
       open,
       full,
       tab,
+      day: full && !tab && isDayKey(search.day) ? search.day : undefined,
       trade: full && !tab ? matching(search.trade, TRADE_ID) : undefined,
       copies: readOneOf(search.copies, COPY_SHOWS),
       needs: readFlag(search.needs),

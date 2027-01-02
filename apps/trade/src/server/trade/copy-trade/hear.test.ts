@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { HeardFill } from "@/lib/copy-trade/trader-moves"
 import type { WatchPlan } from "@/lib/trade/watch-order"
+import { dayKeyOf, dayStart } from "@/lib/trade/pnl/periods"
 import type { TradeWallet } from "@/lib/trade/wallets"
 import type { CustomShellDb } from "@/server/db"
 import { createTestDatabase, insertUser } from "@/server/test-support"
@@ -123,7 +124,7 @@ const { hearOutsideTraders, lookAgain, lookOnce, resetHearingAllowance, stopHear
 const { FollowedTraders } = await import("@/server/trade/copy-trade/followed")
 const { callOffIdleEntries, finishLeaving, sellWhatIsOwed } = await import("@/server/trade/copy-engine")
 const { pauseCopying, resumeCopying, stopCopying } = await import("@/server/trade/copy-trade/copies")
-const { recordCopiedFills, recordCopyOrders, recordFreshCopiedFills, setRealMoneyCopying } = await import("@/server/trade/copy-ledger")
+const { copyOf: copyOfPlan, recordCopiedFills, recordCopyOrders, recordFreshCopiedFills, setRealMoneyCopying } = await import("@/server/trade/copy-ledger")
 const { saveCopyBudget, setListening } = await import("@/server/trade/copy-trade/settings")
 
 const ANN = `0x${"a".repeat(40)}`
@@ -823,6 +824,160 @@ describe("a copy with its own rules for an add and a part sale", () => {
     expect((await notes()).at(-1)).toBe(
       "Trade could not read what your wallet is worth, so it could not work out the size of the AVAX copy."
     )
+  })
+})
+
+describe("most trades a day", () => {
+  const LIMIT = (opened: number) =>
+    `Your copy already opened ${opened} ${opened === 1 ? "trade" : "trades"} today. It opens new ones again after midnight.`
+  const opens = async (marketId: string, sz = 10, before = 0) => {
+    // Five looks use up what may be asked at once.
+    resetHearingAllowance()
+    trades("buy", sz, before, { marketId })
+    await lookOnce(hearing(ANN))
+  }
+  const coins = async () => (await buys()).map(({ marketKey }) => marketKey.split(":").at(-1))
+  /** The engine sent the working buy on a coin, again each time it follows the price. */
+  const sent = async (marketId: string, at = new Date(), times = 1) => {
+    const buy = (await buys()).find(({ marketKey }) => marketKey.endsWith(`:${marketId}`))
+    if (!buy) throw new Error(`No buy of ${marketId}`)
+    for (let time = 0; time < times; time += 1) {
+      const orderId = `sent-${(ids += 1)}`
+      await recordCopyOrders(database, {
+        userId: me,
+        wallet: { id: "mine", kind: "paper", protocol: "hyperliquid" },
+        ...(copyOfPlan(buy.plan) ?? { copyId: "" }),
+        marketKey: buy.marketKey,
+        orderIds: [orderId],
+      })
+      await database
+        .update(tradeCopyOrders)
+        .set({ createdAt: new Date(at.getTime() + time * 1_000) })
+        .where(eq(tradeCopyOrders.orderId, orderId))
+    }
+  }
+  const finishBuys = () => database.delete(tradeSmartLadders)
+
+  it("opens two and skips the third, also when all three came before anything was sent", async () => {
+    await copyOf("one", ANN, { tradesPerDay: 2 })
+    for (const marketId of ["SOL", "ETH", "AVAX"]) trades("buy", 10, 0, { marketId })
+    await lookOnce(hearing(ANN))
+    expect(await coins()).toHaveLength(2)
+    expect(await notes()).toEqual([LIMIT(2)])
+    expect(writeTradeNotice).not.toHaveBeenCalled()
+  })
+
+  it("still counts a trade that opened and closed today, and one followed by many orders once", async () => {
+    await copyOf("one", ANN, { tradesPerDay: 2 })
+    await opens("SOL")
+    await sent("SOL", new Date(), 4)
+    await finishBuys()
+    await database.delete(tradeCopyLegs)
+    await opens("ETH")
+    expect(await coins()).toEqual(["ETH"])
+    await sent("ETH")
+    await finishBuys()
+    await opens("AVAX")
+    expect(await coins()).toEqual([])
+    expect(await notes()).toEqual([LIMIT(2)])
+  })
+
+  it("starts again at midnight, and a buy still following the price then stays yesterday's", async () => {
+    await copyOf("one", ANN, { tradesPerDay: 1 })
+    await opens("SOL")
+    const midnight = dayStart(dayKeyOf(Date.now()))
+    await sent("SOL", new Date(midnight - 1_500), 4)
+    await opens("ETH")
+    expect((await coins()).sort()).toEqual(["ETH", "SOL"])
+    expect(await notes()).toEqual([])
+  })
+
+  it("adds and sells at the limit, and neither counts", async () => {
+    await copyOf("one", ANN, { tradesPerDay: 2 })
+    await opens("SOL")
+    await sent("SOL")
+    await filled(2)
+    await finishBuys()
+    await opens("SOL", 10, 10)
+    await sent("SOL")
+    expect(await database.select({ part: tradeCopyOrders.part }).from(tradeCopyOrders)).toEqual([
+      { part: "open" },
+      { part: "add" },
+    ])
+    await finishBuys()
+    await opens("ETH")
+    expect(await coins()).toEqual(["ETH"])
+    await sent("ETH")
+    await finishBuys()
+    // The limit is reached now.
+    await opens("SOL", 10, 20)
+    expect(await coins()).toEqual(["SOL"])
+    await finishBuys()
+    trades("sell", 30, 30)
+    await lookOnce(hearing(ANN))
+    expect(sales()).toEqual(["all"])
+    expect(await notes()).toEqual([])
+  })
+
+  it("never follows a small trade opened after the limit, but still opens one that waited before it", async () => {
+    await copyOf("one", ANN, { tradesPerDay: 1, minTraderUsd: 1_500 })
+    await opens("AVAX")
+    expect(await legs()).toEqual([{ copyId: "one", traderSz: 10, waiting: true }])
+    await opens("SOL", 20)
+    await sent("SOL", new Date(dayStart(dayKeyOf(Date.now())) + 1))
+    await finishBuys()
+    await opens("ETH")
+    expect((await notes()).at(-1)).toBe(LIMIT(1))
+    // Smaller than it copies still, so the one that was there first waits on.
+    await opens("AVAX", 1, 10)
+    expect((await legs()).map((leg) => [leg.traderSz, leg.waiting])).toContainEqual([11, true])
+    // The next day.
+    await database.update(tradeCopyOrders).set({ createdAt: new Date(Date.now() - 48 * 3_600_000) })
+    await opens("ETH", 20, 10)
+    expect(await coins()).toEqual([])
+    await opens("AVAX", 10, 11)
+    expect(await coins()).toEqual(["AVAX"])
+  })
+})
+
+describe("the bell for a copy that can't buy", () => {
+  it("rings when the wallet's worth can't be read, and for no trade its own rules skip", async () => {
+    await copyOf("one", ANN, { percentPerTrade: 3, maxLeverage: 2 })
+    trades("buy", 10, 0)
+    await lookOnce(hearing(ANN))
+    expect(writeTradeNotice).not.toHaveBeenCalled()
+    worth = null
+    trades("buy", 10, 0, { marketId: "ETH" })
+    await lookOnce(hearing(ANN))
+    expect(writeTradeNotice).toHaveBeenCalledTimes(1)
+    expect(writeTradeNotice.mock.calls[0][0]).toMatchObject({
+      title: "Copying 0xaaaa…aaaa can't buy ETH",
+      body: "Trade could not read what your wallet is worth, so it could not work out the size of the ETH copy. This copy uses the wallet Practice.",
+      level: "warning",
+      href: "/copy-trade?view=copying&open=one&full=1",
+      once: true,
+    })
+    // The same reason about another coin is the same reason.
+    trades("buy", 10, 0, { marketId: "AVAX" })
+    await lookOnce(hearing(ANN))
+    const [first, second] = writeTradeNotice.mock.calls.map(([notice]) => notice.noticeKey)
+    expect(second).toBe(first)
+  })
+
+  it("rings for a buy that failed and not for a sale that did", async () => {
+    await copyOf("one", ANN)
+    walletFails = 1
+    trades("buy", 10, 0)
+    await lookOnce(hearing(ANN))
+    expect(writeTradeNotice).toHaveBeenCalledTimes(1)
+    expect(writeTradeNotice.mock.calls[0][0].title).toContain("can't buy SOL")
+    writeTradeNotice.mockClear()
+    await database.insert(tradeCopyLegs).values({ copyId: "one", marketKey: "hyperliquid:mainnet:ETH", traderSz: 10 })
+    walletFails = 1
+    trades("sell", 10, 10, { marketId: "ETH" })
+    await lookOnce(hearing(ANN))
+    expect(await notes()).toHaveLength(2)
+    expect(writeTradeNotice).not.toHaveBeenCalled()
   })
 })
 

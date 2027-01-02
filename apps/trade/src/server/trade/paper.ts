@@ -46,6 +46,7 @@ import {
   recordCopiedFills,
   stampCopiedTrades,
 } from "@/server/trade/copy-ledger"
+import { ringForPracticeFills } from "@/server/trade/copy-trade/bells"
 import {
   tradePaperJournal,
   tradePaperOrders,
@@ -426,6 +427,7 @@ export async function saveBook(
         at: entry.fillTime,
       }))
     )
+    await ringForPracticeFills(database, userId, book.wallet, book.fills)
     const realized = book.fills.reduce(
       (total, entry) => total + entry.closedPnl - entry.fee,
       0

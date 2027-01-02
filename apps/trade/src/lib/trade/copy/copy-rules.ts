@@ -74,6 +74,12 @@ export const COPY_PART_SALES_LABELS: Record<CopyPartSales, string> = {
   keep: "Keep all until they are out",
 }
 
+/** What one order of a copy was for: its first buy of a position, one more, or a sale. */
+export type CopyOrderPart = "open" | "add" | "sell"
+
+/** The highest limit Most trades a day takes. */
+export const COPY_TRADES_PER_DAY_MAX = 500
+
 /** The most a copy can ask a trader to have put in before it copies them. */
 export const COPY_MIN_TRADER_USD_MAX = 100_000_000
 
@@ -107,6 +113,10 @@ export type CopySettings = {
   priceAllowance: number
   /** Copying pauses once copied trades have lost this many dollars. */
   lossLimitUsd: number | null
+  /** The most trades it opens in one Toronto day, or null for no limit. Adds and sales never count. */
+  tradesPerDay: number | null
+  /** With practice money, the bell rings for its trades. A real wallet always rings. */
+  practiceBell: boolean
 }
 
 export type CopyStatus = "active" | "paused" | "stopped"
@@ -222,6 +232,16 @@ export function copySettingsProblem(
     return {
       field: "lossLimitUsd",
       message: "The loss limit must be more than $0, or left empty.",
+    }
+  }
+  const { tradesPerDay } = settings
+  if (
+    tradesPerDay !== null &&
+    !(Number.isInteger(tradesPerDay) && tradesPerDay >= 1 && tradesPerDay <= COPY_TRADES_PER_DAY_MAX)
+  ) {
+    return {
+      field: "tradesPerDay",
+      message: `Most trades a day must be a whole number from 1 to ${COPY_TRADES_PER_DAY_MAX}, or left empty.`,
     }
   }
   return null
@@ -415,6 +435,7 @@ export type CopySkip =
   | { kind: "left-out" }
   | { kind: "side"; direction: "long" | "short" }
   | { kind: "small-trade"; traderUsd: number; minTraderUsd: number }
+  | { kind: "day-limit"; tradesPerDay: number }
   | { kind: "thin-market"; volumeUsd: number }
   | { kind: "market-share"; copiedUsd: number; volumeUsd: number }
   | { kind: "leverage"; traderLeverage: number; maxLeverage: number }
@@ -459,6 +480,8 @@ export function copySkipWords(
       return `This was a ${skip.direction}, and you copy ${skip.direction === "long" ? "shorts" : "longs"} only.`
     case "small-trade":
       return `${trader} had put ${formatWholeUsd(skip.traderUsd)} into ${coin}. You copy trades of ${formatWholeUsd(skip.minTraderUsd)} or more, so the copy starts if they add enough.`
+    case "day-limit":
+      return `Your copy already opened ${skip.tradesPerDay} ${skip.tradesPerDay === 1 ? "trade" : "trades"} today. It opens new ones again after midnight.`
     case "thin-market":
       return `${coin} traded ${formatWholeUsd(skip.volumeUsd)} in the last day. Copying needs a market that trades at least ${formatWholeUsd(COPY_MIN_DAILY_VOLUME_USD)} a day.`
     case "market-share":

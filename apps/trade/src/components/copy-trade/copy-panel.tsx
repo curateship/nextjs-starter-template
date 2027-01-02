@@ -2,7 +2,9 @@ import {
   ArrowLeftRightIcon,
   BanIcon,
   BanknoteArrowDownIcon,
+  BellIcon,
   CalendarIcon,
+  CalendarPlusIcon,
   CircleDollarSignIcon,
   CirclePauseIcon,
   CirclePlayIcon,
@@ -23,6 +25,7 @@ import {
 } from "lucide-react"
 
 import { copyActions } from "@/components/copy-trade/copy-actions"
+import { CopyMonths } from "@/components/copy-trade/copy-months"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
 import { ShortChange, ShortDollars, ShortFigure } from "@/components/copy-trade/short-figure"
@@ -58,6 +61,8 @@ export function CopyPanel({
   onChanged,
   onOpenTrader,
   onOpenCopy,
+  day,
+  onPickDay,
 }: {
   /** None while the table has no rows. */
   copy: CopyListRow | undefined
@@ -65,6 +70,9 @@ export function CopyPanel({
   onChanged: () => Promise<unknown>
   onOpenTrader: (address: string) => void
   onOpenCopy: (id: string) => void
+  /** The day picked in Months, whose trades are listed in the middle. */
+  day: string | undefined
+  onPickDay: (day: string | undefined) => void
 }) {
   const [run, busy] = useAsyncAction(getCopyTradeErrorMessage)
   if (!copy) {
@@ -177,6 +185,8 @@ export function CopyPanel({
             {unpriced ? <RecordNotice>{unpriced}</RecordNotice> : null}
           </PanelCard>
 
+          <CopyMonths days={copy.days} day={day} onPickDay={onPickDay} />
+
           <PanelCard storageId="copy-trade-copy-choices" icon={<SlidersHorizontalIcon />} title="Choices">
             <PropertyRows>
               <PropertyFact
@@ -233,12 +243,28 @@ export function CopyPanel({
                 tone={settings.lossLimitUsd ? "plain" : "empty"}
               />
               <PropertyFact
+                icon={<CalendarPlusIcon />}
+                label="Trades a day"
+                tip="The most new trades it opens from midnight to midnight in Toronto. Adds and sales never count."
+                value={settings.tradesPerDay ?? "No limit"}
+                tone={settings.tradesPerDay ? "plain" : "empty"}
+              />
+              <PropertyFact
                 icon={<BanknoteArrowDownIcon />}
                 label="While paused"
                 tip="Still selling, a paused copy sells when the trader sells. It never buys while it is paused."
                 value={settings.sellsPaused ? "Still sells" : "Does nothing"}
                 tone={settings.sellsPaused ? "plain" : "empty"}
               />
+              {copy.money === "practice" ? (
+                <PropertyFact
+                  icon={<BellIcon />}
+                  label="Practice bell"
+                  tip="The bell says when this copy buys and when it sells."
+                  value={settings.practiceBell ? "On" : "Off"}
+                  tone={settings.practiceBell ? "plain" : "empty"}
+                />
+              ) : null}
             </PropertyRows>
           </PanelCard>
         </>

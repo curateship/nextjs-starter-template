@@ -14,6 +14,7 @@ import {
   typedNumber,
   type RulesForm,
 } from "@/lib/copy-trade/copy-form"
+import type { CopyMoney } from "@/lib/copy-trade/copies"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import {
   allowanceWords,
@@ -44,6 +45,7 @@ const PAGE_OF: Partial<Record<keyof CopySettings, RulePage>> = {
   maxLeverage: "limits",
   priceAllowance: "limits",
   lossLimitUsd: "limits",
+  tradesPerDay: "limits",
 }
 export const rulePageOf = (field: keyof CopySettings): RulePage => PAGE_OF[field] ?? "main"
 
@@ -71,8 +73,18 @@ export function useRulePages() {
   return { page, setPage, mainRef }
 }
 
-/** Size, adds, part sales, the most at once, and the rows to the two pages. */
-export function RuleMainFields({ form, wrong, update, onOpen }: RuleBoxes & { onOpen: (page: RulePage) => void }) {
+/** Size, adds, part sales, the most at once, the practice bell, and the rows to the two pages. */
+export function RuleMainFields({
+  form,
+  wrong,
+  update,
+  money,
+  onOpen,
+}: RuleBoxes & {
+  /** The money in the wallet picked. Left out for a set of trade rules, which has no wallet. */
+  money?: CopyMoney
+  onOpen: (page: RulePage) => void
+}) {
   const id = React.useId()
   const inPercent = form.sizeIn === "percent"
   const sizeWrong = wrong === "dollarsPerTrade" || wrong === "percentPerTrade"
@@ -133,6 +145,17 @@ export function RuleMainFields({ form, wrong, update, onOpen }: RuleBoxes & { on
         wrong={wrong === "maxOpenUsd"}
         onChange={(maxOpen) => update({ maxOpen })}
       />
+      {money === "real" ? null : (
+        <div className="grid gap-1">
+          <TickField
+            label="Bell for practice trades"
+            hint="The bell says when a practice copy buys and when it sells. It plays no sound."
+            on={form.practiceBell}
+            onChange={(practiceBell) => update({ practiceBell })}
+          />
+          {money ? null : <p className="text-xs text-muted-foreground">A copy in a real wallet always rings.</p>}
+        </div>
+      )}
       <div className="-mx-1 grid border-t pt-2">
         <PageRow
           page="trades"
@@ -236,7 +259,20 @@ export function RulePageView({
         wrong={wrong === "lossLimitUsd"}
         onChange={(lossLimit) => update({ lossLimit })}
       />
-      <SellsPausedField on={form.sellsPaused} onChange={(sellsPaused) => update({ sellsPaused })} />
+      <TypedField
+        label="Most trades a day"
+        note="New trades only, from midnight to midnight in Toronto. Adds and sales never count."
+        placeholder="No limit"
+        value={form.tradesPerDay}
+        wrong={wrong === "tradesPerDay"}
+        onChange={(tradesPerDay) => update({ tradesPerDay })}
+      />
+      <TickField
+        label="Still sell while paused"
+        hint="After you pause it, or it pauses at its loss limit, it sells when the trader sells. It never buys while paused."
+        on={form.sellsPaused}
+        onChange={(sellsPaused) => update({ sellsPaused })}
+      />
       {wrongHere}
     </DropdownView>
   )
@@ -251,16 +287,23 @@ export function Problem({ children }: { children: React.ReactNode }) {
   )
 }
 
-function SellsPausedField({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+function TickField({
+  label,
+  hint,
+  on,
+  onChange,
+}: {
+  label: string
+  hint: string
+  on: boolean
+  onChange: (on: boolean) => void
+}) {
   const id = React.useId()
   return (
     <div className="flex items-center gap-2">
       <Checkbox id={id} checked={on} onCheckedChange={(checked) => onChange(checked === true)} />
-      <FieldLabel
-        htmlFor={id}
-        hint="After you pause it, or it pauses at its loss limit, it sells when the trader sells. It never buys while paused."
-      >
-        Still sell while paused
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
       </FieldLabel>
     </div>
   )

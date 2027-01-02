@@ -187,7 +187,7 @@ export function ChangeCopyView({
       title="Change settings"
       submitLabel="Save changes"
       start={copyFormOf(copy.settings)}
-      keeps={copy.walletLabel}
+      keeps={{ label: copy.walletLabel, money: copy.money }}
       onSend={async (choices) => {
         await changeCopyTo(copy.id, choices)
         await onSaved()
@@ -219,7 +219,7 @@ function CopyForms({
   /** Left out for a running copy, which keeps its wallet. */
   wallets?: readonly CopyWallet[]
   /** The wallet a running copy keeps. */
-  keeps?: string
+  keeps?: Pick<CopyWallet, "label" | "money">
   /** What stands in place of the wallets when there are none to pick from. */
   noWallets?: string
   hearing?: Hearing
@@ -353,10 +353,17 @@ function CopyForms({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {`Copies go in ${keeps}. A copy keeps the wallet it started on.`}
+            {`Copies go in ${keeps?.label}. A copy keeps the wallet it started on.`}
           </p>
         )}
-        <RuleMainFields form={form} wrong={wrong} update={update} onOpen={setPage} />
+        <RuleMainFields
+          form={form}
+          wrong={wrong}
+          update={update}
+          // With no wallet picked there is no practice trade to ring for.
+          money={wallet?.money ?? keeps?.money ?? "real"}
+          onOpen={setPage}
+        />
         {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
         {linked > 0 ? (
           <p className="text-xs text-muted-foreground">

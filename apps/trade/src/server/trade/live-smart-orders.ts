@@ -77,6 +77,7 @@ import {
   rememberFlowRunOrders,
 } from "@/server/trade/flow-run-orders"
 import { copyOf, rememberCopyOrders } from "@/server/trade/copy-ledger"
+import { sayCantBuy } from "@/server/trade/copy-trade/bells"
 import { getProtocol, ordersOf } from "@/server/protocols/registry"
 import { marketBaseInForce } from "@/server/trade/base-level"
 import {
@@ -90,7 +91,7 @@ import {
   setLiveBrackets,
   journalOverride,
 } from "@/server/trade/live-orders"
-import { recordLiveFills, sweepLiveFills } from "@/server/trade/live-fills"
+import { announceCopiedOrders, recordLiveFills, sweepLiveFills } from "@/server/trade/live-fills"
 import { pushedMarks } from "@/server/trade/live-marks"
 import { marketRules } from "@/server/trade/market-rules"
 import { rememberGridOrderRung } from "@/server/trade/grid-fills"
@@ -1055,11 +1056,11 @@ function rowFailureKind(error: unknown, message: string): string {
 }
 
 /**
- * A copy's order whose reply was lost, found again by its own number. Without
- * its id written down, what it bought would read as the copier's own coins, and
- * the copy would never sell them.
+ * An order a copy sent, written down with the copy it belongs to. Without its id
+ * there, what it bought would read as the copier's own coins, and the copy would
+ * never sell them. Every other order is left alone.
  */
-async function rememberFoundCopyOrder(
+async function rememberIfCopied(
   userId: string,
   wallet: TradeWallet,
   marketKey: string,
@@ -1067,7 +1068,11 @@ async function rememberFoundCopyOrder(
   orderId: string
 ): Promise<void> {
   const copy = copyOf(plan)
-  if (copy) await rememberCopyOrders({ userId, wallet, ...copy, marketKey, orderIds: [orderId] })
+  if (!copy) return
+  const orderIds = [orderId]
+  if (await rememberCopyOrders({ userId, wallet, ...copy, marketKey, orderIds })) {
+    await announceCopiedOrders(userId, wallet, orderIds)
+  }
 }
 
 /**
@@ -1777,6 +1782,15 @@ export async function reconcileLiveLaddersOnce(
       if (!pauseNoticeReason) return
       const reason = pauseNoticeReason
       pauseNoticeReason = null
+      // One event, one bell: a copy's buy says it as a copy that can't buy.
+      if (entry.kind === "watch" && entry.plan.copyId && !entry.plan.reduceOnly) {
+        sayCantBuy({
+          copyId: entry.plan.copyId,
+          marketKey: raw.marketKey,
+          why: `${reason} The order will send nothing else until you resume it.`,
+        })
+        return
+      }
       const label =
         entry.kind === "dca"
           ? "ladder"
@@ -2023,16 +2037,7 @@ export async function reconcileLiveLaddersOnce(
                     marketKey: pending.input.marketKey,
                     orderIds: [outcome.orderId],
                   })
-                  const copy = entry.kind === "watch" ? copyOf(entry.plan) : null
-                  if (copy) {
-                    await rememberCopyOrders({
-                      userId,
-                      wallet,
-                      ...copy,
-                      marketKey: pending.input.marketKey,
-                      orderIds: [outcome.orderId],
-                    })
-                  }
+                  await rememberIfCopied(userId, wallet, pending.input.marketKey, entry.plan, outcome.orderId)
                 }
                 continue
               }
@@ -2058,15 +2063,8 @@ export async function reconcileLiveLaddersOnce(
               })
               // A copy's order, written down the same way and for the same
               // reason: its fill arrives later with nothing but this id.
-              const copy = entry.kind === "watch" ? copyOf(entry.plan) : null
-              if (copy) {
-                await rememberCopyOrders({
-                  userId,
-                  wallet,
-                  ...copy,
-                  marketKey: pending.input.marketKey,
-                  orderIds: [outcome.orderId],
-                })
+              if (entry.kind === "watch") {
+                await rememberIfCopied(userId, wallet, pending.input.marketKey, entry.plan, outcome.orderId)
               }
             }
             for (const input of pendingFills) {
@@ -2288,7 +2286,7 @@ export async function reconcileLiveLaddersOnce(
                 if (recovered.found && recovered.orderId) {
                   ;(originalPlan as WatchPlan).orderId = recovered.orderId
                   ;(originalPlan as WatchPlan).uncertainSince = 0
-                  await rememberFoundCopyOrder(userId, wallet, row.marketKey, entry.plan, recovered.orderId)
+                  await rememberIfCopied(userId, wallet, row.marketKey, entry.plan, recovered.orderId)
                 }
               }
             }
@@ -2677,7 +2675,7 @@ export async function reconcileLiveLaddersOnce(
           entry.plan.orderId = recovered.orderId
           entry.plan.uncertainSince = 0
           entry.plan.uncertainCheckedAt = 0
-          await rememberFoundCopyOrder(userId, wallet, raw.marketKey, entry.plan, recovered.orderId)
+          await rememberIfCopied(userId, wallet, raw.marketKey, entry.plan, recovered.orderId)
         } else if (
           now - entry.plan.uncertainSince >=
           UNKNOWN_WATCH_ORDER_GIVE_UP_MS

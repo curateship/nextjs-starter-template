@@ -54,6 +54,8 @@ import { clearMarketRulesCache } from "@/server/trade/market-rules"
 import { dropEngineExchangeReads } from "@/server/trade/engine-exchange-reads"
 import { cancelLiveOrder, placeLiveOrder } from "@/server/trade/live-orders"
 import {
+  tradeCopies,
+  tradeCopyNotes,
   tradeCopyOrders,
   tradeLiveFills,
   tradeLiveJournal,
@@ -2727,6 +2729,43 @@ describe("live Smart orders", () => {
     expect(notices[0].detail).toContain(
       "The order is below this market's minimum size."
     )
+  })
+
+  it.each([
+    { part: "buy", reduceOnly: false, title: "Copying 0xaaaa…aaaa can't buy BTC" },
+    { part: "sale", reduceOnly: true, title: "BTC watched order paused" },
+  ])("says a copy's paused $part with one notice", async ({ reduceOnly, title }) => {
+    await insertWorkspace(database, { userId })
+    await database.insert(tradeCopies).values({
+      id: "a-copy",
+      copierUserId: userId,
+      copierWalletId: "live-1",
+      traderAddress: `0x${"a".repeat(40)}`,
+      protocol: "hyperliquid",
+      dollarsPerTrade: 200,
+      maxOpenUsd: 1_000,
+      maxLeverage: 5,
+      priceAllowance: 0.01,
+      status: "active",
+    })
+    await watchThroughTheLevel({ copyId: "a-copy", reduceOnly })
+    if (reduceOnly) {
+      portfolio.mockResolvedValue({ positions: [{ ...chasePosition, szi: -5 }], orders: [] })
+    }
+    place.mockRejectedValue(new Error("LIVE_ORDER_REFUSED:The order is below this market's minimum size."))
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      resetRefusalHolds()
+      await database
+        .update(tradeSmartLadders)
+        .set({ updatedAt: new Date(Date.now() - 3_000) })
+        .where(eq(tradeSmartLadders.id, "watch-1"))
+      await reconcileLiveLadders(userId, wallet)
+    }
+    expect((await watchPlanNow()).paused).toBe(true)
+    await vi.waitFor(async () =>
+      expect((await database.select().from(customShellNotifications)).map((row) => row.message)).toEqual([title])
+    )
+    expect(await database.select().from(tradeCopyNotes)).toHaveLength(reduceOnly ? 0 : 1)
   })
 
   it("clears four refusals after the exchange accepts the order", async () => {

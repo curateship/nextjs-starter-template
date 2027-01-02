@@ -1,14 +1,18 @@
 import type { PGlite } from "@electric-sql/pglite"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { eq } from "drizzle-orm"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { CustomShellDb } from "@/server/db"
 import { createTestDatabase, insertUser } from "@/server/test-support"
+import { customShellNotifications } from "@/server/schema"
 import { clearMarketRulesCache } from "@/server/trade/market-rules"
 import { resetWatchChaseGate } from "@/server/trade/smart-watch"
 import {
   tradeCopies,
   tradeCopyFills,
   tradeCopyLegs,
+  tradeCopyNotes,
+  tradeNoticeLinks,
   tradeSmartLadders,
   tradeWallets,
 } from "@/server/trade/schema"
@@ -34,24 +38,22 @@ vi.mock("@/server/protocols/registry", async (importOriginal) => ({
         protocolLabel: "Hyperliquid",
         network: "mainnet",
         networkLabel: "Mainnet",
-        rows: [
-          {
-            key: "hyperliquid:mainnet:SOL",
-            marketId: "SOL",
-            symbol: "SOL",
-            subExchange: null,
-            category: "crypto",
-            sizeDecimals: 2,
-            maxLeverage: 20,
-            isolatedOnly: false,
-            iconUrl: null,
-            price: mark,
-            change24h: null,
-            volume24hUsd: 500_000_000,
-            fundingHourly: null,
-            openInterestUsd: null,
-          },
-        ],
+        rows: ["SOL", "ETH", "AVAX"].map((coin) => ({
+          key: `hyperliquid:mainnet:${coin}`,
+          marketId: coin,
+          symbol: coin,
+          subExchange: null,
+          category: "crypto",
+          sizeDecimals: 2,
+          maxLeverage: 20,
+          isolatedOnly: false,
+          iconUrl: null,
+          price: mark,
+          change24h: null,
+          volume24hUsd: 500_000_000,
+          fundingHourly: null,
+          openInterestUsd: null,
+        })),
       }),
       prices: async (_network: string, ids: readonly string[]) => new Map(ids.map((id) => [id, mark])),
       candles: async () => [],
@@ -66,6 +68,8 @@ const { loadPaperPortfolio, placePaperOrder } = await import("@/server/trade/pap
 const { listWallets } = await import("@/server/trade/wallets")
 
 const SOL = "hyperliquid:mainnet:SOL"
+const ETH = "hyperliquid:mainnet:ETH"
+const AVAX = "hyperliquid:mainnet:AVAX"
 const ANN = `0x${"a".repeat(40)}`
 
 let client: PGlite
@@ -83,17 +87,34 @@ const held = async () => {
   const { positions } = await loadPaperPortfolio(me, [await wallet()])
   return positions.find((one) => one.marketKey === SOL)?.szi ?? 0
 }
-async function annGoes(from: number, to: number) {
+async function annGoes(from: number, to: number, marketKey = SOL) {
   const [copy] = await database.select().from(tradeCopies)
   const at = Date.now()
   await actOnMove(
     copy,
     "Ann",
-    SOL,
+    marketKey,
     { delta: to - from, px: mark, heldBefore: from, heldAfter: to, dir: "", from: at, at, orderKeys: [`o${at}`] },
-    to > from ? 3 : null
+    Math.abs(to) > Math.abs(from) ? 3 : null
   )
 }
+/** What the bell holds, oldest first. */
+const rung = async () => {
+  const rows = await database
+    .select()
+    .from(customShellNotifications)
+    .innerJoin(tradeNoticeLinks, eq(tradeNoticeLinks.noticeId, customShellNotifications.id))
+    .orderBy(customShellNotifications.createdAt)
+  return rows.map(({ notifications: notice, trade_notice_links: link }) => ({
+    title: notice.message,
+    body: notice.detail,
+    href: link.href,
+    sound: link.soundKind,
+    kind: link.kind,
+    meta: link.meta,
+  }))
+}
+const skipped = async () => (await database.select().from(tradeCopyNotes)).map((row) => row.note)
 
 beforeEach(async () => {
   const testDb = await createTestDatabase()
@@ -196,4 +217,126 @@ it("sells nothing the copier bought after closing the copy by hand", async () =>
   await finishLeaving()
   await priceGoes(101.5)
   expect(await held()).toBeCloseTo(7)
+})
+
+it("opens two with a limit of two, skips the third, sells both, and opens again after midnight", async () => {
+  await database.update(tradeCopies).set({ tradesPerDay: 2, adds: "again" })
+  const holds = async () =>
+    (await loadPaperPortfolio(me, [await wallet()])).positions.map((one) => [one.marketKey, one.szi]).sort()
+  await annGoes(0, 10)
+  await priceGoes(100)
+  await priceGoes(99.5)
+  await annGoes(0, 10, ETH)
+  await annGoes(0, 10, AVAX)
+  await priceGoes(99.5)
+  await priceGoes(99)
+  expect((await holds()).map(([coin]) => coin)).toEqual([ETH, SOL])
+  expect(await skipped()).toEqual(["Your copy already opened 2 trades today. It opens new ones again after midnight."])
+
+  await annGoes(10, 20)
+  await priceGoes(99)
+  await priceGoes(98.5)
+  expect(await held()).toBeGreaterThan(3.9)
+
+  await annGoes(20, 0)
+  await annGoes(10, 0, ETH)
+  await priceGoes(99)
+  await priceGoes(100)
+  expect(await holds()).toEqual([])
+
+  vi.setSystemTime(Date.now() + 86_400_000)
+  // The one it skipped is never followed, and a new one is.
+  await annGoes(10, 20, AVAX)
+  await annGoes(0, 10, ETH)
+  await priceGoes(100)
+  await priceGoes(99.5)
+  expect((await holds()).map(([coin]) => coin)).toEqual([ETH])
+})
+
+describe("Bell for practice trades", () => {
+  const buyAndSell = async () => {
+    await annGoes(0, 10)
+    await priceGoes(100)
+    await priceGoes(99.5)
+    await priceGoes(99.5)
+    await annGoes(10, 0)
+    await priceGoes(104)
+    await priceGoes(105)
+  }
+
+  it("rings once as the copy buys and once as it sells, with what it made and no sound", async () => {
+    await database.update(tradeCopies).set({ practiceBell: true })
+    await buyAndSell()
+    const href = "/copy-trade?view=copying&open=one&full=1"
+    const copied = "Copied from 0xaaaa…aaaa"
+    const [entered, exited, ...more] = await rung()
+    expect(more).toEqual([])
+    expect(entered).toMatchObject({ kind: "entered", href, sound: null, body: `${copied}.` })
+    expect(entered.meta?.slice(1)).toEqual([copied, "Practice, practice"])
+    expect(exited).toMatchObject({ kind: "exited", href, sound: null })
+    expect(exited.meta?.[1]).toMatch(/^made \$/)
+    expect(exited.meta?.slice(2)).toEqual([copied, "Practice, practice"])
+  })
+
+  it("rings nothing with the choice off", async () => {
+    await buyAndSell()
+    expect(await database.select().from(tradeCopyFills)).toHaveLength(2)
+    expect(await rung()).toEqual([])
+  })
+})
+
+describe("a practice wallet with too little money", () => {
+  const has = (startingBalance: number) => database.update(tradeWallets).set({ startingBalance })
+
+  it("rings once that day, says every one in the Journal, and rings again the next day", async () => {
+    await has(50)
+    await annGoes(0, 10)
+    await priceGoes(100)
+    await vi.waitFor(async () => expect(await rung()).toHaveLength(1))
+    await priceGoes(100)
+    await annGoes(0, 10, ETH)
+    await priceGoes(100)
+    await vi.waitFor(async () => expect(await skipped()).toHaveLength(2))
+    const said = await rung()
+    expect(said).toHaveLength(1)
+    expect(said[0]).toMatchObject({ title: "Copying 0xaaaa…aaaa can't buy SOL", href: "/copy-trade?view=copying&open=one&full=1" })
+    expect(said[0].body).toContain("$50.00 is free")
+
+    await database.delete(tradeSmartLadders)
+    await database.delete(tradeCopyLegs)
+    vi.setSystemTime(Date.now() + 86_400_000)
+    await annGoes(0, 10, ETH)
+    await priceGoes(100)
+    await vi.waitFor(async () => expect(await rung()).toHaveLength(2))
+  })
+
+  it("buys after all once there is money", async () => {
+    await has(50)
+    await annGoes(0, 10)
+    await priceGoes(100)
+    await vi.waitFor(async () => expect(await rung()).toHaveLength(1))
+    await has(10_000)
+    await priceGoes(100)
+    await priceGoes(99.5)
+    expect(await held()).toBeCloseTo(2)
+  })
+
+  it("rings for the second of two buys it has the money for one of", async () => {
+    await has(100)
+    await annGoes(0, 10)
+    await annGoes(0, 10, ETH)
+    await priceGoes(100)
+    await priceGoes(99.5)
+    await priceGoes(99.5)
+    await vi.waitFor(async () => expect(await rung()).toHaveLength(1))
+    const { positions } = await loadPaperPortfolio(me, [await wallet()])
+    expect(positions).toHaveLength(1)
+  })
+
+  it("rings for a short too", async () => {
+    await has(50)
+    await annGoes(0, -10)
+    await priceGoes(100)
+    await vi.waitFor(async () => expect(await rung()).toHaveLength(1))
+  })
 })

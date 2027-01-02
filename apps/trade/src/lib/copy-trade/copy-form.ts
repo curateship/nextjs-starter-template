@@ -43,6 +43,8 @@ export type RulesForm = {
   coins: string
   allowance: string
   lossLimit: string
+  tradesPerDay: string
+  practiceBell: boolean
 }
 
 /** The Copy form: the same boxes, and the wallet. */
@@ -69,6 +71,8 @@ export function rulesFormOf(rules: CopyRules | CopySettings): RulesForm {
     coins: (rules.coins ?? rules.coinsOut ?? []).join(", "),
     allowance: inHundred(rules.priceAllowance),
     lossLimit: text(rules.lossLimitUsd),
+    tradesPerDay: text(rules.tradesPerDay),
+    practiceBell: rules.practiceBell,
   }
 }
 
@@ -126,6 +130,8 @@ export function rulesOf(form: RulesForm): CopyRules {
     coinsOut: form.coinChoice === "not" ? coins : null,
     priceAllowance: typedNumber(form.allowance) / 100,
     lossLimitUsd: optional(form.lossLimit),
+    tradesPerDay: optional(form.tradesPerDay),
+    practiceBell: form.practiceBell,
   }
 }
 

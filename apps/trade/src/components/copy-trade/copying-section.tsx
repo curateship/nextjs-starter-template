@@ -106,6 +106,10 @@ export function CopyingSection({
         onChanged={refresh}
         onOpenTrader={openTrader}
         onOpenCopy={openCopy}
+        day={search.day}
+        onPickDay={(day) =>
+          go({ ...search, open: openId, full: true, tab: undefined, day, trade: undefined }, { push: !search.full })
+        }
       />
     ),
   }
