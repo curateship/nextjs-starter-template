@@ -83,7 +83,7 @@ export function BaseStopFields({
           <div className="grid gap-2">
             <FieldLabel
               htmlFor="base-stop-under"
-              hint="0 rests it on the level itself. Raise it to sit clear, so a poke through does not take you out."
+              hint={`0 rests it on the ${short ? "resistance" : "base"} itself. Raise it to sit clear, so a poke through does not take you out.`}
             >
               {short ? "Percent above resistance" : "Percent under the base"}
             </FieldLabel>
@@ -103,7 +103,7 @@ export function BaseStopFields({
               htmlFor="base-stop-reclaim"
               hint={
                 short
-                  ? "Price closing back under where you were cut, and holding this long, puts the level back for the same money."
+                  ? "Price closing back under where you were cut, and holding this long, puts the rung back for the same money."
                   : "Price closing back above where you were cut, and holding this long, puts the rung back for the same money."
               }
             >

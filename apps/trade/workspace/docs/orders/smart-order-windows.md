@@ -64,12 +64,19 @@ The Ladder card shows the dollars each rung will order. It leaves out the coin
 price because the preview line already marks that price on the chart. A
 **Total** row under the last rung adds them up, in the same column: it is what
 the ladder spends if every rung buys (Tyler, 6 Oct 2026). It totals the exact
-amounts, so it can differ by a cent from adding the rounded rows by hand. A buy
+amounts, so it can differ by a cent from adding the rounded rows by hand. In the
+placement window, above 1× leverage, **From account** sits under the Total
+and says what the wallet itself puts up: a $1,000 Total at 5× takes $200. A buy
 rung's chart tag also shows its order dollars. An exit tag instead says **Exit
 rung 3 for profit at +$…**, using that rung's buy price, coin size and exit
 price to show the projected gross profit. The Position card puts Max position,
 Size ramp and Leverage on separate rows. The window no longer repeats the line
 saying where the ladder hangs.
+
+The bin stops at 1 rung and **Add rung** at 20, and both say why when greyed
+out. A ladder hung from the base cannot be placed until the base has been read.
+When that takes more than a moment, Place shows a spinner and "Reading the
+base", and pressing it does nothing. A ladder hung from the click never waits.
 
 The Ladder card also has **Buy rung 1 at market now**. The choice starts off
 every time because it spends money immediately and is not remembered with the
@@ -281,6 +288,9 @@ automation from the old app rather than anything new.
   does not. It is capped in dollars rather than coins, so a level reclaimed
   months later costs what the rung was always allowed to spend.
 
+**Both grid windows say rung**, never level or slice: the count box, the hints,
+the refusals and the card titles. Saved field names still say `levels`.
+
 ## The grid window
 
 Right-click the chart, pick Smart order, then Grid. The window floats where you
@@ -295,7 +305,7 @@ does with each of these is in `grid-orders.md`; this is what is on screen.
   Below %; `grid-rung-gap.md` has the arithmetic. Where levels sit above the
   price, the card says so and says plainly that placing still buys nothing.
   The window leaves out the repeated current price, range prices, clicked top
-  buy and step size. Those prices are already on the chart. **Levels** and
+  buy and step size. Those prices are already on the chart. **Rungs** and
   **Share of account %** sit in this card under the gap. The card shows the dollars of coin each buy controls,
   the margin behind that buy, and the dollars of coin the whole grid controls.
   The complete grid may control more than the wallet has free now because none
@@ -322,7 +332,7 @@ does with each of these is in `grid-orders.md`; this is what is on screen.
   and removes only its own row. **Even split** deliberately replaces every
   weight with an equal split.
   Switching the card on for the first time starts from the split the grid was
-  already using, so nothing about the grid moves. While it is on, the Levels
+  already using, so nothing about the grid moves. While it is on, the Rungs
   box in Range is hidden, because the rows are what count the levels and the
   card's own header says how many; Share of account % stays, because it still
   sets the money. The Range card's readouts then say the smallest and biggest buy instead
@@ -339,34 +349,38 @@ does with each of these is in `grid-orders.md`; this is what is on screen.
   second number. A position already held by hand locks the slider in the same
   way.
   Each follow setting keeps its explanation in the tooltip beside its tick box.
-  The window does not repeat that explanation underneath the switch. The Levels
-  spread tooltip compares its two choices with prices. Dollar spacing can put
-  levels at $100, $90 and $80. Spacing them 10% apart puts them at $100, $90
-  and $81, which keeps the same percentage move on every cycle.
+  The window does not repeat that explanation underneath the switch.
 - **End grid** sits one gap above today's price or the top of the range,
   whichever is higher, so the line always starts above both. It has no percent
   of its own; the gap between rungs is its distance (Tyler, 3 Sep 2026).
   Follow price up leaves End grid switched on. The range walks upward under the
   fixed line until price reaches it. On the chart the line reads **END GRID**,
   in orange.
-- **Stop loss** is always on. Its card has no checkbox because a grid cannot be
-  placed or left running without a stop, and no percent box because the stop
-  sits one gap below the range. The card shows where that lands, the Reverse
-  on stop loss switch and the optional confirmed-base rule.
-- **Refusals** are said on the window before the button is pressed, in the
-  server's own words. If a level is too small for the market, the window names
-  it and asks for fewer levels or a bigger account share.
+- **Stop loss** has its own tick box, on by default (Tyler, 22 Sep 2026). It has
+  no percent box because the stop sits one gap below the range. The card shows
+  where that lands, the Reverse on stop loss switch and the optional
+  confirmed-base rule. It also says what the stop would lose: "If every rung
+  fills and the stop fires: -$84, before fees." That is the same figure as the
+  chart's SL tag.
+- **A line alert as the stop** hides the percent stop, its dollars and the
+  confirmed-base rule in both grid windows, because it replaces them. Switching
+  it off brings them back with the numbers they had.
+- **Refusals** show once a bad box loses focus or Place is pressed, and each
+  one names its box: Gap between rungs %, Rungs, Share of account %, Leverage,
+  the rungs, the two base boxes and Liquidity guard %. The same box turns red.
+  If a rung is too small for the market, the window names it and asks for
+  fewer rungs or a bigger account share.
 
 The gear on the grid's badge, at the middle of the range, opens the running
 grid settings to the left of the gear, vertically centred on it. The settings use the same draggable chart
 window, folding option cards and fixed bottom button as the right-click Grid
-order form. Slices includes Leverage beside Levels and Share of account.
-The Slices card is first, with no description above it. Levels, Share of
+order form. Range includes Leverage beside Rungs and Share of account.
+The Range card is first, with no description above it. Rungs, Share of
 account and Leverage are editable while the grid holds no coin and still has
 buys waiting. They lock while the grid holds coin because each one redraws or
 resizes every level. Their tooltips explain that the chart's range lines can
 still compress or expand around one open entry. Leverage also locks when a DCA
-ladder shares the position. A **Rungs** card sits after Slices with the same
+ladder shares the position. A **Rungs** card sits after Range with the same
 rows as the placement window, filled from what the running levels actually
 hold. Its rows and its switch lock whenever the grid holds coin for the same
 reason. The **End grid**

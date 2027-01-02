@@ -236,7 +236,7 @@ const dcaRungSchema = z.object({
   deviation: z.number().positive().max(99),
 })
 
-const dcaRungsSchema = z.array(dcaRungSchema).min(1).max(20)
+const dcaRungsSchema = z.array(dcaRungSchema).min(1).max(MAX_DCA_RUNGS)
 
 /**
  * How the ladder takes profit. "average" re-aims one target above the average

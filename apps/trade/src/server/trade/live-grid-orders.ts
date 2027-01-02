@@ -450,7 +450,12 @@ export async function updateLiveGridStop(
       await validateGridLineStop(userId, grid.marketKey, input.lineStop)
     }
     if (input.lineStop !== undefined) plan.lineStop = input.lineStop
-    updateGridStopPlan(plan, input.stopLoss, input.reverseWhenStopped)
+    updateGridStopPlan(
+      plan,
+      input.stopLoss,
+      input.reverseWhenStopped,
+      input.lineStop !== undefined
+    )
 
     // While a ladder shares the coin, the stop is the handoff line: it must
     // exist and sit above the ladder's first buy, or the pairing's whole

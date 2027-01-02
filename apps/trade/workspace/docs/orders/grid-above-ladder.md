@@ -64,7 +64,7 @@ The two strategies are separate in the app but one position to the exchange.
 They share one pot of margin, one borrowing setting and one liquidation price,
 so a ladder far below its buys can get the whole position force-closed, grid
 coins included. No stop ordering prevents that, and both placement windows say
-so before the pairing is placed. The exchange also reports one average entry
+so in one line above Place, with the full explanation behind its "i". The exchange also reports one average entry
 price for the combined position, so profit per strategy is the app's own count
 from each order's fills.
 

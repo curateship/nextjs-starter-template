@@ -4,10 +4,16 @@ import { act, useState } from "react"
 import { type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+vi.mock("@/lib/api/trade/drawings", () => ({
+  loadDrawings: vi.fn(async () => ({ drawings: [] })),
+}))
+
 import { GridSettingsWindow } from "@/components/trade/grid-settings-window"
 import { SmartLadderSettingsWindow } from "@/components/trade/smart-ladder-settings-window"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { loadDrawings } from "@/lib/api/trade/drawings"
 import { baseStopDetection } from "@/lib/trade/dca"
+import type { Drawing } from "@/lib/trade/drawings"
 import type { SmartGrid, SmartLadder } from "@/lib/trade/smart-plan"
 import { createRoot } from "@/components/trade/render-with-tooltips"
 
@@ -396,7 +402,7 @@ it("sends a new gap between rungs and shows the step it makes", async () => {
     )
   })
   expect((control("grid-edit-gap") as HTMLInputElement).value).toBe("10")
-  expect(host.textContent).toContain("$10 between slices")
+  expect(host.textContent).toContain("$10 between rungs")
 
   // The server takes no gap over 100, so the window says so before saving.
   await type("grid-edit-gap", "150")
@@ -411,7 +417,7 @@ it("sends a new gap between rungs and shows the step it makes", async () => {
 
   // At 5% the buys are $100, $95, $90 and $85, so each step is $5.
   await type("grid-edit-gap", "5")
-  expect(host.textContent).toContain("$5 between slices")
+  expect(host.textContent).toContain("$5 between rungs")
 
   const save = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (button) => button.textContent?.includes("Save changes")
@@ -624,7 +630,7 @@ it("opens grid settings beside the cog with the Grid order UI", async () => {
   expect(settings?.style.top).toBe("128px")
   expect(
     settings?.querySelector("[data-slot=collapsible]")?.textContent
-  ).toContain("Slices")
+  ).toContain("Range")
   expect(settings?.textContent).not.toContain("working between")
 })
 
@@ -1129,4 +1135,252 @@ it("keeps the ladder draft when a save is refused", async () => {
   })
   expect(control("ladder-tp-pct").disabled).toBe(false)
   expect((control("ladder-tp-pct") as HTMLInputElement).value).toBe("7")
+})
+
+describe("a running grid's settings", () => {
+  // $70 to $110 in 4 levels buys at $70, $80, $90 and $100: 10% apart off $100.
+  const spaced = {
+    ...grid,
+    plan: {
+      ...grid.plan,
+      direction: "long",
+      spacing: "even",
+      bottomPx: 70,
+      topPx: 110,
+      levels: [70, 80, 90, 100].map((buyPx) => ({
+        status: "waiting",
+        heldSz: 0,
+        buyPx,
+        budget: 25,
+      })),
+      stopLoss: { mode: "percent", underPct: 2, px: null, base: null },
+    },
+  } as unknown as SmartGrid
+  const withPlan = (plan: Partial<SmartGrid["plan"]>) =>
+    ({ ...spaced, plan: { ...spaced.plan, ...plan } }) as SmartGrid
+
+  const reshape = vi.fn(async () => true)
+  const saveStop = vi.fn(async () => true)
+  const setEnd = vi.fn(async () => true)
+  const open = async (one: SmartGrid, drawings: readonly Drawing[] = []) => {
+    for (const call of [reshape, saveStop, setEnd]) call.mockClear()
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <GridSettingsWindow
+            grid={one}
+            wallet="Test wallet"
+            mark={120}
+            busy={false}
+            drawings={drawings}
+            onSave={saveStop}
+            onReshape={reshape}
+            onSetEnd={setEnd}
+            onSetFollow={async () => true}
+            onClose={() => undefined}
+          />
+        </TooltipProvider>
+      )
+    })
+  }
+  const save = () =>
+    act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.includes("Save changes"))
+        ?.click()
+    )
+  const ticked = (id: string) =>
+    control(id).getAttribute("data-state") === "checked"
+
+  it("keeps the gap and grows the range when Levels changes", async () => {
+    await open(spaced)
+    await type("grid-edit-levels", "6")
+    // 6 buys 10% of $100 apart run $100 down to $50, not squeezed into $70.
+    expect((control("grid-edit-gap") as HTMLInputElement).value).toBe("10")
+    expect(host.textContent).toContain("$10 between rungs")
+    expect(host.textContent).toContain("The range becomes $50 to $110.")
+    // The stop hangs off the new bottom: 2% under $50.
+    expect(host.textContent).toContain(
+      "Rests at $49, under the range's bottom of $50."
+    )
+    await save()
+    expect(reshape).toHaveBeenCalledWith(
+      spaced,
+      expect.objectContaining({ levels: 6, rungGapPct: 10 })
+    )
+    expect(saveStop).not.toHaveBeenCalled()
+  })
+
+  it("sends the grid's real gap, not the two decimals in the box", async () => {
+    await open(
+      withPlan({
+        bottomPx: 70,
+        topPx: 100,
+        levels: [70, 80, 90].map((buyPx) => ({
+          ...spaced.plan.levels[0],
+          buyPx,
+        })),
+      })
+    )
+    expect((control("grid-edit-gap") as HTMLInputElement).value).toBe("11.11")
+    await type("grid-edit-levels", "4")
+    await save()
+    expect(reshape).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ levels: 4, rungGapPct: 11.111111 })
+    )
+  })
+
+  it("lets a typed gap win over the one it had", async () => {
+    await open(spaced)
+    await type("grid-edit-levels", "6")
+    await type("grid-edit-gap", "5")
+    await save()
+    expect(reshape).toHaveBeenCalledWith(
+      spaced,
+      expect.objectContaining({ levels: 6, rungGapPct: 5 })
+    )
+  })
+
+  it("sends no gap when neither the count nor the gap changed", async () => {
+    await open(spaced)
+    await type("grid-edit-pot", "20")
+    await save()
+    expect(reshape).toHaveBeenCalledWith(
+      spaced,
+      expect.objectContaining({ potPct: 20, rungGapPct: undefined })
+    )
+  })
+
+  it("keeps the gap when a hand-set rung is added", async () => {
+    await open(withPlan({ manualSizing: true, manualRungPcts: [25, 25, 25, 25] }))
+    await act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.includes("Add rung"))
+        ?.click()
+    )
+    await save()
+    expect(reshape).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        rungGapPct: 10,
+        manualRungPcts: [25, 25, 25, 25, 25],
+      })
+    )
+  })
+
+  it("refuses a count the gap cannot fit, and blames only the count's box", async () => {
+    await open(spaced)
+    await type("grid-edit-levels", "15")
+    await save()
+    expect(host.textContent).toContain(
+      "15 rungs 10% apart reach too far from the price. Use a smaller gap or fewer rungs."
+    )
+    await type("grid-edit-levels", "abc")
+    await save()
+    expect(reshape).not.toHaveBeenCalled()
+    expect(control("grid-edit-levels").getAttribute("aria-invalid")).toBe("true")
+    expect(control("grid-edit-gap").getAttribute("aria-invalid")).toBe("false")
+  })
+
+  it("calls a rung a rung everywhere in the window", async () => {
+    await open(spaced)
+    expect(host.textContent).not.toMatch(/\b(levels?|slices?)\b/i)
+    await open(
+      withPlan({ direction: "short", manualSizing: true, manualRungPcts: [25, 25, 25, 25] })
+    )
+    expect(host.textContent).not.toMatch(/\b(levels?|slices?)\b/i)
+  })
+
+  it("still shows a dragged stop's own price once Reverse is ticked", async () => {
+    await open(
+      withPlan({
+        takeProfitPx: 130,
+        takeProfitPct: 10,
+        stopLoss: { mode: "fixed", underPct: 2, px: 65, base: null },
+      })
+    )
+    await act(async () => control("grid-stop-reverse").click())
+    expect(host.textContent).toContain("Rests at $65, under")
+    await type("grid-stop-pct", "3")
+    expect(host.textContent).toContain("Rests at $67.9, under")
+  })
+
+  it("says when a stop dragged to a price ends up inside the grown range", async () => {
+    await open(
+      withPlan({
+        stopLoss: { mode: "fixed", underPct: 2, px: 65, base: null },
+      })
+    )
+    expect(host.textContent).toContain("Rests at $65, under the range's bottom")
+    await type("grid-edit-levels", "6")
+    expect(host.textContent).toContain("Rests at $65, inside the range.")
+  })
+
+  it("locks Reverse on stop loss while End grid is off", async () => {
+    await open(spaced)
+    expect(control("grid-stop-reverse").disabled).toBe(true)
+    await act(async () => control("grid-end-on").click())
+    expect(control("grid-stop-reverse").disabled).toBe(false)
+  })
+
+  it("unticks Reverse with End grid without re-saving the stop", async () => {
+    await open(
+      withPlan({
+        takeProfitPx: 130,
+        takeProfitPct: 10,
+        reverseWhenStopped: true,
+        stopLoss: { mode: "fixed", underPct: 2, px: 65, base: null },
+      })
+    )
+    expect(ticked("grid-stop-reverse")).toBe(true)
+    await act(async () => control("grid-end-on").click())
+    expect(ticked("grid-stop-reverse")).toBe(false)
+    await save()
+    expect(setEnd).toHaveBeenCalledWith(expect.anything(), null)
+    // Saving the stop would turn the dragged $65 back into 2%.
+    expect(saveStop).not.toHaveBeenCalled()
+  })
+
+  it("flags a saved Reverse that has no End grid, and lets it be unticked", async () => {
+    await open(withPlan({ reverseWhenStopped: true }))
+    expect(ticked("grid-stop-reverse")).toBe(true)
+    expect(control("grid-stop-reverse").disabled).toBe(false)
+    expect(host.textContent).toContain("Needs End grid, which is off.")
+    await act(async () => control("grid-stop-reverse").click())
+    expect(host.textContent).not.toContain("Needs End grid, which is off.")
+    await save()
+    expect(saveStop).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      false
+    )
+  })
+
+  it("hides the percent stop behind a line alert and brings it back", async () => {
+    const line = {
+      id: "b55a07b5-596b-4428-9377-205b402a7567",
+      shape: { kind: "level", price: 60, name: "My floor" },
+      alert: { armedAt: 1_000, firedAt: null, direction: "below", buffer: 2 },
+    } as Drawing
+    vi.mocked(loadDrawings).mockResolvedValue({ drawings: [line] })
+    await open(spaced, [line])
+    await type("grid-stop-pct", "abc")
+    const toggle = [
+      ...document.querySelectorAll<HTMLLabelElement>("label"),
+    ].find((label) => label.textContent?.includes("Use line alert"))!.htmlFor
+    await act(async () => control(toggle).click())
+    expect(document.getElementById("grid-stop-pct")).toBeNull()
+    expect(host.textContent).not.toContain("Rests at")
+    await save()
+    // The hidden box held nonsense, so the saved 2% goes along instead.
+    expect(saveStop).toHaveBeenCalledWith(
+      spaced,
+      { underPct: 2, base: null },
+      false,
+      { drawingId: line.id, armedAt: 1_000 }
+    )
+    await act(async () => control(toggle).click())
+    expect((control("grid-stop-pct") as HTMLInputElement).value).toBe("abc")
+  })
 })

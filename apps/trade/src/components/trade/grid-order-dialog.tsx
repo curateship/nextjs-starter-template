@@ -16,6 +16,7 @@ import {
   useOrderWindowForm,
 } from "@/components/trade/order-window-form"
 import { OrderRefusal } from "@/components/trade/order-refusal"
+import { PairedOrderNotice } from "@/components/trade/paired-order-notice"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DisabledReason } from "@/components/ui/disabled-reason"
@@ -35,6 +36,11 @@ import {
   rememberGridPrefs,
 } from "@/lib/trade/smart-prefs-cache"
 import { type MarketRow } from "@/lib/protocols/contracts"
+import {
+  badBaseReclaimDays,
+  badBaseUnderPct,
+  baseStopRefusals,
+} from "@/lib/trade/base-stop"
 import {
   baseStopDetection,
   DEFAULT_BASE_STOP_RECLAIM_DAYS,
@@ -78,6 +84,7 @@ import {
   GRID_PAIR_OUT_HINT,
   GRID_STEP_FEE_MULTIPLE,
   MAX_GRID_LEVELS,
+  MAX_GRID_ORDER_VOL_PCT,
   MAX_GRID_STOP_UNDER_PCT,
   MIN_GRID_LEVELS,
   type GridAnchor,
@@ -462,6 +469,33 @@ export function GridOrderDialog({
   // with them.
   const levelCount = manualOn ? rungCount : parsed(levels)
 
+  // One answer per box, shared by its red outline and its refusal below, so a
+  // box that refuses is always the box that is outlined.
+  const badLevels =
+    !manualOn &&
+    (levelCount === null ||
+      !Number.isInteger(levelCount) ||
+      levelCount < MIN_GRID_LEVELS ||
+      levelCount > MAX_GRID_LEVELS)
+  const typedPot = parsed(potPct)
+  const badPot = typedPot === null || !(typedPot > 0 && typedPot <= 100)
+  const typedGuard = parsed(maxOrderVolPct)
+  const badGuard =
+    typedGuard === null ||
+    !(typedGuard >= 0 && typedGuard <= MAX_GRID_ORDER_VOL_PCT)
+  // A line alert replaces the base stop and hides its boxes, and a box nobody
+  // can see must not refuse the grid.
+  const baseAsked = stopOn && baseOn && !lineChoice.enabled
+  const unusableBaseUnder =
+    parsed(baseUnderPct) === null || badBaseUnderPct(baseUnderPct)
+  const unusableBaseDays =
+    parsed(baseReclaimDays) === null || badBaseReclaimDays(baseReclaimDays)
+  const badBaseUnder = baseAsked && unusableBaseUnder
+  const badBaseDays = baseAsked && unusableBaseDays
+  // The reversed grid's stop goes on the End grid line, so without that line
+  // there is nothing to reverse into and the tick would never do anything.
+  const reverses = tpOn && reverseOn
+
   /**
    * The gap between rungs: the typed one, or the real one once the range was
    * dragged. Read off the dragged prices rather than written on the drop, so
@@ -617,11 +651,21 @@ export function GridOrderDialog({
       // Only meaningful beside a stop: a grid with no stop has nothing to
       // reverse on. Sent as false rather than hidden, so a stopless grid is
       // never remembered carrying a switch that can never fire.
-      reverseWhenStopped: stopOn && reverseOn,
+      reverseWhenStopped: stopOn && reverses,
       stopLoss: stopOn
         ? {
-            underPct: stopUnderPct ?? -1,
-            base: baseOn
+            // A line alert hides this stop, so one dragged too far is held at
+            // the most allowed instead of blocking the grid.
+            underPct:
+              stopUnderPct === null
+                ? -1
+                : lineChoice.enabled
+                  ? Math.min(stopUnderPct, MAX_GRID_STOP_UNDER_PCT)
+                  : stopUnderPct,
+            // Hidden behind a line alert, a base stop that cannot be used is
+            // left out instead of blocking the grid.
+            base: baseOn &&
+              !(lineChoice.enabled && (unusableBaseUnder || unusableBaseDays))
               ? {
                   underPct: parsed(baseUnderPct) ?? -1,
                   reclaimDays: parsed(baseReclaimDays) ?? -1,
@@ -652,11 +696,14 @@ export function GridOrderDialog({
     tpOn,
     takeProfitPct,
     stopUnderPct,
-    reverseOn,
+    reverses,
     stopOn,
     baseOn,
     baseUnderPct,
     baseReclaimDays,
+    lineChoice.enabled,
+    unusableBaseUnder,
+    unusableBaseDays,
   ])
 
   const plan = React.useMemo(
@@ -972,37 +1019,59 @@ export function GridOrderDialog({
     levelCount >= 1 &&
     (depths === null || depths.below > 99 || depths.above > 999)
 
-  // Every refusal the server would give, in the same order and wording as the
-  // server. It appears after a bad field loses focus or Place is pressed.
+  // Only a stop dragged on the chart can land here: one that follows the gap
+  // is held at the most a stop may sit past the range.
+  const stopTooFar =
+    stopOn &&
+    !lineChoice.enabled &&
+    stopUnderPct !== null &&
+    stopUnderPct > MAX_GRID_STOP_UNDER_PCT
+
+  // Every refusal the server would give, plus one for each box, in the order
+  // the boxes sit in the window. It appears after a bad field loses focus or
+  // Place is pressed. Rungs is asked before the range, because a count that
+  // is not a number leaves no range to ask about.
   const refusal =
     gap === null || !(gap > 0)
       ? "Type the gap between rungs as a percent above zero."
-      : tooFar
-        ? `${levelCount} rungs ${gapPct}% apart reach too far from the price. Use a smaller gap or fewer rungs.`
-        : top === null || bottom === null || !(top > 0) || !(bottom > 0)
-          ? anchor === "click"
-            ? `Set how far ${direction === "long" ? "below" : "above"} your click the grid reaches, and between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} levels.`
-            : "Both ends of the range need to be a percentage above zero."
-          : bottom >= top
-            ? "The bottom of the grid has to be below the top."
-            : borrowingInvalid
-              ? `Leverage must be a whole number from 1× to ${maxBorrowing}× on this market.`
-              : manualOn && badRung !== -1
-                ? `Rung ${gridRowRungNumber(badRung, rungs.length, direction)} needs a weight above zero and no more than 100.`
-                : manualOn && !rungsUsable
-                  ? `A hand-set grid needs between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} rungs.`
-                  : !params
-                    ? `Something here does not make sense yet. It needs between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} levels, and a weight above zero.`
-                    : plan &&
-                        plan.stepPct <= takerFeeRate * GRID_STEP_FEE_MULTIPLE
-                      ? "Those levels sit too close together to clear the trading fee. Each round trip would lose money. Use a wider range or fewer levels."
-                      : plan && plan.tooSmallIndex !== null
-                        ? manualOn
-                          ? `Rung ${gridRungNumber(plan.tooSmallIndex, plan.levels.length, direction)} is too small to be an order on this market. Give it a bigger share, or raise the share of the account.`
-                          : `Level ${plan.tooSmallIndex + 1} is too small to be an order on this market. Use fewer levels or a bigger share.`
-                        : stopPastLiquidation
-                          ? "The exchange would close this short out before the stop was reached, so the stop would never fire. Move the stop closer to the range, use less borrowing, use a smaller share of the account, or use fewer levels."
-                          : null
+      : badLevels
+        ? `Rungs has to be a whole number between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS}.`
+        : tooFar
+          ? `${levelCount} rungs ${gapPct}% apart reach too far from the price. Use a smaller gap or fewer rungs.`
+          : top === null || bottom === null || !(top > 0) || !(bottom > 0)
+            ? anchor === "click"
+              ? `Set how far ${direction === "long" ? "below" : "above"} your click the grid reaches, and between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} rungs.`
+              : "Both ends of the range need to be a percentage above zero."
+            : bottom >= top
+              ? "The bottom of the grid has to be below the top."
+              : badPot
+                ? "Share of account % has to be a number above zero and no more than 100."
+                : borrowingInvalid
+                  ? `Leverage must be a whole number from 1× to ${maxBorrowing}× on this market.`
+                  : manualOn && badRung !== -1
+                    ? `Rung ${gridRowRungNumber(badRung, rungs.length, direction)} needs a weight above zero and no more than 100.`
+                    : manualOn && !rungsUsable
+                      ? `A hand-set grid needs between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} rungs.`
+                      : badBaseUnder
+                        ? baseStopRefusals(direction).under
+                        : badBaseDays
+                          ? baseStopRefusals(direction).days
+                          : badGuard
+                            ? `Liquidity guard % has to be between 0 and ${MAX_GRID_ORDER_VOL_PCT}. 0 turns it off.`
+                            : stopTooFar
+                              ? `The stop can sit no more than ${MAX_GRID_STOP_UNDER_PCT}% past the range. Type the gap again to bring it back.`
+                              : !params
+                                ? "These settings do not make a grid yet. Check each box."
+                                : plan &&
+                                    plan.stepPct <= takerFeeRate * GRID_STEP_FEE_MULTIPLE
+                                  ? "Those rungs sit too close together to clear the trading fee. Each round trip would lose money. Use a wider gap or fewer rungs."
+                                  : plan && plan.tooSmallIndex !== null
+                                    ? manualOn
+                                      ? `Rung ${gridRungNumber(plan.tooSmallIndex, plan.levels.length, direction)} is too small to be an order on this market. Give it a bigger share, or raise the share of the account.`
+                                      : `Rung ${gridRungNumber(plan.tooSmallIndex, plan.levels.length, direction)} is too small to be an order on this market. Use fewer rungs or a bigger share.`
+                                    : stopPastLiquidation
+                                      ? "The exchange would close this short out before the stop was reached, so the stop would never fire. Move the stop closer to the range, use less borrowing, use a smaller share of the account, or use fewer rungs."
+                                      : null
 
   const ready = !busy && refusal === null && plan !== null
 
@@ -1262,14 +1331,14 @@ export function GridOrderDialog({
                   htmlFor="grid-levels"
                   hint={`How many ${entryWord(direction)}s the range is split into. ${MAX_GRID_LEVELS} is the most.`}
                 >
-                  Levels
+                  Rungs
                 </FieldLabel>
                 <Input
                   id="grid-levels"
                   inputMode="numeric"
                   value={levels}
                   disabled={busy}
-                  aria-invalid={showValidation && parsed(levels) === null}
+                  aria-invalid={showValidation && badLevels}
                   onChange={(event) => touched(setLevels)(event.target.value)}
                   onBlur={() => setShowValidation(true)}
                   className="bg-background"
@@ -1281,8 +1350,8 @@ export function GridOrderDialog({
                 htmlFor="grid-pot"
                 hint={
                   manualOn
-                    ? "The share of the account the whole grid may spend. The Rungs card divides this money between the levels."
-                    : "The share of the account the whole grid may spend. Every level gets the same amount."
+                    ? "The share of the account the whole grid may spend. The Rungs card divides this money between the rungs."
+                    : "The share of the account the whole grid may spend. Every rung gets the same amount."
                 }
               >
                 Share of account %
@@ -1292,7 +1361,7 @@ export function GridOrderDialog({
                 inputMode="decimal"
                 value={potPct}
                 disabled={busy}
-                aria-invalid={showValidation && parsed(potPct) === null}
+                aria-invalid={showValidation && badPot}
                 onChange={(event) => touched(setPotPct)(event.target.value)}
                 onBlur={() => setShowValidation(true)}
                 className="bg-background"
@@ -1522,24 +1591,45 @@ export function GridOrderDialog({
                 paired={pairedWithLadder} value={lineChoice} onChange={setLineChoice} />
               {/* No percent of its own: the stop sits one gap under the
                   bottom rung, the same gap the rungs keep — Tyler, 3 Sep
-                  2026. The line under says where that lands. */}
-              <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                <span>Sits past the range by</span>
-                <span className="tabular-nums">
-                  {stopUnderPct === null
-                    ? "-"
-                    : `${direction === "long" ? "−" : "+"}${pctText(stopUnderPct)}%`}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="grid-reverse-on"
-                  checked={reverseOn}
-                  disabled={busy}
-                  onCheckedChange={touched((next: boolean | "indeterminate") =>
-                    setReverseOn(next === true)
+                  2026. The lines under say where that lands and what it would
+                  cost. A line alert replaces this stop, so neither is true
+                  while one is chosen. */}
+              {lineChoice.enabled ? null : (
+                <>
+                  <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                    <span>Sits past the range by</span>
+                    <span className="tabular-nums">
+                      {stopUnderPct === null
+                        ? "-"
+                        : `${direction === "long" ? "−" : "+"}${pctText(stopUnderPct)}%`}
+                    </span>
+                  </div>
+                  {stopResultUsd === null ? null : (
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {`If every rung fills and the stop fires: ${formatSignedUsd(stopResultUsd)}, before fees.`}
+                    </p>
                   )}
-                />
+                </>
+              )}
+              <div className="flex items-center gap-2">
+                <DisabledReason
+                  disabled={busy || !tpOn}
+                  reason={
+                    busy
+                      ? "Trade is saving another change."
+                      : "Needs End grid, which is off in Advanced settings."
+                  }
+                >
+                  <Checkbox
+                    id="grid-reverse-on"
+                    checked={reverses}
+                    disabled={busy || !tpOn}
+                    onCheckedChange={touched(
+                      (next: boolean | "indeterminate") =>
+                        setReverseOn(next === true)
+                    )}
+                  />
+                </DisabledReason>
                 <FieldLabel
                   htmlFor="grid-reverse-on"
                   hint="When the stop fires, a grid running the other way is placed over the same range, with its stop on the End grid line. The new grid starts with this off. Needs End grid on."
@@ -1547,18 +1637,20 @@ export function GridOrderDialog({
                   Reverse on stop loss
                 </FieldLabel>
               </div>
-              <BaseStopFields
-                on={baseOn}
-                underPct={baseUnderPct}
-                reclaimDays={baseReclaimDays}
-                disabled={busy || lineChoice.enabled}
-                showErrors={showValidation}
-                direction={direction}
-                onOn={touched(setBaseOn)}
-                onUnderPct={touched(setBaseUnderPct)}
-                onReclaimDays={touched(setBaseReclaimDays)}
-                onBlur={() => setShowValidation(true)}
-              />
+              {lineChoice.enabled ? null : (
+                <BaseStopFields
+                  on={baseOn}
+                  underPct={baseUnderPct}
+                  reclaimDays={baseReclaimDays}
+                  disabled={busy}
+                  showErrors={showValidation}
+                  direction={direction}
+                  onOn={touched(setBaseOn)}
+                  onUnderPct={touched(setBaseUnderPct)}
+                  onReclaimDays={touched(setBaseReclaimDays)}
+                  onBlur={() => setShowValidation(true)}
+                />
+              )}
             </>
           </OptionCard>
 
@@ -1583,8 +1675,14 @@ export function GridOrderDialog({
                 id="grid-tp-on"
                 checked={tpOn}
                 disabled={busy}
-                onCheckedChange={touched((next: boolean | "indeterminate") =>
-                  setTpOn(next === true)
+                onCheckedChange={touched(
+                  (next: boolean | "indeterminate") => {
+                    setTpOn(next === true)
+                    // Reverse on stop loss needs this line. It comes off with
+                    // it, and switching the line back on never ticks it again:
+                    // flipping the grid round is always a fresh choice.
+                    setReverseOn(false)
+                  }
                 )}
               />
               <FieldLabel
@@ -1626,7 +1724,7 @@ export function GridOrderDialog({
                 hint={
                   direction === "long"
                     ? "Price past the top slides the range up behind it. End grid stays fixed."
-                    : "Careful: walks the grid towards its loss, adding one higher short per pass. Sold levels keep their buy-backs."
+                    : "Careful: walks the grid towards its loss, adding one higher short per pass. Sold rungs keep their buy-backs."
                 }
               >
                 Follow price up
@@ -1645,7 +1743,7 @@ export function GridOrderDialog({
                 htmlFor="grid-follow-down"
                 hint={
                   direction === "long"
-                    ? "Careful: walks the grid towards its loss, adding one lower buy per pass. Filled levels keep their sells."
+                    ? "Careful: walks the grid towards its loss, adding one lower buy per pass. Filled rungs keep their sells."
                     : "Price past the bottom slides the range down behind it. End grid stays fixed."
                 }
               >
@@ -1668,7 +1766,7 @@ export function GridOrderDialog({
             {pairOut && plan ? (
               <p className="text-xs text-muted-foreground">
                 {pairOutWorstUsd === null
-                  ? "This shape makes no pairs, so the switch would do nothing. Use more levels."
+                  ? "This shape makes no pairs, so the switch would do nothing. Use more rungs."
                   : pairOutWorstUsd > 0
                     ? `Worst pair as drawn: makes ${formatUsd(pairOutWorstUsd)}.`
                     : `Worst pair as drawn: loses ${formatUsd(Math.abs(pairOutWorstUsd))}. Put more of the money on the far rungs in the Rungs card, or leave this off.`}
@@ -1686,7 +1784,7 @@ export function GridOrderDialog({
                 inputMode="decimal"
                 value={maxOrderVolPct}
                 disabled={busy}
-                aria-invalid={showValidation && parsed(maxOrderVolPct) === null}
+                aria-invalid={showValidation && badGuard}
                 onChange={(event) =>
                   touched(setMaxOrderVolPct)(event.target.value)
                 }
@@ -1702,13 +1800,10 @@ export function GridOrderDialog({
             refusal and the button that explains it stay on screen. */}
       <div className="border-t p-3">
         {pairedWithLadder ? (
-          <p className="pb-3 text-xs text-muted-foreground">
-            This coin already has a ladder. Placing this grid pairs the two: the
-            grid's stop must sit above the ladder's first buy, and on the
-            exchange they still share one position: one pot of margin and one
-            borrowing choice and one liquidation price. If the ladder falls far
-            enough, the exchange can close the grid's coins with it.
-          </p>
+          <PairedOrderNotice
+            line="The exchange can close this and the ladder."
+            tip="This coin already has a ladder, so placing this grid pairs the two. The grid's stop must sit above the ladder's first buy. On the exchange they share one position, with one pot of margin, one leverage and one liquidation price. If the ladder falls far enough, the exchange can close the grid's coins with it."
+          />
         ) : null}
         {overPromised && gridsNeed !== null ? (
           <p className={cn("pb-3 text-xs", WARNING)}>

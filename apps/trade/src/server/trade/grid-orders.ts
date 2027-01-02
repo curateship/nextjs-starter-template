@@ -722,7 +722,12 @@ export async function updateGridStop(
     await validateGridLineStop(userId, grid.marketKey, input.lineStop)
   }
   if (input.lineStop !== undefined) plan.lineStop = input.lineStop
-  updateGridStopPlan(plan, input.stopLoss, input.reverseWhenStopped)
+  updateGridStopPlan(
+    plan,
+    input.stopLoss,
+    input.reverseWhenStopped,
+    input.lineStop !== undefined
+  )
 
   // Write the new stop onto the position right now, and remember exactly what
   // was written — anything else there later means a hand moved it.

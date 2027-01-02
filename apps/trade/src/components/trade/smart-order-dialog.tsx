@@ -14,6 +14,7 @@ import {
   parseOrderNumber as parsed,
   useOrderWindowForm,
 } from "@/components/trade/order-window-form"
+import { PairedOrderNotice } from "@/components/trade/paired-order-notice"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ladderBase } from "@/lib/trade/ladder-base-cache"
@@ -84,6 +85,9 @@ export type DcaPreview = {
   /** Move every mirrored exit while preserving the gaps between them. */
   onMoveExit?: (exitIndex: number, exitPx: number) => void | Promise<boolean>
 }
+
+/** How long the base may take before Place says it is being read. */
+const BASE_READ_SLOW_MS = 250
 
 export function SmartOrderDialog({
   state,
@@ -161,6 +165,13 @@ export function SmartOrderDialog({
   // read, because what is shown has to be what is placed.
   const [basePx, setBasePx] = React.useState<number | null>(null)
   const [baseRead, setBaseRead] = React.useState(false)
+  // Most reads land in a blink, and a button that says "Reading the base" for
+  // one frame is a flicker, so the words wait a moment before they show.
+  const [readIsSlow, setReadIsSlow] = React.useState(false)
+  React.useEffect(() => {
+    const timer = setTimeout(() => setReadIsSlow(true), BASE_READ_SLOW_MS)
+    return () => clearTimeout(timer)
+  }, [])
 
   React.useEffect(() => {
     let stale = false
@@ -384,16 +395,17 @@ export function SmartOrderDialog({
     !busy &&
     refusal === null &&
     plan !== null
-  const blockedReason =
-    refusal ??
-    (form.anchor === "base" && !baseRead
-      ? "Still reading the confirmed base for this market."
-      : "Finish the ladder settings before placing it.")
+  // Nothing is wrong while the base is on its way, so a press does nothing
+  // and the button says what it is waiting for.
+  const waitingOnBase = form.anchor === "base" && !baseRead
+  const showWaiting = waitingOnBase && readIsSlow && !busy
   const submit = async () => {
-    if (busy) return
+    if (busy || waitingOnBase) return
     if (!ready || !params) {
       setShowValidation(true)
-      showErrorToast(blockedReason)
+      showErrorToast(
+        refusal ?? "Finish the ladder settings before placing it."
+      )
       return
     }
     const placed = await onPlace({
@@ -444,6 +456,7 @@ export function SmartOrderDialog({
             plannedRungs={plan?.rungs}
             volumeCapped={plan?.volumeCapped}
             marketBuyFirstOption
+            showAccountMoney
             onChange={changeForm}
             onBlur={() => setShowValidation(true)}
           />
@@ -457,26 +470,27 @@ export function SmartOrderDialog({
             the same thing. */}
       <div className="border-t p-3">
         {pairedWithGrid ? (
-          <p className="pb-3 text-xs text-muted-foreground">
-            This coin already has a grid. Placing this ladder pairs the two: the
-            grid's stop must sit above this ladder's first buy, and on the
-            exchange they still share one position: one pot of margin and one
-            liquidation price. If this ladder falls far enough, the exchange can
-            close the grid's coins with it.
-          </p>
+          <PairedOrderNotice
+            line="The exchange can close this and the grid."
+            tip="This coin already has a grid, so placing this ladder pairs the two. The grid's stop must sit above this ladder's first buy. On the exchange they share one position, with one pot of margin, one leverage and one liquidation price. If this ladder falls far enough, the exchange can close the grid's coins with it."
+          />
         ) : null}
         <Button
           type="button"
           onClick={() => void submit()}
-          disabled={busy}
+          disabled={busy || showWaiting}
           className={cn("w-full", BUY_BUTTON)}
         >
-          {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+          {busy || showWaiting ? (
+            <Loader2Icon className="size-4 animate-spin" />
+          ) : null}
           {/* "Long", not "buy" — Tyler's word for it, the way a short
               grid's entries are "shorts". */}
-          {`Place${plan ? ` ${plan.rungs.length}` : ""} long${
-            plan && plan.rungs.length === 1 ? "" : "s"
-          }`}
+          {showWaiting
+            ? "Reading the base"
+            : `Place${plan ? ` ${plan.rungs.length}` : ""} long${
+                plan && plan.rungs.length === 1 ? "" : "s"
+              }`}
         </Button>
       </div>
     </FloatingOrderWindow>

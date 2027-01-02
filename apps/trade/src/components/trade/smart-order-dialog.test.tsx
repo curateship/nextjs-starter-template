@@ -13,6 +13,8 @@ vi.mock("@/lib/api/trade/smart-orders", () => ({
   loadSmartGridParams: vi.fn(async () => ({ params: null })),
 }))
 
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn() }))
+
 import {
   SmartOrderDialog,
   type DcaPreview,
@@ -20,7 +22,9 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { MarketRow } from "@/lib/protocols/contracts"
 import { defaultDcaParams, resizedDcaDeviations } from "@/lib/trade/dca"
+import { ladderBase } from "@/lib/trade/ladder-base-cache"
 import { rememberDcaPrefs } from "@/lib/trade/smart-prefs-cache"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 Object.assign(globalThis, {
   ResizeObserver: class {
@@ -162,6 +166,159 @@ describe("the DCA ladder window", () => {
       rungDollars.reduce((sum, dollars) => sum + dollars, 0),
       1
     )
+  })
+
+  const openLadder = (
+    props: Partial<React.ComponentProps<typeof SmartOrderDialog>> = {}
+  ) =>
+    act(async () =>
+      root.render(
+        <TooltipProvider>
+          <SmartOrderDialog
+            state={{ px: 100, x: 20, y: 20 }}
+            market={market}
+            equity={10000}
+            free={10000}
+            interval="15m"
+            busy={false}
+            onPreview={() => undefined}
+            onPlace={vi.fn(async () => false)}
+            onClose={() => undefined}
+            {...props}
+          />
+        </TooltipProvider>
+      )
+    )
+
+  it("waits for a slow base on the button instead of showing an error", async () => {
+    let land: (value: { basePx: number | null }) => void = () => undefined
+    vi.mocked(ladderBase).mockReturnValueOnce(
+      new Promise((resolve) => {
+        land = resolve
+      })
+    )
+    vi.useFakeTimers()
+    try {
+      rememberDcaPrefs({ ...defaultDcaParams(), anchor: "base" })
+      const onPlace = vi.fn(async () => false)
+      await openLadder({ onPlace })
+      const place = () =>
+        [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) =>
+          /^(Place|Reading)/.test(button.textContent ?? "")
+        )!
+      // A fast read never flashes the words, and a press meanwhile is quiet.
+      expect(place().textContent).toMatch(/^Place/)
+      await act(async () => place().click())
+      await act(async () => vi.advanceTimersByTime(300))
+      expect(place().textContent).toBe("Reading the base")
+      expect(place().disabled).toBe(true)
+      expect(showErrorToast).not.toHaveBeenCalled()
+      expect(onPlace).not.toHaveBeenCalled()
+
+      await act(async () => land({ basePx: 100 }))
+      expect(place().textContent).toMatch(/^Place \d+ longs$/)
+      await act(async () => place().click())
+      expect(onPlace).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("never waits for the base on a ladder hung from the click", async () => {
+    vi.mocked(ladderBase).mockReturnValueOnce(new Promise(() => undefined))
+    rememberDcaPrefs({ ...defaultDcaParams(), anchor: "click" })
+    await openLadder()
+    await act(async () => new Promise((done) => setTimeout(done, 300)))
+    expect(host.textContent).not.toContain("Reading the base")
+  })
+
+  it("says why the bin and Add rung are greyed out", async () => {
+    const rungs = (count: number) =>
+      Array.from({ length: count }, () => ({ deviation: 1 }))
+    const reasonFor = async (button: Element) => {
+      const wrapper = button.parentElement as HTMLElement
+      expect(wrapper.tabIndex).toBe(0)
+      await act(async () => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Tab", bubbles: true })
+        )
+        wrapper.focus()
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+      return document.querySelector('[role="tooltip"]')?.textContent
+    }
+    rememberDcaPrefs({ ...defaultDcaParams(), anchor: "click", rungs: rungs(1) })
+    await openLadder()
+    const bin = host.querySelector<HTMLButtonElement>(
+      '[aria-label="Remove rung 1"]'
+    )!
+    expect(bin.disabled).toBe(true)
+    expect(await reasonFor(bin)).toContain("A ladder needs at least 1 rung.")
+
+    await act(async () => root.render(null))
+    rememberDcaPrefs({ ...defaultDcaParams(), anchor: "click", rungs: rungs(20) })
+    await openLadder()
+    const add = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Add rung"
+    )!
+    expect(add.disabled).toBe(true)
+    expect(await reasonFor(add)).toContain("A ladder takes at most 20 rungs.")
+  })
+
+  it("says in one line that a paired ladder can be closed with its grid", async () => {
+    await openLadder({ pairedWithGrid: true })
+    expect(host.querySelector("[data-paired-notice] p")?.textContent).toBe(
+      "The exchange can close this and the grid."
+    )
+  })
+
+  it("says what the account puts up once the ladder borrows", async () => {
+    const open = async (leverage: number) => {
+      rememberDcaPrefs({ ...defaultDcaParams(), anchor: "click", leverage })
+      await act(async () =>
+        root.render(
+          <TooltipProvider>
+            <SmartOrderDialog
+              key={leverage}
+              state={{ px: 100, x: 20, y: 20 }}
+              market={market}
+              equity={10000}
+              free={10000}
+              interval="15m"
+              busy={false}
+              onPreview={() => undefined}
+              onPlace={vi.fn(async () => false)}
+              onClose={() => undefined}
+            />
+          </TooltipProvider>
+        )
+      )
+    }
+    const dollars = (selector: string) =>
+      Number(
+        host
+          .querySelector(selector)!
+          .lastElementChild!.textContent!.replace(/[$,]/g, "")
+      )
+    await open(1)
+    expect(host.querySelector("[data-dca-ladder-account]")).toBeNull()
+
+    await open(5)
+    expect(dollars("[data-dca-ladder-account]")).toBeCloseTo(
+      dollars("[data-dca-ladder-total]") / 5,
+      1
+    )
+    const before = dollars("[data-dca-ladder-account]")
+    await act(async () =>
+      host.querySelector("#smart-leverage")!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+      )
+    )
+    expect(dollars("[data-dca-ladder-account]")).toBeCloseTo(
+      dollars("[data-dca-ladder-total]") / 6,
+      1
+    )
+    expect(before).toBeGreaterThan(0)
   })
 
   it("places the last-rung percentage changed by the chart", async () => {

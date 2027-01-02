@@ -3879,6 +3879,47 @@ describe("changing a live grid while it is flat", () => {
     expect(disabled.grid.plan.takeProfitPx).toBeNull()
   })
 
+  it("keeps a dragged stop's price when only Reverse on stop loss changes", async () => {
+    await restingGrid(105)
+    const plan = await gridPlan()
+    const stopLoss = { mode: "fixed", underPct: 2, px: 70, base: null }
+    await database
+      .update(tradeSmartLadders)
+      .set({ plan: { ...plan, stopLoss } as GridPlan })
+      .where(eq(tradeSmartLadders.id, "grid-1"))
+    await updateLiveGridStop(userId, wallet, {
+      gridId: "grid-1",
+      stopLoss: { underPct: 2, base: null },
+      reverseWhenStopped: true,
+    })
+    expect(await gridPlan()).toMatchObject({ reverseWhenStopped: true, stopLoss })
+
+    // Clearing a line alert does not bring an old dragged price back.
+    await updateLiveGridStop(userId, wallet, {
+      gridId: "grid-1",
+      stopLoss: { underPct: 2, base: null },
+      lineStop: null,
+    })
+    expect((await gridPlan()).stopLoss?.mode).toBe("percent")
+  })
+
+  it("takes Reverse on stop loss off with End grid and leaves the stop alone", async () => {
+    await restingGrid(105)
+    const plan = await gridPlan()
+    const stopLoss = { mode: "fixed", underPct: 2, px: 70, base: null }
+    await database
+      .update(tradeSmartLadders)
+      .set({ plan: { ...plan, reverseWhenStopped: true, stopLoss } as GridPlan })
+      .where(eq(tradeSmartLadders.id, "grid-1"))
+
+    const { grid } = await updateLiveGridEnd(userId, wallet, {
+      gridId: "grid-1",
+      abovePct: null,
+    })
+    expect(grid.plan.reverseWhenStopped).toBe(false)
+    expect(grid.plan.stopLoss).toMatchObject(stopLoss)
+  })
+
   it("keeps the grid running when its adjustment price is refused", async () => {
     await restingGrid()
     const logged = vi.spyOn(console, "error").mockImplementation(() => {})

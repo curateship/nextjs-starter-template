@@ -38,6 +38,9 @@ export const MAX_GRID_LEVELS = 20
 /** Fewer than this is not a grid: one level is a limit buy with a limit sell. */
 export const MIN_GRID_LEVELS = 2
 
+/** The most a liquidity guard may let one buy take of a day's volume, in percent. */
+export const MAX_GRID_ORDER_VOL_PCT = 5
+
 const DEFAULT_GRID_LEVELS = 12
 
 /** Most of the account the whole grid may ever spend, in percent. */
@@ -103,9 +106,9 @@ export const GRID_DIRECTION_PICKER_LABELS: Record<GridDirection, string> = {
 
 /** What each direction means, for the tooltip beside the control. */
 export const GRID_DIRECTION_HINTS: Record<GridDirection, string> = {
-  long: "Buy the dips: buy at each level, sell one step above it. Earns while a coin chops or drifts up.",
+  long: "Buy the dips: buy at each rung, sell one step above it. Earns while a coin chops or drifts up.",
   short:
-    "Short the rallies: short at each level, buy back one step below it. Earns while a coin chops or drifts down.",
+    "Short the rallies: short at each rung, buy back one step below it. Earns while a coin chops or drifts down.",
 }
 
 /**
@@ -371,15 +374,15 @@ export const GRID_ANCHOR_HINTS: Record<
 > = {
   long: {
     price:
-      "The range opens around today's price. Placing buys nothing. Each level waits for its own price.",
+      "The range opens around today's price. Placing buys nothing. Each rung waits for its own price.",
     click:
-      "Your right-click becomes the top buy and the grid hangs under it. Each level waits for its own price.",
+      "Your right-click becomes the top buy and the grid hangs under it. Each rung waits for its own price.",
   },
   short: {
     price:
-      "The range opens around today's price. Placing shorts nothing. Each level waits for its own price.",
+      "The range opens around today's price. Placing shorts nothing. Each rung waits for its own price.",
     click:
-      "Your right-click becomes the lowest short and the grid sits above it. Each level waits for its own price.",
+      "Your right-click becomes the lowest short and the grid sits above it. Each rung waits for its own price.",
   },
 }
 
@@ -479,7 +482,7 @@ export const gridParamsSchema = z.object({
    * Liquidity guard: no single buy bigger than this share of the coin's
    * last-24-hours volume, so thin coins get small orders. 0 = off.
    */
-  maxOrderVolPct: z.number().min(0).max(5),
+  maxOrderVolPct: z.number().min(0).max(MAX_GRID_ORDER_VOL_PCT),
   spacing: z.enum(GRID_SPACINGS).default("even"),
   /** How the pot is split between the levels. See `GRID_SIZINGS`. */
   sizing: z.enum(GRID_SIZINGS).default("even"),
@@ -1645,7 +1648,7 @@ const gridPlanSchema = z.object({
    * re-sizes under the same rule it was drawn with rather than quietly
    * dropping it. Zero on a grid saved before this existed, which is off.
    */
-  maxOrderVolPct: z.number().min(0).max(5).default(0),
+  maxOrderVolPct: z.number().min(0).max(MAX_GRID_ORDER_VOL_PCT).default(0),
   /** When this grid came into existence, in epoch milliseconds. */
   startedAt: z.number().default(0),
   /** The market's rules, frozen at placement — the engine re-sizes from these. */
