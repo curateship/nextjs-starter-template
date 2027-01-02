@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router"
-import { CheckIcon, ClipboardListIcon, DumbbellIcon, HandIcon, PlayIcon, SendIcon, UserPlusIcon, XIcon, type LucideIcon } from "lucide-react"
+import { CalendarIcon, CalendarRangeIcon, CheckIcon, ClipboardListIcon, DumbbellIcon, HandIcon, PlayIcon, SendIcon, TagIcon, UserIcon, UserPlusIcon, XIcon, type LucideIcon } from "lucide-react"
 
 import { Dot } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
@@ -7,6 +7,8 @@ import { CheckInView, checkInWeekWords } from "@/components/fitness/coaching/che
 import { useProgramAction } from "@/components/fitness/program/use-program-action"
 import type { ProgramsPage, ProgramsSectionProps } from "@/components/fitness/programs/programs-section"
 import { WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
@@ -53,8 +55,9 @@ export function useNeedActions(page: Pick<ProgramsPage, "preferences">) {
     if (need.kind === "coach") {
       const answer = (accept: boolean) => () => void act(() => changeMyCoach({ action: "answer", coachId: need.id, accept }))
       return [
-        { tick: "decline", label: "Decline", icon: XIcon, busy, act: answer(false) },
-        { tick: "answer", label: "Accept", icon: CheckIcon, primary: true, busy, act: answer(true) },
+        // An answer somebody waits for is always a button, so nobody can hide it.
+        { tick: "decline", label: "Decline", icon: XIcon, pinned: true, busy, act: answer(false) },
+        { tick: "answer", label: "Accept", icon: CheckIcon, primary: true, pinned: true, busy, act: answer(true) },
       ]
     }
     return [
@@ -64,6 +67,7 @@ export function useNeedActions(page: Pick<ProgramsPage, "preferences">) {
         short: "Send",
         icon: SendIcon,
         primary: true,
+        pinned: true,
         width: WIDE_DROPDOWN,
         view: (dropdown) => <CheckInView {...dropdown} week={need.week} unit={page.preferences.unit} />,
       },
@@ -71,7 +75,7 @@ export function useNeedActions(page: Pick<ProgramsPage, "preferences">) {
   }
 }
 
-/** The Needs you tab: what waits for an answer, each with its line and its buttons on the right. */
+/** The Needs you tab: what waits for an answer. On the right, Details says what it is, with its line, and the buttons are in the footer. */
 export function NeedsSection({ page, search, frame, tabs, onChanged }: ProgramsSectionProps) {
   const needs = needsYou(page)
   const actionsOf = useNeedActions(page)
@@ -104,7 +108,7 @@ export function NeedsSection({ page, search, frame, tabs, onChanged }: ProgramsS
           sortable: false,
           cell: (need) => ({ name: needWords(need).title, line: needWords(need).line, lead: <Dot className={STATUS_DOT.waiting} /> }),
         }}
-        columns={[{ key: "kind", label: "Kind", sortable: false, className: "hidden md:hidden @xl:table-cell", cell: (need) => KINDS[need.kind].label }]}
+        columns={[{ key: "kind", label: "Type", sortable: false, className: "hidden md:hidden @xl:table-cell", cell: (need) => KINDS[need.kind].label }]}
         sort="what"
         direction="asc"
         onSort={() => undefined}
@@ -124,7 +128,17 @@ export function NeedsSection({ page, search, frame, tabs, onChanged }: ProgramsS
           title={needWords(open).title}
           status={{ label: "Needs you", dot: STATUS_DOT.waiting }}
           hideLabel="Hide what needs you"
-          body={<p className="text-sm text-muted-foreground">{needWords(open).line}</p>}
+          body={
+            <RecordDetails storageId="fitness-need-details">
+              <PropertyRows>
+                <PropertyFact icon={<TagIcon />} label="Type" value={KINDS[open.kind].label} />
+                {open.kind === "workout" ? <PropertyFact icon={<CalendarIcon />} label="Started" value={formatDay(open.day)} /> : null}
+                {open.kind === "coach" ? <PropertyFact icon={<UserIcon />} label="Coach" value={open.name} /> : null}
+                {open.kind === "check-in" ? <PropertyFact icon={<CalendarRangeIcon />} label="Week" value={checkInWeekWords(open.week)} /> : null}
+              </PropertyRows>
+              <p className="pt-2 text-sm text-muted-foreground">{needWords(open).line}</p>
+            </RecordDetails>
+          }
           footer={<RecordFooter kind={`fitness-need-${open.kind}`} defaults={["answer", "decline"]} label="More" actions={actionsOf(open)} />}
         />
       ) : (

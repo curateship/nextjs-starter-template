@@ -20,7 +20,7 @@ import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { CostField, DayFacts, DayValue, PhotosLine, RatingLine, ShowMore, TimeFields, useContactLines } from "@/components/travel/activity-details"
 import { TickRow } from "@/components/travel/place-choices"
-import { BoxLine, ChoiceLine, DoneLine, TickLine, TypeLine, useContactCard, Value } from "@/components/travel/record-lines"
+import { BoxLine, ChoiceLine, DoneLine, generalTab, TickLine, TypeLine, useContactTab, Value } from "@/components/travel/record-lines"
 import { useRepeatActions } from "@/components/travel/repeat-actions"
 import { RepeatFields, type RepeatDays } from "@/components/travel/repeat-fields"
 import { onlyTimes, SCOPE_LABEL, type Scope } from "@/components/travel/repeat-saving"
@@ -58,7 +58,7 @@ function changedDays(rule: RepeatRule, next: RepeatDays): Partial<RepeatDays> {
 }
 
 /**
- * An open repeat's Details and Contact cards (Travel features 9, parts 11 to 33
+ * An open repeat's Details, with Contact as a tab of it (Travel features 9, parts 11 to 33
  * and 108 to 132). Changes for is first, since it decides which days every other
  * line changes. `picked` are the days ticked under Pick days.
  */
@@ -97,12 +97,14 @@ export function RepeatDetails({
   // Rated once for the whole repeat, once one of its days is Done or over.
   const rates = runs.some((each) => each.done || dayHasPassed(trip, each.day!))
   const rows = useShorterPanel(card, typeOf(card, typesById), rates)
-  const contact = useContactCard(useContactLines(card, { place: rows.place, closed: locked }))
+  const contact = useContactTab(useContactLines(card, { place: rows.place, closed: locked }))
   const off = offSince(repeat.offDays)
   const idBase = `repeat-${repeat.id}`
   return (
-    <>
-      <RecordDetails storageId="travel-activity-details">
+    <RecordDetails
+      storageId="travel-activity-details"
+      tabs={[
+        generalTab(
         <PropertyRows>
           {run ? (
             <ChoiceLine
@@ -177,7 +179,7 @@ export function RepeatDetails({
           </BoxLine>
           {/* By this day's own time, whichever days the lines above change. */}
           <DayFacts activity={card} />
-          {contact.inDetails}
+          {contact.inGeneral}
           <OnlyInLine repeat={repeat} readOnly={locked} onSave={patch} />
           <BoxLine
             icon={<BanknoteIcon />}
@@ -257,9 +259,10 @@ export function RepeatDetails({
           {rows.showMore ? <ShowMore onClick={rows.showMore} /> : null}
           <PhotosLine activity={card} />
         </PropertyRows>
-      </RecordDetails>
-      {contact.card}
-    </>
+        ),
+        contact.tab,
+      ]}
+    />
   )
 }
 

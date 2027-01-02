@@ -1,9 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { HistoryIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PROPERTY_LINK } from "@/components/shared/property-rows"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { withTips } from "@/components/travel/activity-actions"
@@ -29,8 +27,10 @@ import { sectionSearch } from "@/lib/travel/trips-search"
  * The place picked in the Places section, in the right panel (Tyler,
  * 12 Nov 2026), and one of his on a trip's own list.
  *
- * - **Cards:** Details with its photo last, Contact, and Visits when he has
- *   been more than once (Travel trips 4, part 5), all in `place-details.tsx`.
+ * - **Cards:** Details with its photo last, whose tabs are General, Contact
+ *   and, when he has been more than once, Visits (Tyler, 1 Jan 2027: "Combine
+ *   relevant blocks into one big block with horizontal tabs"), in
+ *   `place-details.tsx`. Then Quick notes.
  *   On a saved place the lines change it and its notes come last, and a click
  *   on its name in the header renames it (Travel polish 7, part 22); in the Bin
  *   or with no signal they only read. A place from a trip has its rating and
@@ -109,9 +109,9 @@ export function PlaceRecord({
                   type={type}
                   readOnly={readOnly}
                   addHint={!readOnly && !actions.some((action) => action.tick === "add")}
+                  visits={row.kind === "trip" && visitCount(row) > 1 ? { count: visitCount(row), lines: <Visits row={row} /> } : undefined}
                   onCardChange={onCardChange}
                 />
-                {row.kind === "trip" && visitCount(row) > 1 ? <Visits row={row} /> : null}
                 {reading?.error || reading?.line ? (
                   <RecordNotes>
                     {reading.error ? (
@@ -161,27 +161,28 @@ function useSavedTips(onChange: (placeId: string, change: Partial<SavedPlace>) =
   return { writing, add }
 }
 
-/** Every visit to a place, the latest first, each opening its card on its trip; Before Travel is last and opens the saved place. */
+/**
+ * Every visit to a place, the latest first, each opening its card on its trip; Before Travel is last and opens the
+ * saved place. It is the Visits tab of the place's Details.
+ */
 function Visits({ row }: { row: Extract<PlaceRow, { kind: "trip" }> }) {
   return (
-    <PanelCard icon={<HistoryIcon />} storageId="travel-place-visits" title="Visits" meta={visitCount(row)}>
-      <ul className="-mx-2 grid">
-        {row.visits.map((visit) => (
-          <li key={visit.id}>
-            <Link to="/trips/$tripId" params={{ tripId: visit.tripId }} search={{ open: visit.id }} className={PROPERTY_LINK}>
-              <span className="min-w-0 flex-1 truncate">{visitLine(visit)}</span>
-              <RatingValue rating={visit.rating} className="shrink-0 text-xs" />
-            </Link>
-          </li>
-        ))}
-        {row.before ? (
-          <li>
-            <Link to="/trips" search={sectionSearch("places", { open: row.before.id })} className={PROPERTY_LINK}>
-              <span className="min-w-0 flex-1 truncate">{BEFORE_TRAVEL}</span>
-            </Link>
-          </li>
-        ) : null}
-      </ul>
-    </PanelCard>
+    <ul className="-mx-2 grid" aria-label="Visits">
+      {row.visits.map((visit) => (
+        <li key={visit.id}>
+          <Link to="/trips/$tripId" params={{ tripId: visit.tripId }} search={{ open: visit.id }} className={PROPERTY_LINK}>
+            <span className="min-w-0 flex-1 truncate">{visitLine(visit)}</span>
+            <RatingValue rating={visit.rating} className="shrink-0 text-xs" />
+          </Link>
+        </li>
+      ))}
+      {row.before ? (
+        <li>
+          <Link to="/trips" search={sectionSearch("places", { open: row.before.id })} className={PROPERTY_LINK}>
+            <span className="min-w-0 flex-1 truncate">{BEFORE_TRAVEL}</span>
+          </Link>
+        </li>
+      ) : null}
+    </ul>
   )
 }

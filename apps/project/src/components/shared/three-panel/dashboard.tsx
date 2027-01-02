@@ -1,5 +1,5 @@
 import * as React from "react"
-import { getRouteApi, useRouter } from "@tanstack/react-router"
+import { getRouteApi, useNavigate, useRouter } from "@tanstack/react-router"
 
 import { useCrmFrame } from "@/components/crm/crm-frame"
 import { ListNoticeProvider } from "@/components/crm/crm-row"
@@ -195,6 +195,10 @@ export function useDashboard<Read extends DashboardRead, Search extends Record<s
  * - **Right:** the record open. The first row opens on arrival, and the
  *   dashboard goes back to where it was.
  *
+ * `?setting=` names one row of the ⋮'s Settings: the ⋮ opens at it, and closing
+ * it leaves the dashboard where it was. A dashboard takes only the names it has
+ * in its search reader, so an old one opens the dashboard as usual.
+ *
  * The frame stays while the row changes, so the left panel, its ⋮ and
  * anything typed there carry on across a switch. Every dashboard drawn here
  * shares one saved width for each side panel, unless it hands over `layoutKeys`.
@@ -207,6 +211,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   rows,
   current = dash.section,
   onPick,
+  onRepick,
   add,
   addLabel,
   settings,
@@ -238,6 +243,8 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   current?: string
   /** Overview or a row was clicked, with the filters that row was left with. */
   onPick: (key: string, filters: Partial<Search>) => void
+  /** A click on the row already showing, such as back from something that took the list's place. Left out, it does nothing. */
+  onRepick?: (key: string) => void
   add: React.ReactNode
   addLabel: string
   /** The dashboard's own rows in the ⋮'s Settings tab. */
@@ -272,9 +279,21 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   const { section, read, widgets, menu, place, setRightSpot } = dash
   const changeSections = readOnly ? undefined : dash.changeSections
   const onOverview = section === "overview"
+  // A list can draw straight on the page, and can have no record beside it: a flow's builder, with its own panels.
+  const bareMiddle = onOverview || (place?.bare ?? false)
+  const hasRight = !onOverview && (place?.hasRight ?? true)
   const { openAt } = menu
   const manageWidgets = React.useCallback(() => openAt("widgets"), [openAt])
   const label = place?.rightLabel || recordLabel
+  const navigate = useNavigate()
+  const { setting } = dash.search
+  const asked =
+    typeof setting === "string"
+      ? {
+          setting,
+          onClosed: () => void navigate({ to: ".", search: ({ setting: _setting, ...rest }: Record<string, unknown>) => rest, replace: true }),
+        }
+      : null
   const dashboards: DashboardsBlockRows = {
     current,
     rows: [
@@ -284,6 +303,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
     hidden: read?.sections.hidden ?? [],
     order: read?.sections.order,
     onPick: (key) => onPick(key, key === "overview" ? {} : dash.recall(key)),
+    onRepick,
     onHide: changeSections && ((hidden) => changeSections({ hidden } as Partial<Read["sections"]>)),
     onReorder: changeSections && ((next) => changeSections({ order: next } as Partial<Read["sections"]>)),
   }
@@ -294,7 +314,14 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
           listTabs.tabs.map((tab) => tab.key),
           read?.sections.tabs
         ).flatMap((key) => listTabs.tabs.find((tab) => tab.key === key) ?? []),
-        onReorder: changeSections && ((next) => changeSections({ tabs: next } as Partial<Read["sections"]>)),
+        // A dashboard can have tabs under more than one row, all kept in one
+        // list, so a drag in one keeps the order of the others.
+        onReorder:
+          changeSections &&
+          ((next) =>
+            changeSections({
+              tabs: [...(read?.sections.tabs ?? []).filter((key) => !next.includes(key)), ...next],
+            } as Partial<Read["sections"]>)),
       }
     : null
 
@@ -304,7 +331,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
       <RightCoverProvider value={read?.page.coverUrl ?? null}>
         <ManageWidgetsProvider value={manageWidgets}>
           <ThreePanels
-            layoutKey={onOverview ? layoutKeys.overview : layoutKeys.lists}
+            layoutKey={hasRight ? layoutKeys.lists : layoutKeys.overview}
             place={{
               key: placeKey,
               search: dash.search,
@@ -355,19 +382,21 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
                   blocks={blocks}
                   readOnly={readOnly}
                   held={held}
+                  asked={asked}
                 />
               ),
             }}
             middle={{
               label: sectionLabel,
-              bare: onOverview,
+              bare: bareMiddle,
               content: (
                 // The container its tables measure, so their columns drop out as the middle narrows.
                 // A list's empty line wraps, so a phone never scrolls sideways to read it.
                 <div
                   className={cn(
                     "@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal",
-                    !onOverview && ["bg-card", middleGutterClassName]
+                    !bareMiddle && "bg-card",
+                    !onOverview && middleGutterClassName
                   )}
                 >
                   {!dash.showing ? null : !onOverview ? (
@@ -383,7 +412,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
               ),
             }}
             right={
-              onOverview
+              !hasRight
                 ? undefined
                 : {
                     label,

@@ -13,6 +13,7 @@ From the task `../tasks/features/03-your-profile.md`, 18 Oct 2026. They outrank 
 
 ## The suggestions
 
+- **The profile as the phone last read it**, your photos and bio, is the Profile tab of Details on My Tinder profile. Until 1 Jan 2027 it was a block of its own, Your Tinder profile.
 - **Photo order, bio and each prompt** are each their own part of **What the AI suggests**, with Before and After.
 - **Every photo opens full size** on a click, with next and previous through the row it is in, so After steps through the AI's order.
 - **Apply** puts one walk on the phone's list (`src/server/dating/own-profile.ts`, `applySuggestion`). While it runs, the block says "Applying on the phone".
@@ -20,7 +21,7 @@ From the task `../tasks/features/03-your-profile.md`, 18 Oct 2026. They outrank 
 - **What a change replaces is kept just before the phone presses Done.** So Undo is there even when a walk fails after Tinder saved.
 - **After it works**, the block says "Applied 22 Oct". The AI's suggestions stay there. Only Read it again clears them, because that asks the AI to look again.
 - **Did it help**: under an applied bio, prompt answer or photo order, the two weeks before it and the two weeks after it, "Before: 4 matches per 100 likes (2 of 50). After: 7 per 100 (3 of 43)." Fewer than 20 likes on a side says "not enough yet". While a first-photo test runs it says so and shows no numbers, because the test changes the profile too.
-- **Undo** sits on the block of the last Apply and puts back what that Apply replaced (`before` on `date_own_profile`). Once Undo has worked, Apply is offered again. After Read it again clears the suggestions, Undo sits under your profile instead.
+- **Undo** sits on the block of the last Apply and puts back what that Apply replaced (`before` on `date_own_profile`). Once Undo has worked, Apply is offered again. After Read it again clears the suggestions, Undo sits under your profile instead, in the Profile tab of Details.
 - **One change at a time.** A second Apply or an Undo while the phone is still making the last one is refused, so two never cross over what Undo puts back. A first-photo test's move waiting on the phone does not block the bio or a prompt.
 - **A bio over 500 characters is refused**, because Tinder takes 500 at most. The AI is told the same limit.
 - **The photo order is the AI's order,** then any photo it left out, in the order it stands now. When the photos on Tinder are not the ones the AI looked at, the block asks for Review again.

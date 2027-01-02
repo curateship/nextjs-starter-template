@@ -13,7 +13,7 @@ import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, FeatherIcon, PlusIc
 
 import { useActionsAt } from "@/components/fitness/actions-menu"
 import type { ProgramViewProps } from "@/components/fitness/dashboard/view-props"
-import { HoldRows, holdMark } from "@/components/fitness/hold-rows"
+import { HoldRows, holdMark } from "@/components/shared/hold-rows"
 import { AddToDateView } from "@/components/fitness/program/add-to-date"
 import { canMove, moveCalendarDay, SCHEDULE_STATUS, useCalendarActions } from "@/components/fitness/program/calendar-actions"
 import { useCalendarVersion } from "@/components/fitness/program/calendar-version"
@@ -22,6 +22,7 @@ import { StatusDot, type DotKind } from "@/components/fitness/status-dot"
 import { ViewDropdown } from "@/components/shared/clicked-dropdown"
 import { ChoiceDropdown } from "@/components/shared/property-rows"
 import { Button } from "@/components/ui/button"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -31,6 +32,9 @@ import { getFitnessErrorMessage } from "@/lib/fitness/errors"
 import { programEndDay } from "@/lib/fitness/schedule"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
+
+/** Where Add a workout stands over the narrow list. On the button, or on the box round it that says why it is off. */
+const ADD_PLACE = "mb-2 self-start @lg:hidden"
 
 /** Monday-first weekday names for the grid's heading row: MON to SUN. */
 const GRID_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => WEEKDAY_LABELS[index])
@@ -183,10 +187,12 @@ export function ProgramCalendar({ page, search, go }: ProgramViewProps) {
               </div>
             </DndContext>
             {takes(today) || page.program.mine ? (
-              <Button type="button" variant="outline" className="mb-2 self-start @lg:hidden" disabled={!canPlan} onClick={() => setAdding(today)}>
-                <PlusIcon />
-                Add a workout
-              </Button>
+              <DisabledReason disabled={!canPlan} reason="This program is archived. Bring it back to plan a workout." className={ADD_PLACE}>
+                <Button type="button" variant="outline" className={canPlan ? ADD_PLACE : undefined} disabled={!canPlan} onClick={() => setAdding(today)}>
+                  <PlusIcon />
+                  Add a workout
+                </Button>
+              </DisabledReason>
             ) : null}
             <ul className="grid gap-2 @lg:hidden">
               {monthDays.length === 0 ? (

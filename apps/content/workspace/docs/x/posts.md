@@ -71,7 +71,8 @@ on a phone with that sentence.
 
 It lists the project's posts and threads with their status (Draft, Waiting to
 post, Posted, Did not post), their views, likes and replies once read, and a
-poll's votes. Quote posts sit beside them (part 34). Replies under a post are
+poll's votes. An open post that is up has one block, The post, whose Poll tab
+lists each choice with its votes and the total. Quote posts sit beside them (part 34). Replies under a post are
 answered like replies under a reply ([Replies on X](replies.md#after-sending)).
 Delete removes a thread from its last post back.
 

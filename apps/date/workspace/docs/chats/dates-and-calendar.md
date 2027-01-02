@@ -87,7 +87,7 @@ At 9:00 AM on the phone's clock on the day of a date with a time, Date does two 
 
 ## How did it go?
 
-Three hours after a date's time the lead waits on the member. Needs says "How did it go?", and the Chat tab and the Profile tab ask it with three buttons. A chat moved to text the old way is asked too, because the date can still happen. A chat somebody unmatched is not.
+Three hours after a date's time the lead waits on the member. Needs says "How did it go?", and the Chat tab and the Profile tab ask it with three buttons. Asked from the lead's Status or from Change, the same three are in the dropdown's grey footer. A chat moved to text the old way is asked too, because the date can still happen. A chat somebody unmatched is not.
 
 **From the date's time until you answer, the AI writes no draft and nothing goes out to that lead**, in any app. A Send later is held too. A message you type and send yourself still goes. A date with no time set changes nothing. Nothing goes out by itself to anybody else from the date's start until three hours after.
 

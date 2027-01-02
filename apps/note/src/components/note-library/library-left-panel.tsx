@@ -1,28 +1,20 @@
 import * as React from "react"
-import { EllipsisVerticalIcon, Loader2Icon, TextCursorInputIcon, Trash2Icon } from "lucide-react"
+import { EllipsisVerticalIcon, TextCursorInputIcon, Trash2Icon } from "lucide-react"
 
 import type { DashboardActions } from "@/components/note-library/library-dashboard"
 import { LIBRARY_APP_BLOCKS, LibrariesBlock, LibraryBlocksProvider, type LibraryBlocks } from "@/components/note-library/library-blocks"
 import { LibraryRowMenu, NewLibraryDialog } from "@/components/note-library/library-menus"
+import { LibrarySettingsRows } from "@/components/note-library/library-settings-rows"
+import { FormDropdown, QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { LockedPageContext } from "@/components/shared/notes/block-card"
 import { PageCover } from "@/components/shared/notes/page-cover"
-import { CoverRow, LockRow } from "@/components/shared/notes/page-rows"
-import { PickGroup } from "@/components/shared/notes/pick-rows"
+import { CoverViewRow, LockRow } from "@/components/shared/notes/page-rows"
 import { SavingDocument } from "@/components/shared/notes/saving-document"
 import type { SideRow } from "@/components/shared/notes/side-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { TabbedMenu, useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
+import { SidePanelCollapseButton, useShowLeftPanel } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,8 +51,11 @@ import { cn } from "@/lib/utils"
  * as a left panel dashboard block"), drawn as Travel's Trips page and the
  * CRM's are.
  *
- * - **Header:** the collapse button, "Library", and the ⋮: General (the
- *   page's Cover photo, and Lock the notes in its footer).
+ * - **Header:** the collapse button, "Library", and the ⋮, the shell's flat
+ *   tabbed menu as every dashboard's left ⋮ is. Its Settings tab holds the
+ *   page's Cover photo, then Note's own settings (About you, Save to Note,
+ *   Save from your iPhone), and Lock blocks in its footer. `?setting=` in the
+ *   address opens it at one of those rows.
  * - **Page:** the person's own, written on like any page in the design, with
  *   the fixed Libraries block that picks the library and the Tags block of
  *   the library picked. Pinned, Folders, Authors and Recently opened went the
@@ -82,6 +77,7 @@ export function LibraryLeftPanel({
   onLeftPageChange,
   search,
   actions,
+  asked,
   onPickLibrary,
   onLibrariesChanged,
   onLibraryMade,
@@ -100,6 +96,8 @@ export function LibraryLeftPanel({
   search: LibrarySearch
   /** Null with no library picked. */
   actions: DashboardActions | null
+  /** The row of Settings the address names, or `settings` for the tab itself, and what takes it out of the address as the ⋮ closes. */
+  asked?: { setting: string; onClosed: () => void } | null
   onPickLibrary: (id: string) => void
   onLibrariesChanged: () => Promise<void>
   onLibraryMade: (row: LibraryRow) => void
@@ -110,6 +108,21 @@ export function LibraryLeftPanel({
   const [deletingTag, setDeletingTag] = React.useState<LibraryTag | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [newLibraryOpen, setNewLibraryOpen] = React.useState(false)
+
+  // The ⋮, opened by the address as well as by its own button, as the shell's
+  // left panel does (`three-panel/page-panel.tsx`).
+  const menu = useTabbedMenuState()
+  const setting = asked?.setting
+  // The row that has opened already, so closing its box doesn't open it again.
+  const [answered, setAnswered] = React.useState<string>()
+  if (!setting && answered) setAnswered(undefined)
+  const showLeft = useShowLeftPanel()
+  const { openAt } = menu
+  React.useEffect(() => {
+    if (!setting) return
+    showLeft?.()
+    openAt("settings")
+  }, [setting, showLeft, openAt])
 
   async function act(work: () => Promise<unknown>) {
     setBusy(true)
@@ -212,30 +225,40 @@ export function LibraryLeftPanel({
           <span className={cn("min-w-0 flex-1 truncate pl-1", dashboardCardHeadingClassName)}>Library</span>
           {leftPage ? (
             <TabbedMenu
+              flat
               label="Library page settings"
               align="start"
-              width="20.25rem"
+              // The width every dashboard's left ⋮ has (UI standard, "The left ⋮").
+              width="18.4rem"
+              open={menu.open}
+              onOpenChange={(open) => {
+                menu.onOpenChange(open)
+                if (!open) asked?.onClosed()
+              }}
+              asked={setting && setting !== "settings" && setting !== answered ? setting : null}
+              onAnswered={() => setAnswered(setting)}
+              tab={menu.tab}
+              onTabChange={menu.onTabChange}
               tabs={[
                 {
-                  value: "general",
-                  label: "General",
+                  value: "settings",
+                  label: "Settings",
                   content: (
-                    <div className="grid gap-3 p-3">
-                      <PickGroup title="Page">
-                        <CoverRow
-                          cover={{
-                            url: leftPage.coverUrl,
-                            images: leftPage.coverImages,
-                            busy,
-                            set: ({ url, images }) =>
-                              void change(() => setLibraryLeftPageCover({ coverUrl: url, coverImages: images }), {
-                                ...leftPage,
-                                coverUrl: url,
-                                coverImages: images,
-                              }),
-                          }}
-                        />
-                      </PickGroup>
+                    <div className="grid p-1.5">
+                      <CoverViewRow
+                        cover={{
+                          url: leftPage.coverUrl,
+                          images: leftPage.coverImages,
+                          busy,
+                          set: ({ url, images }) =>
+                            void change(() => setLibraryLeftPageCover({ coverUrl: url, coverImages: images }), {
+                              ...leftPage,
+                              coverUrl: url,
+                              coverImages: images,
+                            }),
+                        }}
+                      />
+                      <LibrarySettingsRows />
                     </div>
                   ),
                   footer: (
@@ -312,7 +335,7 @@ export function LibraryLeftPanel({
               return ok
             }}
           />
-          <ConfirmDialog
+          <QuestionDropdown
             open={deletingTag !== null}
             onOpenChange={(next) => {
               if (!next) setDeletingTag(null)
@@ -380,8 +403,8 @@ function RowMenu({
 
 /**
  * Renames a tag on every note of the library (Tyler's task 02, part 11). A
- * name another tag already has merges the two, which the window says before
- * the press.
+ * name another tag already has merges the two, which the dropdown says before
+ * the click.
  */
 function RenameTagDialog({
   tag,
@@ -419,54 +442,36 @@ function RenameTagDialog({
     if (!ok) setInvalid(true)
   }
   return (
-    <Dialog
+    <FormDropdown
       open={tag !== null}
-      onOpenChange={(next) => {
-        if (!next && !saving) onClose()
-      }}
+      title="Rename tag"
+      dirty={tag !== null && name !== tag}
+      busy={saving}
+      submitLabel={mergeName ? "Merge" : "Save changes"}
+      onSubmit={() => void save()}
+      onClose={onClose}
     >
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Rename tag</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <div className="grid gap-2">
-            <Label htmlFor="rename-tag-name">Tag</Label>
-            <Input
-              id="rename-tag-name"
-              value={name}
-              maxLength={TAG_MAX}
-              aria-invalid={invalid || undefined}
-              aria-describedby={mergeName ? "rename-tag-merge" : undefined}
-              onChange={(event) => {
-                setName(event.target.value)
-                setInvalid(false)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                  void save()
-                }
-              }}
-            />
-            {mergeName ? (
-              <p id="rename-tag-merge" className="text-sm text-muted-foreground">
-                {quoteOneLine(mergeName)} is already a tag here, so the two become one.
-              </p>
-            ) : null}
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="outline" size="lg" disabled={saving} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="button" size="lg" disabled={saving} onClick={() => void save()}>
-            {saving ? <Loader2Icon className="animate-spin" /> : null}
-            {mergeName ? "Merge" : "Save changes"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <div className="grid gap-2">
+        <Label htmlFor="rename-tag-name">Tag</Label>
+        <Input
+          id="rename-tag-name"
+          autoFocus
+          value={name}
+          maxLength={TAG_MAX}
+          aria-invalid={invalid || undefined}
+          aria-describedby={mergeName ? "rename-tag-merge" : undefined}
+          onChange={(event) => {
+            setName(event.target.value)
+            setInvalid(false)
+          }}
+        />
+        {mergeName ? (
+          <p id="rename-tag-merge" className="text-sm text-muted-foreground">
+            {quoteOneLine(mergeName)} is already a tag here, so the two become one.
+          </p>
+        ) : null}
+      </div>
+    </FormDropdown>
   )
 }
 

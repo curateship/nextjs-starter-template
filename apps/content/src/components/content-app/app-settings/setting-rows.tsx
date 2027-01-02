@@ -97,7 +97,16 @@ export function SettingBoxRow({
   )
 }
 
-/** A setting with many parts, opened in the ⋮'s own box. Its body is fetched as it opens. */
+/** What a setting's view is drawn with: its name, the "i" after it, and the way back. */
+export type SettingFrame = Pick<React.ComponentProps<typeof DropdownView>, "title" | "tip" | "flush" | "onLeave">
+
+/**
+ * A setting with many parts, opened in the ⋮'s own box. Its body is fetched as it opens.
+ *
+ * A body with buttons at its foot is handed the frame instead (`children` as a function) and draws the
+ * `DropdownView` itself, so the buttons go in the view's grey `footer` and stay in sight while the body scrolls
+ * (Tyler, 1 Jan 2027, of Claude's Make a key: "make sure bottom buttons in the 3 dot dropdown are in the footer").
+ */
 export function SettingViewRow({
   setting,
   icon,
@@ -114,7 +123,7 @@ export function SettingViewRow({
   flush?: boolean
   /** Told as it is left, on top of going back. */
   onLeave?: () => void
-  children: React.ReactNode
+  children: React.ReactNode | ((frame: SettingFrame) => React.ReactNode)
 }) {
   const { name } = settingPlace(setting)
   return (
@@ -122,19 +131,25 @@ export function SettingViewRow({
       id={setting}
       icon={icon}
       label={name}
-      view={(leave) => (
-        <DropdownView
-          title={name}
-          tip={tip}
-          flush={flush}
-          onLeave={() => {
+      view={(leave) => {
+        const frame: SettingFrame = {
+          title: name,
+          tip,
+          flush,
+          onLeave: () => {
             onLeave?.()
             leave()
-          }}
-        >
-          <React.Suspense fallback={<LoadingRow label={`Reading ${name}`} />}>{children}</React.Suspense>
-        </DropdownView>
-      )}
+          },
+        }
+        const reading = <LoadingRow label={`Reading ${name}`} />
+        return typeof children === "function" ? (
+          <React.Suspense fallback={<DropdownView {...frame}>{reading}</DropdownView>}>{children(frame)}</React.Suspense>
+        ) : (
+          <DropdownView {...frame}>
+            <React.Suspense fallback={reading}>{children}</React.Suspense>
+          </DropdownView>
+        )
+      }}
     />
   )
 }

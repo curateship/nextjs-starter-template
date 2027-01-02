@@ -161,6 +161,7 @@ function CardMenu({
       variant={action.destructive ? "destructive" : "default"}
       onSelect={(event) => {
         if (action.refusal) showErrorToast(action.refusal)
+        else if (action.href) window.open(action.href, "_blank", "noopener,noreferrer")
         else if (action.act) action.act()
         else {
           event.preventDefault()
@@ -265,7 +266,7 @@ function CardMenu({
                   <>
                     <DropdownMenuItem onSelect={massSelect.onToggle}>
                       <ListChecksIcon className="size-4" />
-                      {massSelect.on ? "Hide select" : "Mass select"}
+                      {massSelect.on ? "Hide select" : "Select"}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                   </>

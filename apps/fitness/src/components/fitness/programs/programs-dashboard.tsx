@@ -14,7 +14,7 @@ import { PROGRAMS_BLOCKS } from "@/components/fitness/programs/programs-blocks"
 import { ProgramsSettingsRows } from "@/components/fitness/programs/programs-menu"
 import { ProgramsOverview } from "@/components/fitness/programs/programs-overview"
 import { ProgramsListSection, type ProgramsPage } from "@/components/fitness/programs/programs-section"
-import { SectionTabs } from "@/components/fitness/section-tabs"
+import { SectionTabs } from "@/components/shared/section-tabs"
 import { ThreePanelDashboard, useDashboard, type DashboardApi } from "@/components/shared/three-panel/dashboard"
 import { Button } from "@/components/ui/button"
 import type { Exercise } from "@/lib/api/fitness/exercises"
@@ -103,6 +103,7 @@ export function ProgramsDashboard({
   const tabs = (
     <SectionTabs
       label="Which list"
+      wideAt="3xl"
       value={show ?? "programs"}
       onValueChange={(next) => goTo({ section: "programs", person: search.person, show: next === "programs" ? undefined : (next as ProgramsShow) })}
       tabs={[

@@ -12,7 +12,7 @@ import { RowThumbnail } from "@/components/directory/row-thumbnail"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyRows, PropertySaveRow } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
 import { Button } from "@/components/ui/button"
@@ -83,80 +83,96 @@ export function CategoryRecord({
       hideLabel="Hide the category"
       body={
         <>
-          <RecordDetails storageId="category-details">
-            <PropertyRows>
-              <PropertyTextRow
-                {...rowState("name")}
-                icon={<TagIcon />}
-                label="Name"
-                value={name}
-                shown={ready ? undefined : "Missing"}
-                tone={ready ? "plain" : "wrong"}
-                maxLength={CATEGORY_NAME_MAX}
-                counted
-                onType={setName}
-              />
-              <PropertySearchRow
-                icon={<FolderTreeIcon />}
-                label="Sits under"
-                value={parentName ?? "Nothing"}
-                tone={parentName ? "plain" : "empty"}
-                searchLabel="Search categories"
-                noMatch="No category matches."
-                choices={parentPicks(categories, category)}
-                selected={parentId ?? "top"}
-                onPick={(value) => setParentId(value === "top" ? null : value)}
-              />
-              <PropertySaveRow
-                state={address.saving ? "saving" : auto.state}
-                stopped={
-                  !ready
-                    ? { words: "Give it a name to save", fix: () => setOpenRow("name") }
-                    : address.problem
-                      ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
-                      : null
-                }
-              />
-              <ListingPhotosRow
-                name="Photo"
-                main="photo"
-                tip="Shown on the category's card and at the top of its page."
-                featuredImage={featuredImage}
-                gallery={[]}
-                max={0}
-                onFeaturedImage={setFeaturedImage}
-                onGallery={() => undefined}
-              />
-            </PropertyRows>
-          </RecordDetails>
-          <RecordGroup storageId="category-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
-            <PropertyTextRow
-              icon={<FileTextIcon />}
-              label="Description"
-              value={description}
-              tip="Shown at the top of the category's public page. Optional."
-              multiline
-              maxLength={CATEGORY_DESCRIPTION_MAX}
-              counted
-              onType={setDescription}
-            />
-            <PropertyTextRow
-              icon={<SearchIcon />}
-              label="Search description"
-              value={metaDescription}
-              tip="What a search result shows under the category's name. Optional."
-              multiline
-              maxLength={SEARCH_DESCRIPTION_MAX}
-              counted
-              onType={setMetaDescription}
-            />
-            <PageAddressRow
-              {...rowState("page-address")}
-              part={address}
-              title={name}
-              hint="The category page's address part, like coffee-tea. Changing it changes the page's address. Old links forward to the new one."
-            />
-          </RecordGroup>
+          <RecordDetails
+            storageId="category-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyTextRow
+                      {...rowState("name")}
+                      icon={<TagIcon />}
+                      label="Name"
+                      value={name}
+                      shown={ready ? undefined : "Missing"}
+                      tone={ready ? "plain" : "wrong"}
+                      maxLength={CATEGORY_NAME_MAX}
+                      counted
+                      onType={setName}
+                    />
+                    <PropertySearchRow
+                      icon={<FolderTreeIcon />}
+                      label="Sits under"
+                      value={parentName ?? "Nothing"}
+                      tone={parentName ? "plain" : "empty"}
+                      searchLabel="Search categories"
+                      noMatch="No category matches."
+                      choices={parentPicks(categories, category)}
+                      selected={parentId ?? "top"}
+                      onPick={(value) => setParentId(value === "top" ? null : value)}
+                    />
+                    <PropertySaveRow
+                      state={address.saving ? "saving" : auto.state}
+                      stopped={
+                        !ready
+                          ? { words: "Give it a name to save", fix: () => setOpenRow("name") }
+                          : address.problem
+                            ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
+                            : null
+                      }
+                    />
+                    <ListingPhotosRow
+                      name="Photo"
+                      main="photo"
+                      tip="Shown on the category's card and at the top of its page."
+                      featuredImage={featuredImage}
+                      gallery={[]}
+                      max={0}
+                      onFeaturedImage={setFeaturedImage}
+                      onGallery={() => undefined}
+                    />
+                  </PropertyRows>
+                ),
+              },
+              {
+                key: "page",
+                name: "Page",
+                openWhen: openRow === "page-address",
+                lines: (
+                  <PropertyRows>
+                    <PropertyTextRow
+                      icon={<FileTextIcon />}
+                      label="Description"
+                      value={description}
+                      tip="Shown at the top of the category's public page. Optional."
+                      multiline
+                      maxLength={CATEGORY_DESCRIPTION_MAX}
+                      counted
+                      onType={setDescription}
+                    />
+                    <PropertyTextRow
+                      icon={<SearchIcon />}
+                      label="Search description"
+                      value={metaDescription}
+                      tip="What a search result shows under the category's name. Optional."
+                      multiline
+                      maxLength={SEARCH_DESCRIPTION_MAX}
+                      counted
+                      onType={setMetaDescription}
+                    />
+                    <PageAddressRow
+                      {...rowState("page-address")}
+                      part={address}
+                      title={name}
+                      hint="The category page's address part, like coffee-tea. Changing it changes the page's address. Old links forward to the new one."
+                    />
+                  </PropertyRows>
+                ),
+              },
+            ]}
+          />
           <CategoryListingsCard categoryId={category.id} />
         </>
       }

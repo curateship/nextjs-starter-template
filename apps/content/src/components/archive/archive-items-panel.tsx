@@ -378,7 +378,7 @@ export function ArchiveItemsPanel({
           }),
         }}
         columns={[
-          { key: "kind", label: "Kind", className: "hidden md:hidden @xl:table-cell", cell: (row) => row.kind },
+          { key: "kind", label: "Type", className: "hidden md:hidden @xl:table-cell", cell: (row) => row.kind },
           { key: "length", label: "Length", className: "hidden md:hidden @2xl:table-cell", cellClassName: "tabular-nums", cell: (row) => row.length },
           // One look for every row's status, an upload's too (Tyler, 16 Dec 2026: "why is the ui different").
           { key: "status", label: "Status", className: "hidden md:hidden @lg:table-cell", cell: (row) => <Chip muted>{CONTENT_STATUS_LABELS[row.status]}</Chip> },

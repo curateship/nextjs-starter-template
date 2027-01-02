@@ -389,7 +389,7 @@ still has the old order and holds no coin, its gear window shows the corrected
 rows and Save changes redraws the waiting levels in that order.
 
 While the card is on, the rows are also how many levels the grid has: adding a
-rung adds a level, and the Levels box steps out of sight because the rows are
+rung adds a level, and the Rungs box steps out of sight because the rows are
 already answering that question. Share of account % stays, because it is still
 setting the money being divided. Switching the card off puts the grid back on
 the equal split and keeps the typed rows for next time.
@@ -406,7 +406,7 @@ total, just as placement does, so 10 / 15 / 20 still uses the complete pot in a
 2 / 3 / 4 split. Following price never treats those weights as 10%, 15% and
 20% and leaves the other 55% behind.
 
-Both windows have the card. On a running grid it is beside Slices, and like
+Both windows have the card. On a running grid it is beside Range, and like
 every other re-slice it can only be changed while the grid holds no coin.
 
 Two settings carry the choice: `manualSizing` and `manualRungPcts`, in level
@@ -1077,14 +1077,28 @@ practice book settles its own fills and cannot be behind.
 The gear on the grid's badge, at the middle of the range, opens Grid settings to the left of the gear,
 vertically centred on it. The settings use the same draggable chart window,
 folding option cards and fixed bottom button as the right-click Grid order
-form. It can change Levels, Share of account, Leverage, End grid, following
-and the stop. The first thing inside is the Slices card, with no description
+form. It can change Rungs, Share of account, Leverage, End grid, following
+and the stop. The first thing inside is the Range card, with no description
 above it. Clicking outside or pressing Escape closes it.
 End grid can be switched on or off, and its percentage is measured above
 today's price or the top of the range just like placement.
 
+**Reverse on stop loss needs End grid**, because the reversed grid's stop goes
+on that line. Without it the stop sells everything and the reversal is refused.
+
+- **With End grid off** the box is greyed out in both windows and says why.
+- **Switching End grid off unticks Reverse.** On a running grid the server
+  clears it in the same save and leaves the stop where it is.
+- **In the placement window** switching End grid back on leaves Reverse
+  unticked.
+- **Ticking Reverse never moves a stop dragged to a price.** The stop keeps that
+  price until its percent or its base boxes change, or a line alert is picked
+  or cleared.
+- **A grid saved with Reverse on and End grid off** keeps its tick in the
+  settings window, with a warning under it, so it can be fixed in time.
+
 **Gap between rungs % can change on a running grid** (Tyler, 6 Oct 2026). It
-is the first box in Slices and means what it means in the placement window: how
+is the first box in Range and means what it means in the placement window: how
 far apart the rungs sit, measured off rung 1. Rung 1, the rung nearest the
 market, keeps its price, and the rest move to the new gap. Take a buying grid
 with buys at $80, $90, $100 and $110, a 9.09% gap off $110.
@@ -1095,7 +1109,7 @@ with buys at $80, $90, $100 and $110, a 9.09% gap off $110.
 - **Percent spacing** reads the gap upward, as how far each rung sits above
   the one below it. A grid placed with a 15% gap shows 15 here (Tyler, 28 Dec
   2026).
-- **It locks with the rest of Slices** once any level holds coin.
+- **It locks with the rest of Range** once any level holds coin.
 - **The server works the new range out itself**, from the grid's own prices,
   through `gridRangeForGap` in `src/lib/trade/grid.ts`. The window only sends
   the percent.

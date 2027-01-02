@@ -58,8 +58,8 @@ export function TripsMap() {
       className="relative flex min-h-48 flex-1 flex-col @3xl:min-h-0"
     >
       <WidgetHeadingActions>
+        {/* Pills or underlined, as Settings → Styling → Dashboard tabs says. `my-0` keeps an underlined row inside the heading. */}
         <DashboardTabs
-          style="underline"
           className="my-0"
           value={which}
           onValueChange={(next) => {

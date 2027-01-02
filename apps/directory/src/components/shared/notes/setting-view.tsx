@@ -1,4 +1,5 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { RotateCcwIcon } from "lucide-react"
 
 import { CharacterCount } from "@/components/shared/character-count"
@@ -37,11 +38,38 @@ export function SettingView({
   onSubmit?: () => void
   children: React.ReactNode
 }) {
+  const [foot, setFoot] = React.useState<HTMLElement | null>(null)
   return (
-    <DropdownView title={title} tip={tip} onLeave={onLeave} onSubmit={onSubmit} footer={<ChangesLine state={state} stopped={stopped} />}>
-      {children}
+    <DropdownView
+      title={title}
+      tip={tip}
+      onLeave={onLeave}
+      onSubmit={onSubmit}
+      footer={
+        <div className="grid w-full min-w-0 gap-2">
+          <div ref={setFoot} className="flex gap-2 empty:hidden *:flex-1" />
+          <ChangesLine state={state} stopped={stopped} />
+        </div>
+      }
+    >
+      <SettingFoot.Provider value={foot}>{children}</SettingFoot.Provider>
     </DropdownView>
   )
+}
+
+const SettingFoot = React.createContext<HTMLElement | null | undefined>(undefined)
+
+/**
+ * A setting's own buttons, such as Test this key, drawn in the grey footer of
+ * the `SettingView` round them, over the line that says how the changes stand
+ * (Tyler, 1 Jan 2027: "make sure bottom buttons in the 3 dot dropdown are in
+ * the footer (gray bg)"). Put it beside the field it belongs to. Outside a
+ * `SettingView` they stay where they are written.
+ */
+export function SettingFooterButtons({ children }: { children: React.ReactNode }) {
+  const foot = React.useContext(SettingFoot)
+  if (foot === undefined) return <div className="flex gap-2">{children}</div>
+  return foot ? createPortal(children, foot) : null
 }
 
 /** "Changes" and how they stand: Saving, Saved, or what stops them. */

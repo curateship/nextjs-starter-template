@@ -271,7 +271,8 @@ serve?", also outrank the code:
     template (this project's first), or Write it with AI, whose topic starts
     as the project's description and whose "A video" lists this project's
     videos. The carousel it makes opens in the carousel editor.
-- **The rows** show each item's cover, name, kind, project (with none picked),
+- **The rows** show each item's cover, name, kind (under Type in List; the
+  column said Kind until 1 Jan 2027), project (with none picked),
   how many times it was posted and its length or size. A size reads "1 KB",
   "38 MB" or "1.2 GB", as the Overview's Project storage says it (`fileSizeText`
   in `src/lib/archive/items.ts`); a card said "1000 Bytes" (polish batch 13). They are newest first,
@@ -369,7 +370,7 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
     had a plain 12px, so the cards stopped short of the edges (Tyler: "not edge
     to edge").
 - **Shapes.** A video with a wide and a tall copy shows Wide and Tall tabs at
-  the top; each shows that copy, and the Video card plays it. Status lists the posts of every copy of
+  the top, each as wide as its word; each shows that copy, and the Video card plays it. Status lists the posts of every copy of
   the video, newest first, so a post from the tall one shows on the wide one's
   tab too.
 - **Details** comes after the video, carousel or image: what it is (Shape, Length, Size,

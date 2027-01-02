@@ -8,6 +8,12 @@ vi.mock("@/lib/api/trade/smart-orders", () => ({
   loadSmartGridParams: vi.fn(),
 }))
 
+vi.mock("@/lib/api/trade/drawings", () => ({
+  loadDrawings: vi.fn(async () => ({ drawings: [] })),
+}))
+
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn() }))
+
 vi.mock("@/lib/layout/wide-screen", () => ({
   useWideScreen: () => true,
 }))
@@ -17,8 +23,11 @@ import {
   type GridPreview,
 } from "@/components/trade/grid-order-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { loadDrawings } from "@/lib/api/trade/drawings"
 import { loadSmartGridParams } from "@/lib/api/trade/smart-orders"
 import type { MarketRow } from "@/lib/protocols/contracts"
+import { showErrorToast } from "@/lib/toast/error-toast"
+import type { Drawing } from "@/lib/trade/drawings"
 import { defaultGridParams, type GridParams } from "@/lib/trade/grid"
 
 Object.assign(globalThis, {
@@ -1442,4 +1451,249 @@ describe("dragging End grid or the stop before placing", () => {
     })
     expect(host.textContent).toContain("Sits past the range by−3%")
   }, 15_000)
+})
+
+describe("the grid window says what is wrong and what it costs", () => {
+  const place = vi.fn(async (_input: unknown) => false)
+  const preview = vi.fn((_preview: GridPreview | null) => undefined)
+
+  const open = async (
+    params: GridParams | null = null,
+    drawings: readonly Drawing[] = []
+  ) => {
+    vi.mocked(loadSmartGridParams).mockResolvedValue({ params })
+    vi.mocked(loadDrawings).mockResolvedValue({ drawings: [...drawings] })
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <GridOrderDialog
+            state={{ px: 80, x: 20, y: 20 }}
+            market={market}
+            equity={1_000}
+            free={800}
+            takerFeeRate={0.00045}
+            busy={false}
+            drawings={drawings}
+            onPreview={preview}
+            onPlace={place}
+            onClose={() => undefined}
+          />
+        </TooltipProvider>
+      )
+    })
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Show Advanced settings"]'
+        )
+        ?.click()
+    )
+  }
+  const box = (id: string) => host.querySelector<HTMLButtonElement>(`#${id}`)!
+  const click = (id: string) => act(async () => box(id).click())
+  const pressPlace = () =>
+    act(async () =>
+      [...host.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.startsWith("Place"))
+        ?.click()
+    )
+  const type = async (id: string, value: string) => {
+    const input = host.querySelector<HTMLInputElement>(`#${id}`)!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value"
+      )?.set?.call(input, value)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  }
+
+  it.each([
+    ["grid-pot", "abc", "Share of account % has to be a number above zero"],
+    ["grid-pot", "150", "Share of account % has to be a number above zero"],
+    ["grid-vol-pct", "abc", "Liquidity guard % has to be between 0 and 5."],
+    ["grid-vol-pct", "6", "Liquidity guard % has to be between 0 and 5."],
+    ["grid-levels", "abc", "Rungs has to be a whole number between 2 and 20."],
+    ["grid-levels", "50", "Rungs has to be a whole number between 2 and 20."],
+    ["base-stop-under", "abc", "Percent under the base has to be between"],
+    ["base-stop-reclaim", "", "Buy back after (days) has to be between"],
+  ])("names %s when it holds %j", async (id, value, message) => {
+    await open()
+    if (id.startsWith("base-stop")) await click("base-stop-on")
+    await type(id, value)
+    await pressPlace()
+    expect(place).not.toHaveBeenCalled()
+    expect(showErrorToast).toHaveBeenCalledWith(
+      expect.stringContaining(message)
+    )
+    expect(host.querySelector("#grid-refusal")?.textContent).toContain(message)
+    if (value !== "") {
+      expect(box(id).getAttribute("aria-invalid")).toBe("true")
+    }
+  })
+
+  it("takes Reverse off with End grid and never ticks it again by itself", async () => {
+    await open()
+    await click("grid-reverse-on")
+    expect(box("grid-reverse-on").getAttribute("data-state")).toBe("checked")
+
+    await click("grid-tp-on")
+    expect(box("grid-reverse-on").getAttribute("data-state")).toBe("unchecked")
+    expect(box("grid-reverse-on").disabled).toBe(true)
+    await pressPlace()
+    expect(place).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ reverseWhenStopped: false }),
+      })
+    )
+
+    await click("grid-tp-on")
+    expect(box("grid-reverse-on").disabled).toBe(false)
+    expect(box("grid-reverse-on").getAttribute("data-state")).toBe("unchecked")
+  })
+
+  it("does not open on a remembered Reverse that has no End grid", async () => {
+    await open({
+      ...defaultGridParams(),
+      takeProfitPct: null,
+      reverseWhenStopped: true,
+    })
+    expect(box("grid-reverse-on").getAttribute("data-state")).toBe("unchecked")
+    await pressPlace()
+    expect(place).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ reverseWhenStopped: false }),
+      })
+    )
+  })
+
+  it("says the stop's loss in the same dollars as the chart", async () => {
+    await open({ ...defaultGridParams(), takeProfitPct: 2, potPct: 50 })
+    const shown = () =>
+      host.textContent?.match(
+        /If every rung fills and the stop fires: (\S+), before fees\./
+      )?.[1]
+    const onChart = () =>
+      preview.mock.lastCall?.[0]?.lines.find((line) => line.kind === "stopLoss")
+        ?.label
+    const first = shown()
+    expect(first).toMatch(/^-\$/)
+    expect(onChart()).toBe(`SL ${first}`)
+
+    await type("grid-gap", "4")
+    expect(shown()).not.toBe(first)
+    expect(onChart()).toBe(`SL ${shown()}`)
+  })
+
+  it.each(["long", "short"] as const)(
+    "calls a rung a rung everywhere on a %s grid",
+    async (direction) => {
+      await open({ ...defaultGridParams(), direction, pairOut: true })
+      await click("base-stop-on")
+      expect(host.textContent).not.toMatch(/\b(levels?|slices?)\b/i)
+      await type("grid-pot", "0.01")
+      await pressPlace()
+      expect(showErrorToast).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^Rung \d+ is too small/)
+      )
+    }
+  )
+
+  it("says in one line that a paired grid can be closed with its ladder", async () => {
+    vi.mocked(loadSmartGridParams).mockResolvedValue({ params: null })
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <GridOrderDialog
+            state={{ px: 80, x: 20, y: 20 }}
+            market={market}
+            equity={1_000}
+            free={800}
+            takerFeeRate={0.00045}
+            busy={false}
+            pairedWithLadder
+            onPreview={preview}
+            onPlace={place}
+            onClose={() => undefined}
+          />
+        </TooltipProvider>
+      )
+    })
+    const notice = host.querySelector("[data-paired-notice]")!
+    expect(notice.querySelector("p")?.textContent).toBe(
+      "The exchange can close this and the ladder."
+    )
+    await act(async () => notice.querySelector("button")?.click())
+    expect(
+      document.querySelector('[data-slot="info-tip"]')?.textContent
+    ).toContain("The grid's stop must sit above the ladder's first buy.")
+  })
+
+  it("names the base boxes by their selling-grid labels", async () => {
+    await open({ ...defaultGridParams(), direction: "short", takeProfitPct: 2 })
+    await click("base-stop-on")
+    await type("base-stop-under", "abc")
+    await pressPlace()
+    expect(showErrorToast).toHaveBeenLastCalledWith(
+      expect.stringContaining("Percent above resistance has to be between")
+    )
+  })
+
+  it("refuses a stop dragged too far, but not once a line alert replaces it", async () => {
+    await open(defaultGridParams(), [
+      {
+        id: "b55a07b5-596b-4428-9377-205b402a7567",
+        shape: { kind: "level", price: 70, name: "My floor" },
+        alert: { armedAt: 1_000, firedAt: null, direction: "below", buffer: 2 },
+      } as Drawing,
+    ])
+    await act(async () =>
+      preview.mock.lastCall?.[0]?.onMoveLine?.("stopLoss", 10)
+    )
+    await pressPlace()
+    expect(place).not.toHaveBeenCalled()
+    expect(showErrorToast).toHaveBeenLastCalledWith(
+      "The stop can sit no more than 50% past the range. Type the gap again to bring it back."
+    )
+    const line = [
+      ...host.querySelectorAll<HTMLLabelElement>("label"),
+    ].find((label) => label.textContent?.includes("Use line alert"))!
+    await act(async () => document.getElementById(line.htmlFor)?.click())
+    await pressPlace()
+    expect(place).toHaveBeenCalledTimes(1)
+  })
+
+  it("hides the stops a line alert replaces, and brings them back", async () => {
+    await open(defaultGridParams(), [
+      {
+        id: "b55a07b5-596b-4428-9377-205b402a7567",
+        shape: { kind: "level", price: 70, name: "My floor" },
+        alert: { armedAt: 1_000, firedAt: null, direction: "below", buffer: 2 },
+      } as Drawing,
+    ])
+    await click("base-stop-on")
+    await type("base-stop-under", "abc")
+    const line = [
+      ...host.querySelectorAll<HTMLLabelElement>("label"),
+    ].find((label) => label.textContent?.includes("Use line alert"))!
+    await act(async () => document.getElementById(line.htmlFor)?.click())
+
+    expect(host.textContent).toContain("My floor")
+    expect(host.textContent).not.toContain("Sits past the range by")
+    expect(host.textContent).not.toContain("If every rung fills")
+    expect(box("base-stop-under")).toBeNull()
+    // The box it hid was unusable, and a hidden box must not refuse the grid.
+    await pressPlace()
+    expect(place).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lineStop: expect.objectContaining({ armedAt: 1_000 }),
+      })
+    )
+
+    await act(async () => document.getElementById(line.htmlFor)?.click())
+    expect(host.textContent).toContain("Sits past the range by")
+    expect((box("base-stop-under") as unknown as HTMLInputElement).value).toBe(
+      "abc"
+    )
+  })
 })

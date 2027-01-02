@@ -145,7 +145,7 @@ export function PlacesList({
   const refusal = adding.refusal(address)
   const actionsOf = (place: Place): RecordAction[] => [
     { tick: "read", label: read.label, short: "Read", icon: RefreshCwIcon, primary: true, busy: place.reading, act: () => work.act(place.id, () => read.job(place.id)) },
-    { tick: "open", label: `Open on ${networkName}`, short: "Open", icon: ExternalLinkIcon, act: () => void window.open(place.url, "_blank", "noopener,noreferrer") },
+    { tick: "open", label: `Open on ${networkName}`, short: "Open", icon: ExternalLinkIcon, href: place.url },
     askAction({
       tick: "remove",
       label: "Remove from the project",
@@ -284,6 +284,18 @@ function PlaceRecord({
   }
   const id = React.useId()
   const state = stateOf(place)
+  /** Sends the rules when they changed. A refused save keeps what was typed, and leaving the box again tries once more. */
+  async function saveRules() {
+    if (saving || rules === place.rules) return
+    setSaving(true)
+    try {
+      await onSaveRules(rules)
+    } catch (failure) {
+      showErrorToast(describeError(failure))
+    } finally {
+      setSaving(false)
+    }
+  }
   return (
     <RecordFrame
       avatar={icon}
@@ -304,28 +316,8 @@ function PlaceRecord({
             </PropertyRows>
           </RecordDetails>
           <PanelCard icon={<ScrollTextIcon />} storageId="content-place-rules" title="Rules for the AI" tip={rulesTip}>
-            <form
-              className="grid gap-3"
-              onSubmit={async (event) => {
-                event.preventDefault()
-                if (rules === place.rules) return
-                setSaving(true)
-                try {
-                  await onSaveRules(rules)
-                } catch (failure) {
-                  showErrorToast(describeError(failure))
-                } finally {
-                  setSaving(false)
-                }
-              }}
-            >
-              <Textarea id={id} aria-label={`The rules of ${place.name}`} className="min-h-32" value={rules} placeholder="Paste its rules, or click Read again" onChange={(event) => setRules(event.target.value)} />
-              {rules === place.rules ? null : (
-                <Button type="submit" className="justify-self-end" disabled={saving}>
-                  Save changes
-                </Button>
-              )}
-            </form>
+            {/* No Save button: the rules save when the box is left, as every field of a record does. */}
+            <Textarea id={id} aria-label={`The rules of ${place.name}`} className="min-h-32" value={rules} placeholder="Paste its rules, or click Read again" onChange={(event) => setRules(event.target.value)} onBlur={() => void saveRules()} />
           </PanelCard>
         </>
       }

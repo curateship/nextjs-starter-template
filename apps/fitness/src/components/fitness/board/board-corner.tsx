@@ -1,4 +1,4 @@
-import { ChevronsDownUpIcon, FoldHorizontalIcon, Settings2Icon, UnfoldHorizontalIcon } from "lucide-react"
+import { ChevronsDownUpIcon, FoldHorizontalIcon, SettingsIcon, UnfoldHorizontalIcon } from "lucide-react"
 
 import { CARD_PARTS, useCardLook, type CardPart } from "@/components/fitness/board/board-layout"
 import { IconButton } from "@/components/fitness/icon-button"
@@ -25,7 +25,7 @@ export function BoardCorner({ allFolded, onFoldAll }: { allFolded: boolean; onFo
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="ghost" size="icon" aria-label="What cards show">
-              <Settings2Icon />
+              <SettingsIcon />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">

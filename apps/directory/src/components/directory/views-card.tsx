@@ -48,7 +48,7 @@ export function ViewsChart({
         value={String(days)}
         onValueChange={(value) => setDays(POST_VIEW_SPANS.find((span) => String(span) === value) ?? 30)}
       >
-        <TabsList className="h-8 w-full" aria-label="Views over">
+        <TabsList aria-label="Views over">
           {POST_VIEW_SPANS.map((span) => (
             <TabsTrigger key={span} value={String(span)}>
               {POST_VIEW_SPAN_LABELS[span]}

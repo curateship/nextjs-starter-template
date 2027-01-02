@@ -302,12 +302,13 @@ particular to deals is here. `/admin/promotions` and
   that keeps it off the Deals page, else Published. A deal an owner sent
   says "From the owner" under its title, and a featured one says "Featured".
 - **New deal** is a dropdown with what a deal cannot exist without: its
-  title, its listing, its type and the number or words of its headline. It
+  name, its listing, its type and the number or words of its headline. It
   starts today, as a draft, and opens on the right for everything else.
-- **The deal on the right saves itself.** Its lines are Name, Status, Headline, Listing,
-  Starts, Ends, Times, Cover photo, Description, Small print, Code, Claims, Open to, Featured,
-  Made by, Page address and Changes. When it takes claims, Check a code and Who claimed
-  are cards under them. A wrong line is red with the reason under its box. A page
+- **The deal on the right saves itself.** Its lines are in three tabs of Details. General
+  has Name, Status, Headline, Listing, Code, Claims, Open to, Featured, Made by, Changes
+  and the Cover photo. When has Starts, Ends and Times. Page has Description, Small print
+  and Page address. When it takes claims, Check a code and Who claimed
+  are cards under Details. A wrong line is red with the reason under its box. A page
   address that is taken never stops the rest (`listings-dashboard.md`).
 - **A copy** is a draft called "Pasta night (copy)" at a free
   address, with the same listing, words, days, times and code. The copy is

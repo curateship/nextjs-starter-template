@@ -12,10 +12,10 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { BoxProblem } from "@/components/shared/box-problem"
 import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
 import { SettingsFoldCard } from "@/components/video-assets/settings-fold-card"
 import { Button } from "@/components/ui/button"
-import { FieldError } from "@/components/video-assets/field-error"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -440,9 +440,9 @@ export function TemplateEditor({
         <Row id="pace" label="Pace" value={paceLabel(fields.pace)}>
           <div className="grid gap-2">
             <Tabs value={fields.pace} onValueChange={(next) => change({ pace: next as TemplatePace }, true)}>
-              <TabsList aria-label="Pace" className="w-full">
+              <TabsList aria-label="Pace">
                 {TEMPLATE_PACES.map((pace) => (
-                  <TabsTrigger key={pace.id} value={pace.id} className="flex-1">
+                  <TabsTrigger key={pace.id} value={pace.id}>
                     {pace.label}
                   </TabsTrigger>
                 ))}
@@ -728,7 +728,7 @@ export function TemplateEditor({
               value={capText}
               placeholder="No cap"
               aria-invalid={capRefused || undefined}
-              aria-describedby={capRefused ? `template-${template.id}-cap-error` : undefined}
+              aria-describedby={capRefused ? `template-${template.id}-cap-problem` : undefined}
               onBlur={() => setCapLeft(true)}
               onChange={(event) => {
                 setCapLeft(false)
@@ -742,12 +742,12 @@ export function TemplateEditor({
                 change({ spendCapCents: cents })
               }}
             />
-            <FieldError
-              id={`template-${template.id}-cap-error`}
-              message={
+            <BoxProblem
+              id={`template-${template.id}-cap`}
+              words={
                 capRefused
                   ? "Type the cap in dollars, more than $0, like 2.50, or leave it empty for no cap. It is not saved until then."
-                  : null
+                  : undefined
               }
             />
             <p className="text-muted-foreground">Clicking Make it stops and says why before a video would cost more than this.</p>

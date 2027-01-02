@@ -27,10 +27,10 @@ import {
   type PendingReply,
   type ReplyFile,
 } from "@/components/crm/reply-store"
-import { PickTimeForm } from "@/components/crm/send-later"
+import { PickTimeView } from "@/components/crm/send-later"
 import { ActionQuestion } from "@/components/shared/action-question"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
 import type { RecordAction } from "@/components/shared/record-footer"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   cancelScheduledConversationReply,
   changeScheduledConversationReply,
@@ -38,12 +38,13 @@ import {
 } from "@/lib/api/crm/inbox"
 import { formatSendAt } from "@/lib/crm/send-later"
 import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
-import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
+import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
 import { PanelCard } from "@/components/shared/panel-card"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Conversation, ConversationFile, ConversationMessage, ScheduledReply } from "@/lib/api/crm/inbox"
 import { addLeadToContactList, getLeadErrorMessage, type LeadPanel as LeadRecord } from "@/lib/api/crm/leads"
@@ -174,16 +175,17 @@ export function ConversationPanel({
         <RightPanelCover />
         <div>
           <DashboardCardHeader className={cn("gap-2.5", cover && "border-b-transparent")}>
-            <h2 className="font-heading min-w-0 flex-1 truncate text-[0.891rem] leading-snug font-medium">
+            <h2 className={cn(dashboardCardHeadingClassName, "min-w-0 flex-1 truncate")}>
               Conversation
             </h2>
             <SidePanelCollapseButton side="right" label="Hide the conversation" />
           </DashboardCardHeader>
         </div>
         <div className="grid min-h-0 flex-1 place-items-center p-6">
-          {/* Nothing while it opens, never a loading circle (Tyler, 7 Nov
-              2026: "remove the loading circle... in the right panel"). */}
-          {loading || !emptyLine ? null : (
+          {/* Nothing to see while it opens, never a loading circle (Tyler, 7 Nov
+              2026: "remove the loading circle... in the right panel"). The loading
+              row draws nothing and tells a screen reader it is on its way. */}
+          {loading ? <LoadingRow label="Opening the conversation" /> : !emptyLine ? null : (
             <div className="grid justify-items-center gap-2 text-center text-sm text-muted-foreground">
               <InboxIcon className="size-6" aria-hidden />
               <p>{emptyLine}</p>
@@ -614,16 +616,25 @@ function ScheduledReplyBubble({
         {reply.wroteSince && reply.state !== "sending" ? <p>They wrote again since you scheduled this.</p> : null}
         {reply.state === "sending" ? null : (
           <div className="flex items-center gap-1.5">
-            <Popover open={changing} onOpenChange={setChanging}>
-              <PopoverTrigger asChild>
-                <Button type="button" variant="outline" size="xs" disabled={busy}>
-                  Change
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" side="top" className="w-72 p-3">
-                <PickTimeForm submitLabel="Move it" initial={new Date(reply.send_at)} onPick={(at) => void change(at)} />
-              </PopoverContent>
-            </Popover>
+            <Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => setChanging(true)}>
+              Change
+            </Button>
+            {changing ? (
+              <ViewDropdown
+                label="When this reply goes"
+                onClose={() => setChanging(false)}
+                view={({ onLeave }) => (
+                  <PickTimeView
+                    title="When it goes"
+                    submitLabel="Move it"
+                    initial={new Date(reply.send_at)}
+                    back={false}
+                    onLeave={onLeave}
+                    onPick={(at) => void change(at)}
+                  />
+                )}
+              />
+            ) : null}
             <Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => void cancel()}>
               Cancel
             </Button>

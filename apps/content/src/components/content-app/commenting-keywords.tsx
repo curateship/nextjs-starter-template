@@ -349,7 +349,7 @@ function KeywordRecord({
             <PropertyRows>
               <PropertyFact icon={<CircleDotIcon />} label="Status" value={<StatusLabel tone={status.tone}>{status.label}</StatusLabel>} />
               <PropertyFact icon={<FolderIcon />} label="Project" value={keyword.projectName} />
-              <PropertyFact icon={<TagIcon />} label="Kind" value={keyword.kind} />
+              <PropertyFact icon={<TagIcon />} label="Type" value={keyword.kind} />
               {keyword.where ? <PropertyFact icon={<SearchIcon />} label="Where" value={keyword.where} /> : null}
               <PropertyFact icon={<ListIcon />} label="Found" value={keyword.found} />
               <PropertyFact

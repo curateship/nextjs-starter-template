@@ -283,13 +283,13 @@ export function useDraftActions({
 export type DraftActions = ReturnType<typeof useDraftActions>
 
 /** Open in the editor, the same icon wherever it is offered (Polish/22 Part 48). */
-export const openInEditorAction = (act: () => void): RecordAction => ({
+export const openInEditorAction = (open: (() => void) | string): RecordAction => ({
   tick: "editor",
   label: "Open in the editor",
   short: "Open",
   icon: ArrowUpRightIcon,
   primary: true,
-  act,
+  ...(typeof open === "string" ? { href: open } : { act: open }),
 })
 
 /** The drafts' ids, kind by kind. */

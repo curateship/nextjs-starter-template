@@ -72,7 +72,7 @@ rungs 2% apart under an $80 click and drag LOWER PRICE to $64. The box now
 reads 4.98.
 
 - **The box is read off the dragged prices**, rounded to two decimals. The
-  range stays where it was dragged when Levels or the Rungs card changes, so
+  range stays where it was dragged when the Rungs box or the Rungs card changes, so
   the box changes with them.
 - **The stop and End grid use the gap in the box**, so they follow it.
 - **The "Reaches below your click" line is hidden**, because a dragged range
@@ -99,3 +99,16 @@ gap, so nothing that trades changed. The window also remembers the gap itself
 so the next grid opens on it. Settings saved before the gap existed open on a
 2% gap. The running grid's settings window still edits the count, the stop and
 End grid as numbers of their own.
+
+**On a running grid the gap holds when the count changes** (Tyler, 2 Jan 2027:
+"keep the gap"). Take a grid buying at $80, $90, $100 and $110. Change Rungs
+from 4 to 6 and the new buys go in at $70 and $60. The range grows, and the
+rungs are never squeezed together. Rung 1 keeps its price.
+
+- **Before saving**, the Range card says what the range becomes.
+- **The Rungs card follows the same rule** when a row is added or removed.
+- **A gap typed in the same save wins** over the one the grid had.
+- **A count that does not fit is refused**: "15 rungs 10% apart reach too far
+  from the price. Use a smaller gap or fewer rungs."
+- **A stop dragged to a price stays at that price.** If the range grows past
+  it, the Stop loss card says the rungs past the stop never trade.

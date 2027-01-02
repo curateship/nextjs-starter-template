@@ -107,6 +107,8 @@ export function TabbedMenu({
   onCloseAutoFocus,
   hideLoneTab = false,
   flat = false,
+  asked = null,
+  onAnswered,
 }: {
   label: string
   tabs: MySettingsTab[]
@@ -123,6 +125,10 @@ export function TabbedMenu({
    * still sit in boxes leaves it off.
    */
   flat?: boolean
+  /** The id of a row in `menu-views.tsx` to open at, as an address can name one. */
+  asked?: string | null
+  /** That row has opened. */
+  onAnswered?: () => void
   align?: "start" | "end"
   /** Its widest, as a CSS length; a phone gets the screen less 2rem. */
   width?: string
@@ -144,7 +150,7 @@ export function TabbedMenu({
   // A row's own view, open over the tabs in the same box (`menu-views.tsx`).
   const [openView, setOpenView] = React.useState<string | null>(null)
   const [viewSpot, setViewSpot] = React.useState<HTMLElement | null>(null)
-  const views = { spot: viewSpot, shown: openView, show: setOpenView }
+  const views = { spot: viewSpot, shown: openView, show: setOpenView, asked, answered: () => onAnswered?.() }
   // What the open view says of itself. Always empty in a menu with no views.
   const shownRef = React.useRef<ShownView | null>(null)
   // Opened from its own ⋮, it starts on the first tab.

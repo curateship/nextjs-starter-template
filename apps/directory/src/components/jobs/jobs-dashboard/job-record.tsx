@@ -56,7 +56,7 @@ import {
   type PropertyTone,
 } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordNotice } from "@/components/shared/record-status"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -405,7 +405,14 @@ function JobForm({ record, kinds, work, actionsOf, note, onSaved, onAnswered }: 
               </RecordNotice>
             ) : null}
             <MissingNotice lines={job.status === "open" && payRequired && !pay ? ["No pay"] : []} />
-            <RecordDetails storageId="job-details" openWhen={openRow === "title" || openRow === "page-address"}>
+            <RecordDetails
+              storageId="job-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  openWhen: openRow === "title" || openRow === "page-address",
+                  lines: (
             <PropertyRows>
               {editable ? (
                 <PropertyTextRow
@@ -522,8 +529,14 @@ function JobForm({ record, kinds, work, actionsOf, note, onSaved, onAnswered }: 
                 />
               ) : null}
             </PropertyRows>
-            </RecordDetails>
-            <RecordGroup storageId="job-work" icon={<ClockIcon />} title="Work" openWhen={openRow === "pay"}>
+                  ),
+                },
+                {
+                  key: "work",
+                  name: "Work",
+                  openWhen: openRow === "pay",
+                  lines: (
+            <PropertyRows>
               {box(
                 {
                   icon: <DollarSignIcon />,
@@ -562,8 +575,15 @@ function JobForm({ record, kinds, work, actionsOf, note, onSaved, onAnswered }: 
                 { icon: <CalendarIcon />, label: "Starts", value: words(startText(form)), tone: tone(startText(form)) },
                 <JobStartFields {...fields} />
               )}
-            </RecordGroup>
-            <RecordGroup storageId="job-applying" icon={<SendIcon />} title="Applying" openWhen={openRow === "apply"}>
+            </PropertyRows>
+                  ),
+                },
+                {
+                  key: "applying",
+                  name: "Applying",
+                  openWhen: openRow === "apply",
+                  lines: (
+            <PropertyRows>
               {box(
                 {
                   icon: <SendIcon />,
@@ -619,7 +639,11 @@ function JobForm({ record, kinds, work, actionsOf, note, onSaved, onAnswered }: 
                   <PropertyFact icon={<UsersIcon />} label="Applications" value={onSite ? "None" : "Taken on their site"} tone="empty" />
                 )
               ) : null}
-            </RecordGroup>
+            </PropertyRows>
+                  ),
+                },
+              ]}
+            />
               {/* `inert` on a job that waits: it is answered as it was sent. */}
               <div inert={!editable} className="grid grid-cols-[minmax(0,1fr)]">
                 <ListingCustomCards

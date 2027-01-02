@@ -243,6 +243,9 @@ export const wholeNumber = (most: number, empty?: string) => (value: string) => 
     : `Type a whole number from 1 to ${most}${empty ? `, or ${empty}` : ""}.`
 }
 
+/** Nothing waits on an answer where no address can ask for a row. */
+const noAnswer = () => {}
+
 /**
  * The same settings opened from a table's row: the ⋮'s rows with no tabs over
  * them, each big part opening in the same dropdown under a back arrow (Shell
@@ -251,8 +254,10 @@ export const wholeNumber = (most: number, empty?: string) => (value: string) => 
 export function SettingsRows({ title, children }: { title: string; children: React.ReactNode }) {
   const [spot, setSpot] = React.useState<HTMLElement | null>(null)
   const [shown, show] = React.useState<string | null>(null)
+  // No address opens a row here: these rows drop from a table's own row, and a link only reaches a left ⋮.
+  const views = React.useMemo(() => ({ spot, shown, show, asked: null, answered: noAnswer }), [spot, shown])
   return (
-    <MenuViewsContext.Provider value={{ spot, shown, show }}>
+    <MenuViewsContext.Provider value={views}>
       <div ref={setSpot} className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"} />
       <div className={shown ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
         <div className="flex shrink-0 items-center border-b bg-muted px-1 py-2">

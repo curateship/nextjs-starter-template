@@ -29,7 +29,7 @@ their own (Tyler, 1 Jan 2027: "move editors toggle into its own tab").
 - **A guest** has no left panel, so sees none, as before.
 - **The Reddit account page is gone.** It set where the oldest account runs and
   its voice, which every account's right panel does. "How Reddit sees it" is a
-  block on each Reddit account's right panel
+  tab of On Reddit on each Reddit account's right panel
   ([reddit/account-health.md](reddit/account-health.md)).
 
 ## How they work
@@ -39,6 +39,12 @@ their own (Tyler, 1 Jan 2027: "move editors toggle into its own tab").
   such as "Gemini Flash" or "Not set".
 - **A setting with many parts opens in the same box** under a back arrow. Long
   ones fold into groups, such as Reader, Waking hours and Pace in Behaviour.
+- **A view's buttons are in its grey footer,** never at the foot of what
+  scrolls, as Claude's Make a key is (Tyler, 1 Jan 2027: "make sure bottom
+  buttons in the 3 dot dropdown are in the footer"). A setting with such
+  buttons draws the view itself: `SettingViewRow` hands it the view's name, tip
+  and way back when its child is a function, and it passes them to
+  `DropdownView` with its `footer`.
 - **What a setting does is behind the "i"**, on its name or its view's title.
 - **Everything saves by itself**, including what was typed just before the box
   shut. Two boxes wait for a click instead, Add a type in Hook types and Block a

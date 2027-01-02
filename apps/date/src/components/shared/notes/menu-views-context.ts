@@ -6,6 +6,10 @@ type MenuViews = {
   /** The open view's id, or null while the tabs show. */
   shown: string | null
   show: (id: string | null) => void
+  /** The row an address asked for, until that row is drawn and opens. */
+  asked: string | null
+  /** The row asked for has opened. */
+  answered: () => void
 }
 
 /**
@@ -15,3 +19,6 @@ type MenuViews = {
  * opening until it was loaded again.
  */
 export const MenuViewsContext = React.createContext<MenuViews | null>(null)
+
+/** Unfolds the `MenuBand` a row is in, for a row that opens by itself. */
+export const OpenBandContext = React.createContext<(() => void) | null>(null)

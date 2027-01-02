@@ -39,3 +39,17 @@ export function badBaseReclaimDays(reclaimDays: string): boolean {
 export const BASE_STOP_UNDER_REFUSAL = `Percent under the base has to be between 0 and ${MAX_BASE_STOP_UNDER_PCT}. At 0 the stop rests on the base itself.`
 
 export const BASE_STOP_DAYS_REFUSAL = `Buy back after (days) has to be between 0 and ${MAX_BASE_STOP_RECLAIM_DAYS}. At 0 nothing is bought back.`
+
+/** The same two sentences in the words the boxes carry on a selling grid. */
+export function baseStopRefusals(direction: "long" | "short"): {
+  under: string
+  days: string
+} {
+  if (direction === "long") {
+    return { under: BASE_STOP_UNDER_REFUSAL, days: BASE_STOP_DAYS_REFUSAL }
+  }
+  return {
+    under: `Percent above resistance has to be between 0 and ${MAX_BASE_STOP_UNDER_PCT}. At 0 the stop rests on the resistance itself.`,
+    days: `Sell again after (days) has to be between 0 and ${MAX_BASE_STOP_RECLAIM_DAYS}. At 0 nothing is sold again.`,
+  }
+}

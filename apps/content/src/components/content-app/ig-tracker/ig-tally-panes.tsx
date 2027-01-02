@@ -541,8 +541,8 @@ const startsDown = () => "desc" as const
  * 1 Dec 2026, the seven columns need 678px, and a 768px window's middle is 606px. A phone shows Month, Plays and
  * Engagement.
  */
-const MONTH_SIDE = cn(TIGHT_COLUMN, "hidden @3xl:table-cell")
-const MONTH_LIKES = cn(TIGHT_COLUMN, "hidden @lg:table-cell")
+const MONTH_SIDE = cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell")
+const MONTH_LIKES = cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")
 
 function IgMonthTable({ months, network, onPick }: { months: ReturnType<typeof igMonthsOf>; network: TrackerNetwork; onPick: (month: string) => void }) {
   const kinds = kindsOf(network)
@@ -672,7 +672,7 @@ const RUN_COLUMNS: readonly RunColumn[] = ["run", "kind", "followers", ...POST_K
 /**
  * Every run, newest first to begin with. Every heading sorts (Tyler, 1 Dec 2026: "header needs to be sortable"),
  * and the sort is kept in this browser as every tally sort is. The two runs compared above read in full weight.
- * Kind goes first as the middle narrows (under 896px), then Posts read (768px), then Carousels and Photos (672px).
+ * Type goes first as the middle narrows (under 896px), then Posts read (768px), then Carousels and Photos (672px).
  */
 function IgRunTable({ runs, network, marked }: { runs: IgRun[]; network: TrackerNetwork; marked: Set<string> }) {
   const tiktok = network === "tiktok"
@@ -691,17 +691,17 @@ function IgRunTable({ runs, network, marked }: { runs: IgRun[]; network: Tracker
       <SortableTableHeader<RunColumn>
         columns={[
           { key: "run", label: "Run", column: "main", className: "min-w-0" },
-          { key: "kind", label: "Kind", column: "meta", className: cn(TIGHT_COLUMN, "hidden @4xl:table-cell") },
+          { key: "kind", label: "Type", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
           { key: "followers", label: "Followers", column: "meta", className: TIGHT_COLUMN },
           { key: "reel", label: TRACKER_WORDS[network].kinds.reel, column: "meta", className: TIGHT_COLUMN },
           // TikTok's posts are videos alone.
           ...(tiktok
             ? []
             : [
-                { key: "carousel" as const, label: "Carousels", column: "meta" as const, className: cn(TIGHT_COLUMN, "hidden @2xl:table-cell") },
-                { key: "photo" as const, label: "Photos", column: "meta" as const, className: cn(TIGHT_COLUMN, "hidden @2xl:table-cell") },
+                { key: "carousel" as const, label: "Carousels", column: "meta" as const, className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
+                { key: "photo" as const, label: "Photos", column: "meta" as const, className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
               ]),
-          { key: "read", label: "Posts read", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
+          { key: "read", label: "Posts read", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
         ]}
         sort={sort}
         direction={direction}
@@ -715,7 +715,7 @@ function IgRunTable({ runs, network, marked }: { runs: IgRun[]; network: Tracker
             <TableCell column="main" className={cn("min-w-0 whitespace-nowrap", marked.has(run.id) && "font-medium")}>
               {formatDate(run.ranAt)}
             </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden @4xl:table-cell")}>
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell")}>
               {RUN_KIND_WORDS[run.kind]}
             </TableCell>
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
@@ -726,15 +726,15 @@ function IgRunTable({ runs, network, marked }: { runs: IgRun[]; network: Tracker
             </TableCell>
             {tiktok ? null : (
               <>
-                <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @2xl:table-cell")}>
+                <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden tabular-nums @2xl:table-cell")}>
                   {run.totals.carousel.posts.toLocaleString("en-US")}
                 </TableCell>
-                <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @2xl:table-cell")}>
+                <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden tabular-nums @2xl:table-cell")}>
                   {run.totals.photo.posts.toLocaleString("en-US")}
                 </TableCell>
               </>
             )}
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @3xl:table-cell")}>
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden tabular-nums @3xl:table-cell")}>
               {run.postsRead.toLocaleString("en-US")}
             </TableCell>
           </TableRow>

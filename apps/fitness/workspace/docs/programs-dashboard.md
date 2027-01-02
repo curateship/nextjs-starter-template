@@ -18,6 +18,7 @@ The left panel is a page of your own, with a cover and "/" blocks, and its ⋮ h
 ## The Programs list
 
 - **Tabs:** Programs, Needs you, Check-ins and Bin.
+- **Needs you:** a click opens one on the right. Details says its type and what it is about, then the same line. Accept, Decline and Send your check-in are always buttons in the footer, with no eye to hide them.
 - **Order:** the active program first, then the rest. Archived ones show when Status in Filter asks for them, and a line says how many are hidden. Filter also finds the shared ones, which have a link icon after the name.
 - **One click** opens the program on the right: status, next workout, this week, and its week from Monday to Sunday, where a day unfolds its exercises. **A double click,** or Open, goes to the program itself (`program-dashboard.md`).
 - **The buttons under it** are the program's own ⋮: Make it active, Pause, Picture, Share, Copy to clients, Archive and Delete. A right-click on the row has the same.

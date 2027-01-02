@@ -42,6 +42,8 @@
 - **AI picks the best,** off to start. The AI chooses from up to 30 places and says
   why.
 - **Words by:** the AI, or the site's own words. A prompt and a model of its own.
+  "Try it, about 1 cent" is in the grey footer of that view, and what the AI wrote
+  shows under the boxes.
 - **The look:** heading, how many (5 to start), images, card style, a button under
   each place, a "See all" link, background and space. Events add Group by day and
   an "Add to calendar" link.

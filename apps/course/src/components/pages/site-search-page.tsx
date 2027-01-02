@@ -11,6 +11,8 @@ import { getSiteSearchErrorMessage } from "@/lib/api/content/search"
 import { plural } from "@/lib/format/plural"
 import { toLinkProps } from "@/lib/nav/nav-href"
 import type { SiteSearchResult } from "@/lib/pages/site-search"
+import { publicCardHover } from "@/lib/layout/card-hover"
+import { cn } from "@/lib/utils"
 
 export function SiteSearchPage({ query, results }: { query: string; results: SiteSearchResult[] }) {
   return (
@@ -76,7 +78,7 @@ function SearchResults({ query, results }: { query: string; results: SiteSearchR
                 click still opens a new tab. The focus ring is drawn on the card. */}
             <Card
               size="sm"
-              className="relative transition-colors hover:bg-accent/40 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50"
+              className={cn(publicCardHover, "relative has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50")}
             >
               <CardContent className="grid gap-1">
                 <p className="text-xs font-medium text-muted-foreground">{result.type}</p>

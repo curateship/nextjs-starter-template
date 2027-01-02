@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils"
  * finishing, which is what a progress bar means to a screen reader. A meter is
  * a reading on a scale, which is exactly what these are.
  *
+ * `progress` is for the one that is a task running towards finishing, such as
+ * a file on its way up. It is then a `progressbar`, and looks the same.
+ *
  * `label` is required on purpose. A bare bar states its value by length and
  * colour and nothing else, which leaves anyone not looking at it with nothing;
  * making the name impossible to leave out is what stops that happening.
@@ -33,6 +36,8 @@ export type MeterProps = {
   valueText?: string
   tone?: keyof typeof tones
   size?: "sm" | "default"
+  /** A task on its way to done, such as an upload: read out as a progress bar. */
+  progress?: boolean
   className?: string
 }
 
@@ -43,6 +48,7 @@ export function Meter({
   valueText,
   tone = "default",
   size = "default",
+  progress = false,
   className,
 }: MeterProps) {
   // A plan nobody is on divides by a total of zero, and a bar of `NaN%` wide
@@ -53,7 +59,7 @@ export function Meter({
 
   return (
     <div
-      role="meter"
+      role={progress ? "progressbar" : "meter"}
       aria-label={label}
       aria-valuenow={reading}
       aria-valuemin={0}

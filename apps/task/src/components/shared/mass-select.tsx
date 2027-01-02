@@ -5,6 +5,7 @@ import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { RainbowEdge } from "@/components/shared/rainbow-edge"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { HOVER_ARROW } from "@/lib/layout/hover-arrow"
 import { cn } from "@/lib/utils"
 
 /**
@@ -22,7 +23,7 @@ import { cn } from "@/lib/utils"
  * cell). Lists an app drew for itself still use it until they move.
  */
 export function MassSelectButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
-  const label = on ? "Hide select" : "Mass select"
+  const label = on ? "Hide select" : "Select"
   return (
     <DashboardToolbarButton type="button" variant={on ? "secondary" : "ghost"} aria-pressed={on} aria-label={label} onClick={onToggle}>
       <ListChecksIcon className="size-4" />
@@ -52,7 +53,7 @@ export function MassSelectChip({
           "opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
       )}
     >
-      {on ? "Hide select" : "Mass select"}
+      {on ? "Hide select" : "Select"}
     </Button>
   )
 }
@@ -208,12 +209,12 @@ export function SelectedMenuRow({
       data-page={page}
       onClick={onClick}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
+        "group/arrow flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
         className
       )}
     >
       {children}
-      {page ? <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" /> : null}
+      {page ? <ChevronRightIcon className={cn("ml-auto size-4 text-muted-foreground", HOVER_ARROW)} /> : null}
     </button>
   )
 }

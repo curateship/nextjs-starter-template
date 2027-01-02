@@ -121,7 +121,7 @@ describe("the Videos and Carousels tab", () => {
     expect(again).toHaveBeenCalledTimes(1)
   })
 
-  it("opens Mass select, Duplicate and Delete on a row's right-click (Misc 4)", async () => {
+  it("opens Select, Duplicate and Delete on a row's right-click (Misc 4)", async () => {
     const panel = adapter("project-4", loaded)
     const duplicate = vi.fn(async () => undefined)
     await mount({ ...panel, duplicate })
@@ -132,7 +132,7 @@ describe("the Videos and Carousels tab", () => {
       })
     const items = () => [...document.querySelectorAll('[role="menuitem"]')] as HTMLElement[]
     await rightClick()
-    expect(items().map((item) => item.textContent?.trim())).toEqual(["Mass select", "Duplicate", "Delete"])
+    expect(items().map((item) => item.textContent?.trim())).toEqual(["Select", "Duplicate", "Delete"])
     await act(async () => items()[1].click())
     expect(duplicate).toHaveBeenCalledWith("a")
 

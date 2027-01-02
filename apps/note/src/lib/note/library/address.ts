@@ -42,6 +42,8 @@ export type LibrarySearch = NoteFilters & {
   /** "priority" or "-edited": a column, and "-" for the other way round. Absent is newest edited first. */
   sort?: string
   open?: string
+  /** A row of the left ⋮'s Settings to open, or `settings` for the tab itself. Never part of the place remembered. */
+  setting?: string
 }
 
 const ID = /^[\w-]{1,36}$/
@@ -62,6 +64,7 @@ export function readLibrarySearch(search: Record<string, unknown>): LibrarySearc
     q: text(search.q, 200),
     sort: readNoteSort(search.sort) ? (search.sort as string) : undefined,
     open: typeof search.open === "string" && ID.test(search.open) ? search.open : undefined,
+    setting: typeof search.setting === "string" && ID.test(search.setting) ? search.setting : undefined,
     source: oneOf(NOTE_SOURCES, search.source),
     priority: oneOf(NOTE_PRIORITIES, search.priority),
     tag: text(search.tag, TAG_MAX),

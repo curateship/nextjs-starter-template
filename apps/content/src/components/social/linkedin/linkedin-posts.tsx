@@ -3,7 +3,7 @@ import { LinkIcon } from "lucide-react"
 import { PropertyFact, PROPERTY_LINK } from "@/components/shared/property-rows"
 import type { RecordAction } from "@/components/shared/record-footer"
 import type { Figure } from "@/components/social/commenting/commenting-types"
-import { PollCard, PostedRecord } from "@/components/social/own-posts/own-post-records"
+import { PostedRecord } from "@/components/social/own-posts/own-post-records"
 import type { OwnPost } from "@/components/social/own-posts/own-posts-types"
 import type { LinkedinModuleView, LinkedinPostsTab, LinkedinPostView } from "@/lib/api/social/linkedin"
 
@@ -86,9 +86,8 @@ export function LinkedinPostRecord({
               : []
           ) ?? null,
       }}
+      poll={post.poll ? { question: post.poll.question, choices: post.poll.choices, votes: post.poll.votes ?? null } : null}
       actions={actions}
-    >
-      {post.poll ? <PollCard question={post.poll.question} choices={post.poll.choices} votes={post.poll.votes ?? null} /> : null}
-    </PostedRecord>
+    />
   )
 }

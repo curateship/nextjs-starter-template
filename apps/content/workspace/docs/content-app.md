@@ -308,6 +308,13 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   Promote, the tab's own dropdown, the list's own dropdown and buttons,
   then the project's ⋮. `projects-dashboard.md`, "The one header", has the
   order and how it gives way on a narrow window.
+- **The arrow back is the shell's `HeaderBack`** in every middle header: a
+  project's page, an editor's list, a tracker's project and tally, Compare, IG
+  Research and Same idea. It starts where the table's words start
+  (`docs/shell/three-panel-pieces.md`, "The way back in a header"). The arrow
+  in a tracked video's or post's right panel, and the editors' own, are still
+  Content's: the shell's arrow has no place in a record's header and takes no
+  address with a search part yet.
 - **Content** is the page's home and its plain address: one list of the
   project's videos and carousels, a finished one's posting copies folded into
   its card, then its uploads, with the first on the right (`archive.md`, "One

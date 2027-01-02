@@ -94,6 +94,14 @@ const KIND_LABELS: Record<SmartOrderKind, string> = {
   watch: "Watched price",
 }
 
+/** What one order is called after its coin: "BTC grid". */
+const KIND_NAMES: Record<SmartOrderKind, string> = {
+  dca: "DCA ladder",
+  grid: "grid",
+  signal: "signal trade",
+  watch: "watched price",
+}
+
 type SmartOrderColumn = "ticker" | "type" | "held" | "pnl"
 
 /** Every column Grid and DCA sort by, for the sort this browser remembers. */
@@ -621,8 +629,11 @@ function ResumeSmartOrderButton({
         void onResume(order).finally(() => setResuming(false))
       }}
     >
-      <PlayIcon className="size-3" />
-      {resuming ? <Loader2Icon className="size-3 animate-spin" aria-hidden="true" /> : null}
+      {resuming ? (
+        <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
+      ) : (
+        <PlayIcon className="size-3" aria-hidden="true" />
+      )}
       Resume
     </Button>
   )
@@ -656,7 +667,7 @@ function SmartOrderDetailsPopover({
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label={`${symbol} smart order details`}
+            aria-label={`${symbol} ${KIND_NAMES[order.kind]} details`}
             className={cn(
               "absolute top-1/2 right-0 -translate-y-1/2 rounded-sm p-1 text-muted-foreground/40 hover:bg-muted hover:text-foreground",
               // Out of sight until the row is pointed at (Tyler, 13 Sep 2026).
@@ -684,7 +695,7 @@ function SmartOrderDetailsPopover({
         <ScrollArea viewportClassName="max-h-[min(28rem,var(--radix-popover-content-available-height))]">
         <div className="border-b p-2.5">
           <p className="font-medium">
-            {symbol} smart order
+            {symbol} {KIND_NAMES[order.kind]}
           </p>
           <p className="opacity-70">
             {KIND_LABELS[order.kind]} · {walletName}

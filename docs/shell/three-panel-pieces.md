@@ -33,11 +33,16 @@ piece reaches every dashboard.
 | Changes to many records | `list.ask`, `list.change`, `list.deleteMany` | `records-list.tsx` |
 | The open record | `RecordFrame`, `RecordDetails`, `PanelCard` | `crm/record-frame.tsx`, `shared/` |
 | Tabs in its Details, or in a second block | `tabs` on `RecordDetails`, `RecordTabs` | `shared/record-tabs.tsx` |
+| The way back at the start of a panel's header | `HeaderBack` | `shared/header-back.tsx` |
+| A header's tabs that become a dropdown in a narrow panel | `SectionTabs` | `shared/section-tabs.tsx` |
+| Today's date, as a green chip | `TodayChip` | `shared/today-chip.tsx` |
+| Press and hold on a row, for a phone | `HoldRows`, `holdMark`, `useLongPress` | `shared/hold-rows.tsx`, `lib/hooks/use-long-press.ts` |
 | The dot after its name | `status` on `RecordFrame`, `RecordNotice` | `shared/record-status.tsx` |
 | Its fields, which fit the narrowest panel by themselves | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
 | Its buttons and ⋮ | `RecordFooter` | `shared/record-footer.tsx` |
 | A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `FormCell`, `BoxCell`, `LinkCell`, `NoneCell`, `MissingCell` | `shared/table-cells.tsx` |
 | A setting in the left ⋮ | `MenuSwitchRow`, `MenuChoiceRow`, `MenuBoxRow`, `MenuActionRow`, `SettingView` | `shared/notes/menu-views.tsx`, `setting-view.tsx` |
+| A setting's own buttons, in its view's grey footer | `SettingFooterButtons` inside a `SettingView` | `shared/notes/setting-view.tsx` |
 | Things sent in that wait for an answer | `useRequests`, `RequestsList`, `RequestRecord` | `requests-list.tsx` |
 | The note that goes with an answer | `useKeptNotes`, `NoteBackCard`, `answerActions` | `request-answer.tsx` |
 | Somebody who used a form on the site | `VisitorRecord`, `emailAction` | `visitor-record.tsx`, `email-them.tsx` |
@@ -71,6 +76,11 @@ piece reaches every dashboard.
   (`MenuChoiceRow`), and one with a lot in it, such as the cover photo, opens in the same
   box under a back arrow (Tyler, 1 Jan 2027: "Those are reserved for settings with a lot
   of options").
+- **A row with one field drops a small box** (`MenuBoxRow`), which saves as it is left. The
+  box can have a name over it (`title`) when the row's own name is too short, and buttons
+  in a grey footer (`footer`). `disabled` greys the row. `open` with `onOpenChange` lets the
+  dashboard hold it open, `onLeave` is called as it shuts, and its children are told whether
+  it is open. A row that passes none of these is as it was.
 - **The Dashboards block** has a row for each list and its count. Its ⋮ hides rows
   and drags them into order for the whole site. Overview is never hidden.
 - **A click on the row already showing** does nothing, unless the dashboard passes
@@ -96,6 +106,8 @@ piece reaches every dashboard.
 
 - **Header, left to right:** the tabs or the list's name, "N selected" while rows are
   ticked, the search, Select, Filter, then New.
+- **A row of tabs with nothing around it to say what it is** takes `aria-label` on
+  `DashboardTabs`, such as "Which chat". It is read out and never drawn.
 - **Tabs that don't fit** go into a ⋮ after them. That ⋮ lists every tab, and
   dragging one above the line makes it a tab, for the whole site. A tab from below
   the line is drawn while it shows, so the header still says where you are.
@@ -161,6 +173,24 @@ piece reaches every dashboard.
 
 - **A name that is cut** says the whole of itself when it is pointed at.
 
+## The way back in a header
+
+`HeaderBack` is the arrow at the start of a panel's header that leaves one record's own
+list, such as a tracker project's channels, for the table it came from. Give it a `label`
+("Back to projects") and either `to` or `onClick`.
+
+- **Its arrow starts where the table's words start.** The button sits 4px out of the
+  header's padding, so the arrow is 24px from the panel's edge (Tyler, 1 Jan 2027, of an
+  arrow 4px right of the column's name: "The padding is wrong here").
+- **What follows it needs `gap-1`,** since 8px of the button is already after the arrow.
+- **In an open record's header it is `back` on `RecordFrame`,** a `label` and an `onClick`.
+  The arrow then stands where the record's icon would, 20px from the panel's edge, and stays
+  in a panel too narrow for an icon. A sequence's open email and the front page editor's
+  open block use it.
+- **`hint`** is shown in place of the name when going back does more than go back. **`busy`**
+  turns the arrow and stops a second click.
+- **Never draw this arrow by hand.** Each app had its own, and each sat somewhere else.
+
 ## The open record's Details, with tabs
 
 Tyler, 1 Jan 2027: "Combine relevant blocks into one big block with horizontal tabs".
@@ -173,18 +203,36 @@ Analysis, is a `RecordTabs` with its own icon and title.
 - **One tab's lines show at a time.** The heading still folds the whole block.
 - **A tab with no `lines` isn't drawn,** so a record passes `null` for what it has nothing
   for. With one tab left there is no row of tabs.
+- **`count` on a tab** draws how many things are in it after its name, as a list's tabs do. A
+  block that had a number in its heading keeps it this way.
+- **`tip` on a tab** is an "i" at the right end of the row while that tab shows, the same
+  "i" a block's heading has. A block that had a tip in its heading keeps it this way. With
+  one tab left there is no row, and the "i" stands in the heading. It is one more stop of the
+  Tab key after the row.
 - **Tabs that don't fit** are in a ⋮ after the others. None is cut in half, and the one
   showing always has its place in the row.
 - **The tab picked last** is kept in this browser under the block's `storageId`, so every
   record of that kind opens on it. A record without that tab shows its first one. A
   `key` is never renamed.
 - **`openWhen` on a tab** opens it, and the block, when a line inside stops the save.
+- **`startShut`** on `RecordDetails` or `RecordTabs` folds the block until somebody opens it,
+  for Details that stand over something more important, such as the CRM's conversation.
 - **Every tab stays drawn, hidden,** so a `RecordNotice` in one still turns the dot orange.
   A click on the reason opens its tab.
 - **The keyboard:** Tab stops once on the row. Left and right move, and go on to the ⋮.
-- **The row is always underlined,** whatever the site's own tabs look like.
+- **The row follows Settings → Styling → Dashboard tabs** (Tyler, 1 Jan 2027: "not using
+  the standard Ui thats already in settings"). Pills are the shell's grey pills at their
+  usual size, and underline is words 20px apart with a line under the one showing. A
+  site that never chose gets pills. Until that day the row was always underlined.
 
 ## The open record's footer
+
+An action that opens a page outside the app, such as Open on YouTube, has `href` in place of
+`act`. It is then a real link in a new tab, in the footer and in the ⋮, so it can be copied or
+opened in the background. While it has a `refusal` it stays a button, which says why.
+`pageAction` is one of these: Open its page and See it as a page are links, and a draft with
+no page is a button that says so. With `flush` it has to save first, so it stays a button that
+opens the page itself. The shell's own Open in a new tab, on a page and on a file, is a link too.
 
 - **A button squeezed to an icon** says its name when it is pointed at.
 
@@ -227,6 +275,13 @@ Each is off unless the list asks, so a dashboard that doesn't is unchanged.
 
 - **On a phone** every dropdown and popover keeps 8px from the edge of the screen.
 - **Clear in Filter** shows only while a filter is on.
+
+## Two small controls
+
+- **A bar** is `Meter` (`ui/meter.tsx`). With `progress` it is read out as a progress bar, for
+  a task on its way to done, such as a file going up. Without, it is a reading on a scale.
+- **A whole number** is `NumberField` (`ui/number-field.tsx`). With `emptyMeans="No limit"`
+  the field may be left empty: it shows those words in grey, and its value is then nothing.
 
 ## New
 

@@ -1,9 +1,9 @@
 import { useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon } from "lucide-react"
 
 import { SectionTabs } from "@/components/content-app/project-tabs"
-import { Hint } from "@/components/social/hint"
-import { Button } from "@/components/ui/button"
+import { dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
+import { HeaderBack } from "@/components/shared/header-back"
+import { cn } from "@/lib/utils"
 import { followedWords, isAccountTool, type ProjectFeed, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 
 /**
@@ -11,6 +11,9 @@ import { followedWords, isAccountTool, type ProjectFeed, type ToolSearch } from 
  * 29 Nov 2026: "Remove the title"). The way back is the tracker's Projects table, or with `project` the project's
  * tallies (Tyler, 2 Dec 2026: "a project table instead of all the channels", then of IG Account Tracker, "do the
  * same feature"). `open` is the row picked on arrival: the tally just left, or the project.
+ *
+ * The arrow is the shell's `HeaderBack`, so it starts where the words of the table under it start (Tyler,
+ * 1 Jan 2027: "The padding is wrong here for the content app"). What stands after it is 4px away (`gap-1`).
  */
 export function BackToList({
   search,
@@ -29,12 +32,8 @@ export function BackToList({
   const back = { tool: search.tool, ...(project ? { project: project.id } : {}), ...(open ? { open } : {}) }
   return (
     <span className="flex min-w-0 items-center gap-1">
-      <Hint label={label}>
-        <Button type="button" variant="ghost" size="icon" aria-label={label} onClick={() => void navigate({ to: "/admin/projects", search: back })}>
-          <ArrowLeftIcon className="size-4" />
-        </Button>
-      </Hint>
-      {title ? <h2 className="min-w-0 truncate text-[0.891rem] font-medium">{title}</h2> : null}
+      <HeaderBack label={label} onClick={() => void navigate({ to: "/admin/projects", search: back })} />
+      {title ? <h2 className={cn("min-w-0 truncate", dashboardCardHeadingClassName)}>{title}</h2> : null}
     </span>
   )
 }
@@ -53,7 +52,7 @@ export function ProjectHeading({ search }: { search: ToolSearch }) {
   const pick = (next: string) =>
     void navigate({ to: "/admin/projects", search: { tool: search.tool, project: search.project, ...(next === "new" ? { feed: "new" as const } : {}) } })
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-3 self-stretch">
+    <span className="flex min-w-0 flex-1 items-center gap-1 self-stretch">
       <BackToList search={search} open={search.project} />
       <SectionTabs
         label="Which tab"

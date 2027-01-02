@@ -207,7 +207,7 @@ describe("a list of the trip's places (parts 12, 18, 19 and 24)", () => {
     signal.off = true
     list(FOOD, { value: { yours: YOURS, readOnly: true } })
     expect(names()).toEqual(["Lunch", "Ichiran", "Omen", "Fuunji", "Hoshi Ramen", "Menya"])
-    for (const name of ["New place", "Mass select", "Add Fuunji to a day"]) expect(button(name)).toBeUndefined()
+    for (const name of ["New place", "Select", "Add Fuunji to a day"]) expect(button(name)).toBeUndefined()
     await open("Fuunji")
     expect(loadSavedPlace).not.toHaveBeenCalled()
     expect(panel().querySelector("aside")!.textContent).toContain("Mo says go early")
@@ -279,7 +279,7 @@ describe("adding and moving from a list (parts 12, 13, 14 and 16)", () => {
 
   it("adds the ticked ones together", async () => {
     list(FOOD)
-    await click("Mass select")
+    await click("Select")
     // The trip's own have no tick.
     expect(rowOf("Ichiran").querySelector('[role="checkbox"]')).toBeNull()
     for (const id of ["Fuunji", "Hoshi Ramen"]) await act(async () => rowOf(id).querySelector<HTMLElement>('[role="checkbox"]')!.click())
@@ -317,13 +317,13 @@ describe("New place, pictures, right-click and saving them all (parts 15, 20, 22
     expect(button("Show on a map")).toBeUndefined()
     expect(panel().querySelector("table")).toBeNull()
     expect([...panel().querySelectorAll("ul [data-hold]")].map((each) => each.getAttribute("data-hold"))).toEqual(["Lunch", "Ichiran", "Omen", "Fuunji", "Hoshi Ramen", "Menya"])
-    expect(button("Mass select")).toBeUndefined()
+    expect(button("Select")).toBeUndefined()
     expect(window.localStorage.getItem("travel-trip-places-view")).toContain("pictures")
   })
 
   it("has the menu, the phone and the address of a place on its right-click, and Delete for a saved one", async () => {
     list(FOOD)
-    expect(await rightClick("Fuunji")).toEqual(["Mass select", "Google Maps", "Open menu", "Call +81 3-5550-0142", "Copy address", "Add to a day", "Delete"])
+    expect(await rightClick("Fuunji")).toEqual(["Select", "Google Maps", "Open menu", "Call +81 3-5550-0142", "Copy address", "Add to a day", "Delete"])
     await press(document.body.querySelector('[role="menu"]')!, "Escape")
     await settle()
     await rightClick("Hoshi Ramen", "Delete")

@@ -12,21 +12,32 @@ import {
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
-export type SortableColumn<Column extends string> = {
-  key: Column
-  label: string
-  sortable?: true
+type ColumnLook = {
   /** The `TableHead` column preset — "main", "meta", "preview", "select". */
   column?: React.ComponentProps<typeof TableHead>["column"]
   className?: string
+  /**
+   * How wide it is in pixels, its side space included, on every tab. Where all
+   * a table's columns but the first say so, the table decides which have room
+   * (`column-fit.ts`) and the name takes the rest.
+   */
+  width?: number
+  /** Shares the room that is left with the name: a message's words, a sentence. `width` is then the least it needs. */
+  grows?: boolean
+  /** Off until somebody switches it on in the table's ⋮. */
+  startsHidden?: boolean
 }
 
-export type StaticTableColumn = {
+export type SortableColumn<Column extends string> = ColumnLook & {
+  key: Column
+  label: string
+  sortable?: true
+}
+
+export type StaticTableColumn = ColumnLook & {
   key: string
   label: React.ReactNode
   sortable: false
-  column?: React.ComponentProps<typeof TableHead>["column"]
-  className?: string
 }
 
 export type TableHeaderColumn<Column extends string> =
@@ -72,6 +83,7 @@ export function SortableTableHeader<Column extends string>({
                 data-column-key={column.key}
                 column={column.column}
                 className={column.className}
+                style={{ width: column.grows ? undefined : column.width }}
               >
                 {column.label}
               </TableHead>
@@ -84,6 +96,7 @@ export function SortableTableHeader<Column extends string>({
               data-column-key={column.key}
               column={column.column}
               className={column.className}
+              style={{ width: column.grows ? undefined : column.width }}
               aria-sort={
                 sort === column.key
                   ? direction === "asc"

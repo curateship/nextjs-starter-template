@@ -31,8 +31,8 @@ Tyler drew these on 18 Oct 2026.
 
 The right panel shows the exercise's name and its day, then:
 
-- **Details** first: sets, reps, weight, rest, last time and the day, each a line that changes with a click. Weight and rest have the unit beside them. Each saves as it changes, and one that fails says so.
-- **Next time:** the weight rules as numbers for this exercise, a row each: a green up arrow, "Hit all 3 sets of 5", 65 kg; an amber down arrow, "Miss reps 3 sessions in a row", 57.5 kg. Or that automatic changes are off.
+- **Details,** with two tabs. **General:** sets, reps, weight, rest, last time and the day, each a line that changes with a click. Weight and rest have the unit beside them. Each saves as it changes, and one that fails says so.
+- **Next time,** the second tab: the weight rules as numbers for this exercise, a row each: a green up arrow, "Hit all 3 sets of 5", 65 kg; an amber down arrow, "Miss reps 3 sessions in a row", 57.5 kg. Or that automatic changes are off.
 - **The footer:** Swap exercise, then a ⋮ with See progress, Superset, Copy to days, Painful and Remove. A right-click on its row has the same. Swap keeps the sets, reps, weight and rest.
 
 Arriving on a workout day opens its first exercise on the right. With nothing open, the right panel says what to click. The program's own settings are in its left ⋮ (`program-dashboard.md`).

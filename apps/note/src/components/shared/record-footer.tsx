@@ -2,11 +2,13 @@ import * as React from "react"
 import { EllipsisVerticalIcon, EyeIcon, EyeOffIcon, Loader2Icon, type LucideIcon } from "lucide-react"
 
 import { DropdownAt, DropdownViews, DropdownViewsContent } from "@/components/shared/dropdown-view"
+import { useArrangedHere } from "@/components/shared/table-columns"
 import { useDropdownAt } from "@/components/shared/use-dropdown-at"
 import { RULER, RULERS, useRowFit } from "@/components/shared/use-row-fit"
 import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
 import { Button } from "@/components/ui/button"
 import { PopoverAnchor, PopoverTrigger } from "@/components/ui/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -38,6 +40,8 @@ export type RecordAction = {
   refusal?: string | null
   /** Done straight away, with nothing to ask. */
   act?: () => void
+  /** A page outside the app, such as "Open on YouTube": a real link, opened in a new tab. Instead of `act` or `view`. */
+  href?: string
   /**
    * What it asks first, or its form. It does the work and holds what is typed
    * itself, because it stays as it was when it opened.
@@ -66,16 +70,23 @@ const WITH_WORDS = FITS.slice(0, -1) as { name: string; icon: boolean; words: "w
 
 /**
  * Which buttons an admin has ticked for this kind of record, for the whole
- * site. `kind` is what they are saved under.
+ * site, or the person for themselves in an `ArrangedHereProvider`. `kind` is
+ * what they are saved under.
  */
 function useFooterTicks(kind: string, defaults: readonly string[]) {
   const runtime = useOptionalShellRuntime()
+  const here = useArrangedHere()
   const styling = runtime?.config.styling
-  const saved = kind === "user" ? styling?.adminUserFooterButtons : styling?.recordFooterButtons?.[kind]
+  const saved = here
+    ? here.arranged.footers[kind]
+    : kind === "user"
+      ? styling?.adminUserFooterButtons
+      : styling?.recordFooterButtons?.[kind]
   const ticked = saved ?? defaults
   const setTick = (tick: string, on: boolean) => {
-    if (!runtime) return
     const next = on ? [...ticked, tick] : ticked.filter((other) => other !== tick)
+    if (here) return here.change((now) => ({ ...now, footers: { ...now.footers, [kind]: next } }))
+    if (!runtime) return
     runtime.onConfigChange({
       ...runtime.config,
       styling: {
@@ -100,6 +111,7 @@ function useActionButtons() {
   const start = async (action: RecordAction, button: HTMLElement) => {
     if (preparing) return
     if (action.refusal) return showErrorToast(action.refusal)
+    if (action.href) return
     if (action.act) return action.act()
     if (action.before) {
       setPreparing(action.tick)
@@ -131,10 +143,11 @@ function useActionButtons() {
  * changes to all the dashboards").
  *
  * - **The ⋮** is last, at the right (`RecordActionsMenu`).
- * - **The buttons ticked** come before it, for every admin of the site, on one
- *   row that fills the footer and never becomes two ("dont make the footer have
+ * - **The buttons ticked** come before it, for every admin of the site or the
+ *   one person (`ArrangedHereProvider`), on one row that fills the footer and never becomes two ("dont make the footer have
  *   more than one row", "squuze the button and if theres no more to squuze then
- *   show text and then icons").
+ *   show text and then icons"). An icon with no word says its name when it is
+ *   pointed at.
  */
 export function RecordFooter({
   kind,
@@ -180,10 +193,20 @@ export function RecordFooter({
               {drawn.map((action) => {
                 const waiting = action.busy || preparing === action.tick
                 const Icon = waiting ? Loader2Icon : action.icon
-                return (
+                // Refused, it stays a button, which says why.
+                const href = action.refusal || waiting ? undefined : action.href
+                const face = (
+                  <>
+                    {/* With words alone there is no room for a spinner: the button only fades. */}
+                    {fit.icon ? <Icon className={cn("size-4", waiting && "animate-spin")} /> : null}
+                    {fit.words ? wordOf(action, fit.words) : null}
+                  </>
+                )
+                const button = (
                   <Button
                     key={action.tick}
-                    type="button"
+                    type={href ? undefined : "button"}
+                    asChild={href !== undefined}
                     variant={action === main ? "default" : "outline"}
                     disabled={waiting}
                     aria-label={action.label}
@@ -198,10 +221,21 @@ export function RecordFooter({
                       if (event.detail < 2) void start(action, event.currentTarget)
                     }}
                   >
-                    {/* With words alone there is no room for a spinner: the button only fades. */}
-                    {fit.icon ? <Icon className={cn("size-4", waiting && "animate-spin")} /> : null}
-                    {fit.words ? wordOf(action, fit.words) : null}
+                    {href ? (
+                      <a href={href} target="_blank" rel="noopener noreferrer">
+                        {face}
+                      </a>
+                    ) : (
+                      face
+                    )}
                   </Button>
+                )
+                if (fit.words) return button
+                return (
+                  <Tooltip key={action.tick}>
+                    <TooltipTrigger asChild>{button}</TooltipTrigger>
+                    <TooltipContent>{action.label}</TooltipContent>
+                  </Tooltip>
                 )
               })}
               {trigger}
@@ -341,23 +375,36 @@ function RecordActionsMenu({
               const waiting = action.busy || preparing === action.tick
               const Icon = waiting ? Loader2Icon : action.icon
               const shows = ticked.includes(action.tick)
+              const href = action.refusal || waiting ? undefined : action.href
+              const rowClassName = cn(
+                "flex min-h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md pl-1.5 text-left text-sm disabled:opacity-60",
+                action.destructive && "text-destructive",
+                focusRingInset
+              )
+              const face = (
+                <>
+                  <Icon className={cn("size-4 shrink-0", waiting && "animate-spin")} />
+                  {/* A name too long for one line takes two, never cut and never over the eye. */}
+                  <span className="min-w-0 py-1 leading-tight">{action.label}</span>
+                </>
+              )
               return (
                 <div key={action.tick} className="flex items-center rounded-md hover:bg-muted">
-                  <button
-                    type="button"
-                    data-action={action.tick}
-                    disabled={waiting}
-                    className={cn(
-                      "flex min-h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md pl-1.5 text-left text-sm disabled:opacity-60",
-                      action.destructive && "text-destructive",
-                      focusRingInset
-                    )}
-                    onClick={() => void start(action)}
-                  >
-                    <Icon className={cn("size-4 shrink-0", waiting && "animate-spin")} />
-                    {/* A name too long for one line takes two, never cut and never over the eye. */}
-                    <span className="min-w-0 py-1 leading-tight">{action.label}</span>
-                  </button>
+                  {href ? (
+                    <a href={href} target="_blank" rel="noopener noreferrer" data-action={action.tick} className={rowClassName} onClick={close}>
+                      {face}
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      data-action={action.tick}
+                      disabled={waiting}
+                      className={rowClassName}
+                      onClick={() => void start(action)}
+                    >
+                      {face}
+                    </button>
+                  )}
                   <button
                     type="button"
                     aria-label={shows ? `Hide ${action.label} from the footer` : `Show ${action.label} in the footer`}

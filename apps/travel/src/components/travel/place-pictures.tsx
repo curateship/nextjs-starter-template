@@ -1,7 +1,7 @@
 import type * as React from "react"
 
 import { CoverImage } from "@/components/travel/cover-image"
-import { holdMark } from "@/components/travel/hold-rows"
+import { holdMark } from "@/components/shared/hold-rows"
 import { RatingValue } from "@/components/travel/stars"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import type { ActivityType } from "@/lib/api/travel/types"

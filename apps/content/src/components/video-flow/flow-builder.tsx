@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeftIcon, CopyIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { CopyIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
 import { HintTrigger } from "@/components/content-app/hint-trigger"
@@ -11,9 +11,7 @@ import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, WorkspacePanel } from "@/components/ui/resizable"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { AutomationGraph, AutomationNode } from "@/lib/automations/graph"
 import { deleteFlow, duplicateFlow, getFlowErrorMessage, saveFlowGraph, type FlowDetail } from "@/lib/api/video/flow"
 import { askedName } from "@/lib/content-app/asked-name"
@@ -30,7 +28,7 @@ import { readableOnOpen } from "@/lib/video/flow/open-view"
 import { validateFlow } from "@/lib/video/flow/validate"
 
 import { RunFlowButton } from "./flow-dropdowns"
-import { FlowLink, useFlowGo, useFlowPlace } from "./flow-place"
+import { FlowBack, useFlowGo, useFlowPlace } from "./flow-place"
 import { FlowKindsPanel, KindsToggle } from "./flow-kinds-panel"
 import { FlowNodePanel, FlowSettingsPanel } from "./flow-node-panel"
 
@@ -218,16 +216,7 @@ export function FlowBuilder({
       {/* Back to the Flows table (Tyler, 14 Nov 2026: "add a back button here
           to go back to the table"), in this header ("move the arrow back to
           the middle panel"). Leaving saves any change still waiting. */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button asChild variant="ghost" size="icon" className="-ml-1 shrink-0">
-            <FlowLink to={{}} aria-label="Back to the flows">
-              <ArrowLeftIcon className="size-4" />
-            </FlowLink>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Back to the flows</TooltipContent>
-      </Tooltip>
+      <FlowBack label="Back to the flows" to={{}} />
       <h2 className={cn("min-w-0 shrink truncate", dashboardCardHeadingClassName)}>{flow.name}</h2>
       <span className="shrink-0 text-xs text-muted-foreground @max-3xl:sr-only" aria-live="polite">
         {saveState === "saving" ? "Saving…" : saveState === "unsaved" ? "Not saved yet" : "Saved"}

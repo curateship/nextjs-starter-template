@@ -1,13 +1,12 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon, ClapperboardIcon, MegaphoneIcon, ShapesIcon, UsersIcon, WorkflowIcon } from "lucide-react"
+import { ClapperboardIcon, MegaphoneIcon, ShapesIcon, UsersIcon, WorkflowIcon } from "lucide-react"
 
 import { IconChoiceMenu, type ChoiceIcon } from "@/components/content-app/content-kind-menu"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
+import { HeaderBack } from "@/components/shared/header-back"
 import type { MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { ViewMenu, type ViewChoice } from "@/components/shared/view-menu"
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { useWideScreen } from "@/lib/layout/wide-screen"
 
@@ -277,20 +276,6 @@ export function ProjectMenuButton(more: ProjectMenuMore) {
 function BackToProjects({ projectId }: { projectId: string }) {
   const navigate = useNavigate()
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="-ml-1 shrink-0"
-          aria-label="Back to the Projects list"
-          onClick={() => void navigate({ to: "/admin/projects", search: { open: projectId } })}
-        >
-          <ArrowLeftIcon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>Back to the Projects list</TooltipContent>
-    </Tooltip>
+    <HeaderBack label="Back to the Projects list" onClick={() => void navigate({ to: "/admin/projects", search: { open: projectId } })} />
   )
 }

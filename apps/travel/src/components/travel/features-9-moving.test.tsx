@@ -105,7 +105,7 @@ describe("dropping on a time (parts 49 to 52, 62 and 64)", () => {
 
   it("lines ticked cards up from there, and says which one's locked time it left", async () => {
     openPanel([card("A", 1), card("Held", 1, { startTime: "18:00", locked: true }), card("B", 1, { durationMinutes: 30 }), card("Tea", 2, { startTime: "11:00" })])
-    await click("Mass select")
+    await click("Select")
     for (const id of ["A", "Held", "B"]) await click(`Select ${id}`)
     await drag(cardRow("A"), () => middle(timeRow(2, "10:00 AM")))
     expect(drops()[0]).toMatchObject({ day: 2, times: expect.arrayContaining([{ activityId: "A", startTime: "10:00" }, { activityId: "B", startTime: "12:00" }]) })
@@ -312,7 +312,7 @@ describe("renaming a card (part 69)", () => {
 
 describe("two cards, a whole day and the List (parts 57, 58, 63 and 73)", () => {
   const tick = async (...ids: string[]) => {
-    await click("Mass select")
+    await click("Select")
     for (const id of ids) await click(`Select ${id}`)
     await click(`${ids.length} selected`)
   }

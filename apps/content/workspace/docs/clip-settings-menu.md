@@ -6,8 +6,9 @@ here and move things in there that make sense like the loop card, the speed,
 steady", then "move the footage into the dropdown as well"). Text, shapes,
 blurs, stickers and timers have no ⋮.
 
-It is the Admin 3 panel design's record ⋮: one General tab of grouped grey
-lists, 20.4rem wide, where every change saves as it is made.
+It is the Admin 3 panel design's record ⋮: one Settings tab of grouped grey
+lists, 20.4rem wide, where every change saves as it is made. The tab was
+called General until 1 Jan 2027; the first tab of every ⋮ is Settings.
 
 ## What it holds
 

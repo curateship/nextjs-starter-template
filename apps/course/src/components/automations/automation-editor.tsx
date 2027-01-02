@@ -3,12 +3,12 @@ import type { ComponentType } from "react"
 import { useRouter } from "@tanstack/react-router"
 import {
   CopyIcon,
-  PanelLeftCloseIcon,
-  PanelLeftDashedIcon,
   HistoryIcon,
   Loader2Icon,
-  PencilIcon,
+  PanelLeftCloseIcon,
+  PanelLeftDashedIcon,
   PlayIcon,
+  TextCursorInputIcon,
   Trash2Icon,
   UserIcon,
 } from "lucide-react"
@@ -840,7 +840,7 @@ export function AutomationEditor({
           ) : null}
           <FoldingMenu label="More for this automation" fit align="end" open={menuOpen} onOpenChange={setMenuOpen}>
             <MenuAction
-              icon={<PencilIcon className="size-4" />}
+              icon={<TextCursorInputIcon className="size-4" />}
               onClick={() => {
                 setMenuOpen(false)
                 setRenameText(name)

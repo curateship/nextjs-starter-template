@@ -17,9 +17,9 @@ describe("where Content's settings live", () => {
   it("sends each of the 20 old Settings rows to a setting its dashboard opens", () => {
     expect(Object.keys(MOVED_SETTINGS).sort()).toEqual([...OLD_ROWS].sort())
     for (const id of OLD_ROWS) {
-      const href = movedAppSettingsTab(id)!
-      const dashboard = href.startsWith("/admin/projects?") ? "projects" : "anti-detect"
-      const setting = readAppSetting(asked(href).settings, dashboard)
+      const place = movedAppSettingsTab(id)!
+      const dashboard = place.to === "/admin/projects" ? "projects" : "anti-detect"
+      const setting = readAppSetting(place.search?.settings, dashboard)
       expect(setting, id).toBeDefined()
       expect(settingPlace(setting!).dashboard).toBe(dashboard)
     }

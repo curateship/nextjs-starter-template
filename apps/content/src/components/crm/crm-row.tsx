@@ -1,10 +1,13 @@
 import * as React from "react"
-import { ListChecksIcon } from "lucide-react"
+import { ListChecksIcon, SettingsIcon, TextCursorInputIcon } from "lucide-react"
 
 import { PointAnchor } from "@/components/crm/point-anchor"
+import { ChoiceMenu } from "@/components/shared/choice-menu"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardToolbarButton, DashboardToolbarSearch } from "@/components/shared/dashboard-toolbar"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
+import type { ChoiceChange } from "@/components/shared/picked-value"
+import { RenameBox, type RowRename } from "@/components/shared/rename-box"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,25 +29,56 @@ export type RowMenuItem = {
 
 /**
  * A row's right-click menu, at the pointer (the Admin 3 panel design, "A
- * row's right-click menu"): Mass select first, "Hide select" while on, then
- * the row's own actions, then the destructive one under a line.
+ * row's right-click menu"): Select first, "Hide select" while on, Rename, then
+ * the values that can be picked from a list, each dropping the same choices its
+ * cell does (Tyler's polish pick, 1 Jan 2027: a narrow table has no room for
+ * the cells), then the row's own actions, then the destructive one under a line.
  */
 export function CrmRowMenu({
   at,
   massSelect,
+  rename,
+  changes = [],
+  around = (choices) => choices,
   items,
   onClose,
 }: {
   at: { x: number; y: number }
   massSelect: { on: boolean; onToggle: () => void } | null
+  rename?: RowRename | null
+  /** The row's values that are picked from a list, by their columns' names. */
+  changes?: { name: string; change: ChoiceChange }[]
+  /** Draws something round a value's choices, such as what their list remembers. */
+  around?: (choices: React.ReactNode) => React.ReactNode
   items: RowMenuItem[]
   onClose: () => void
 }) {
   const plain = items.filter((item) => !item.destructive)
   const red = items.filter((item) => item.destructive)
+  // The menu shuts on any pick. One that opens a box or a value's choices takes its place instead.
+  const picked = React.useRef(false)
+  const [changing, setChanging] = React.useState<ChoiceChange | "name" | null>(null)
+  const open = (next: ChoiceChange | "name") => {
+    picked.current = true
+    setChanging(next)
+  }
+  if (changing === "name") {
+    return rename ? (
+      <RenameBox rename={rename} onClose={onClose}>
+        <PointAnchor x={at.x} y={at.y} />
+      </RenameBox>
+    ) : null
+  }
+  if (changing) {
+    return around(
+      <ChoiceMenu change={changing} onClose={onClose}>
+        <PointAnchor x={at.x} y={at.y} />
+      </ChoiceMenu>
+    )
+  }
   return (
     // Not modal, so a right-click on another row moves the menu there in one go.
-    <DropdownMenu open onOpenChange={(open) => (open ? undefined : onClose())} modal={false}>
+    <DropdownMenu open onOpenChange={(open) => (open || picked.current ? undefined : onClose())} modal={false}>
       <DropdownMenuTrigger asChild>
         <PointAnchor x={at.x} y={at.y} />
       </DropdownMenuTrigger>
@@ -52,9 +86,21 @@ export function CrmRowMenu({
         {massSelect ? (
           <DropdownMenuItem onSelect={massSelect.onToggle}>
             <ListChecksIcon className="size-4" />
-            {massSelect.on ? "Hide select" : "Mass select"}
+            {massSelect.on ? "Hide select" : "Select"}
           </DropdownMenuItem>
         ) : null}
+        {rename ? (
+          <DropdownMenuItem onSelect={() => open("name")}>
+            <TextCursorInputIcon className="size-4" />
+            Rename
+          </DropdownMenuItem>
+        ) : null}
+        {changes.map(({ name, change }) => (
+          <DropdownMenuItem key={name} onSelect={() => open(change)}>
+            <SettingsIcon className="size-4" />
+            Change {name.toLowerCase()}
+          </DropdownMenuItem>
+        ))}
         {plain.map((item) => (
           <DropdownMenuItem key={item.label} onSelect={item.onSelect}>
             {item.icon}
@@ -126,7 +172,7 @@ function tabsCut(box: HTMLElement) {
 /**
  * The one middle header every CRM tab has (the Admin 3 panel design,
  * "Middle panel"): the Broadcasts, Inbox and People tabs, then the "N
- * selected" slot while rows are ticked, the search box, Mass select right after it (Tyler, 9 Nov 2026: "mass
+ * selected" slot while rows are ticked, the search box, Select right after it (Tyler, 9 Nov 2026: "mass
  * select should be after saerch field"), Filter, the view dropdown, the one
  * primary New … button, and
  * a ⋮ only where the tab has rows of its own for it (People's Import).
@@ -242,7 +288,7 @@ export function CrmListHeader({
               type="button"
               variant="outline"
               aria-pressed={massSelect.on}
-              aria-label={massSelect.on ? "Hide select" : "Mass select"}
+              aria-label={massSelect.on ? "Hide select" : "Select"}
               className={cn(massSelect.on && "bg-muted")}
               onClick={massSelect.onToggle}
             >

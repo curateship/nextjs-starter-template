@@ -1,9 +1,10 @@
 import * as React from "react"
-import { ArrowLeftIcon, ExternalLinkIcon, Loader2Icon, MonitorIcon, RefreshCwIcon, SquareIcon } from "lucide-react"
+import { ExternalLinkIcon, Loader2Icon, MonitorIcon, RefreshCwIcon, SquareIcon } from "lucide-react"
 
 import { IconNameHint } from "@/components/content-app/icon-name-hint"
 import { OUTLINED_TOOLBAR } from "@/components/content-app/list-header"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
+import { HeaderBack } from "@/components/shared/header-back"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Hint } from "@/components/social/hint"
@@ -158,12 +159,11 @@ export function BrowserPanel({
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <DashboardCardHeader className={OUTLINED_TOOLBAR}>
         <PanelReopenButton side="left" label="Show the page" />
-        <Hint label={backLabel}>
-          <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={backLabel} onClick={onBack}>
-            <ArrowLeftIcon />
-          </Button>
-        </Hint>
-        <h2 className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>{profile.name}</h2>
+        {/* The shell's back arrow, which starts where the list's words start. */}
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <HeaderBack label={backLabel} onClick={onBack} />
+          <h2 className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>{profile.name}</h2>
+        </span>
         {/* Not while the browser program is stopped: a stop would only wait behind the open. Stop waiting is below. */}
         {state && state !== "stopped" && !closing && !programStopped ? (
           <IconNameHint label="Stop the browser">

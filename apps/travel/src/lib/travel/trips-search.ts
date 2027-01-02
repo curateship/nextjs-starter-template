@@ -78,6 +78,8 @@ export type TripsSearch = {
   direction?: "asc" | "desc"
   /** The trip or place open on the right. */
   open?: string
+  /** The row of the left ⋮'s Settings an address opens, then leaves: an old link to Settings → Activity types. */
+  setting?: "activity-types"
 }
 
 /**
@@ -101,6 +103,7 @@ export function readTripsSearch(search: Record<string, unknown>): TripsSearch {
     order: readOneOf(search.order, TRIP_ORDERS),
     direction: readDirection(search.direction),
     ...readOpenSearch(search),
+    setting: readOneOf(search.setting, ["activity-types"] as const),
   }
 }
 

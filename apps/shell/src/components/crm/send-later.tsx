@@ -28,11 +28,7 @@ export function SendLaterView({ back, onLeave, onClose, onPick }: ActionView & {
     onPick(sendAt)
   }
   if (picking) {
-    return (
-      <DropdownView key="time" title="Pick a time" onLeave={() => setPicking(false)}>
-        <PickTimeForm submitLabel="Schedule" onPick={pick} />
-      </DropdownView>
-    )
+    return <PickTimeView key="time" title="Pick a time" submitLabel="Schedule" onLeave={() => setPicking(false)} onPick={pick} />
   }
   const mornings = [
     { label: "Tomorrow morning", at: tomorrowMorning(from) },
@@ -64,17 +60,25 @@ const ROW = cn(
 )
 
 /**
- * A day and a time, then the button. Send later's Pick a time, and a
- * scheduled reply's Change. A time already gone is refused here with the
- * reason rather than at the server.
+ * A day and a time as a dropdown's view, its one button in the grey footer
+ * (Tyler, 1 Jan 2027: "make sure bottom buttons in the 3 dot dropdown are in
+ * the footer"). Send later's Pick a time, and a scheduled reply's Change. A
+ * time already gone is refused here with the reason rather than at the server.
  */
-export function PickTimeForm({
+export function PickTimeView({
+  title,
   submitLabel,
   initial,
+  back = true,
+  onLeave,
   onPick,
 }: {
+  title: string
   submitLabel: string
   initial?: Date
+  /** Off where this view is the whole dropdown, as it is for Change. */
+  back?: boolean
+  onLeave: () => void
   onPick: (sendAt: Date) => void
 }) {
   const start = initial ?? tomorrowMorning(new Date())
@@ -98,13 +102,16 @@ export function PickTimeForm({
   }
 
   return (
-    <form
-      className="grid gap-4"
-      aria-label="When it goes"
-      onSubmit={(event) => {
-        event.preventDefault()
-        submit()
-      }}
+    <DropdownView
+      title={title}
+      back={back}
+      onLeave={onLeave}
+      onSubmit={submit}
+      footer={
+        <Button type="submit" size="sm">
+          {submitLabel}
+        </Button>
+      }
     >
       <div className="grid gap-2">
         <FieldLabel htmlFor={`${id}-day`}>Day</FieldLabel>
@@ -114,9 +121,6 @@ export function PickTimeForm({
         <FieldLabel htmlFor={`${id}-time`}>Time</FieldLabel>
         <Input id={`${id}-time`} type="time" value={time} onChange={(event) => setTime(event.target.value)} />
       </div>
-      <div className="flex justify-end">
-        <Button type="submit">{submitLabel}</Button>
-      </div>
-    </form>
+    </DropdownView>
   )
 }

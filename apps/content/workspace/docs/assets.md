@@ -57,13 +57,15 @@ the assets tab here" (pointing after Accounts in a project's header).
 - **Filter** on Actors has Status: All, Active, Inactive.
 - **The right panel** holds the card picked (`?open=`). The first card opens
   on arrival, so the panel is never empty while the kind has any.
-- **An actor on the right** has Details (Name, Status, Description, Voice, Tags,
-  Added), its Character sheet card with the main image first and marked Main, and a Next
-  image card (Model, Reference photo and the project whose look a new image is
-  made in). Re-pose · $0.04 at the foot makes a new main image from the
+- **An actor on the right** has Details with two tabs, then its Character sheet
+  card with the main image first and marked Main. General holds Name, Status,
+  Description, Voice, Tags and Added. Next image holds Model, Reference photo and
+  the project whose look a new image is made in. Next image was a card of its own
+  under the sheet until 1 Jan 2027 (Tyler: "Consolidate them into as one blocks
+  with 3 tabs that make sense"). Re-pose · $0.04 at the foot makes a new main image from the
   description. The look is used only by that image, so it is never saved.
   Voice's note, when no voice can be listed, links to Settings → AI.
-- **An extra on the right** has Name, Description and Picture. Draw with AI
+- **An extra on the right** has Name, Description, Type, Added and Image. Draw with AI
   at the foot draws a new picture from the description; the old one stays in
   Media. Its price is in the line above the button, "Draw with AI makes a new
   picture from the description, for $0.04.": on the button it ran past the

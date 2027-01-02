@@ -26,4 +26,9 @@ describe("pageWithBlockMoved", () => {
   it("leaves the page alone when the block is not on it", () => {
     expect(pageWithBlockMoved(page, "inbox", 1)).toBe(page)
   })
+
+  it("goes past a block that is not drawn, and stops when only those are left", () => {
+    expect(order(pageWithBlockMoved(page, "dashboards", 1, ["paragraph"]))).toEqual(["paragraph", "plans", "dashboards"])
+    expect(pageWithBlockMoved(page, "paragraph", 1, ["plans"])).toBe(page)
+  })
 })

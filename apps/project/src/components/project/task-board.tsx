@@ -66,6 +66,7 @@ import { prefetchTask } from "@/lib/project/opened-tasks"
 import { splitRecentDone } from "@/lib/project/task-filters"
 import { byPosition } from "@/lib/project/task-order"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 /** A row of the Board: everyone's tasks, or one person's when grouped. */
 export type BoardLane = {
@@ -461,7 +462,7 @@ function LaneRow({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-left text-sm hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className={cn("flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-left text-sm hover:bg-accent/40", focusRing)}
       >
         <ChevronRightIcon
           className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
@@ -667,7 +668,8 @@ function BoardCard({
           {...SHOWS_RECORD}
           className={cn(
             CARD_CLASS,
-            "hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            "hover:bg-accent/40",
+            focusRing,
             open && OPEN_CARD_CLASS
           )}
         >

@@ -1,12 +1,9 @@
 import * as React from "react"
 import {
   BuildingIcon,
-  CalendarClockIcon,
   CalendarIcon,
   CircleDollarSignIcon,
   CircleDotIcon,
-  HandshakeIcon,
-  InfoIcon,
   MailIcon,
   PhoneIcon,
   StickyNoteIcon,
@@ -16,7 +13,6 @@ import {
 } from "lucide-react"
 
 import { Dot, DOT } from "@/components/crm/crm-table"
-import { PanelCard } from "@/components/shared/panel-card"
 import {
   PropertyBoxRow,
   PropertyDate,
@@ -26,6 +22,7 @@ import {
   PropertyRows,
 } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -41,9 +38,11 @@ import { formatMoney } from "@/lib/format/money"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * A lead's facts, in one card called Details: Person, Deal and Follow up
- * (Tyler, 30 Dec 2026: "All the fields to be out of the 3 dot dropdown into a
- * main block in the right panel"). An open conversation and a lead with none
+ * A lead's facts, in one block called Details with three tabs: General (the
+ * person), Deal and Follow up (Tyler, 30 Dec 2026: "All the fields to be out
+ * of the 3 dot dropdown into a main block in the right panel", then on 1 Jan
+ * 2027: "Consolidate them into as one blocks with 3 tabs that make sense").
+ * Until that day they were three cards. An open conversation and a lead with none
  * both draw it, so a lead is changed the same way wherever it is open. Every
  * line saves itself, on its own, so two people editing one lead never write a
  * stale copy over each other. The address is the lead, so it can't be changed.
@@ -60,9 +59,9 @@ export function LeadDetails({
   /** Every tag the site uses, offered while typing a new one. */
   siteTags: string[]
   onLeadChanged: () => void
-  /** Names what this browser remembers of its groups, open or shut. */
+  /** Names what this browser remembers of the block: open or shut, and the tab. */
   storageId: string
-  /** Its groups folded until somebody opens them, over something more important, such as a conversation. */
+  /** Folded until somebody opens it, over something more important, such as a conversation. */
   startShut?: boolean
   /** More groups under these, such as a conversation's files. */
   children?: React.ReactNode
@@ -77,101 +76,113 @@ export function LeadDetails({
   }
   return (
     <>
-      <PanelCard icon={<InfoIcon />} storageId={`${storageId}-person`} startShut={startShut} title="Details">
-        <PropertyRows>
-          <PropertyTextRow
-            icon={<UserIcon />}
-            label="Name"
-            value={lead.name ?? ""}
-            onCommit={(name) => void save({ name: name || null })}
-          />
-          <PropertyFact icon={<MailIcon />} label="Email" value={lead.email} />
-          <PropertyTextRow
-            icon={<BuildingIcon />}
-            label="Company"
-            value={lead.company ?? ""}
-            onCommit={(company) => void save({ company: company || null })}
-          />
-          <PropertyTextRow
-            icon={<PhoneIcon />}
-            label="Phone"
-            value={lead.phone ?? ""}
-            inputMode="tel"
-            onCommit={(phone) => void save({ phone: phone || null })}
-          />
-        </PropertyRows>
-      </PanelCard>
-
-      <PanelCard icon={<HandshakeIcon />} storageId={`${storageId}-deal`} startShut={startShut} title="Deal">
-        <PropertyRows>
-          <PropertyMenuRow
-            icon={<CircleDotIcon />}
-            label="Status"
-            value={
-              <span className="flex min-w-0 items-center gap-2">
-                <Dot className={DOT.stage[lead.stage]} />
-                <span className="truncate">{CRM_STAGE_LABELS[lead.stage]}</span>
-              </span>
-            }
-            options={CRM_STAGES.map((stage) => ({ value: stage, label: CRM_STAGE_LABELS[stage] }))}
-            selected={lead.stage}
-            onPick={(stage) => void save({ stage: stage as CrmStage })}
-          />
-          {/* What the whole job is worth, typed in dollars and stored in cents. */}
-          <PropertyTextRow
-            icon={<CircleDollarSignIcon />}
-            label="Worth"
-            name="What the whole job is worth"
-            value={centsToDollars(lead.valueCents)}
-            shown={lead.valueCents ? formatMoney(lead.valueCents) : ""}
-            before="$"
-            inputMode="decimal"
-            placeholder="0"
-            onCommit={(text) => {
-              const cents = dollarsToCents(text)
-              // Unreadable goes back to what was saved rather than to zero.
-              if (cents === null) return false
-              if (cents !== lead.valueCents) void save({ valueCents: cents })
-            }}
-          />
-          <PropertyBoxRow
-            icon={<TagIcon />}
-            label="Tags"
-            value={lead.tags.length ? lead.tags.join(", ") : "None"}
-            tone={lead.tags.length ? "plain" : "empty"}
-          >
-            <LeadTagsBox leadId={lead.id} tags={lead.tags} siteTags={siteTags} onChanged={onLeadChanged} />
-          </PropertyBoxRow>
-        </PropertyRows>
-      </PanelCard>
-
-      <PanelCard
-        icon={<CalendarClockIcon />}
-        storageId={`${storageId}-follow-up`}
+      <RecordDetails
+        // The id the first of the three cards had, so a browser that folded it finds it folded.
+        storageId={`${storageId}-person`}
         startShut={startShut}
-        title="Follow up"
-        tip="On the day, a notice appears in the bell with the note."
-      >
-        <PropertyRows>
-          <PropertyDayRow
-            icon={<CalendarIcon />}
-            label="Date"
-            value={lead.follow_up_at ? <PropertyDate value={lead.follow_up_at} /> : "None"}
-            tone={lead.follow_up_at ? "plain" : "empty"}
-            day={lead.follow_up_at ? new Date(lead.follow_up_at) : null}
-            clearLabel="Clear the date"
-            onPick={(day) => void save({ followUpAt: day ? day.toISOString() : null })}
-          />
-          <PropertyTextRow
-            icon={<StickyNoteIcon />}
-            label="Note"
-            value={lead.followUpNote ?? ""}
-            multiline
-            placeholder="Ask whether they got the quote"
-            onCommit={(followUpNote) => void save({ followUpNote: followUpNote || null })}
-          />
-        </PropertyRows>
-      </PanelCard>
+        tabs={[
+          {
+            key: "general",
+            name: "General",
+            lines: (
+              <PropertyRows>
+                <PropertyTextRow
+                  icon={<UserIcon />}
+                  label="Name"
+                  value={lead.name ?? ""}
+                  onCommit={(name) => void save({ name: name || null })}
+                />
+                <PropertyFact icon={<MailIcon />} label="Email" value={lead.email} />
+                <PropertyTextRow
+                  icon={<BuildingIcon />}
+                  label="Company"
+                  value={lead.company ?? ""}
+                  onCommit={(company) => void save({ company: company || null })}
+                />
+                <PropertyTextRow
+                  icon={<PhoneIcon />}
+                  label="Phone"
+                  value={lead.phone ?? ""}
+                  inputMode="tel"
+                  onCommit={(phone) => void save({ phone: phone || null })}
+                />
+              </PropertyRows>
+            ),
+          },
+          {
+            key: "deal",
+            name: "Deal",
+            lines: (
+              <PropertyRows>
+                <PropertyMenuRow
+                  icon={<CircleDotIcon />}
+                  label="Status"
+                  value={
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Dot className={DOT.stage[lead.stage]} />
+                      <span className="truncate">{CRM_STAGE_LABELS[lead.stage]}</span>
+                    </span>
+                  }
+                  options={CRM_STAGES.map((stage) => ({ value: stage, label: CRM_STAGE_LABELS[stage] }))}
+                  selected={lead.stage}
+                  onPick={(stage) => void save({ stage: stage as CrmStage })}
+                />
+                {/* What the whole job is worth, typed in dollars and stored in cents. */}
+                <PropertyTextRow
+                  icon={<CircleDollarSignIcon />}
+                  label="Worth"
+                  name="What the whole job is worth"
+                  value={centsToDollars(lead.valueCents)}
+                  shown={lead.valueCents ? formatMoney(lead.valueCents) : ""}
+                  before="$"
+                  inputMode="decimal"
+                  placeholder="0"
+                  onCommit={(text) => {
+                    const cents = dollarsToCents(text)
+                    // Unreadable goes back to what was saved rather than to zero.
+                    if (cents === null) return false
+                    if (cents !== lead.valueCents) void save({ valueCents: cents })
+                  }}
+                />
+                <PropertyBoxRow
+                  icon={<TagIcon />}
+                  label="Tags"
+                  value={lead.tags.length ? lead.tags.join(", ") : "None"}
+                  tone={lead.tags.length ? "plain" : "empty"}
+                >
+                  <LeadTagsBox leadId={lead.id} tags={lead.tags} siteTags={siteTags} onChanged={onLeadChanged} />
+                </PropertyBoxRow>
+              </PropertyRows>
+            ),
+          },
+          {
+            key: "follow-up",
+            name: "Follow up",
+            tip: "On the day, a notice appears in the bell with the note.",
+            lines: (
+              <PropertyRows>
+                <PropertyDayRow
+                  icon={<CalendarIcon />}
+                  label="Date"
+                  value={lead.follow_up_at ? <PropertyDate value={lead.follow_up_at} /> : "None"}
+                  tone={lead.follow_up_at ? "plain" : "empty"}
+                  day={lead.follow_up_at ? new Date(lead.follow_up_at) : null}
+                  clearLabel="Clear the date"
+                  onPick={(day) => void save({ followUpAt: day ? day.toISOString() : null })}
+                />
+                <PropertyTextRow
+                  icon={<StickyNoteIcon />}
+                  label="Note"
+                  value={lead.followUpNote ?? ""}
+                  multiline
+                  placeholder="Ask whether they got the quote"
+                  onCommit={(followUpNote) => void save({ followUpNote: followUpNote || null })}
+                />
+              </PropertyRows>
+            ),
+          },
+        ]}
+      />
       {children}
     </>
   )

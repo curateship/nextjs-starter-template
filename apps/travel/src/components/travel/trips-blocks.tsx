@@ -2,18 +2,13 @@ import * as React from "react"
 import { EllipsisVerticalIcon, PencilIcon, TagsIcon, Trash2Icon } from "lucide-react"
 
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { blockView, useBlockCount } from "@/components/shared/notes/block-card"
 import { blockNode, type AppBlock } from "@/components/shared/notes/note-block-nodes"
 import { SideRows } from "@/components/shared/notes/side-rows"
 import { dashboardsBlock } from "@/components/shared/three-panel/dashboards-block"
 import type { TagAsked } from "@/components/travel/trip-tag-questions"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { NO_TAGS_LINE } from "@/lib/travel/trips-lists"
 import { TRIPS_SECTIONS_NODE, TRIPS_TAGS_NODE } from "@/lib/travel/trips-page"
 
@@ -98,24 +93,38 @@ export function TagsBlock() {
   )
 }
 
-/** A tag's ⋮, in the place of its count while the row is pointed at, as a segment's is in the CRM's own block. */
+/**
+ * A tag's ⋮, in the place of its count while the row is pointed at, as a segment's is in the CRM's own block. It is
+ * the shell's menu of actions (`FoldingMenu`), as wide as its longest row.
+ */
 function TagMenu({ tag, items }: { tag: string; items: RowMenuItem[] }) {
+  const [open, setOpen] = React.useState(false)
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
+    <FoldingMenu
+      label={`More for ${tag}`}
+      fit
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
         <Button type="button" variant="ghost" size="icon-sm" data-tag={tag} aria-label={`More for ${tag}`} className="text-muted-foreground">
           <EllipsisVerticalIcon className="size-4" />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        {items.map((item) => (
-          <DropdownMenuItem key={item.label} variant={item.destructive ? "destructive" : undefined} onSelect={item.onSelect}>
-            {item.icon}
-            {item.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      {items.map((item) => (
+        <MenuAction
+          key={item.label}
+          icon={item.icon}
+          destructive={item.destructive}
+          onClick={() => {
+            setOpen(false)
+            item.onSelect()
+          }}
+        >
+          {item.label}
+        </MenuAction>
+      ))}
+    </FoldingMenu>
   )
 }
 

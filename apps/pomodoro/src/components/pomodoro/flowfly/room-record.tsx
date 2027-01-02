@@ -1,13 +1,12 @@
+import { Link } from "@tanstack/react-router"
 import {
-  BanIcon,
+  ActivityIcon,
   CalendarSyncIcon,
   CheckIcon,
   CircleDotIcon,
   DoorOpenIcon,
   EyeIcon,
-  FlagIcon,
   LinkIcon,
-  MailIcon,
   MailXIcon,
   MessagesSquareIcon,
   Repeat2Icon,
@@ -25,8 +24,9 @@ import { ROOM_VISIBILITY } from "@/components/pomodoro/flowfly/room-forms"
 import { suspendAction, warnAction } from "@/components/pomodoro/flowfly/safety-actions"
 import { ActionQuestion } from "@/components/shared/action-question"
 import { PanelCard } from "@/components/shared/panel-card"
-import { PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { PROPERTY_LINK, PropertyMenuRow } from "@/components/shared/property-rows"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { STATUS_DOT, StatusLabel, type StatusTone } from "@/components/shared/status-label"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -48,6 +48,7 @@ import { formatDateTime } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import { INVITE_STATUS_LABELS, REPORT_STATUS_LABELS } from "@/lib/pomodoro/admin-lists"
+import { flowflyLink } from "@/lib/pomodoro/flowfly-search"
 import { describeRoomRepeat } from "@/lib/pomodoro/room-repeats"
 import { cn } from "@/lib/utils"
 
@@ -71,8 +72,8 @@ const YES_NO = [
 /**
  * One room (Tyler's picks of 13 Nov 2026: "Room holds chat+reports" and "Room
  * bans + weekly rule"). Its chat is a card here, not a tab of its own (Tyler:
- * "we dont need this tab"). After Details come Chat, Reports, Invitations,
- * Room bans, and the Weekly rule that books it.
+ * "we dont need this tab"). The weekly rule that books it is in Details. After
+ * Details come Chat, then one block with Reports, Invites and Bans as tabs.
  */
 export function RoomRecord({
   row,
@@ -152,148 +153,147 @@ export function RoomRecord({
         onPick={(next) => onFeature(next === "yes")}
       />
       <DateFact value={row.createdAt} />
+      {read.data ? <WeeklyLines weekly={read.data.weekly} /> : null}
     </FlowflyRecord>
   )
 }
 
-/** Reports about the room, its invitations, its bans and its weekly rule. */
+/** The weekly rule that books the room, as lines of Details. They come once the room is read. */
+function WeeklyLines({ weekly }: { weekly: AdminRoomRecord["weekly"] }) {
+  if (!weekly) return <Fact icon={<CalendarSyncIcon />} label="Weekly rule" value={null} />
+  return (
+    <>
+      <Fact
+        icon={<CalendarSyncIcon />}
+        label="Weekly rule"
+        value={`${describeRoomRepeat(weekly.weekdays, weekly.startMinute)} (${weekly.timezone})`}
+      />
+      <Fact icon={<Repeat2Icon />} label="Weekly booking" value={weekly.stopped ? "Stopped by the host" : "Still booking"} />
+      <Link to="/admin/flowfly" search={flowflyLink("weekly", { open: weekly.id })} className={PROPERTY_LINK}>
+        <CalendarSyncIcon aria-hidden />
+        <span className="truncate">Open the weekly room</span>
+      </Link>
+    </>
+  )
+}
+
+/**
+ * Reports about the room, its invites and its bans: one block with a tab each
+ * (Tyler, 1 Jan 2027: "Consolidate them into as one blocks with 3 tabs that
+ * make sense"). Each tab says how many it holds, and a report that waits says
+ * "Needs you" on its own line.
+ */
 function RoomParts({ detail, roomName, onChanged }: { detail: AdminRoomRecord; roomName: string; onChanged: () => Promise<void> }) {
   const go = useFlowflyGo()
   const [cancel, cancelling] = useAsyncAction(getFlowflyErrorMessage)
   const [unban, unbanning] = useAsyncAction(getSafetyErrorMessage)
-  const waiting = detail.reports.filter((report) => report.status === "pending").length
 
   return (
-    <>
-      <PanelCard
-        storageId="pomodoro-flowfly-room-reports"
-        icon={<FlagIcon />}
-        title="Reports"
-        meta={waiting ? `${waiting.toLocaleString()} to decide` : detail.reports.length ? detail.reports.length.toLocaleString() : undefined}
-      >
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-          <RecordRows
-            empty="No reports yet."
-            rows={detail.reports.map((report) => ({
-              id: report.id,
-              tab: "reports",
-              search: { status: "all" },
-              main: report.reason,
-              meta: `${REPORT_STATUS_LABELS[report.status] ?? report.status} · ${report.reporterName ?? "Signed-out reader"} · ${formatDateTime(report.createdAt)}`,
-            }))}
-          />
-          {detail.reports.length ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="justify-self-start"
-              onClick={() => go("reports", { q: roomName, status: "all" })}
-            >
-              Show all its reports
-            </Button>
-          ) : null}
-        </div>
-      </PanelCard>
-
-      <PanelCard
-        storageId="pomodoro-flowfly-room-invites"
-        icon={<MailIcon />}
-        title="Invites"
-        meta={detail.invites.length ? detail.invites.length.toLocaleString() : undefined}
-      >
-        <RecordRows
-          empty="No invites yet."
-          rows={detail.invites.map((invite) => ({
-            id: invite.id,
-            tab: "invites",
-            main: invite.email,
-            meta: `${INVITE_STATUS_LABELS[invite.status] ?? invite.status} · ${formatDateTime(invite.createdAt)}`,
-            end:
-              invite.status === "queued" ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={cancelling}
-                  aria-label={`Cancel the invite to ${invite.email}`}
-                  onClick={() =>
-                    void cancel(async () => {
-                      await cancelPomodoroInvites([invite.id])
-                      await onChanged()
-                    })
-                  }
-                >
-                  <MailXIcon className="size-4" />
-                </Button>
-              ) : undefined,
-          }))}
-        />
-      </PanelCard>
-
-      <PanelCard
-        storageId="pomodoro-flowfly-room-bans"
-        icon={<BanIcon />}
-        title="Room bans"
-        meta={detail.bans.length ? detail.bans.length.toLocaleString() : undefined}
-      >
-        {detail.bans.length ? (
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-            {detail.bans.map((ban) => (
-              <li key={ban.id} className="flex min-w-0 items-center gap-2">
-                <span className="grid min-w-0 flex-1 gap-0.5">
-                  <MemberName id={ban.userId} name={ban.name} className="text-sm" />
-                  <span className="truncate pl-6.5 text-xs text-muted-foreground">Banned {formatDateTime(ban.createdAt)}</span>
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={unbanning}
-                  aria-label={`Unban ${ban.name}`}
-                  onClick={() =>
-                    void unban(async () => {
-                      await liftPomodoroSafety("bans", [ban.id])
-                      await onChanged()
-                    })
-                  }
-                >
-                  <UndoIcon className="size-4" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">No room bans yet.</p>
-        )}
-      </PanelCard>
-
-      <PanelCard storageId="pomodoro-flowfly-room-weekly" icon={<CalendarSyncIcon />} title="Weekly rule">
-        {detail.weekly ? (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-            <PropertyRows>
-              <Fact
-                icon={<Repeat2Icon />}
-                label="Repeats"
-                value={`${describeRoomRepeat(detail.weekly.weekdays, detail.weekly.startMinute)} (${detail.weekly.timezone})`}
+    <RecordTabs
+      storageId="pomodoro-flowfly-room-lists"
+      icon={<ActivityIcon />}
+      title="Activity"
+      tabs={[
+        {
+          key: "reports",
+          name: "Reports",
+          count: detail.reports.length || undefined,
+          lines: (
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+              <RecordRows
+                empty="No reports yet."
+                rows={detail.reports.map((report) => ({
+                  id: report.id,
+                  tab: "reports",
+                  search: { status: "all" },
+                  main: report.reason,
+                  meta: `${REPORT_STATUS_LABELS[report.status] ?? report.status} · ${report.reporterName ?? "Signed-out reader"} · ${formatDateTime(report.createdAt)}`,
+                }))}
               />
-              <Fact icon={<CircleDotIcon />} label="Status" value={detail.weekly.stopped ? "Stopped by the host" : "Still booking"} />
-            </PropertyRows>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="justify-self-start"
-              onClick={() => detail.weekly && go("weekly", { open: detail.weekly.id })}
-            >
-              Open the weekly room
-            </Button>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">No weekly rule books this room.</p>
-        )}
-      </PanelCard>
-    </>
+              {detail.reports.length ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="justify-self-start"
+                  onClick={() => go("reports", { q: roomName, status: "all" })}
+                >
+                  Show all its reports
+                </Button>
+              ) : null}
+            </div>
+          ),
+        },
+        {
+          key: "invites",
+          name: "Invites",
+          count: detail.invites.length || undefined,
+          lines: (
+            <RecordRows
+              empty="No invites yet."
+              rows={detail.invites.map((invite) => ({
+                id: invite.id,
+                tab: "invites",
+                main: invite.email,
+                meta: `${INVITE_STATUS_LABELS[invite.status] ?? invite.status} · ${formatDateTime(invite.createdAt)}`,
+                end:
+                  invite.status === "queued" ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={cancelling}
+                      aria-label={`Cancel the invite to ${invite.email}`}
+                      onClick={() =>
+                        void cancel(async () => {
+                          await cancelPomodoroInvites([invite.id])
+                          await onChanged()
+                        })
+                      }
+                    >
+                      <MailXIcon className="size-4" />
+                    </Button>
+                  ) : undefined,
+              }))}
+            />
+          ),
+        },
+        {
+          key: "bans",
+          name: "Bans",
+          count: detail.bans.length || undefined,
+          lines: detail.bans.length ? (
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+              {detail.bans.map((ban) => (
+                <li key={ban.id} className="flex min-w-0 items-center gap-2">
+                  <span className="grid min-w-0 flex-1 gap-0.5">
+                    <MemberName id={ban.userId} name={ban.name} className="text-sm" />
+                    <span className="truncate pl-6.5 text-xs text-muted-foreground">Banned {formatDateTime(ban.createdAt)}</span>
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={unbanning}
+                    aria-label={`Unban ${ban.name}`}
+                    onClick={() =>
+                      void unban(async () => {
+                        await liftPomodoroSafety("bans", [ban.id])
+                        await onChanged()
+                      })
+                    }
+                  >
+                    <UndoIcon className="size-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">No room bans yet.</p>
+          ),
+        },
+      ]}
+    />
   )
 }
 
@@ -381,7 +381,7 @@ function RoomChatCard({ roomId, onChanged }: { roomId: string; onChanged: () => 
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon"
                         disabled={releasing}
                         aria-label={`Let the message from ${message.authorName} through`}
                         onClick={() =>

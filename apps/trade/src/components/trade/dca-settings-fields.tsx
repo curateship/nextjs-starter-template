@@ -11,6 +11,7 @@ import { OptionCard } from "@/components/trade/option-card"
 import { parseOrderNumber } from "@/components/trade/order-window-form"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
@@ -29,6 +30,7 @@ import {
   DCA_TP_MODE_LABELS,
   DCA_TP_MODES,
   LIMIT_EXIT_MODES,
+  MAX_DCA_RUNGS,
   type DcaAnchor,
   type DcaTpMode,
 } from "@/lib/trade/dca"
@@ -79,6 +81,7 @@ export function DcaSettingsFields({
   plannedRungs = [],
   volumeCapped = false,
   marketBuyFirstOption = false,
+  showAccountMoney = false,
   takeProfitFixed = false,
   stopLossFixed = false,
   onChange,
@@ -98,6 +101,8 @@ export function DcaSettingsFields({
   volumeCapped?: boolean
   /** Placement-only choice. A saved ladder has either bought or is already waiting. */
   marketBuyFirstOption?: boolean
+  /** Placement-only: say under the Total what the account itself puts up. */
+  showAccountMoney?: boolean
   takeProfitFixed?: boolean
   stopLossFixed?: boolean
   onChange: (next: DcaSettingsFormState) => void
@@ -123,6 +128,12 @@ export function DcaSettingsFields({
     const next = last !== null && last > 0 ? Math.min(99, last + 3) : 5
     change("rungs", [...form.rungs, ...rungFields([next])])
   }
+
+  // The rungs are the coin bought, which is borrowing included.
+  const totalDollars = plannedRungs.reduce((sum, rung) => sum + rung.dollars, 0)
+  const leverage = Number(form.leverage)
+  const accountDollars =
+    showAccountMoney && leverage > 1 ? totalDollars / leverage : null
 
   return (
     <>
@@ -158,16 +169,26 @@ export function DcaSettingsFields({
                   ? formatUsd(plannedRungs[index].dollars)
                   : "-"}
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
+              <DisabledReason
                 disabled={busy || form.rungs.length <= 1}
-                aria-label={`Remove rung ${index + 1}`}
-                onClick={() => removeRung(rung.id)}
+                reason={
+                  busy
+                    ? "Waiting on the exchange."
+                    : "A ladder needs at least 1 rung."
+                }
               >
-                <Trash2Icon className="size-4" />
-              </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 text-muted-foreground"
+                  disabled={busy || form.rungs.length <= 1}
+                  aria-label={`Remove rung ${index + 1}`}
+                  onClick={() => removeRung(rung.id)}
+                >
+                  <Trash2Icon className="size-4" />
+                </Button>
+              </DisabledReason>
             </div>
           ))}
           {plannedRungs.length > 0 ? (
@@ -176,22 +197,42 @@ export function DcaSettingsFields({
               <span className="w-4" />
               <span className="w-24 text-xs font-medium">Total</span>
               <span className="min-w-0 flex-1 truncate text-xs font-medium tabular-nums">
-                {formatUsd(
-                  plannedRungs.reduce((sum, rung) => sum + rung.dollars, 0)
-                )}
+                {formatUsd(totalDollars)}
               </span>
             </div>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            className="justify-start"
-            disabled={busy || form.rungs.length >= 20}
-            onClick={addRung}
+          {plannedRungs.length > 0 && accountDollars !== null ? (
+            <div
+              data-dca-ladder-account
+              className="flex items-center gap-2 text-xs text-muted-foreground"
+            >
+              <span className="w-4" />
+              <span className="w-24">From account</span>
+              <span className="min-w-0 flex-1 truncate tabular-nums">
+                {formatUsd(accountDollars)}
+              </span>
+            </div>
+          ) : null}
+          <DisabledReason
+            disabled={busy || form.rungs.length >= MAX_DCA_RUNGS}
+            reason={
+              busy
+                ? "Waiting on the exchange."
+                : `A ladder takes at most ${MAX_DCA_RUNGS} rungs.`
+            }
+            className="w-full"
           >
-            <PlusIcon className="size-4" />
-            Add rung
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-start"
+              disabled={busy || form.rungs.length >= MAX_DCA_RUNGS}
+              onClick={addRung}
+            >
+              <PlusIcon className="size-4" />
+              Add rung
+            </Button>
+          </DisabledReason>
           {marketBuyFirstOption ? (
             <div className="flex items-center gap-2">
               <Checkbox

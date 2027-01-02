@@ -12,7 +12,7 @@ vi.mock("@/lib/nav/list-search", async (original) => ({
 }))
 
 import { moveActions, useRecordWork } from "@/components/shared/three-panel/record-actions"
-import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
+import { RecordsList, shownRowIds, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { ArrangedHereProvider } from "@/components/shared/table-columns"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { changeOneAtATime } from "@/lib/bulk-change"
@@ -170,7 +170,7 @@ it("opens the open row's own page on a click only where the record is in sight",
   opened.mockClear()
   nav.open.mockClear()
   const beside = vi.fn(() => true)
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width") && beside() }))
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width: 1000px") && beside(), addEventListener: () => {}, removeEventListener: () => {} }))
   await drawTrips()
   const rows = () => document.querySelectorAll<HTMLElement>("tr[data-list-row]")
   await act(async () => rows()[0].click())
@@ -184,4 +184,142 @@ it("opens the open row's own page on a click only where the record is in sight",
   expect(opened).toHaveBeenCalledWith("Kyoto")
   expect(nav.open).not.toHaveBeenCalled()
   vi.unstubAllGlobals()
+})
+
+const GROUPS = [
+  { key: "food", label: "Food", has: (row: { id: string }) => row.id !== "c" },
+  { key: "rest", label: "The rest", has: () => true },
+]
+
+/** A list whose folded headings the dashboard keeps, with something drawn over its table. */
+function Grouped({ shut, openId, onToggle }: { shut: string[]; openId?: string; onToggle: (key: string) => void }) {
+  const folds = { folded: (key: string) => shut.includes(key), toggle: onToggle }
+  const work = useRecordWork({ describeError: String, refresh: async () => undefined })
+  const list = useRecordsList({
+    noun: { one: "place", many: "places" },
+    rows: ROWS,
+    shownIds: shownRowIds(ROWS, GROUPS, folds),
+    openId,
+    filterKey: "",
+    listKey: "",
+    work,
+    describeError: String,
+  })
+  return (
+    <RecordsList
+      name="places"
+      list={list}
+      rows={ROWS}
+      search={null}
+      main={{ key: "name", label: "Name", sortable: false, cell: (row) => ({ name: row.name }) }}
+      columns={[]}
+      sort="name"
+      direction="asc"
+      onSort={() => undefined}
+      groups={GROUPS}
+      folds={folds}
+      around={(table) => <section aria-label="Month and list">{table}</section>}
+      empty="None yet."
+    />
+  )
+}
+const drawGrouped = (props: React.ComponentProps<typeof Grouped>) => act(async () => root.render(<TooltipProvider><Grouped {...props} /></TooltipProvider>))
+
+it("keeps the dashboard's folds, and opens the first row that isn't folded away", async () => {
+  nav.search.mockClear()
+  const onToggle = vi.fn()
+  await drawGrouped({ shut: ["food"], onToggle })
+  expect([...document.querySelectorAll("tr[data-list-row]")].map((row) => row.textContent)).toEqual([expect.stringContaining("Museum")])
+  expect(nav.search).toHaveBeenCalledWith({ open: "c" })
+
+  await act(async () => document.querySelector<HTMLButtonElement>("button[aria-label='Open Food']")!.click())
+  expect(onToggle).toHaveBeenCalledWith("food")
+})
+
+it("puts each row under the first heading that takes it, in the order they are drawn", () => {
+  const open = { folded: () => false, toggle: () => undefined }
+  expect(shownRowIds([ROWS[2]!, ROWS[0]!, ROWS[1]!], GROUPS, open)).toEqual(["a", "b", "c"])
+})
+
+it("leaves out what is folded inside a heading, and names a row under two headings once", () => {
+  const groups = [
+    { key: "one", label: "One", has: (row: { id: string }) => row.id !== "c", groups: [
+      { key: "one|a", label: "A", has: (row: { id: string }) => row.id === "a" },
+      { key: "one|b", label: "B", has: (row: { id: string }) => row.id === "b" },
+    ] },
+    { key: "two", label: "Two", has: (row: { id: string }) => row.id !== "a" },
+  ]
+  const shut = (...keys: string[]) => ({ folded: (key: string) => keys.includes(key), toggle: () => undefined })
+  expect(shownRowIds(ROWS, groups, shut("one|a"))).toEqual(["b", "c"])
+  expect(shownRowIds(ROWS, groups, shut("one"), true)).toEqual(["b", "c"])
+  expect(shownRowIds(ROWS, groups, shut(), true)).toEqual(["a", "b", "c"])
+})
+
+it("hands the table to what is drawn around it", async () => {
+  await drawGrouped({ shut: [], openId: "a", onToggle: () => undefined })
+  expect(document.querySelector("section[aria-label='Month and list'] table")).not.toBeNull()
+})
+
+function Sorted({ sort, direction }: { sort: "name" | "city"; direction: "asc" | "desc" }) {
+  const work = useRecordWork({ describeError: String, refresh: async () => undefined })
+  const list = useRecordsList({ noun: { one: "type", many: "types" }, rows: ROWS, openId: "a", filterKey: "", listKey: "", work, describeError: String })
+  return (
+    <RecordsList<(typeof ROWS)[number], "name" | "city">
+      name="types"
+      list={list}
+      rows={ROWS}
+      search={null}
+      main={{ key: "name", label: "Name", cell: (row) => ({ name: row.name }) }}
+      columns={[{ key: "city", label: "City", cell: () => "Toronto" }]}
+      sort={sort}
+      direction={direction}
+      onSort={() => undefined}
+      usualSort={{ sort: "name", direction: "asc" }}
+      empty="None yet."
+    />
+  )
+}
+
+it("clears a sort with the × on its heading, and has no × in the usual order", async () => {
+  const cross = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Clear the sort"]')
+  const drawSorted = (props: React.ComponentProps<typeof Sorted>) => act(async () => root.render(<TooltipProvider><Sorted {...props} /></TooltipProvider>))
+  await drawSorted({ sort: "name", direction: "asc" })
+  expect(cross()).toBeNull()
+  await drawSorted({ sort: "name", direction: "desc" })
+  expect(cross()?.getAttribute("aria-label")).toBe("Clear the sort by Name")
+  await drawSorted({ sort: "city", direction: "asc" })
+  nav.search.mockClear()
+  await act(async () => cross()!.click())
+  expect(nav.search).toHaveBeenCalledWith({ sort: undefined, direction: undefined, page: undefined })
+  expect(document.activeElement?.textContent).toBe("City")
+})
+
+it("has Select only where there is something to tick, and keeps it while a search finds nothing", async () => {
+  function None({ words, rows = [] }: { words: string; rows?: typeof ROWS }) {
+    const work = useRecordWork({ describeError: String, refresh: async () => undefined })
+    const list = useRecordsList({ noun: { one: "type", many: "types" }, rows, openId: undefined, filterKey: words, listKey: "", work, describeError: String })
+    return (
+      <RecordsList
+        name="types"
+        list={list}
+        rows={rows}
+        search={{ value: words, label: "Search types" }}
+        main={{ key: "name", label: "Name", sortable: false, cell: (row) => ({ name: row.name }) }}
+        columns={[]}
+        sort="name"
+        direction="asc"
+        onSort={() => undefined}
+        bulk={{ actions: [] }}
+        empty="None yet."
+      />
+    )
+  }
+  const show = (ui: React.ReactNode) => act(async () => root.render(<TooltipProvider>{ui}</TooltipProvider>))
+  const select = () => [...document.querySelectorAll("button")].some((each) => /select/i.test(each.getAttribute("aria-label") ?? each.textContent ?? ""))
+  await show(<None words="" rows={ROWS} />)
+  expect(select()).toBe(true)
+  await show(<None words="" />)
+  expect(select()).toBe(false)
+  await show(<None words="zoo" />)
+  expect(select()).toBe(true)
 })

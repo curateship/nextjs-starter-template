@@ -68,7 +68,7 @@ export function AppRules({
             <Button type="button" variant="outline" size="sm" onClick={() => keep(slot, null, null)}>
               Delete these hours
             </Button>
-          ) : undefined
+          ) : null
         }
       >
         <HoursPick id={`date-hours-${slot}`} hours={window ?? null} onPick={(side, hour) => pickHour(slot, side, hour)} />

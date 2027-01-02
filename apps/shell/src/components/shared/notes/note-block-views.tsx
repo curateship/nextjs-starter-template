@@ -53,7 +53,7 @@ import { cn } from "@/lib/utils"
  * while the note can be written in. `placed` when it already sits in a row of
  * the block's buttons.
  */
-function DeleteBlock({ onDelete, placed = false }: { onDelete: () => void; placed?: boolean }) {
+export function DeleteBlock({ onDelete, placed = false }: { onDelete: () => void; placed?: boolean }) {
   return (
     <ToolTipped words="Delete block">
       <Button
@@ -71,7 +71,7 @@ function DeleteBlock({ onDelete, placed = false }: { onDelete: () => void; place
 }
 
 /** The pencil beside the bin, on a block whose contents are changed in a form of its own. */
-function ChangeBlock({ label, onChange }: { label: string; onChange: () => void }) {
+export function ChangeBlock({ label, onChange }: { label: string; onChange: () => void }) {
   return (
     <ToolTipped words={label}>
       <Button type="button" variant="secondary" size="icon-sm" aria-label={label} onClick={onChange}>
@@ -96,10 +96,10 @@ function ToolTipped({ words, children }: { words: string; children: React.ReactN
  * round the whole block and its links (Tyler, 5 Nov 2026: "this ui outline
  * here is really ugly"). Its bin shows while it's selected.
  */
-const BLOCK_SELECTED = "group-data-[selected]/block:ring-2 group-data-[selected]/block:ring-primary/30"
+export const BLOCK_SELECTED = "group-data-[selected]/block:ring-2 group-data-[selected]/block:ring-primary/30"
 
 /** The buttons in a block's top corner: shown while it's pointed at, focused or selected, and always on a phone. */
-function BlockTools({ className, children }: { className?: string; children: React.ReactNode }) {
+export function BlockTools({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <div
       className={cn(

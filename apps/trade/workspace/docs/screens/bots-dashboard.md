@@ -167,6 +167,9 @@ Open bot     Dashboards block        [Chart|Graph], chart                  Detai
   overview right panel header and the nodes header alignment is not the
   same", "Copy the node header left padding"). `RightPanelHeading` in
   `bots-record.tsx` draws it for all four.
+- **The right panel's blocks** (1 Jan 2027, three tabs at most in each): a bot has
+  Details with General and Result, then Trades. A recipe has Details with General and
+  Parameters, then Backtests with Last result and Saved results.
 - **The Backtests table has one:** a line's cog shows its Result card on
   the right (a press on the line opens its chart at once, 14 Nov 2026), with
   **Open chart** in the footer, which opens its chart and

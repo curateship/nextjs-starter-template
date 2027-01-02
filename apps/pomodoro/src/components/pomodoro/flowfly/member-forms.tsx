@@ -178,7 +178,7 @@ export function MemberVoice({ userId }: { userId: string }) {
       <FieldLabel htmlFor={id} hint="How this made-up member comes across in room chat, on top of the style brief.">
         Personality
       </FieldLabel>
-      <Textarea id={id} rows={2} maxLength={PERSONALITY_MAX} value={draft} onChange={(event) => setDraft(event.target.value)} />
+      <Textarea id={id} maxLength={PERSONALITY_MAX} value={draft} onChange={(event) => setDraft(event.target.value)} />
       <Button type="submit" variant="outline" className="justify-self-end" disabled={busy}>
         Save voice
       </Button>
@@ -237,7 +237,6 @@ export function MemberNotes({
                     {(field) => (
                       <Textarea
                         {...field}
-                        rows={2}
                         maxLength={2000}
                         value={editing.body}
                         onChange={(event) => {
@@ -296,7 +295,6 @@ export function MemberNotes({
           {(field) => (
             <Textarea
               {...field}
-              rows={2}
               maxLength={2000}
               value={draft}
               onChange={(event) => {

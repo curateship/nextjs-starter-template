@@ -1,9 +1,11 @@
 import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
+import type { SettingFrame } from "@/components/content-app/app-settings/setting-rows"
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
+import { DropdownView } from "@/components/shared/dropdown-view"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -21,10 +23,14 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * Claude in the ⋮ of Projects (`workspace/docs/claude-key.md`): the key Claude Code
- * edits drafts with. It is shown once, in the box under the buttons, and is
+ * edits drafts with. It is shown once, in the box under the words, and is
  * gone for good when it is left, because only its hash is kept.
+ *
+ * It draws its own view, so its buttons are in the view's grey footer (Tyler,
+ * 1 Jan 2027: "make sure bottom buttons in the 3 dot dropdown are in the
+ * footer"). While the key is read, or could not be, there is no footer.
  */
-export default function ClaudeSettings() {
+export default function ClaudeSettings({ frame }: { frame: SettingFrame }) {
   // `undefined` until the first read answers; null is no key.
   const [status, setStatus] = React.useState<ClaudeKeyStatus | null | undefined>(undefined)
   const [loadError, setLoadError] = React.useState<string | null>(null)
@@ -73,8 +79,25 @@ export default function ClaudeSettings() {
       setStatus(null)
     })
 
+  const buttons =
+    loadError || status === undefined ? null : status ? (
+      <>
+        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => setAsking("new")}>
+          Make a new key
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => setAsking("off")}>
+          Switch off
+        </Button>
+      </>
+    ) : (
+      <Button type="button" size="sm" disabled={working} onClick={() => void make()}>
+        {working ? <Loader2Icon className="animate-spin" /> : null}
+        Make a key
+      </Button>
+    )
+
   return (
-    <>
+    <DropdownView {...frame} footer={buttons}>
       {loadError ? (
         <ErrorRow
           message={loadError}
@@ -86,31 +109,14 @@ export default function ClaudeSettings() {
       ) : status === undefined ? (
         <LoadingRow label="Checking for a key" />
       ) : (
-        <div className="grid gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="min-w-0 text-sm text-muted-foreground">
-              {status
-                ? `Made ${editedWhen(status.made_at)}. ${status.last_used_at ? `Last used ${editedWhen(status.last_used_at)}.` : "Not used yet."}`
-                : "No key yet, so Claude can't reach your drafts."}
-            </p>
-            {status ? (
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" disabled={working} onClick={() => setAsking("new")}>
-                  Make a new key
-                </Button>
-                <Button type="button" variant="outline" disabled={working} onClick={() => setAsking("off")}>
-                  Switch off
-                </Button>
-              </div>
-            ) : (
-              <Button type="button" disabled={working} onClick={() => void make()}>
-                {working ? <Loader2Icon className="animate-spin" /> : null}
-                Make a key
-              </Button>
-            )}
-          </div>
+        <>
+          <p className="min-w-0 text-sm text-muted-foreground">
+            {status
+              ? `Made ${editedWhen(status.made_at)}. ${status.last_used_at ? `Last used ${editedWhen(status.last_used_at)}.` : "Not used yet."}`
+              : "No key yet, so Claude can't reach your drafts."}
+          </p>
           {fresh ? <FreshKey value={fresh} /> : null}
-        </div>
+        </>
       )}
 
       <QuestionDropdown
@@ -135,7 +141,7 @@ export default function ClaudeSettings() {
         loading={working}
         onConfirm={() => void switchOff()}
       />
-    </>
+    </DropdownView>
   )
 }
 

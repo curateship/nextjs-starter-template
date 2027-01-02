@@ -146,9 +146,9 @@ describe("Commenting's list of Reddit posts", () => {
 
   it("lets only posts still to look at be ticked", async () => {
     await draw([row({})])
-    expect(host.querySelector('[aria-label="Mass select"]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="Select"]')).not.toBeNull()
     await draw([row({ status: "commented" })], { tab: "commented" })
-    expect(host.querySelector('[aria-label="Mass select"]')).toBeNull()
+    expect(host.querySelector('[aria-label="Select"]')).toBeNull()
   })
 
   it("counts a shortlisted post with the ones to look at", () => {

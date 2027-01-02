@@ -443,7 +443,7 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
     draw(page, <TripCalendarView newActivity={closedNewActivity} jump={null} activities={[tea]} />)
     await rightClick(onCell(1, "Tea"))
     expect(row("Must do")).toBeDefined()
-    expect(row("Mass select")).toBeUndefined()
+    expect(row("Select")).toBeUndefined()
     draw(page, <TripCalendarView newActivity={closedNewActivity} jump={null} key="offline" activities={[tea]} />, { readOnly: true })
     await settle()
     expect(row("Must do")).toBeUndefined()

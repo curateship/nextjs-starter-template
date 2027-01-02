@@ -89,7 +89,7 @@ export function FindRecord<Found extends { id: string }>({
           {words.add}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-3" align="start" collisionPadding={8}>
+      <PopoverContent className="w-80" align="start" collisionPadding={8}>
         <div className="grid gap-2">
           <Label htmlFor={id}>{words.label}</Label>
           <Input id={id} value={query} placeholder={words.placeholder} onChange={(event) => setQuery(event.target.value)} />

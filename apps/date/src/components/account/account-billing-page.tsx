@@ -397,7 +397,7 @@ function CancellationSurveyCard({
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="cancel-reason">Main reason (optional)</Label>
+          <Label htmlFor="cancel-reason">Main reason</Label>
           <Select
             value={reason ?? undefined}
             onValueChange={(value) =>
@@ -418,7 +418,7 @@ function CancellationSurveyCard({
           </Select>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="cancel-feedback">Anything else? (optional)</Label>
+          <Label htmlFor="cancel-feedback">Anything else?</Label>
           <Textarea
             id="cancel-feedback"
             value={feedback}

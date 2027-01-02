@@ -210,6 +210,7 @@ export function InvitationsList<Row extends Invitation>({
         sort={sort}
         direction={direction}
         onSort={onSort}
+        usualSort={invitationSortOf({})}
         actions={actionsOf}
         bulk={{
           actions: asks.flatMap((ask) => {

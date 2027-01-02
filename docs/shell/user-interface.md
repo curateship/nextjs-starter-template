@@ -113,6 +113,18 @@ group's row in `sidebar-group-collapsible.tsx`) and in the top bar's links
 (`sticky-header-left-nav.tsx`). Tyler, 8 Nov 2026: "make sidebar and topnav
 selected to light gray", picking the lighter grey over today's full one.
 
+## A public card's hover
+
+A card a visitor can click on a public page lifts 2px and casts a wide, soft shadow:
+`publicCardHover` in `src/lib/layout/card-hover.ts`. The search page's results use it, and so
+does every card an app draws on its own public pages. One string, as `focus-ring.ts` holds the
+one focus ring, so two cards side by side never answer the pointer differently. The file says
+why the shadow is a `drop-shadow` and why it is written out.
+
+It began in Directory (Tyler, 25 Sep 2026, asked for a shadow that spreads) and moved here on
+1 Jan 2027, when he ticked "shell files edited inside an app: a wanted change moves into the
+shell". Until then the shell's search results only turned a shade darker.
+
 ## The browser tab's title
 
 The root route names the tab "Page · App", with the page's name from its

@@ -1,10 +1,9 @@
 import * as React from "react"
-import { CheckIcon, FingerprintIcon, InfoIcon, Loader2Icon, ScanEyeIcon, XIcon } from "lucide-react"
+import { CheckIcon, ClockIcon, CpuIcon, FingerprintIcon, GlobeIcon, InfoIcon, LanguagesIcon, LaptopIcon, Loader2Icon, type LucideIcon, MonitorIcon, ScanEyeIcon, TypeIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
-import { Hint } from "@/components/social/hint"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { InlineError } from "@/components/ui/inline-error"
 import {
   askForNewIdentity,
@@ -16,6 +15,17 @@ import { identityRows } from "@/lib/browser/wording"
 import { formatDateTime } from "@/lib/format/format-time"
 import type { SiteCheckLine } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
+
+/** The icon before each line of Its machine, by the line's name (`identityRows`). */
+const IDENTITY_ICONS: Record<string, LucideIcon> = {
+  "Operating system": LaptopIcon,
+  Browser: GlobeIcon,
+  Screen: MonitorIcon,
+  "Graphics card": CpuIcon,
+  Fonts: TypeIcon,
+  Clock: ClockIcon,
+  Language: LanguagesIcon,
+}
 
 /**
  * A profile's identity and what a website sees through it, in the Identity
@@ -67,20 +77,13 @@ function IdentityCard({ profile, onChanged }: { profile: ProfileRow; onChanged: 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 text-sm">
         {seen ? (
           <>
-            <DetailRows>
-              {identityRows(seen).map((row) => (
-                <DetailRow
-                  key={row.label}
-                  label={row.label}
-                  // The full value on hover, for one cut short.
-                  value={
-                    <Hint label={row.value}>
-                      <span>{row.value}</span>
-                    </Hint>
-                  }
-                />
-              ))}
-            </DetailRows>
+            <PropertyRows>
+              {identityRows(seen).map((row) => {
+                const Icon = IDENTITY_ICONS[row.label] ?? InfoIcon
+                // A value cut short says the rest when it is pointed at.
+                return <PropertyFact key={row.label} icon={<Icon />} label={row.label} value={row.value} />
+              })}
+            </PropertyRows>
             <p className="text-xs text-muted-foreground">
               Read from inside its browser {profile.identity?.seenAt ? formatDateTime(profile.identity.seenAt) : ""}.
               The same on every launch. The clock and the language follow the proxy&apos;s country.

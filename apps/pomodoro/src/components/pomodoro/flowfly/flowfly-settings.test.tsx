@@ -76,12 +76,9 @@ async function open(ask: string | null = null) {
 }
 const row = (name: string) => [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith(name))!
 const text = () => document.body.textContent ?? ""
-async function pick(name: string, answer: string) {
-  await act(async () => {
-    row(name).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
-  })
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((option) => option.textContent?.startsWith(answer))!
-  await act(async () => item.click())
+/** An on or off row flips as it is clicked. */
+async function flip(name: string) {
+  await act(async () => row(name).click())
 }
 
 describe("Flowfly's settings in the left ⋮", () => {
@@ -98,10 +95,10 @@ describe("Flowfly's settings in the left ⋮", () => {
       expect(row(name), name).toBeTruthy()
   })
 
-  it("saves a pick at once and shows it", async () => {
+  it("flips an on or off row with one click, saves it at once and shows it", async () => {
     await open()
     expect(row("Pause new rooms").textContent).toContain("Off")
-    await pick("Pause new rooms", "On")
+    await flip("Pause new rooms")
     expect(api.save).toHaveBeenCalledWith("safety.pause", { newRooms: true, chat: false })
     expect(row("Pause new rooms").textContent).toContain("On")
   })
@@ -110,7 +107,7 @@ describe("Flowfly's settings in the left ⋮", () => {
     api.save.mockRejectedValue(new Error("no"))
     await open()
     const before = row("Notion timer").textContent
-    await pick("Notion timer", "Off")
+    await flip("Notion timer")
     expect(api.error).toHaveBeenCalledWith("That setting did not save.")
     expect(row("Notion timer").textContent).toBe(before)
   })

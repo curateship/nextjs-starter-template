@@ -211,7 +211,7 @@ describe("a project's New videos tab (Misc 10)", () => {
     expect(api.loadNewVideos.mock.lastCall?.[1].filters).toEqual({ channel: "t-Beta", kind: "short", since: undefined })
     await click(named("Filter, 2 set"))
     const popover = document.querySelector("[data-slot=popover-content]")
-    expect(popover?.textContent).toMatch(/Channel.*Beta.*Kind.*Shorts.*Posted.*All time/)
+    expect(popover?.textContent).toMatch(/Channel.*Beta.*Type.*Shorts.*Posted.*All time/)
     await click(row("Clear"))
     expect(go.setListSearch).toHaveBeenLastCalledWith({ channel: undefined, vkind: undefined, since: undefined, page: undefined })
   })

@@ -12,7 +12,6 @@ import {
   CircleDotIcon,
   ClipboardListIcon,
   ClockIcon,
-  ContactIcon,
   CreditCardIcon,
   DollarSignIcon,
   DoorOpenIcon,
@@ -37,7 +36,6 @@ import {
   TagIcon,
   TypeIcon,
   UserIcon,
-  UsersIcon,
   VideoIcon,
 } from "lucide-react"
 
@@ -77,8 +75,9 @@ import {
   PropertySaveRow,
   type PropertyTone,
 } from "@/components/shared/property-rows"
+import { PanelHeading } from "@/components/shared/panel-card"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordNotice } from "@/components/shared/record-status"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -535,7 +534,7 @@ function RealEstateForm({ record, work, actionsOf, note, onSaved, onAnswered, ki
     action.tick === "publish" ? { ...action, act: publish } : action
   )
 
-  // Cards of three lines or more. With fewer today, the lines stay in Details.
+  // What the tabs of Details hold. Visitors with fewer than three lines today stay in General.
   const contactLines = (
     <>
       {box(
@@ -644,6 +643,112 @@ function RealEstateForm({ record, work, actionsOf, note, onSaved, onAnswered, ki
       ) : null}
     </>
   )
+  const roomLines = (
+    <>
+      {box(
+        { icon: <BedDoubleIcon />, label: "Beds", ...rowState("beds"), ...typed("beds", details ? bedsText(details.beds) : form.beds) },
+        <RealEstateTextField
+          id="property-beds"
+          label="Beds"
+          hint="Leave it empty for land or a shop. 0 is a studio."
+          inputMode="numeric"
+          maxLength={6}
+          value={form.beds}
+          problem={wrong("beds")}
+          onChange={(beds) => update({ beds })}
+        />
+      )}
+      {box(
+        { icon: <BathIcon />, label: "Baths", ...rowState("baths"), ...typed("baths", form.baths.trim()) },
+        <RealEstateTextField
+          id="property-baths"
+          label="Baths"
+          hint="A half counts, such as 2.5."
+          inputMode="decimal"
+          maxLength={4}
+          value={form.baths}
+          problem={wrong("baths")}
+          onChange={(baths) => update({ baths })}
+        />
+      )}
+      {box(
+        { icon: <RulerIcon />, label: "Size", ...rowState("size"), ...typed("size", details ? sizeText(details.sizeSqft) : form.size) },
+        <RealEstateTextField
+          id="property-size"
+          label="Size"
+          hint="In square feet."
+          inputMode="numeric"
+          maxLength={10}
+          value={form.size}
+          problem={wrong("size")}
+          onChange={(size) => update({ size })}
+        />
+      )}
+    </>
+  )
+  const rentingLines = (
+    <>
+      {building
+        ? null
+        : box(
+            {
+              icon: <CalendarIcon />,
+              label: "Free from",
+              value: form.freeFrom ? dayText(form.freeFrom) : "None",
+              tone: tone(form.freeFrom ?? ""),
+            },
+            <RealEstateFreeFromField {...fields} />
+          )}
+      {box(
+        {
+          icon: <KeyRoundIcon />,
+          label: "Lease",
+          ...rowState("lease"),
+          ...typed("lease", details ? leaseText(details) : form.leaseMonthly ? "Month to month" : form.lease),
+        },
+        <RealEstateLeaseFields {...fields} problem={wrong("lease")} />
+      )}
+      {menu(
+        {
+          icon: <SofaIcon />,
+          label: "Furnished",
+          value: yesNoText(form.furnished) || "None",
+          tone: tone(yesNoText(form.furnished)),
+        },
+        {
+          options: YES_NO,
+          selected: yesNoPicked(form.furnished),
+          onPick: (next) => update({ furnished: readYesNo(next) }),
+        }
+      )}
+      {menu(
+        { icon: <PawPrintIcon />, label: "Pets", value: yesNoText(form.pets) || "None", tone: tone(yesNoText(form.pets)) },
+        { options: YES_NO, selected: yesNoPicked(form.pets), onPick: (next) => update({ pets: readYesNo(next) }) }
+      )}
+      {box(
+        {
+          icon: <ListChecksIcon />,
+          label: "Rent includes",
+          value: words(includesText(form.includes)),
+          tone: tone(includesText(form.includes)),
+        },
+        <RealEstateIncludesTicks {...fields} />
+      )}
+      {menu(
+        {
+          icon: <ClipboardListIcon />,
+          label: "Apply form",
+          value: form.applicationsOn ? "On its page" : "Off",
+          tone: form.applicationsOn ? "plain" : "empty",
+        },
+        {
+          options: APPLICATIONS_ON,
+          selected: form.applicationsOn ? "yes" : "no",
+          onPick: (next) => update({ applicationsOn: next === "yes" }),
+        }
+      )}
+    </>
+  )
   const live = property.status === "active"
   const visitorCount =
     (record.counts && (live || property.status === "ended") ? (rent ? 3 : 2) : 0) + (live || property.status === "draft" ? 2 : 0)
@@ -724,8 +829,12 @@ function RealEstateForm({ record, work, actionsOf, note, onSaved, onAnswered, ki
             <MissingNotice lines={missing} />
             <RecordDetails
               storageId="property-details"
-              openWhen={openRow === "title" || openRow === "price" || openRow === "address" || (openRow === "email" && !contactCard)}
-            >
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  openWhen: openRow === "title" || openRow === "price" || openRow === "address" || (openRow === "email" && !contactCard),
+                  lines: (
             <PropertyRows>
               {editable ? (
                 <PropertyTextRow
@@ -917,128 +1026,59 @@ function RealEstateForm({ record, work, actionsOf, note, onSaved, onAnswered, ki
                 onGallery={(floorPlans) => update({ floorPlans })}
               />
             </PropertyRows>
-            </RecordDetails>
-            {building ? null : (
-              <RecordGroup storageId="property-rooms" icon={<RulerIcon />} title="Rooms and size" openWhen={openRow === "beds" || openRow === "baths" || openRow === "size"}>
-                {box(
-                  { icon: <BedDoubleIcon />, label: "Beds", ...rowState("beds"), ...typed("beds", details ? bedsText(details.beds) : form.beds) },
-                  <RealEstateTextField
-                    id="property-beds"
-                    label="Beds"
-                    hint="Leave it empty for land or a shop. 0 is a studio."
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={form.beds}
-                    problem={wrong("beds")}
-                    onChange={(beds) => update({ beds })}
-                  />
-                )}
-                {box(
-                  { icon: <BathIcon />, label: "Baths", ...rowState("baths"), ...typed("baths", form.baths.trim()) },
-                  <RealEstateTextField
-                    id="property-baths"
-                    label="Baths"
-                    hint="A half counts, such as 2.5."
-                    inputMode="decimal"
-                    maxLength={4}
-                    value={form.baths}
-                    problem={wrong("baths")}
-                    onChange={(baths) => update({ baths })}
-                  />
-                )}
-                {box(
-                  { icon: <RulerIcon />, label: "Size", ...rowState("size"), ...typed("size", details ? sizeText(details.sizeSqft) : form.size) },
-                  <RealEstateTextField
-                    id="property-size"
-                    label="Size"
-                    hint="In square feet."
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={form.size}
-                    problem={wrong("size")}
-                    onChange={(size) => update({ size })}
-                  />
-                )}
-              </RecordGroup>
-            )}
-            {rent ? (
-              <RecordGroup storageId="property-renting" icon={<KeyRoundIcon />} title="Renting" openWhen={openRow === "lease"}>
-                {building
+                  ),
+                },
+                building && !rent
                   ? null
-                  : box(
-                      {
-                        icon: <CalendarIcon />,
-                        label: "Free from",
-                        value: form.freeFrom ? dayText(form.freeFrom) : "None",
-                        tone: tone(form.freeFrom ?? ""),
-                      },
-                      <RealEstateFreeFromField {...fields} />
-                    )}
-                {box(
-                  {
-                    icon: <KeyRoundIcon />,
-                    label: "Lease",
-                    ...rowState("lease"),
-                    ...typed("lease", details ? leaseText(details) : form.leaseMonthly ? "Month to month" : form.lease),
-                  },
-                  <RealEstateLeaseFields {...fields} problem={wrong("lease")} />
-                )}
-                {menu(
-                  {
-                    icon: <SofaIcon />,
-                    label: "Furnished",
-                    value: yesNoText(form.furnished) || "None",
-                    tone: tone(yesNoText(form.furnished)),
-                  },
-                  {
-                    options: YES_NO,
-                    selected: yesNoPicked(form.furnished),
-                    onPick: (next) => update({ furnished: readYesNo(next) }),
-                  }
-                )}
-                {menu(
-                  { icon: <PawPrintIcon />, label: "Pets", value: yesNoText(form.pets) || "None", tone: tone(yesNoText(form.pets)) },
-                  { options: YES_NO, selected: yesNoPicked(form.pets), onPick: (next) => update({ pets: readYesNo(next) }) }
-                )}
-                {box(
-                  {
-                    icon: <ListChecksIcon />,
-                    label: "Rent includes",
-                    value: words(includesText(form.includes)),
-                    tone: tone(includesText(form.includes)),
-                  },
-                  <RealEstateIncludesTicks {...fields} />
-                )}
-                {menu(
-                  {
-                    icon: <ClipboardListIcon />,
-                    label: "Apply form",
-                    value: form.applicationsOn ? "On its page" : "Off",
-                    tone: form.applicationsOn ? "plain" : "empty",
-                  },
-                  {
-                    options: APPLICATIONS_ON,
-                    selected: form.applicationsOn ? "yes" : "no",
-                    onPick: (next) => update({ applicationsOn: next === "yes" }),
-                  }
-                )}
-              </RecordGroup>
-            ) : null}
-            {contactCard ? (
-              <RecordGroup storageId="property-contact" icon={<ContactIcon />} title="Contact" openWhen={openRow === "email"}>
-                {contactLines}
-              </RecordGroup>
-            ) : null}
-            {visitorCount < 3 ? null : (
-              <RecordGroup storageId="property-visitors" icon={<UsersIcon />} title="Visitors">
-                {visitorLines}
-              </RecordGroup>
-            )}
-            {editable ? (
-              <RecordGroup storageId="property-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "video" || openRow === "page-address"}>
-                {pageLines}
-              </RecordGroup>
-            ) : null}
+                  : {
+                      key: "rooms",
+                      name: building ? "Renting" : "Rooms",
+                      openWhen: openRow === "beds" || openRow === "baths" || openRow === "size" || openRow === "lease",
+                      lines: (
+                        <>
+                          {building ? null : <PropertyRows>{roomLines}</PropertyRows>}
+                          {/* A fourth tab has no place, so what a tenant is told is under the rooms they would rent. */}
+                          {!rent ? null : building ? (
+                            <PropertyRows>{rentingLines}</PropertyRows>
+                          ) : (
+                            <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                              <PanelHeading>Renting</PanelHeading>
+                              <PropertyRows>{rentingLines}</PropertyRows>
+                            </div>
+                          )}
+                        </>
+                      ),
+                    },
+                editable
+                  ? {
+                      key: "page",
+                      name: "Page",
+                      openWhen: openRow === "video" || openRow === "page-address" || (openRow === "email" && contactCard),
+                      lines: (
+                        <>
+                          <PropertyRows>{pageLines}</PropertyRows>
+                          {/* Who its page names, and who came through it, are under the tab about the page. */}
+                          {contactCard ? (
+                            <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                              <PanelHeading>Contact</PanelHeading>
+                              <PropertyRows>{contactLines}</PropertyRows>
+                            </div>
+                          ) : null}
+                          {visitorCount < 3 ? null : (
+                            <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                              <PanelHeading>Visitors</PanelHeading>
+                              <PropertyRows>{visitorLines}</PropertyRows>
+                            </div>
+                          )}
+                        </>
+                      ),
+                    }
+                  : // One that waits is read as it was sent: its page's lines are in General, so this tab is only who listed it.
+                    contactCard
+                    ? { key: "contact", name: "Contact", lines: <PropertyRows>{contactLines}</PropertyRows> }
+                    : null,
+              ]}
+            />
             {/* `inert` on a property that waits: it is answered as it was sent. */}
             <div inert={!editable} className="grid grid-cols-[minmax(0,1fr)]">
               <ListingCustomCards

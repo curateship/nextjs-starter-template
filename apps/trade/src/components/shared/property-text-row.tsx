@@ -45,6 +45,7 @@ export function PropertyTextRow({
   label,
   shown,
   tone,
+  wraps,
   busy,
   id,
   open,
@@ -57,6 +58,8 @@ export function PropertyTextRow({
   /** What the line reads, when it isn't the value itself: "$1,200". */
   shown?: string
   tone?: PropertyTone
+  /** The record's own name goes onto a second line before it is cut. */
+  wraps?: boolean
   busy?: boolean
   /** The line's own id, for whatever scrolls to it. */
   id?: string
@@ -73,6 +76,7 @@ export function PropertyTextRow({
       label={label}
       value={words || "None"}
       tone={tone ?? (words ? "plain" : "empty")}
+      wraps={wraps}
       busy={busy}
       open={open}
       onOpenChange={onOpenChange}
@@ -100,7 +104,13 @@ export function TextBox({
   counted = false,
   onCommit,
   onType,
-}: { /** Over the field. */ name: string } & TextField) {
+  onEnter,
+}: {
+  /** Over the field. */
+  name: string
+  /** What Enter does with the words, in place of saving and letting go of the field. A table's cell goes down a row. */
+  onEnter?: (value: string) => void
+} & TextField) {
   const [text, setText] = useSyncedDraft(value)
   const fieldId = React.useId()
   const escaped = useEscaped()
@@ -140,7 +150,9 @@ export function TextBox({
             inputMode={inputMode}
             onChange={(event) => type(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur()
+              if (event.key !== "Enter") return
+              if (onEnter) onEnter(text.trim())
+              else event.currentTarget.blur()
             }}
           />
         </div>

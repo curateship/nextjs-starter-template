@@ -19,4 +19,9 @@ import type { AppOptions } from "@/lib/app-options"
  * in the Dating dashboard's left header, beside what they change (Tyler,
  * 20 Oct 2026; the ⋮ took the cog's place on 18 Nov 2026).
  */
-export const appOptions: AppOptions = {}
+export const appOptions: AppOptions = {
+  settings: {
+    // The Dating settings were a page of Settings until 20 Oct 2026. An old link to it opens the Dating dashboard, whose left ⋮ holds them now.
+    moved: { dating: { to: "/admin/dating" } },
+  },
+}

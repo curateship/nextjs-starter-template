@@ -59,7 +59,7 @@ export function SubmissionRecord({ row, requests, actions }: RequestRecordProps<
                 </span>
                 {/* A draft has no page to point the sender to. */}
                 {match.status === "published" ? (
-                  <Button type="button" variant="secondary" size="sm" className="w-fit" disabled={work.busy} onClick={() => setPointingTo(match.listingId)}>
+                  <Button type="button" variant="outline" size="sm" className="w-fit" disabled={work.busy} onClick={() => setPointingTo(match.listingId)}>
                     Reject, point to it
                   </Button>
                 ) : null}

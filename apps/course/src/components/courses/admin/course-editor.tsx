@@ -6,7 +6,8 @@ import { CourseInspector } from "@/components/courses/admin/course-inspector"
 import { CourseOutlinePanel } from "@/components/courses/admin/course-outline-panel"
 import { CourseQuestionsTab, CourseStatsTab } from "@/components/courses/admin/course-tabs"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
-import { DashboardCardTabsHeader } from "@/components/shared/dashboard-card-header"
+import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
+import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import {
   PanelReopenTab,
   ResizableHandle,
@@ -54,7 +55,9 @@ type MiddleTab = "write" | "questions" | "stats"
  * One course on one screen, laid out like the page editor. The chapters are
  * on the left in reading order, the open chapter is written in the middle,
  * and its settings and the course's are on the right. The middle panel also
- * holds the course's Questions and Stats.
+ * holds the course's Questions and Stats, as the shell's tabs, which follow
+ * Settings → Styling → Dashboard tabs. Questions shows how many wait for an
+ * answer after its name.
  *
  * Every change saves itself. The words save 1.2 seconds after typing stops,
  * the same rhythm as the page editor, and the header says Saving… and Saved.
@@ -207,20 +210,31 @@ export function CourseEditor({ data }: { data: CourseForEdit }) {
   )
 
   const writer = (
-    <Tabs
-      value={middle}
-      onValueChange={(value) => setMiddle(value as MiddleTab)}
-      className="flex h-full min-h-0 flex-1 flex-col gap-0 overflow-hidden bg-card"
-    >
-      <DashboardCardTabsHeader>
-        <TabsTrigger value="write">Write</TabsTrigger>
-        <TabsTrigger value="questions">
-          Questions{unanswered ? ` (${unanswered})` : ""}
-        </TabsTrigger>
-        <TabsTrigger value="stats">Stats</TabsTrigger>
-      </DashboardCardTabsHeader>
-      <TabsContent value="write" className="flex min-h-0 flex-1 flex-col">
-        {selected ? (
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
+      <DashboardCardHeader>
+        <DashboardTabs
+          value={middle}
+          onValueChange={(value) => setMiddle(value as MiddleTab)}
+          tabs={[
+            { value: "write", label: "Write" },
+            {
+              value: "questions",
+              label: "Questions",
+              // How many wait for an answer, after the word, and none when all are answered.
+              count: unanswered || undefined,
+              ariaLabel: unanswered ? `Questions, ${unanswered} not answered` : undefined,
+            },
+            { value: "stats", label: "Stats" },
+          ]}
+        />
+      </DashboardCardHeader>
+      {/* Only the tab showing is drawn, so a chapter left for Questions sends its unsaved words on the way out. */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {middle === "questions" ? (
+          <CourseQuestionsTab courseId={course.id} onUnansweredChange={setUnanswered} />
+        ) : middle === "stats" ? (
+          <CourseStatsTab courseId={course.id} />
+        ) : selected ? (
           <ChapterWriter
             key={selected.id}
             chapter={selected}
@@ -230,17 +244,11 @@ export function CourseEditor({ data }: { data: CourseForEdit }) {
           />
         ) : (
           <p className="p-6 text-center text-sm text-muted-foreground">
-            This course has no chapters yet. Press Add chapter to write the first one.
+            This course has no chapters yet. Click Add chapter to write the first one.
           </p>
         )}
-      </TabsContent>
-      <TabsContent value="questions" className="flex min-h-0 flex-1 flex-col">
-        <CourseQuestionsTab courseId={course.id} onUnansweredChange={setUnanswered} />
-      </TabsContent>
-      <TabsContent value="stats" className="flex min-h-0 flex-1 flex-col">
-        <CourseStatsTab courseId={course.id} />
-      </TabsContent>
-    </Tabs>
+      </div>
+    </div>
   )
 
   const inspector = (
@@ -314,7 +322,8 @@ export function CourseEditor({ data }: { data: CourseForEdit }) {
           onValueChange={(value) => setPhoneTab(value as typeof phoneTab)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <TabsList className="w-full">
+          {/* As wide as their words, as the shell's own panel pills are on a phone. */}
+          <TabsList>
             <TabsTrigger value="chapters">Chapters</TabsTrigger>
             <TabsTrigger value="write">Write</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>

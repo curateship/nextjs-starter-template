@@ -46,6 +46,9 @@ export function rememberedLoad<T>(name: string): T | null {
  * one site's copy is never shown on another. Somebody else signing in does the
  * same (`tab-person.ts`), so one person's copy is never shown to the next.
  *
+ * `fresh` says a reply has come since the component appeared. A list puts it in
+ * its `listKey`, so a record that is gone from the kept copy isn't held on screen.
+ *
  * `seed` is the same value as the route read it, for a page drawn whole on the
  * first paint. It is read again behind it, as a kept copy is.
  */
@@ -68,6 +71,7 @@ export function useLoad<T>(
   }, [remember, data])
   const [error, setError] = React.useState<string | null>(null)
   const [attempt, setAttempt] = React.useState(0)
+  const [fresh, setFresh] = React.useState(false)
 
   const latest = React.useRef({ load, describeError, onLoad: options.onLoad })
   useEffectBeforePaint(() => {
@@ -83,6 +87,7 @@ export function useLoad<T>(
         if (cancelled) return
         latest.current.onLoad?.(value)
         setData(value)
+        setFresh(true)
         setError(null)
       })
       .catch((reason: unknown) => {
@@ -100,5 +105,5 @@ export function useLoad<T>(
     setAttempt((count) => count + 1)
   }, [])
 
-  return { data, error, retry, setData }
+  return { data, error, retry, setData, fresh }
 }

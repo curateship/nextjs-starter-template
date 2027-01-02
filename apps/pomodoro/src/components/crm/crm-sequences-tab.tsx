@@ -192,11 +192,11 @@ export function CrmSequencesTab({
         listKey={query}
         columns={[
           { key: "name", label: "Sequence", sortable: false, column: "main", className: "min-w-40" },
-          { key: "emails", label: "Emails", sortable: false, column: "preview" },
-          { key: "used", label: "Used by", sortable: false, column: "preview", className: "min-w-40" },
-          { key: "progress", label: "In progress", sortable: false, column: "preview", className: "hidden md:hidden @3xl:table-cell" },
-          { key: "finished", label: "Finished", sortable: false, column: "preview", className: "hidden md:hidden @4xl:table-cell" },
-          { key: "changed", label: "Changed", sortable: false, column: "meta" },
+          { key: "emails", label: "Emails", sortable: false, column: "meta", width: 100 },
+          { key: "used", label: "Used by", sortable: false, column: "meta", width: 170 },
+          { key: "progress", label: "In progress", sortable: false, column: "meta", width: 110 },
+          { key: "finished", label: "Finished", sortable: false, column: "meta", width: 100 },
+          { key: "changed", label: "Changed", sortable: false, column: "meta", width: 100 },
         ]}
         sort="changed"
         direction="desc"
@@ -237,18 +237,18 @@ export function CrmSequencesTab({
               onRightClick={(x, y) => setRightClick({ id: sequence.id, x, y })}
             >
               <MainCell name={sequence.name} />
-              <TableCell column="preview">
+              <TableCell column="mutedMeta">
                 <Chip muted>
                   {emails} {plural(emails, "email")}
                 </Chip>
               </TableCell>
-              <TableCell column="preview" className="max-w-64 min-w-40">
+              <TableCell column="mutedMeta">
                 <span className="block truncate text-muted-foreground">{usedByText(sequence)}</span>
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden @3xl:table-cell">
+              <TableCell column="mutedMeta">
                 {sequence.in_progress}
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden @4xl:table-cell">
+              <TableCell column="mutedMeta">
                 {sequence.finished}
               </TableCell>
               <TableCell column="mutedMeta">{formatInboxTime(sequence.updated_at)}</TableCell>

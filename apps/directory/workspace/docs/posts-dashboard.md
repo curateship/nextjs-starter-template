@@ -79,11 +79,13 @@ had them removed on 29 Dec 2026: one click made a post, and the list changed und
 
 ## The post on the right
 
-- **The cards, top to bottom:** Details, Words, Cover, Where it shows, Cards and Google,
+- **The cards, top to bottom:** Details, Words, Where it shows, Cards and Google,
   the site's own fields, and Views. Until 31 Dec 2026 everything but the words was in a
   ⋮ in the header.
-- **Details** has Name, Status, Type, Categories, Summary, Published, Series, Page
-  address and Changes.
+- **Details has two tabs.** General has Name, Status, Type, Categories, Summary,
+  Published, Series, Page address and Changes. Cover has Photo, Focus, Shape, Video and
+  Credit, which were a card of their own until 1 Jan 2027. A click on "No cover" in the
+  list opens the Cover tab on the Photo line.
 - **"/" on an empty line** opens the list of blocks. There is no Add button on a
   post or a post template (Tyler, 29 Dec 2026: "remove add button").
 - **The big window** opens from "Big window" at the foot, beside the Outline. It has a wide column

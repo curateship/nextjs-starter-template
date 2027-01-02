@@ -252,7 +252,7 @@ function FeedbackCard({
             focusRingInset
           )}
         >
-          See all your feedback
+          Show all {total.toLocaleString()}
         </button>
       ) : null}
     </FeedCard>

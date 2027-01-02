@@ -68,6 +68,8 @@ export function OutboxEmailPanel({ email }: { email: DevOutboxItem | null }) {
       avatar={<SendIcon aria-hidden />}
       title={email.subject}
       line={`To ${email.toEmail}`}
+      // The same words as the Status line of Details, and the list's own dot.
+      status={{ label: "Not really sent", dot: DOT.quiet }}
       body={
         <>
           <RecordDetails storageId="crm-outbox-details">

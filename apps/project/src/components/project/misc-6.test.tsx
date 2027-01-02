@@ -249,7 +249,7 @@ describe("double-clicking a task", () => {
 
   it("leaves the task's own buttons, and an archived project's tasks, alone", () => {
     draw(<Tab view="List" />)
-    doubleClick(host.querySelector('button[aria-label="Open Title of one"]')!)
+    doubleClick(nameOf("one").closest("tr")!.querySelector("td button")!)
     expect(field()).toBeNull()
     draw(<Tab view="List" readOnly />)
     doubleClick(nameOf("one"))

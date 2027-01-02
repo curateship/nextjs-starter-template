@@ -5,9 +5,7 @@ import {
   CalendarXIcon,
   CheckIcon,
   CircleDotIcon,
-  ContactIcon,
   EyeOffIcon,
-  FileTextIcon,
   GlobeIcon,
   LinkIcon,
   MailIcon,
@@ -52,7 +50,7 @@ import {
   PropertySaveRow,
 } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
 import { changeOne, type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
@@ -358,7 +356,14 @@ function PersonForm({ record, roles, work, actionsOf, onSaved, onAnswered }: Per
                 }}
               />
             ) : null}
-            <RecordDetails storageId="person-details">
+            <RecordDetails
+              storageId="person-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  openWhen: openRow === "names" || openRow === "roles",
+                  lines: (
             <PropertyRows>
               <PropertyBoxRow
                 {...rowState("names")}
@@ -486,8 +491,14 @@ function PersonForm({ record, roles, work, actionsOf, onSaved, onAnswered }: Per
                 onGallery={(gallery) => change({ gallery })}
               />
             </PropertyRows>
-            </RecordDetails>
-            <RecordGroup storageId="person-contact" icon={<ContactIcon />} title="Contact" openWhen={openRow === "email"}>
+                  ),
+                },
+                {
+                  key: "contact",
+                  name: "Contact",
+                  openWhen: openRow === "email",
+                  lines: (
+            <PropertyRows>
               <PropertyTextRow
                 icon={<PhoneIcon />}
                 label="Phone"
@@ -556,8 +567,15 @@ function PersonForm({ record, roles, work, actionsOf, onSaved, onAnswered }: Per
                 maxLength={PERSON_EMAIL_MAX}
                 onType={(privateEmail) => change({ privateEmail })}
               />
-            </RecordGroup>
-            <RecordGroup storageId="person-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
+            </PropertyRows>
+                  ),
+                },
+                {
+                  key: "page",
+                  name: "Page",
+                  openWhen: openRow === "page-address",
+                  lines: (
+            <PropertyRows>
               <PropertyTextRow
                 icon={<QuoteIcon />}
                 label="One line"
@@ -575,8 +593,11 @@ function PersonForm({ record, roles, work, actionsOf, onSaved, onAnswered }: Per
                 title={personName(form)}
                 hint="The part after /people/ in their page's address. Old links forward to the new one."
               />
-            </RecordGroup>
-
+            </PropertyRows>
+                  ),
+                },
+              ]}
+            />
               <PersonPlacesCard
                 places={places}
                 warning={lacks("closed") ? "Every place is closed for good." : null}

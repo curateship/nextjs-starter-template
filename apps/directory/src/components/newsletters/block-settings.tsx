@@ -6,7 +6,7 @@ import { ModelSelect } from "@/components/newsletters/model-select"
 import { useNewsletterEditor, type DraftEditor } from "@/components/newsletters/newsletter-editor"
 import { BoxAction } from "@/components/newsletters/place-box"
 import { PlaceSearch } from "@/components/newsletters/place-search"
-import { TryPrompt } from "@/components/newsletters/try-prompt"
+import { useTryPrompt } from "@/components/newsletters/try-prompt"
 import { FormButtons } from "@/components/shared/clicked-dropdown"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { DropdownView, QuestionView } from "@/components/shared/dropdown-view"
@@ -170,19 +170,52 @@ function LookFields({ id, space, background, set }: { id: string; space: number;
   )
 }
 
-/** What the AI is told for one block, which model it uses, and a try of both. */
-function PromptFields({ id, prompt, model, blockId, set }: { id: string; prompt: string; model: string; blockId: string; set: (part: { prompt?: string; model?: string }) => void }) {
+/**
+ * The view with what the AI is told for one block and which model it uses.
+ * "Try it" is in the view's grey footer, and what the AI wrote is under the
+ * boxes. `children` go first, and `prompted` is off while the block uses the
+ * site's own words, which leaves only them.
+ */
+function PromptView({
+  title,
+  id,
+  prompt,
+  model,
+  blockId,
+  prompted = true,
+  set,
+  onLeave,
+  children,
+}: {
+  title: string
+  id: string
+  prompt: string
+  model: string
+  blockId: string
+  prompted?: boolean
+  set: (part: { prompt?: string; model?: string }) => void
+  onLeave: () => void
+  children?: React.ReactNode
+}) {
   const editor = useNewsletterEditor()
+  // Its button is drawn only with an editor, so there is one by the time it asks.
+  const trial = useTryPrompt({ about: "this prompt", ask: () => editor!.tryPrompt(blockId) })
+  const tries = prompted && Boolean(editor)
   return (
-    <>
-      <Named id={`${id}-prompt`} label="Its own prompt" tip="Added to the main prompt in Settings, for this block only. Where the two disagree, this one wins.">
-        <Textarea id={`${id}-prompt`} rows={3} value={prompt} maxLength={BLOCK_LIMITS.prompt} placeholder="Keep it under ten words" onChange={(event) => set({ prompt: event.target.value })} />
-      </Named>
-      <Named id={`${id}-model`} label="Model">
-        <ModelSelect id={`${id}-model`} value={model} settingsModel={editor?.choices?.model ?? ""} onChange={(next) => set({ model: next })} />
-      </Named>
-      {editor ? <TryPrompt about="this prompt" ask={() => editor.tryPrompt(blockId)} /> : null}
-    </>
+    <DropdownView title={title} footer={tries ? trial.button : undefined} onLeave={onLeave}>
+      {children}
+      {prompted ? (
+        <>
+          <Named id={`${id}-prompt`} label="Its own prompt" tip="Added to the main prompt in Settings, for this block only. Where the two disagree, this one wins.">
+            <Textarea id={`${id}-prompt`} rows={1} value={prompt} maxLength={BLOCK_LIMITS.prompt} placeholder="Keep it under ten words" onChange={(event) => set({ prompt: event.target.value })} />
+          </Named>
+          <Named id={`${id}-model`} label="Model">
+            <ModelSelect id={`${id}-model`} value={model} settingsModel={editor?.choices?.model ?? ""} onChange={(next) => set({ model: next })} />
+          </Named>
+        </>
+      ) : null}
+      {tries ? trial.answer : null}
+    </DropdownView>
   )
 }
 
@@ -209,7 +242,7 @@ function WriteAgainView({ blockId, editor, onLeave }: { blockId: string; editor:
       footer={<FormButtons submitLabel="Write again, about 1 cent" onCancel={onLeave} />}
     >
       <Named id={id} label="A short note, if you like">
-        <Textarea id={id} rows={2} autoFocus value={note} maxLength={500} placeholder="shorter" onChange={(event) => setNote(event.target.value)} />
+        <Textarea id={id} rows={1} autoFocus value={note} maxLength={500} placeholder="shorter" onChange={(event) => setNote(event.target.value)} />
       </Named>
     </DropdownView>
   )
@@ -327,7 +360,7 @@ function PlacesSettings({ kind, ...props }: AppEmailBlockPanelProps & { kind: Pl
   if (pane === "words") {
     return (
       <PaneBox boxRef={boxRef}>
-        <DropdownView title="The words" onLeave={back}>
+        <PromptView title="The words" id={id} prompt={now.prompt} model={now.model} blockId={blockId} prompted={now.wordsBy === "ai"} set={set} onLeave={back}>
           <ChoiceRow
             id={`${id}-by`}
             label="Words by"
@@ -339,8 +372,7 @@ function PlacesSettings({ kind, ...props }: AppEmailBlockPanelProps & { kind: Pl
             ]}
             onChange={(wordsBy) => set({ wordsBy })}
           />
-          {now.wordsBy === "ai" ? <PromptFields id={id} prompt={now.prompt} model={now.model} blockId={blockId} set={set} /> : null}
-        </DropdownView>
+        </PromptView>
       </PaneBox>
     )
   }
@@ -410,10 +442,10 @@ function PlacesSettings({ kind, ...props }: AppEmailBlockPanelProps & { kind: Pl
       {kind === "events" ? (
         <>
           <SwitchField id={`${id}-by-day`} label="Group by day" checked={now.byDay} onChange={(byDay) => set({ byDay })} />
-          <SwitchField id={`${id}-calendar`} label="“Add to calendar” link" checked={now.calendar} onChange={(calendar) => set({ calendar })} />
+          <SwitchField id={`${id}-calendar`} label='"Add to calendar" link' checked={now.calendar} onChange={(calendar) => set({ calendar })} />
         </>
       ) : null}
-      <SwitchField id={`${id}-see-all`} label="“See all” link" checked={now.seeAll} onChange={(seeAll) => set({ seeAll })} />
+      <SwitchField id={`${id}-see-all`} label='"See all" link' checked={now.seeAll} onChange={(seeAll) => set({ seeAll })} />
       {now.seeAll ? <TextRow id={`${id}-see-all-words`} label="The link says" value={now.seeAllWords} max={80} onChange={(seeAllWords) => set({ seeAllWords })} /> : null}
       <Rows>
         <BoxAction opens autoFocus={cameFrom === "which"} value={narrowed.join(", ") || (setup.from ? BLOCK_FROM_LABELS[now.from] : "")} onClick={() => open("which")}>
@@ -495,9 +527,7 @@ function IntroSettings(props: AppEmailBlockPanelProps) {
   if (pane === "words") {
     return (
       <PaneBox boxRef={boxRef}>
-        <DropdownView title="The AI" onLeave={back}>
-          <PromptFields id={id} prompt={now.prompt} model={now.model} blockId={blockId} set={set} />
-        </DropdownView>
+        <PromptView title="The AI" id={id} prompt={now.prompt} model={now.model} blockId={blockId} set={set} onLeave={back} />
       </PaneBox>
     )
   }

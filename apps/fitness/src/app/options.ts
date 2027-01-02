@@ -61,4 +61,14 @@ export const appOptions: AppOptions = {
       )
     },
   },
+  settings: {
+    // Fitness's own settings are in the left ⋮ of Programs (`workspace/docs/app-settings.md`). Each old Settings
+    // address opens the row that holds it.
+    moved: {
+      "fitness-units": { to: "/programs", search: { setting: "fitness-my-units" } },
+      "fitness-workouts": { to: "/programs", search: { setting: "fitness-warm-ups" } },
+      "fitness-reminders": { to: "/programs", search: { setting: "fitness-site-reminders" } },
+      "fitness-calendar": { to: "/programs", search: { setting: "fitness-calendar-feed" } },
+    },
+  },
 }

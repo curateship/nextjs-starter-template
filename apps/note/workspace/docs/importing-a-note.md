@@ -141,8 +141,11 @@ workers.
 
 ## Save to Note
 
-A bookmark button, dragged once to the browser's bookmarks bar from Settings →
-App settings → Library (`src/components/note-library/save-to-note.tsx`). It was
+A bookmark button, dragged once to the browser's bookmarks bar from Save to
+Note in the Library dashboard's left ⋮
+(`src/components/note-library/save-to-note.tsx`, drawn by
+`library-settings-rows.tsx`). It was in Settings → App settings → Library
+until 1 Jan 2027. It was
 "Save from x.com" until 20 Oct 2026; a button dragged before keeps working,
 since its key is the same. Clicked on a YouTube, Instagram, TikTok, X,
 LinkedIn, Facebook or Reddit page it opens `/library?key=<key>&save=<link>` in
@@ -152,12 +155,13 @@ a new tab, which imports the link into the library opened last (or a new "My lib
 ## Save from your iPhone
 
 An iPhone does not let a website appear in its Share menu, so an Apple Shortcut
-does it. The "Save from your iPhone" card under Save to Note lists the steps
-and the person's own address with a Copy button: a Shortcut shown in the Share
+does it. "Save from your iPhone", the row under Save to Note in the same ⋮,
+lists the steps and the person's own address with a Copy button: a Shortcut
+shown in the Share
 Sheet that takes URLs, URL-encodes the shared link, puts it after the address,
 and opens the result. That is the same `/library?key=<key>&save=<link>` the
 bookmark opens, so nothing on the server is new. The address holds the
-person's key, which the card's label says to keep to themselves. An Android
+person's key, which the address's label says to keep to themselves. An Android
 Share menu entry would need a change to the shell's manifest and was not
 asked for.
 
@@ -166,7 +170,7 @@ asked for.
   button. The page imports with no click, so without it another site could send
   a signed-in member there and import a post of its choosing. A missing or
   wrong key says "This Save to Note button is not yours, or is an old one.
-  Drag it again from Settings → App settings → Library."
+  Drag it again from the ⋮ at the top left of Library, under Save to Note."
 - **It needs `CUSTOM_SHELL_SECRET_ENCRYPTION_KEY`**, the same secret saved AI
   keys use. Without it the button and the Shortcut say so instead of saving.
 

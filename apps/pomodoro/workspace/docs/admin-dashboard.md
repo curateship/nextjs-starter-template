@@ -70,7 +70,8 @@ Safety's second tab holds everything that waits for an admin: reports to
 decide, shared files to approve and held chat lines, the longest wait first and
 orange after three days. Opening one shows it on the right without leaving the
 tab, with its answer in the footer: Dismiss and Resolve, Approve, or Let
-through. A held line names its room and opens it. Deciding one takes it off the
+through. Each of those is always a button and can't be hidden from the ⋮. A
+held line names its room and opens it. Deciding one takes it off the
 list, the tab's count and Overview's at once. Ticked rows are never approved,
 resolved or dismissed from here. The list is `listFlowflyNeeds` in
 `src/server/pomodoro/flowfly-overview.ts`.
@@ -111,8 +112,11 @@ member is paused.
   only its icon.
 - **A member** opens from their name anywhere (`?member=<userId>`), in place of
   the row, and the list keeps its place. See [Members in the admin](admin-members.md).
-- **A room:** Details, Reports, Invites, Room bans, the Weekly rule and Chat.
-  See [Rooms in the admin](rooms-admin.md).
+- **A room:** Details, Chat, and one card named Activity with three tabs:
+  Reports, Invites and Bans. Each tab says how many it holds. The weekly rule
+  that books the room is three lines at the end of Details. Until 1 Jan 2027
+  these were six cards (Tyler, 1 Jan 2027: "Consolidate them into as one blocks
+  with 3 tabs that make sense"). See [Rooms in the admin](rooms-admin.md).
 - **An upload or an AI generation** shows its picture, its video or a sound to
   play (`flowfly/media-preview.tsx`), the same preview everywhere.
 - **A session's note never shows here:** it is private to the person who wrote

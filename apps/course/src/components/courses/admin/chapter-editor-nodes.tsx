@@ -318,7 +318,7 @@ function FoldoutView({ node, selected, deleteNode, updateAttributes }: ReactNode
       >
         <div className="grid gap-2" contentEditable={false}>
           <Label htmlFor={id} className="text-xs">
-            The line readers press to open it
+            The line readers click to open it
           </Label>
           <Input
             id={id}

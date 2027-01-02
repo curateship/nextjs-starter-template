@@ -10,6 +10,8 @@
 export function safeRedirectPath(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined
   if (!value.startsWith("/")) return undefined
-  if (value.startsWith("//") || value.startsWith("/\\")) return undefined
+  // A browser skips tabs and line breaks in an address, so "/<tab>/evil.com"
+  // is "//evil.com" to it, and it reads "\" as "/".
+  if (/^\/[\t\n\r]*[/\\]/.test(value)) return undefined
   return value
 }

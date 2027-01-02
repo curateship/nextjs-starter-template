@@ -80,7 +80,9 @@ export function updateGridStopPlan(
   plan: GridPlan,
   stopLoss: GridStop | null,
   /** The reverse-when-stopped switch, when the window sent it. */
-  reverseWhenStopped?: boolean
+  reverseWhenStopped?: boolean,
+  /** A line alert was just picked or cleared as the stop. */
+  lineStopChanged = false
 ): void {
   if (reverseWhenStopped !== undefined) {
     plan.reverseWhenStopped = reverseWhenStopped
@@ -90,6 +92,21 @@ export function updateGridStopPlan(
     plan.lineStop = null
     plan.baseWatch = null
     plan.reverseWhenStopped = false
+    return
+  }
+  // A stop dragged to a price, or frozen there by a follow, keeps that price
+  // while its own numbers are the ones it already had. Every stop save sends
+  // the whole stop along, so ticking Reverse alone used to put a dragged stop
+  // back on its percent. Clearing a line alert is different: price may have
+  // passed the old one by then, and bringing it back would fire it at once.
+  const held = plan.stopLoss
+  if (
+    held?.mode === "fixed" &&
+    !lineStopChanged &&
+    held.underPct === stopLoss.underPct &&
+    (held.base ?? null)?.underPct === stopLoss.base?.underPct &&
+    (held.base ?? null)?.reclaimDays === stopLoss.base?.reclaimDays
+  ) {
     return
   }
   const followsIntoLoss =
@@ -136,6 +153,10 @@ export function updateGridEndPlan(
   if (abovePct === null) {
     plan.takeProfitPx = null
     plan.takeProfitPct = null
+    // The reversed grid's stop goes on this line, so without it the reversal
+    // is refused after the stop has already sold everything. Cleared in
+    // the same save, so the switch never outlives the line it needs.
+    plan.reverseWhenStopped = false
     return
   }
   if (mark === null || !(mark > 0)) throw new Error("PAPER_NO_PRICE")

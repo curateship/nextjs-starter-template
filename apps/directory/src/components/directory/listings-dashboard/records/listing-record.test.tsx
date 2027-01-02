@@ -259,13 +259,25 @@ describe("the open listing's lines", () => {
     expect(api.saveListing).not.toHaveBeenCalled()
   })
 
-  it("opens a folded card when the line that stops the save is in it", async () => {
+  it("opens the tab of Details that holds the line that stops the save", async () => {
     await open(record({ latitude: 43.6, longitude: null }))
-    await press(named("Visit"))
-    expect(line("Map pin")).toBeUndefined()
+    const tabOf = (label: string) => line(label).closest("[data-record-tab]")!
+    expect(tabOf("Map pin").getAttribute("data-state")).toBe("inactive")
     expect(line("Changes").textContent).toBe("ChangesFix the map pin to save")
     await press(line("Changes"))
+    expect(tabOf("Map pin").getAttribute("data-record-tab")).toBe("visit")
+    expect(tabOf("Map pin").getAttribute("data-state")).toBe("active")
     expect(line("Map pin").textContent).toBe("Map pinNot finished")
+  })
+
+  it("keeps its lines in three tabs of Details, with the links under Contact in Visit", async () => {
+    await open(record())
+    const tabs = Array.from(document.querySelectorAll("[role=tab]")).filter((tab) => !tab.closest("[inert]"))
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["General", "Visit", "Page"])
+    const visit = document.querySelector("[data-record-tab=visit]")!
+    expect(visit.querySelector("h3")!.textContent).toBe("Contact")
+    expect(line("Phone").closest("[data-record-tab]")).toBe(visit)
+    expect(line("Page address").closest("[data-record-tab]")!.getAttribute("data-record-tab")).toBe("page")
   })
 
   it("keeps its photos under every other line of Details", async () => {
@@ -394,6 +406,25 @@ describe("what the rest of the site knows", () => {
     expect(line("Owner").textContent).toBe("OwnerAna")
     expect(host.textContent).toContain("Claims and reports · 3")
     expect(host.textContent).toContain("Rui's claim")
+  })
+
+  it("puts where it appears and its claims in two tabs of one block when it has both", async () => {
+    await open(record(), {
+      posts: [{ id: "p1", title: "Best ribs", tab: undefined }],
+      waitingClaims: [{ id: "c2", name: "Rui", at: new Date("2026-12-20T12:00:00Z") }],
+    })
+    const appears = document.querySelector("[data-record-tab=appears]")!
+    const claims = document.querySelector("[data-record-tab=claims]")!
+    const block = appears.closest("[data-slot=panel-card]")!
+    expect(claims.closest("[data-slot=panel-card]")).toBe(block)
+    expect(block.textContent).toContain("Linked")
+    const tabs = Array.from(block.querySelectorAll("[role=tab]")).filter((tab) => !tab.closest("[inert]"))
+    expect(tabs).toHaveLength(2)
+    expect(tabs[0]!.textContent).toContain("Where it appears")
+    expect(tabs[1]!.textContent).toContain("Claims and reports")
+    expect(appears.textContent).toContain("Best ribs")
+    await press(row("Rui's claim"))
+    expect(api.navigate).toHaveBeenLastCalledWith({ to: "/admin/listings", search: { section: "claims", open: "c2" } })
   })
 
   it("says so once when the facts cannot be read, and the fields still work", async () => {

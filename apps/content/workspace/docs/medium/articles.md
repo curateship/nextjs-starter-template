@@ -107,7 +107,8 @@ before it can publish there.
 
 Its rules for the AI (part 33) are read from the story the publication's menu
 links as its submission guidelines, or pasted by hand; pasted rules are never
-written over by a read.
+written over by a read. The box has no Save button: the rules save when the box
+is left, on a publication and on an X community alike.
 
 ## Where the code is
 

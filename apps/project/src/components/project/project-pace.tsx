@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { shortDayLabel } from "@/lib/project/days"
 import { PROJECT_PACE_LABEL, type ProjectPace } from "@/lib/project/project-pace"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 const PACE_DOT: Record<ProjectPace, string> = {
   on_track: "bg-green-600",
@@ -52,7 +53,7 @@ export function ProjectPaceDot({
             <button
               type="button"
               aria-label={`Status: ${words}`}
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-accent", focusRing)}
             >
               <span aria-hidden className={cn("size-2 rounded-full", PACE_DOT[pace])} />
             </button>
@@ -71,7 +72,7 @@ export function ProjectPaceDot({
                 <li key={task.id}>
                   <button
                     type="button"
-                    className="flex min-h-9 w-full items-center gap-3 rounded-md px-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                    className={cn("flex min-h-9 w-full items-center gap-3 rounded-md px-1.5 text-left hover:bg-accent", focusRing)}
                     onClick={() => {
                       setOpen(false)
                       onOpenTask(task.id)

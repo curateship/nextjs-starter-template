@@ -356,6 +356,7 @@ export function LibraryDashboard({
               onLeftPageChange={left.setPage}
               search={search}
               actions={actions}
+              asked={search.setting ? { setting: search.setting, onClosed: () => setSearch({ setting: undefined }, { replace: true }) } : null}
               onPickLibrary={pickLibrary}
               onLibrariesChanged={libraries.refresh}
               onLibraryMade={(row) => {
@@ -365,7 +366,7 @@ export function LibraryDashboard({
               onLibraryDeleted={async (id) => {
                 await libraries.refresh()
                 if (id === libraryId) {
-                  void navigate({ to: "/library", search: { save: undefined, key: undefined } })
+                  void navigate({ to: "/library", search: { save: undefined, key: undefined, setting: undefined } })
                 }
                 await router.invalidate()
               }}
@@ -400,7 +401,7 @@ export function LibraryDashboard({
  * with its Libraries block and its +, and nothing in the middle but where to
  * start. Making one opens it.
  */
-export function NoLibraryDashboard() {
+export function NoLibraryDashboard({ setting }: { setting?: string }) {
   const navigate = useNavigate()
   const left = useLeftPage()
   const libraries = useLibraries([])
@@ -425,6 +426,15 @@ export function NoLibraryDashboard() {
               onLeftPageChange={left.setPage}
               search={{}}
               actions={null}
+              asked={
+                setting
+                  ? {
+                      setting,
+                      onClosed: () =>
+                        void navigate({ to: "/library", search: { save: undefined, key: undefined, setting: undefined }, replace: true }),
+                    }
+                  : null
+              }
               onPickLibrary={open}
               onLibrariesChanged={libraries.refresh}
               onLibraryMade={(row) => open(row.id)}

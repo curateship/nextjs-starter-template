@@ -105,7 +105,7 @@ export function VideoRecord({
     },
     ...(tally.isSample
       ? []
-      : [{ tick: "open-on", label: "Open on YouTube", icon: ExternalLinkIcon, act: () => void window.open(url, "_blank", "noopener,noreferrer") }]),
+      : [{ tick: "open-on", label: "Open on YouTube", icon: ExternalLinkIcon, href: url }]),
   ]
   const actions: RecordAction[] = [
     ...(from ? [{ tick: "tally", label: "Open tally", icon: FolderOpenIcon, act: from.onOpenTally }] : []),
@@ -151,7 +151,7 @@ export function VideoRecord({
                   lines: (
                     <PropertyRows>
                       {from ? fact("Channel", <TvIcon />, from.title) : null}
-                      {fact("Kind", <FilmIcon />, VIDEO_KIND_LABELS[video.kind])}
+                      {fact("Type", <FilmIcon />, VIDEO_KIND_LABELS[video.kind])}
                       {fact("Posted", <CalendarIcon />, postedWords(video))}
                       {fact("Length", <TimerIcon />, video.durationSeconds > 0 ? lengthWords(video.durationSeconds) : null)}
                     </PropertyRows>

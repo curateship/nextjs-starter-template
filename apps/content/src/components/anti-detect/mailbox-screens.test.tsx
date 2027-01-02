@@ -704,11 +704,14 @@ describe("the mailbox screens", () => {
       expect(api.readMailNow).not.toHaveBeenCalled()
     })
 
+    // A wide window. The shell's table listens for the phone width, so the answer takes listeners too.
+    const wideWindow = ((query: string) => ({ matches: !query.startsWith("not all"), addEventListener: () => undefined, removeEventListener: () => undefined })) as never
+
     it("shows an open message as text, never as the sender's own page", async () => {
       api.openMessage.mockResolvedValue({ senderName: "Reddit", senderAddress: "noreply@redditmail.com", subject: "Verify your email", text: "Hello <img src=x>", links: 0 })
       await draw(emails(page(email()), { open: "e1", inbox: "e1" }))
       const line = container.querySelector("[data-panel=middle] tbody tr:not([data-slot=table-group-row])") as HTMLElement
-      window.matchMedia ??= (() => ({ matches: true })) as never
+      window.matchMedia ??= wideWindow
       await act(async () => line.click())
       await act(async () => new Promise((done) => setTimeout(done, 300)))
       expect(api.openMessage).toHaveBeenCalledWith("e1", "k1", "", expect.anything())
@@ -721,7 +724,7 @@ describe("the mailbox screens", () => {
     const firstRow = () => container.querySelector("[data-panel=middle] tbody tr:not([data-slot=table-group-row])") as HTMLElement
     const unread = () => firstRow().querySelector("[aria-label=Unread]") !== null
     const openFirst = async () => {
-      window.matchMedia ??= (() => ({ matches: true })) as never
+      window.matchMedia ??= wideWindow
       await act(async () => firstRow().click())
       await act(async () => new Promise((done) => setTimeout(done, 300)))
     }

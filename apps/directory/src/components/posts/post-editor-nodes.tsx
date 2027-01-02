@@ -276,7 +276,7 @@ function PictureMenu({ label, children }: { label: string; children: React.React
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" collisionPadding={16} className="w-72 p-3">
+      <PopoverContent align="end" collisionPadding={16}>
         {children}
       </PopoverContent>
     </Popover>

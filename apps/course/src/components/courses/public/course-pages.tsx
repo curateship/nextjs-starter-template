@@ -259,7 +259,7 @@ export function SavedChaptersPage({ saved }: { saved: SavedChapter[] }) {
         <Card>
           <CardContent>
             <p className="py-6 text-center text-sm text-muted-foreground">
-              Nothing saved yet. Press Save on any chapter to keep it here.
+              Nothing saved yet. Click Save on any chapter to keep it here.
             </p>
           </CardContent>
         </Card>

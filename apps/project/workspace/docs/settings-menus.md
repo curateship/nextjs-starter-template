@@ -24,6 +24,13 @@ beside it (Tyler, 1 Jan 2027: "Notification should have its own tab").
 - **The Projects and Teams tables** open the same rows in a dropdown over the
   table, from Settings in a row's right-click.
 
+## The small ⋮ on a message, an announcement and a habit
+
+Each is the shell's `FoldingMenu`, as wide as its longest row, with an icon on
+every row and the row that removes something in red, last. They are the same
+menu every app draws, so a change to the shell's reaches them. A Board card's
+⋮ opens the task's own menu, the one a right-click opens.
+
 ## A typed field
 
 It saves once the typing stops, one save at a time, and when it is left. See

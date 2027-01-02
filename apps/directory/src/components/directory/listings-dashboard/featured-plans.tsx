@@ -192,7 +192,7 @@ function NeighbourhoodSelect({
   return (
     <>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id="featured-plan-top-of" className="h-8 w-full">
+        <SelectTrigger id="featured-plan-top-of" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -491,7 +491,7 @@ export function FeaturedPlanView({
               // A category is not a neighbourhood, so what the plan is the top of starts again.
               onValueChange={(value) => update({ kind: value as FeaturedPlanKind, categoryId: WHOLE_DIRECTORY })}
             >
-              <SelectTrigger id="featured-plan-kind" className="h-8 w-full">
+              <SelectTrigger id="featured-plan-kind" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -508,7 +508,7 @@ export function FeaturedPlanView({
           <div className="grid gap-2">
             <FieldLabel htmlFor="featured-plan-top-of">Top of</FieldLabel>
             <Select value={draft.categoryId} onValueChange={(categoryId) => update({ categoryId })}>
-              <SelectTrigger id="featured-plan-top-of" className="h-8 w-full">
+              <SelectTrigger id="featured-plan-top-of" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -590,7 +590,7 @@ export function FeaturedPlanView({
           <div className="grid gap-2">
             <FieldLabel htmlFor="featured-plan-charges">Charges</FieldLabel>
             <Select value={draft.monthly ? "monthly" : "once"} onValueChange={(value) => update({ monthly: value === "monthly" })}>
-              <SelectTrigger id="featured-plan-charges" className="h-8 w-full">
+              <SelectTrigger id="featured-plan-charges" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

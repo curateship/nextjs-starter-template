@@ -9,7 +9,7 @@ Five windows draw the one control, `src/components/trade/leverage-slider.tsx`:
 - **Quick order**, the window a right-click on the chart opens.
 - **Order settings**, the window that edits a waiting order.
 - **Grid**, in the Range card under Share of account, beside the money it multiplies.
-- **Grid settings**, in the Slices card of a running grid.
+- **Grid settings**, in the Range card of a running grid.
 - **DCA ladder**, in the Position card when placing or editing a ladder.
 
 ## How the slider behaves

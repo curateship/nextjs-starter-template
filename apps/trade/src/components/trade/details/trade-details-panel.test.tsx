@@ -146,3 +146,31 @@ it("turns the dot orange for an open trade with no stop, and never for a coin he
     ["Close all trades", "outline"],
   ])
 })
+
+it("is two blocks, each with its own tabs, and the same panel on a coin with nothing held has one list", async () => {
+  await draw(2)
+  const blocks = () => [...host.querySelectorAll('[data-slot="record-tabs-row"]')].map((row) => [...row.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent))
+  expect(blocks()).toEqual([])
+  expect(host.textContent).toContain("Earlier BTC trades")
+
+  const fill = { fillId: "one", at: 1_700_000_000_000, side: "buy", px: 100, sz: 1, fee: 0, walletId: "practice", marketKey: BTC }
+  const trade = {
+    id: "done", walletId: "practice", marketKey: BTC, direction: "long", openedAt: 1, closedAt: 2, heldMs: 1, pnl: 5, returnPct: 1,
+    entryPx: 100, exitPx: 105, sz: 1, amountUsd: 100, stopPx: null, overrode: ["No stop"], fills: [fill],
+  } as unknown as LiveTrade
+  await act(async () =>
+    root.render(
+      <TooltipProvider>
+        <TradeDetailsPanel
+          subject={{ kind: "trade", trade }}
+          data={{ markets: new Map(), positions: [], trades: [trade], fills: [], positionFills: [], smartOrders: [], walletName: () => "Practice", busy: false, settled: true }}
+          actions={{} as unknown as React.ComponentProps<typeof TradeDetailsPanel>["actions"]}
+        />
+      </TooltipProvider>
+    )
+  )
+  expect(blocks()).toEqual([
+    ["General", "Summary", "Rules you skipped1"],
+    ["Buys and sells1", "Earlier0"],
+  ])
+})

@@ -67,6 +67,8 @@ they were in a ⋮ in the header. `events.md` says what each field does.
 - **The lines:** Name, Status, Schedule, Starts, Ends, Place, Repeat, Festival,
   Categories, Tickets link, Who can find it, Featured, Summary, Cover photo,
   Description, Page address and Changes.
+  - **Three tabs hold them:** When has Schedule, Starts, Ends and Repeat. Page has
+    Summary, Description and Page address. General has the rest.
   - **Schedule** is Scheduled, Postponed or Cancelled, each asking first (`events.md`,
     "Cancelled or postponed").
   - **Place** is the place, its street address, or a listing picked as the place.

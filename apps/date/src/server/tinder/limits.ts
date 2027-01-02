@@ -3,6 +3,7 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "dri
 import { FACEBOOK_PACE, type AnyApp, type WalkKind } from "@/lib/dating/options"
 import { hourWords } from "@/lib/dating/phone-clock"
 import { inHourWindow, type DatingSettings } from "@/lib/dating/settings"
+import { plural } from "@/lib/format/plural"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { sha256Hex } from "@/server/phone/signing"
 
@@ -124,7 +125,7 @@ export async function likesRefusal(owner: LimitOwner, settings: Pick<DatingSetti
   const today = await likesToday(owner, db, now)
   if (today < settings.likesPerDay) return null
   const until = nextMidnight(owner.timeZone, now)
-  return { limit: "likes", words: `${plural(today, "like")} today, the most you set. Allowed again at ${phoneClock(owner.timeZone, until)}.`, until }
+  return { limit: "likes", words: `${today} ${plural(today, "like")} today, the most you set. Allowed again at ${phoneClock(owner.timeZone, until)}.`, until }
 }
 
 /** When the quiet hours end, as a moment: the next time the phone's clock reads the end hour. */
@@ -244,7 +245,7 @@ export async function walkRefusal(
       const until = nextMidnight(timeZone, now)
       return {
         limit: "day",
-        words: `${plural(today, "swipe")} today, the most allowed. Allowed again at ${phoneClock(timeZone, until)}.`,
+        words: `${today} ${plural(today, "swipe")} today, the most allowed. Allowed again at ${phoneClock(timeZone, until)}.`,
         until,
       }
     }
@@ -253,7 +254,7 @@ export async function walkRefusal(
       const until = new Date(swipes.latest.oldestInHour.getTime() + HOUR_MS)
       return {
         limit: "swipes",
-        words: `${plural(swipes.lastHour, "swipe")} in the last hour, the most allowed. The next is allowed at ${phoneClock(timeZone, until)}.`,
+        words: `${swipes.lastHour} ${plural(swipes.lastHour, "swipe")} in the last hour, the most allowed. The next is allowed at ${phoneClock(timeZone, until)}.`,
         until,
       }
     }
@@ -275,16 +276,12 @@ export async function walkRefusal(
       const until = new Date(messages.oldest.getTime() + HOUR_MS)
       return {
         limit: "messages",
-        words: `${plural(messages.lastHour, "message")} in the last hour, the most allowed. The next is allowed at ${phoneClock(timeZone, until)}.`,
+        words: `${messages.lastHour} ${plural(messages.lastHour, "message")} in the last hour, the most allowed. The next is allowed at ${phoneClock(timeZone, until)}.`,
         until,
       }
     }
   }
   return null
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`
 }
 
 /** Swipes and messages this hour, and swipes and likes today, for the Swiping card. */

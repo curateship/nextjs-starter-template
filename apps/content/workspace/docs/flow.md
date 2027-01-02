@@ -213,21 +213,30 @@ Edit flow flips the middle in place, as Edit page does on Admin → Pages.
   table"), the flow's name, whether it is saved, then Run and the ⋮ with
   Duplicate and Delete. Leaving saves any change still waiting. The arrow
   stays in this header, not in a side panel ("move the arrow back to the
-  middle panel").
+  middle panel"). The arrow is the shell's `HeaderBack`, the same one every
+  panel header has, and so is the arrow in a run's header.
 - **Run** shows no spinner and doesn't grey out while the run starts ("remove
   the loading indicator in the run button"). A second press meanwhile is
   ignored, so it never starts two runs.
 - **The canvas** is the shell's automation canvas, drawing Flow's nodes. Drag
   from a node's dot to another node to draw a line.
-- **The right panel** shows the picked node, in the shell's panel cards:
-  - **Node:** its title, its prompt (how every video is built at this step),
+- **The right panel** shows the picked node. Its first block is Details, one
+  block with up to three tabs, and Asks you for is a card of its own under it
+  (Tyler, 1 Jan 2027: "Consolidate them into as one blocks with 3 tabs that
+  make sense"). Until then Node, What it makes, Guide and Lines were four
+  cards. The tabs follow Settings → Styling → Dashboard tabs, and the tab
+  picked last is the one the next node opens on.
+  - **General:** its title, its prompt (how every video is built at this step),
     "Wait for my OK", "AI suggests each video's prompt", and about what it
     costs. With the second switch on, each run opens the step with an idea
     from the AI for that video's Prompt card. Tyler picked a switch per node
-    over always the first step.
+    over always the first step. Under them is **Lines**: what the node reads
+    from and hands on to, two lines, so they stay in General.
   - **What it makes** (AI clip, music and sound only): the settings above in
     each node's own words, and "About $… a run". A number is saved when its
     field is left or Enter is pressed, held to its range then.
+  - **Guide:** its step's words: Heading, Short line, Explanation, Tip and
+    Button.
   - **Asks you for:** the boxes its step asks you for, in order, each with
     the name shown over it on the step and a bin that removes it. The card's
     + adds one, up to six: Text, Video upload, Pick from Media, Video link,
@@ -240,10 +249,11 @@ Edit flow flips the middle in place, as Edit page does on Admin → Pages.
     node gets nothing from it. The Pomodoro starter's "Your scene", on
     Generate video, is one: the clip moves your own picture when you pick
     one, and the scene picture when you don't.
-  - **Guide:** its step's words: Heading, Short line, Explanation, Tip and
-    Button.
-  - **Lines:** what the node reads from and hands on to. With no node picked, the right panel shows the
-  flow's name and description and anything stopping it running.
+  - **The footer** holds the node's one button: Delete node for a node on the
+    canvas, Add node for one only shown from the nodes panel.
+- **With no node picked,** the right panel shows the flow's name and
+  description in Details, and anything stopping it running in "Before it can
+  run".
 - **Saving:** every change saves 0.7 seconds after the last one. The header
   says "Not saved yet", "Saving…" or "Saved". A save from an older copy of the
   canvas, such as a second window, is refused and says so, so it never writes

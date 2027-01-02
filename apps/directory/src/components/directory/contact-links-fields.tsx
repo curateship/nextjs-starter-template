@@ -94,7 +94,7 @@ export function MenuLinksFields({
           <div className="col-span-2 row-start-3 @lg:w-40">
             <Input
               value={link.label}
-              placeholder="Label (optional)"
+              placeholder="Label"
               disabled={disabled}
               aria-label={`${menuTypeLabel(link.type)} label`}
               onChange={(event) => update(link.id, { label: event.target.value })}

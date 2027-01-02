@@ -103,7 +103,7 @@ export function ArchiveItemPanel({
           defaults={["download", "pin"]}
           label={`More for this ${noun}`}
           actions={[
-            ...(canManage && item.videoEditUrl ? [openInEditorAction(() => window.open(item.videoEditUrl, "_blank", "noopener"))] : []),
+            ...(canManage && item.videoEditUrl ? [openInEditorAction(item.videoEditUrl)] : []),
             ...downloadActions(item),
             ...(canManage ? actions.actionsFor(card) : []),
           ]}

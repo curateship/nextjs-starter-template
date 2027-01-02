@@ -10,6 +10,7 @@ import {
   ListOrderedIcon,
   MailIcon,
   MailXIcon,
+  UsersIcon,
   WorkflowIcon,
 } from "lucide-react"
 
@@ -31,6 +32,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { LIVE_FLOW_PERIODS, type LiveFlowPeriod } from "@/components/automations/use-live-flow-report"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import type {
   LiveFlowActivityKind,
   LiveFlowEmailRow,
@@ -57,17 +59,14 @@ function nearTime(iso: string) {
   return Math.abs(Date.now() - new Date(iso).getTime()) < 12 * 3_600_000 ? formatClockTime(iso) : formatDateTime(iso)
 }
 
-/** Plain label and value lines. */
-function Facts({ rows }: { rows: { label: string; value: React.ReactNode }[] }) {
+/** A step's numbers as the right panel's shared lines, an icon and the name, then the value. */
+function Facts({ rows }: { rows: { icon: React.ReactNode; label: string; value: React.ReactNode }[] }) {
   return (
-    <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
+    <PropertyRows>
       {rows.map((row) => (
-        <React.Fragment key={row.label}>
-          <dt className="text-muted-foreground">{row.label}</dt>
-          <dd className="text-right font-medium tabular-nums">{row.value}</dd>
-        </React.Fragment>
+        <PropertyFact key={row.label} icon={row.icon} label={row.label} value={row.value} />
       ))}
-    </dl>
+    </PropertyRows>
   )
 }
 
@@ -548,10 +547,12 @@ function StepBody({ step, report }: { step: LiveFlowStep; report: LiveFlowReport
       {step.segment ? null : (
         <Facts
           rows={[
-            { label: step.kind === waitNode.kind ? "Waiting here" : "On it now", value: number(step.onNow) },
-            ...(step.kind === waitNode.kind && step.nextMoveAt ? [{ label: "Next moves on", value: when(step.nextMoveAt) }] : []),
-            { label: "Passed", value: number(step.passed) },
-            { label: "Failed", value: number(step.failed) },
+            { icon: <UsersIcon />, label: step.kind === waitNode.kind ? "Waiting here" : "On it now", value: number(step.onNow) },
+            ...(step.kind === waitNode.kind && step.nextMoveAt
+              ? [{ icon: <ClockIcon />, label: "Next moves on", value: when(step.nextMoveAt) }]
+              : []),
+            { icon: <CheckIcon />, label: "Passed", value: number(step.passed) },
+            { icon: <CircleAlertIcon />, label: "Failed", value: number(step.failed) },
           ]}
         />
       )}

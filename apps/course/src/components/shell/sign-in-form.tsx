@@ -122,11 +122,11 @@ export function SignInForm({
   const handleResend = React.useCallback(async () => {
     if (resending) return
     await runResend(async () => {
-      await resendVerification(email)
+      await resendVerification(email, safeRedirectPath(redirectTo))
       setUnverified(false)
       setNotice("We sent a new verification link to your email.")
     })
-  }, [email, resending, runResend])
+  }, [email, redirectTo, resending, runResend])
 
   return (
     <AuthShell
@@ -156,7 +156,7 @@ export function SignInForm({
           </p>
           <p>
             New here?{" "}
-            <Link to="/register" className={authLinkClassName}>
+            <Link to="/register" search={{ redirect: safeRedirectPath(redirectTo) }} className={authLinkClassName}>
               Create an account
             </Link>
           </p>

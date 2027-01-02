@@ -55,7 +55,7 @@ export const channelLink = (tally: Pick<TallyView, "isSample" | "channelId">): R
           label: "Open on YouTube",
           short: "YouTube",
           icon: ExternalLinkIcon,
-          act: () => void window.open(`https://www.youtube.com/channel/${tally.channelId}`, "_blank", "noopener,noreferrer"),
+          href: `https://www.youtube.com/channel/${tally.channelId}`,
         },
       ]
 

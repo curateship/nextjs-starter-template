@@ -2,16 +2,25 @@ import * as React from "react"
 
 import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
+import { HeaderBack } from "@/components/shared/header-back"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
 import { RecordStatusDot, RecordStatusProvider, type RecordStatus } from "@/components/shared/record-status"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { WholeWhenCut } from "@/components/shared/whole-when-cut"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+
+/** What stands at the start of a record's header: an icon, or a person's own picture. Exported for an app that builds the value apart from the frame. */
+export type RecordAvatar = React.ReactNode | { picture: React.ReactNode }
+
+const isPicture = (avatar: RecordAvatar): avatar is { picture: React.ReactNode } =>
+  typeof avatar === "object" && avatar !== null && "picture" in avatar
 
 /** How many records have been opened, so each one's scrolling box has a name of its own. */
 let openings = 0
@@ -28,7 +37,9 @@ let openings = 0
  *   every section, then the button that hides the panel, at the edge.
  *   In a panel too narrow for a record with buttons of its own, the fold icon
  *   goes first and then the picture, so the hide button is never cut off.
+ *   With `back`, the shared back arrow stands in the avatar's place.
  *   With `onRename`, a click on the name turns it into a box to rename it.
+ *   A name that is cut says the whole of itself when it is pointed at.
  *   A coloured dot after the name says how the record stands (`status`), and
  *   turns orange while something needs a look (`record-status.tsx`).
  *   Wrapped in its own div so the shell's table line never matches it.
@@ -36,16 +47,21 @@ let openings = 0
  *   below the header. If its important then put it in the details block"). How
  *   a record stands is Details' Status line. `state` still draws one for the
  *   apps' own records that have not moved it.
+ * - **Tabs** (`tabs`): a row of its own between the header and the body, for a
+ *   record with more than one page, such as a lead's Chat and Profile (Tyler,
+ *   18 Nov 2026: "and the tabs to be subheader").
  * - **Body:** the record, in the panel gutter.
  * - **Footer:** its buttons alone, at the right. No buttons, no footer.
  */
 export function RecordFrame({
   avatar,
+  back,
   title,
   line,
   status,
   actions,
   state,
+  tabs,
   body,
   bodyClassName,
   bare = false,
@@ -55,8 +71,14 @@ export function RecordFrame({
   onRename,
   titleEnd,
 }: {
-  /** Initials as text, drawn in a circle, or an icon, drawn bare. */
-  avatar: React.ReactNode
+  /** Initials as text, drawn in a circle, an icon, drawn bare, or the person's own picture, round at 32px. */
+  avatar: RecordAvatar
+  /**
+   * The way back to what this record was opened from, such as one email of a
+   * sequence back to its emails. The shared arrow (`HeaderBack`) then stands
+   * where the avatar would, and is never hidden in a narrow panel.
+   */
+  back?: { label: string; onClick: () => void }
   title: string
   line?: string | null
   /** How it stands, as the dot after its name. */
@@ -65,6 +87,8 @@ export function RecordFrame({
   actions?: React.ReactNode
   /** Only for apps' own records that have not moved it into Details yet. */
   state?: React.ReactNode
+  /** The record's own tabs, in a row under its header. */
+  tabs?: React.ReactNode
   body: React.ReactNode
   bodyClassName?: string
   /** The body draws its own scrolling, as the email page does. */
@@ -105,11 +129,24 @@ export function RecordFrame({
       <RightPanelCover />
       <div className="@container">
         <DashboardCardHeader className={cn("gap-2", cover && "border-b-transparent")}>
-          {typeof avatar === "string" ? (
+          {back ? (
+            // The arrow is drawn where a record's icon is: the button's own 4px
+            // pull is put back, and 4px of the space after it is taken off.
+            <span className="-mr-1 ml-1 flex shrink-0">
+              <HeaderBack label={back.label} onClick={back.onClick} />
+            </span>
+          ) : typeof avatar === "string" ? (
             // 32px, up from 24 (Tyler, 7 Nov 2026: "increase avatar size").
             <Avatar className={cn("shrink-0", actions && "@max-[10.25rem]:hidden")}>
               <AvatarFallback className="text-xs font-medium">{avatar}</AvatarFallback>
             </Avatar>
+          ) : isPicture(avatar) ? (
+            <span
+              data-slot="record-picture"
+              className={cn("flex size-8 shrink-0 overflow-hidden rounded-full [&>*]:size-full", actions && "@max-[10.25rem]:hidden")}
+            >
+              {avatar.picture}
+            </span>
           ) : (
             // An icon stands on its own, with no circle behind it (Tyler,
             // 7 Nov 2026: "remove icon bg"). A person's initials keep theirs.
@@ -129,7 +166,9 @@ export function RecordFrame({
               {onRename ? (
                 <RenamableTitle key={title} title={title} onRename={onRename} />
               ) : (
-                <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
+                <WholeWhenCut full={title}>
+                  <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
+                </WholeWhenCut>
               )}
               <RecordStatusDot status={status} />
               {titleEnd}
@@ -144,6 +183,12 @@ export function RecordFrame({
         </DashboardCardHeader>
       </div>
       {state ? <PanelStateLine>{state}</PanelStateLine> : null}
+      {tabs ? (
+        // A container, so a tab can shorten its name in a narrow panel.
+        <div data-slot="record-tabs" className="@container flex h-12 shrink-0 items-stretch border-b px-4">
+          {tabs}
+        </div>
+      ) : null}
       {bare ? (
         <div className={cn("flex min-h-0 flex-1 flex-col", bodyClassName)}>{body}</div>
       ) : (
@@ -204,14 +249,16 @@ function RenamableTitle({ title, onRename }: { title: string; onRename: (name: s
   if (!editing) {
     return (
       <h2 className="font-heading min-w-0 text-[0.891rem] font-medium">
-        <button
-          type="button"
-          aria-label={`Rename ${title}`}
-          className="block max-w-full cursor-text truncate rounded-sm text-left hover:underline hover:decoration-muted-foreground/50 hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-          onClick={() => setEditing(true)}
-        >
-          {title}
-        </button>
+        <WholeWhenCut full={title}>
+          <button
+            type="button"
+            aria-label={`Rename ${title}`}
+            className="block max-w-full cursor-text truncate rounded-sm text-left hover:underline hover:decoration-muted-foreground/50 hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            onClick={() => setEditing(true)}
+          >
+            {title}
+          </button>
+        </WholeWhenCut>
       </h2>
     )
   }
@@ -337,9 +384,10 @@ export function EmptyRecord({
         </DashboardCardHeader>
       </div>
       <div className="grid min-h-0 flex-1 place-items-center p-6">
-        {/* Nothing while a record opens, never a loading circle (Tyler,
-            7 Nov 2026: "remove the loading circle... in the right panel"). */}
-        {loading ? null : (
+        {/* Nothing to see while a record opens, never a loading circle (Tyler,
+            7 Nov 2026: "remove the loading circle... in the right panel"). The
+            loading row draws nothing and tells a screen reader it is on its way. */}
+        {loading ? <LoadingRow label={`Opening: ${title}`} /> : (
           <div className="grid justify-items-center gap-2 text-center text-sm text-muted-foreground [&_svg]:size-6">
             {icon}
             <p className="max-w-56">{line}</p>

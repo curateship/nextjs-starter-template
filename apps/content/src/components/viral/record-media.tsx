@@ -19,10 +19,22 @@ export function MediaActions({ actions }: { actions: RecordAction[] }) {
     <div className="flex flex-wrap gap-2 py-3.75">
       {actions.map((action) => {
         const Icon = action.busy ? Loader2Icon : action.icon
-        return (
-          <Button key={action.tick} type="button" variant="outline" className="max-w-full grow" disabled={action.busy} onClick={action.act}>
+        const words = (
+          <>
             <Icon className={action.busy ? "animate-spin" : undefined} />
             {action.label}
+          </>
+        )
+        // A page outside the app is a real link in a new tab, as it is in the footer.
+        return action.href ? (
+          <Button key={action.tick} asChild variant="outline" className="max-w-full grow">
+            <a href={action.href} target="_blank" rel="noopener noreferrer">
+              {words}
+            </a>
+          </Button>
+        ) : (
+          <Button key={action.tick} type="button" variant="outline" className="max-w-full grow" disabled={action.busy} onClick={action.act}>
+            {words}
           </Button>
         )
       })}

@@ -97,7 +97,7 @@ export function TaskFilterPopover({
           {count ? <span className="text-muted-foreground">{count}</span> : null}
         </DashboardToolbarButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className="grid w-80 gap-3 p-3">
+      <PopoverContent align="end" className="grid w-80">
         {search ? (
           <DashboardToolbarSearch
             className="sm:flex-1"

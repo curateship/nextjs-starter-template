@@ -244,10 +244,11 @@ function placeStorageKey(placeKey: string, userId: string, siteId: string | unde
 }
 
 /**
- * Search keys that belong to the whole signed-in area rather than to the
- * dashboard: `?account=` opens the account window over any page.
+ * Search keys that aren't part of where the dashboard was: `?account=` opens
+ * the account window over any page, and `?setting=` opens the left ⋮ at one
+ * row until it is closed (`DashboardPagePanel`).
  */
-const NOT_THE_PLACE = new Set(["account"])
+const NOT_THE_PLACE = new Set(["account", "setting"])
 
 /** The address's own values, without the empty ones. */
 function placeOf(search: Record<string, unknown>): Record<string, unknown> {

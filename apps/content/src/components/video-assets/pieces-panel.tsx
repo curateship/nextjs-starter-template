@@ -666,7 +666,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
           )}
         </div>
       </ScrollArea>
-      {/* Mass select, Duplicate and Delete, as a draft's right-click on a project's Content has (Misc 4, Tyler,
+      {/* Select, Duplicate and Delete, as a draft's right-click on a project's Content has (Misc 4, Tyler,
           5 Dec 2026: "Enable right click to delete and mass select", of this list too). The rest stays in the ⋯. */}
       {rowMenu ? (
         <CrmRowMenu

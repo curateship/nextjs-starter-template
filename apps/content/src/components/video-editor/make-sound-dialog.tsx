@@ -2,8 +2,8 @@ import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon } from "lucide-react"
 
+import { BoxProblem } from "@/components/shared/box-problem"
 import { Button } from "@/components/ui/button"
-import { FieldError } from "@/components/video-assets/field-error"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
@@ -133,13 +133,10 @@ export function MakeSoundDialog({
                     value={lengthText}
                     disabled={busy}
                     aria-invalid={lengthRefused || undefined}
-                    aria-describedby={lengthRefused ? "ai-sound-seconds-error" : undefined}
+                    aria-describedby={lengthRefused ? "ai-sound-seconds-problem" : undefined}
                     onChange={(event) => setLengthText(event.target.value)}
                   />
-                  <FieldError
-                    id="ai-sound-seconds-error"
-                    message={lengthRefused ? AI_SOUND_LENGTH_MESSAGE : null}
-                  />
+                  <BoxProblem id="ai-sound-seconds" words={lengthRefused ? AI_SOUND_LENGTH_MESSAGE : undefined} />
                 </div>
               </CardContent>
             </Card>

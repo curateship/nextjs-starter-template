@@ -1210,6 +1210,28 @@ describe("the stop", () => {
     ])
   })
 
+  it("keeps a dragged stop's price when only Reverse changes", async () => {
+    await place({ stopLoss: { underPct: 5, base: null }, takeProfitPct: 5 })
+    const id = (await onlyGrid()).id
+    await moveGridExit(userId, wallet, { gridId: id, which: "stopLoss", px: 70 })
+
+    await updateGridStop(userId, wallet, {
+      gridId: id,
+      stopLoss: { underPct: 5, base: null },
+      reverseWhenStopped: true,
+    })
+    const ticked = (await onlyGrid()).plan
+    expect(ticked.reverseWhenStopped).toBe(true)
+    expect(gridStopPx(ticked)).toBe(70)
+
+    // A new percent is a new stop, so that still moves it: 10% under $80.
+    await updateGridStop(userId, wallet, {
+      gridId: id,
+      stopLoss: { underPct: 10, base: null },
+    })
+    expect(gridStopPx((await onlyGrid()).plan)).toBeCloseTo(72, 9)
+  })
+
   it("closes everything when price falls to a stop inside the range", async () => {
     await place({ stopLoss: { underPct: 5, base: null } })
     await priceTo(105)
@@ -1659,6 +1681,25 @@ describe("re-slicing a running grid", () => {
     expect(disabled.grid.plan.takeProfitPct).toBeNull()
   })
 
+  it("takes Reverse on stop loss off with End grid and leaves a dragged stop alone", async () => {
+    await place({ takeProfitPct: 5, reverseWhenStopped: true })
+    const before = await onlyGrid()
+    await moveGridExit(userId, wallet, {
+      gridId: before.id,
+      which: "stopLoss",
+      px: before.plan.bottomPx * 0.9,
+    })
+    const dragged = (await onlyGrid()).plan.stopLoss
+    expect(dragged?.mode).toBe("fixed")
+
+    const { grid } = await updateGridEnd(userId, wallet, {
+      gridId: before.id,
+      abovePct: null,
+    })
+    expect(grid.plan.reverseWhenStopped).toBe(false)
+    expect(grid.plan.stopLoss).toEqual(dragged)
+  })
+
   it("keeps End Grid above price when a lower range is moved", async () => {
     await place({ takeProfitPct: 5 })
     const id = (await onlyGrid()).id
@@ -1764,6 +1805,26 @@ describe("re-slicing a running grid", () => {
     ])
     expect(grid.plan.bottomPx).toBeCloseTo(93.5, 9)
     expect(grid.plan.topPx).toBeCloseTo(115.5, 9)
+  })
+
+  it("grows the range when the count changes and the gap is sent with it", async () => {
+    await place()
+    const id = (await onlyGrid()).id
+
+    // Buys at $80, $90, $100 and $110, so the gap is $10, 9.09% of $110. Two
+    // more rungs at the same gap go under them instead of squeezing between.
+    await reshapeGrid(userId, wallet, {
+      gridId: id,
+      levels: 6,
+      rungGapPct: 9.090909,
+    })
+
+    const { plan } = await onlyGrid()
+    expect(plan.levels.map((one) => Number(one.buyPx.toFixed(2)))).toEqual([
+      60, 70, 80, 90, 100, 110,
+    ])
+    expect(plan.topPx).toBeCloseTo(120, 2)
+    expect(plan.bottomPx).toBeCloseTo(60, 2)
   })
 
   it("changes how many levels the range has", async () => {

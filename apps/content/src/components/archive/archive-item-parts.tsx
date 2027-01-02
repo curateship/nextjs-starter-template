@@ -81,15 +81,18 @@ export function useArchiveItem(itemId: string | null, seen: string) {
   }
 }
 
-/** One card per video, its shapes inside (Tyler, 16 Dec 2026: "One card, shapes inside"). Nothing while it has one. */
+/**
+ * One card per video, its shapes inside (Tyler, 16 Dec 2026: "One card, shapes inside"). Nothing while it has one.
+ * Each tab is as wide as its word, as every row of pills is.
+ */
 export function ShapeTabs({ item, onPick }: { item: Item; onPick: (itemId: string) => void }) {
   if (item.shapes.length < 2) return null
   return (
     <div className="py-3">
       <Tabs value={item.id} onValueChange={onPick}>
-        <TabsList aria-label="Shape" className="w-full">
+        <TabsList aria-label="Shape">
           {item.shapes.map((shape) => (
-            <TabsTrigger key={shape.itemId} value={shape.itemId} className="flex-1">
+            <TabsTrigger key={shape.itemId} value={shape.itemId}>
               {shapeName(shape.aspect)}
             </TabsTrigger>
           ))}

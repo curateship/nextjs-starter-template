@@ -3,7 +3,6 @@ import {
   ActivityIcon,
   AlertTriangleIcon,
   CalendarDaysIcon,
-  ChartNoAxesColumnIcon,
   CheckIcon,
   CopyIcon,
   HistoryIcon,
@@ -14,7 +13,6 @@ import {
   ReceiptIcon,
   RefreshCwIcon,
   ScaleIcon,
-  ShieldAlertIcon,
   StarIcon,
   StickyNoteIcon,
   TagIcon,
@@ -35,6 +33,7 @@ import { SavingDocument } from "@/components/shared/notes/saving-document"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
+import type { RecordTab } from "@/components/shared/record-tabs"
 import { ShowPublicFigures } from "@/components/trade/pnl-amount"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -64,94 +63,113 @@ import { cn } from "@/lib/utils"
 
 const HYPERLIQUID_KEEPS = "Hyperliquid keeps only a wallet's newest 10,000 buys and sells."
 
+/** The trader's first block: who they are, how they did, and what to watch for. */
 export function TraderDetails({
   trader,
   filing,
+  results,
+  warnings,
 }: {
   trader: TraderDetail
   filing: ReturnType<typeof useTraderFiling>
+  results: RecordTab
+  /** Null where there are no figures to count them from. */
+  warnings: RecordTab | null
 }) {
   const [now] = React.useState(() => Date.now())
   const age = accountAgeDays(trader.firstDay, now)
   const folder = filing.nameOf(filing.selected(trader.folderId))
   return (
-    <RecordDetails storageId="copy-trade-trader-details">
-      <PropertyRows>
-        <PropertyFact
-          icon={<UserIcon />}
-          label="Name"
-          tip="The name its owner set on Hyperliquid's own leaderboard."
-          value={trader.name ?? "None"}
-          tone={trader.name ? "plain" : "empty"}
-        />
-        <PropertyFact
-          icon={<WalletIcon />}
-          label="Address"
-          value={
-            <span className="flex min-w-0 items-center gap-1">
-              <span className="truncate">{shortAddress(trader.address)}</span>
-              <CopyAddressButton address={trader.address} />
-            </span>
-          }
-        />
-        {trader.kind === "vault" ? (
-          <PropertyFact
-            icon={<TagIcon />}
-            label="Type"
-            tip="A vault trades money other people put in, through one wallet."
-            value="Vault"
-          />
-        ) : null}
-        <PropertyFact
-          icon={<LayersIcon />}
-          label="Account size"
-          value={trader.accountValue === null ? "Not known" : <ShortDollars value={trader.accountValue} />}
-          tone={trader.accountValue === null ? "empty" : "plain"}
-        />
-        <PropertyFact
-          icon={<HourglassIcon />}
-          label="Account age"
-          value={age === null ? ageText(age) : <ShortFigure full={ageText(age)} short={`${age.toLocaleString("en-US")}d`} />}
-          tone={trader.firstDay === null ? "empty" : "plain"}
-        />
-        <PropertyMenuRow
-          icon={<FolderIcon />}
-          label="Folder"
-          value={folder ?? "None"}
-          tone={folder ? "plain" : "empty"}
-          options={filing.options}
-          selected={filing.selected(trader.folderId)}
-          busy={filing.busy}
-          onPick={(picked) => void filing.pick(picked, [trader.address])}
-        />
-        <PropertyFact
-          icon={<StarIcon />}
-          label="Favorite"
-          value={trader.following ? "Yes" : "No"}
-          tone={trader.following ? "plain" : "empty"}
-        />
-        <PropertyFact
-          icon={<RefreshCwIcon />}
-          label="Last read"
-          value={
-            trader.reading ? (
-              "Reading now"
-            ) : trader.readAt === null ? (
-              "Not yet"
-            ) : (
-              <ShortFigure
-                full={formatTimeAgo(new Date(trader.readAt))}
-                short={`${formatDuration(now - trader.readAt).split(" ")[0]} ago`}
-              />
-            )
-          }
-          tone={trader.readAt === null ? "empty" : "plain"}
-        />
-      </PropertyRows>
-      {trader.readError ? (
-        <p className="pt-2 text-sm text-amber-700 dark:text-amber-300">{`The last read failed: ${trader.readError}`}</p>
-      ) : null}
-    </RecordDetails>
+    <RecordDetails
+      storageId="copy-trade-trader-details"
+      tabs={[
+        {
+          key: "general",
+          name: "General",
+          lines: (
+            <>
+              <PropertyRows>
+                <PropertyFact
+                  icon={<UserIcon />}
+                  label="Name"
+                  tip="The name its owner set on Hyperliquid's own leaderboard."
+                  value={trader.name ?? "None"}
+                  tone={trader.name ? "plain" : "empty"}
+                />
+                <PropertyFact
+                  icon={<WalletIcon />}
+                  label="Address"
+                  value={
+                    <span className="flex min-w-0 items-center gap-1">
+                      <span className="truncate">{shortAddress(trader.address)}</span>
+                      <CopyAddressButton address={trader.address} />
+                    </span>
+                  }
+                />
+                {trader.kind === "vault" ? (
+                  <PropertyFact
+                    icon={<TagIcon />}
+                    label="Type"
+                    tip="A vault trades money other people put in, through one wallet."
+                    value="Vault"
+                  />
+                ) : null}
+                <PropertyFact
+                  icon={<LayersIcon />}
+                  label="Account size"
+                  value={trader.accountValue === null ? "Not known" : <ShortDollars value={trader.accountValue} />}
+                  tone={trader.accountValue === null ? "empty" : "plain"}
+                />
+                <PropertyFact
+                  icon={<HourglassIcon />}
+                  label="Account age"
+                  value={age === null ? ageText(age) : <ShortFigure full={ageText(age)} short={`${age.toLocaleString("en-US")}d`} />}
+                  tone={trader.firstDay === null ? "empty" : "plain"}
+                />
+                <PropertyMenuRow
+                  icon={<FolderIcon />}
+                  label="Folder"
+                  value={folder ?? "None"}
+                  tone={folder ? "plain" : "empty"}
+                  options={filing.options}
+                  selected={filing.selected(trader.folderId)}
+                  busy={filing.busy}
+                  onPick={(picked) => void filing.pick(picked, [trader.address])}
+                />
+                <PropertyFact
+                  icon={<StarIcon />}
+                  label="Favorite"
+                  value={trader.following ? "Yes" : "No"}
+                  tone={trader.following ? "plain" : "empty"}
+                />
+                <PropertyFact
+                  icon={<RefreshCwIcon />}
+                  label="Last read"
+                  value={
+                    trader.reading ? (
+                      "Reading now"
+                    ) : trader.readAt === null ? (
+                      "Not yet"
+                    ) : (
+                      <ShortFigure
+                        full={formatTimeAgo(new Date(trader.readAt))}
+                        short={`${formatDuration(now - trader.readAt).split(" ")[0]} ago`}
+                      />
+                    )
+                  }
+                  tone={trader.readAt === null ? "empty" : "plain"}
+                />
+              </PropertyRows>
+              {trader.readError ? (
+                <p className="pt-2 text-sm text-amber-700 dark:text-amber-300">{`The last read failed: ${trader.readError}`}</p>
+              ) : null}
+            </>
+          ),
+        },
+        results,
+        warnings,
+      ]}
+    />
   )
 }
 
@@ -183,7 +201,15 @@ function Of100({ per }: { per: number | null }) {
   return per === null ? "-" : <ShortFigure full={`${per} of 100`} short={`${per}%`} />
 }
 
-/** The counted figures for the period picked in Filter. */
+/** The Results tab. `lines` are its figures (`TraderResults`). */
+export const resultsTab = (lines: React.ReactNode): RecordTab => ({
+  key: "results",
+  name: "Results",
+  tip: "A trade runs from holding nothing to holding nothing again, and won when it made money after fees. Average trade is the dollars a trade held at its biggest. Worst stretch is the biggest fall of the account from a high to the low after it. For Typical hold, half its trades were open longer and half shorter. Spot trades are left out.",
+  lines,
+})
+
+/** The counted figures for the period picked in Filter, which their first line names. */
 export function TraderResults({
   trader,
   period,
@@ -203,13 +229,8 @@ export function TraderResults({
   const facts = figures ? { ...figures, ageDays: accountAgeDays(trader.firstDay, now) } : null
   const rating = facts ? ratingOf(facts, rules) : null
   return (
-    <PanelCard
-      storageId="copy-trade-trader-results"
-      icon={<ChartNoAxesColumnIcon />}
-      title="Results"
-      meta={TRADER_PERIOD_LABELS[period].toLowerCase()}
-      tip="A trade runs from holding nothing to holding nothing again, and won when it made money after fees. Average trade is the dollars a trade held at its biggest. Worst stretch is the biggest fall of the account from a high to the low after it. For Typical hold, half its trades were open longer and half shorter. Spot trades are left out."
-    >
+    <div>
+      <p className="text-sm text-muted-foreground">{TRADER_PERIOD_LABELS[period]}</p>
       {whyNot ? <p className="pb-2 text-sm text-muted-foreground">{whyNot}</p> : null}
       {figures && figures.everyTrade > 0 ? (
         <>
@@ -328,22 +349,24 @@ export function TraderResults({
           }`}
         </p>
       )}
-    </PanelCard>
+    </div>
   )
 }
 
-export function TraderWarnings({
+/** The Warning signs tab, with how many there are. Null without figures. */
+export function useWarningsTab({
   trader,
   period,
   positions,
 }: {
-  trader: TraderDetail
+  /** Null while the trader is being read. */
+  trader: TraderDetail | null
   period: TraderPeriod
   positions: readonly TraderPosition[] | null
-}) {
+}): RecordTab | null {
   const [now] = React.useState(() => Date.now())
-  const figures = trader.figures[period]
-  if (!figures) return null
+  const figures = trader?.figures[period]
+  if (!trader || !figures) return null
   const signs = warningSigns({
     figures,
     firstDay: trader.firstDay,
@@ -352,15 +375,12 @@ export function TraderWarnings({
     youngUnderDays: trader.rules.daysOldNeeded,
     now,
   })
-  return (
-    <PanelCard
-      storageId="copy-trade-trader-warnings"
-      icon={<ShieldAlertIcon />}
-      title="Warning signs"
-      meta={signs.length || undefined}
-      tip={`Counted from ${TRADER_PERIOD_LABELS[period].toLowerCase()} and from what the trader holds now. Never a guess about the person.`}
-    >
-      {signs.length ? (
+  return {
+    key: "warnings",
+    name: "Warning signs",
+    count: signs.length || undefined,
+    tip: `Counted from ${TRADER_PERIOD_LABELS[period].toLowerCase()} and from what the trader holds now. Never a guess about the person.`,
+    lines: signs.length ? (
         <ul className="grid gap-3">
           {signs.map((sign) => (
             <li key={sign.key} className="flex gap-2 text-sm">
@@ -378,9 +398,8 @@ export function TraderWarnings({
             trader.recordStart === null ? "" : ` It starts on ${formatDate(new Date(trader.recordStart))}.`
           }`}
         </p>
-      )}
-    </PanelCard>
-  )
+      ),
+  }
 }
 
 export function TraderPositions({

@@ -19,6 +19,9 @@ import {
 } from "lucide-react"
 
 import { ContactTagsBox } from "@/components/broadcasts/contact-tags-box"
+import { SubscriberNameRow } from "@/components/broadcasts/subscriber-values"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
+import type { PickQuestion } from "@/components/shared/picked-value"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ActionQuestion } from "@/components/shared/action-question"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -81,6 +84,7 @@ export function ContactPanel({
   knownTags,
   segments,
   refreshes,
+  askTagOff,
   onChanged,
   onSegment,
   onDeleted,
@@ -92,6 +96,8 @@ export function ContactPanel({
   segments: SegmentItem[]
   /** Goes up each time the list is read again; the panel reads its person again too. */
   refreshes: number
+  /** What taking a tag off asks first, where it does more than that. */
+  askTagOff?: (tag: string) => PickQuestion | null
   /** Re-reads the list after a change made here. */
   onChanged: () => Promise<void>
   onSegment: (segmentId: string) => void
@@ -114,6 +120,7 @@ export function ContactPanel({
       knownTags={knownTags}
       segments={segments}
       refreshes={refreshes}
+      askTagOff={askTagOff}
       onChanged={onChanged}
       onSegment={onSegment}
       onDeleted={onDeleted}
@@ -138,6 +145,7 @@ function OpenContact({
   knownTags,
   segments,
   refreshes,
+  askTagOff,
   onChanged,
   onSegment,
   onDeleted,
@@ -146,6 +154,7 @@ function OpenContact({
   knownTags: string[]
   segments: SegmentItem[]
   refreshes: number
+  askTagOff?: (tag: string) => PickQuestion | null
   onChanged: () => Promise<void>
   onSegment: (segmentId: string) => void
   onDeleted: () => void
@@ -195,6 +204,11 @@ function OpenContact({
           <RecordDetails storageId="crm-subscriber-details">
             <PropertyRows>
               <PropertyFact icon={<MailIcon />} label="Email" value={contact.email} />
+              <SubscriberNameRow
+                email={contact.email}
+                name={{ firstName: contact.firstName ?? "", lastName: contact.lastName ?? "" }}
+                onSaved={onChanged}
+              />
               <PropertyMenuRow
                 icon={<CircleDotIcon />}
                 label="Status"
@@ -216,6 +230,7 @@ function OpenContact({
                   contactId={contact.id}
                   tags={contact.tags}
                   knownTags={knownTags}
+                  askOff={askTagOff}
                   onSaved={onChanged}
                 />
               </PropertyBoxRow>
@@ -355,15 +370,20 @@ export function SubscriberTags({
   contactId,
   tags: savedTags,
   knownTags,
+  askOff,
   onSaved,
 }: {
   contactId: string
   tags: string[]
   knownTags: string[]
+  /** What taking one off asks first, where it does more than that. */
+  askOff?: (tag: string) => PickQuestion | null
   onSaved: () => Promise<void>
 }) {
   const [tags, setTags] = React.useState(savedTags)
   const [run, saving] = useAsyncAction(getContactErrorMessage)
+  const [asking, setAsking] = React.useState<{ tag: string; question: PickQuestion } | null>(null)
+  const takeOff = (tag: string) => void save(tags.filter((entry) => entry !== tag))
 
   const save = async (next: string[]) => {
     const before = tags
@@ -377,14 +397,33 @@ export function SubscriberTags({
   }
 
   return (
-    <ContactTagsBox
-      id={`contact-tags-${contactId}`}
-      tags={tags}
-      knownTags={knownTags}
-      disabled={saving}
-      onAdd={(tag) => save([...tags, tag])}
-      onRemove={(tag) => void save(tags.filter((entry) => entry !== tag))}
-    />
+    <>
+      <ContactTagsBox
+        id={`contact-tags-${contactId}`}
+        tags={tags}
+        knownTags={knownTags}
+        disabled={saving}
+        onAdd={(tag) => save([...tags, tag])}
+        onRemove={(tag) => {
+          const question = askOff?.(tag)
+          if (question) setAsking({ tag, question })
+          else takeOff(tag)
+        }}
+      />
+      {asking ? (
+        <QuestionDropdown
+          open
+          onOpenChange={(open) => {
+            if (!open) setAsking(null)
+          }}
+          {...asking.question}
+          onConfirm={() => {
+            setAsking(null)
+            takeOff(asking.tag)
+          }}
+        />
+      ) : null}
+    </>
   )
 }
 

@@ -83,8 +83,9 @@ export function PostsSection({ data, search, frame, onChanged }: PostsSectionPro
   const tab: OrAll<PostTab> = search.tab ?? "published"
   const viewDays = search.days ?? "all"
   // Needs you and Show bring their own order, the ones most worth a look first, until a heading is clicked.
-  const sort =
-    readOneOf(search.sort, POST_SORT_COLUMNS) ?? (tab === "needs-you" || search.show ? "none" : postDefaultSort(oneTab(tab) ?? "writing"))
+  /** The order this tab has before anybody sorts it. */
+  const usualSort = tab === "needs-you" || search.show ? "none" : postDefaultSort(oneTab(tab) ?? "writing")
+  const sort = readOneOf(search.sort, POST_SORT_COLUMNS) ?? usualSort
   const directionOf = (column: PostSortColumn | "none") => (column === "none" ? "desc" : postSortDirection(column))
   const direction = search.direction ?? directionOf(sort)
   const toggleSort = useListSort<PostSortColumn | "none">({ sort, direction }, directionOf)
@@ -359,6 +360,7 @@ export function PostsSection({ data, search, frame, onChanged }: PostsSectionPro
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: usualSort, direction: directionOf(usualSort) }}
       actions={actionsOf}
       bulk={bulk}
       empty={

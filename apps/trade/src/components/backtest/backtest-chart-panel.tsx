@@ -1,5 +1,4 @@
 import * as React from "react"
-import { ArrowLeftIcon } from "lucide-react"
 
 import { BacktestFocusLayer } from "@/components/backtest/backtest-focus-layer"
 import {
@@ -9,6 +8,7 @@ import {
 import { BacktestGraph, GraphPresetTabs } from "@/components/backtest/backtest-graph"
 import { GraphMenu } from "@/components/backtest/graph-menu"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
+import { HeaderBack } from "@/components/shared/header-back"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { IndicatorLayer } from "@/components/trade/indicator-layer"
@@ -17,7 +17,6 @@ import { PaintLayer } from "@/components/trade/paint/paint-layer"
 import { PaintToolbar } from "@/components/trade/paint/paint-toolbar"
 import { useChartDrawings } from "@/components/trade/paint/use-drawings"
 import { PriceChart } from "@/components/trade/price-chart"
-import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { useErrorToast } from "@/lib/toast/error-toast"
 import type { CandleBar } from "@/lib/protocols/contracts"
@@ -281,9 +280,7 @@ export function BacktestChartPanel({
           Graph is left out on a run with no line to draw. */}
       <DashboardCardHeader className="gap-2">
         <PanelReopenButton side="left" label="Show the page" />
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to the backtests" onClick={onBack}>
-          <ArrowLeftIcon className="size-4" />
-        </Button>
+        <HeaderBack label="Back to the backtests" onClick={onBack} />
         <DashboardTabs
           className="flex-none"
           value={showGraph ? "graph" : "chart"}

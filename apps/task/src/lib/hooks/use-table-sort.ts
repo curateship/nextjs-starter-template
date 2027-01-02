@@ -6,7 +6,8 @@ import type { TableSortDirection } from "@/components/ui/table"
  * Sort state for a client-sorted table. Clicking the active column flips it;
  * clicking a new column starts it on its natural direction — "asc" unless
  * `defaultDirectionFor` says otherwise (number columns usually start
- * biggest-first).
+ * biggest-first). `usualSort` and `resetSort` are for a `CrmTable`, whose
+ * sorted heading has an × back to the order the table started in.
  */
 export function useTableSort<Column extends string>(
   initialColumn: Column,
@@ -29,7 +30,12 @@ export function useTableSort<Column extends string>(
     [sort, defaultDirectionFor]
   )
 
-  return { sort, direction, toggleSort }
+  const resetSort = React.useCallback(() => {
+    setSort(initialColumn)
+    setDirection(initialDirection)
+  }, [initialColumn, initialDirection])
+
+  return { sort, direction, toggleSort, usualSort: { sort: initialColumn, direction: initialDirection }, resetSort }
 }
 
 /** What one column sorts by: text sorts alphabetically, numbers by size. */

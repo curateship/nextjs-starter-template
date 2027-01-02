@@ -88,7 +88,7 @@ export function NewVideoPopover({
       ) : (
         <PopoverTrigger asChild>{children}</PopoverTrigger>
       )}
-      <PopoverContent side={side} align={align} className="studio-root w-72 p-3">
+      <PopoverContent side={side} align={align} className="studio-root w-72">
         {/* Mounted only while open, so each opening starts blank. */}
         {open ? (
           <NewVideoForm
@@ -219,9 +219,9 @@ function NewVideoForm({
       <div className="grid gap-2">
         <Label>Shape</Label>
         <Tabs value={aspect} onValueChange={(next) => setAspect(next as AspectRatio)}>
-          <TabsList aria-label="Shape" className="w-full">
+          <TabsList aria-label="Shape">
             {ASPECT_RATIOS.map((option) => (
-              <TabsTrigger key={option} value={option} className="flex-1">
+              <TabsTrigger key={option} value={option}>
                 {option}
               </TabsTrigger>
             ))}

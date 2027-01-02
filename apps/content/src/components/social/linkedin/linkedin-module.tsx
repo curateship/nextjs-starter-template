@@ -115,7 +115,7 @@ export function LinkedinPostsModule({
       // The LinkedIn app on a phone neither edits nor deletes; those need a browser account.
       const changeable = !post.deletedAt && !post.account?.onPhone
       return [
-        ...(post.url ? [{ tick: "open", label: "Open on LinkedIn", short: "Open", icon: ExternalLinkIcon, act: () => void window.open(post.url, "_blank", "noopener,noreferrer") }] : []),
+        ...(post.url ? [{ tick: "open", label: "Open on LinkedIn", short: "Open", icon: ExternalLinkIcon, href: post.url }] : []),
         ...(changeable && post.kind !== "newsletter"
           ? [
               editPostAction({

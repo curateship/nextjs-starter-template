@@ -22,6 +22,47 @@ export type BulkChange = {
 /** The reason a record that was on screen a moment ago cannot be changed. */
 export const RECORD_IS_GONE = "it no longer exists"
 
+/** One record that could not be changed, with the reason the server gave: "it no longer exists". */
+export class RefusedChange extends Error {
+  readonly reason: string
+  constructor(reason: string) {
+    super(`It could not be changed: ${reason}.`)
+    this.reason = reason
+  }
+}
+
+/** The most one call takes (`bulk-change-input.ts`). */
+export const BULK_LIMIT = 500
+
+/**
+ * Sends a long list in parts of 500, one after the other, for a change to
+ * everything a search finds. If a part fails, what went before it stays
+ * changed: the rest come back as `kept`, each with the reason, so they stay
+ * ticked and the person sees how far it got.
+ */
+export async function inParts(
+  ids: readonly string[],
+  send: (ids: string[]) => Promise<BulkChange>,
+  describeError: (error: unknown) => string
+): Promise<BulkChange> {
+  if (ids.length <= BULK_LIMIT) return send([...ids])
+  const result = noBulkChange()
+  for (let start = 0; start < ids.length; start += BULK_LIMIT) {
+    try {
+      const part = await send(ids.slice(start, start + BULK_LIMIT))
+      result.done.push(...part.done)
+      result.same.push(...part.same)
+      result.kept.push(...part.kept)
+    } catch (error) {
+      if (start === 0) throw error
+      const reason = describeError(error).replace(/\.$/, "")
+      result.kept.push(...ids.slice(start).map((id) => ({ id, reason })))
+      break
+    }
+  }
+  return result
+}
+
 /** Changes these one after the other. One that fails doesn't stop the rest, and is kept with its reason. */
 export async function changeOneAtATime(
   ids: readonly string[],

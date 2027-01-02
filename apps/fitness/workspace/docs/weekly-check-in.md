@@ -15,7 +15,7 @@ A person with a coach answers a few questions once a week, and the coach reads t
 ## For the coach
 
 - **The notice:** "Anna sent their check-in", which opens the client's Programs dashboard.
-- **Check-ins:** the Check-ins tab of the client's programs (`/programs?person=<client>&show=checkins`), a row a week, newest first. A click opens the week on the right with its note (pick 86).
+- **Check-ins:** the Check-ins tab of the client's programs (`/programs?person=<client>&show=checkins`), a row a week, newest first. A click opens the week on the right, where the note is the last line of Details (pick 86).
 - **The Clients table** shows the date of each client's last check-in, marked New until the coach opens that client's check-ins.
 
 ## The switch

@@ -159,7 +159,7 @@ export function MediumPostsModule({
     const { account } = article
     if (article.status === "published") {
       return [
-        ...(article.url ? [{ tick: "open", label: "Open on Medium", short: "Open", icon: ExternalLinkIcon, act: () => void window.open(article.url, "_blank", "noopener,noreferrer") }] : []),
+        ...(article.url ? [{ tick: "open", label: "Open on Medium", short: "Open", icon: ExternalLinkIcon, href: article.url }] : []),
         ...(article.deletedAt
           ? []
           : [

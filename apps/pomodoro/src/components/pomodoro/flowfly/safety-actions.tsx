@@ -71,7 +71,6 @@ function WarnView({ person, onDone, back, onLeave, onClose }: ActionView & { per
         {(field) => (
           <Textarea
             {...field}
-            rows={4}
             maxLength={500}
             value={message}
             onChange={(event) => {

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ActivityIcon, BatteryMediumIcon, CircleAlertIcon, CoffeeIcon, GaugeIcon, GraduationCapIcon, HeartIcon, HistoryIcon, MapPinIcon, MessageSquareIcon, OctagonPauseIcon, PlugIcon, SmartphoneIcon, SparklesIcon, ToggleRightIcon, WalletIcon } from "lucide-react"
+import { ActivityIcon, BatteryMediumIcon, CircleAlertIcon, CoffeeIcon, GaugeIcon, GraduationCapIcon, HeartIcon, HistoryIcon, MapPinIcon, MessageSquareIcon, OctagonPauseIcon, PlugIcon, SmartphoneIcon, ToggleRightIcon, WalletIcon } from "lucide-react"
 
 import { EmptyRow } from "@/components/shared/feed-card"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -41,9 +41,9 @@ export function whereWords(phone: PhoneView): string {
   return phone.lastSeenAt ? `Away since ${whenSaid(phone.lastSeenAt)}` : "Not heard from yet"
 }
 
-/** Details: the phone itself, each app on it, and both switches. */
+/** Details: the phone itself, each app on it, both switches, and the AI's two lines once a dating app runs on it. */
 export function PhoneDetails({ phone, apps, chatApps, walks, paused, onControl }: { phone: PhoneView; apps: AppOnDashboard[]; chatApps: DatingDashboard["chatApps"]; walks: PhoneScreenData["walks"] | null; /** Pause everything is on. */ paused: boolean; onControl: (on: boolean) => void }) {
-  const { busy } = useDating()
+  const { busy, data } = useDating()
   const slower = phone.paired ? slowerWords(phone, chatApps) : null
   const facebook = apps.find((app) => app.app === "facebook")
   const fact = (icon: React.ReactNode, label: string, value: string) => <PropertyFact key={label} icon={icon} label={label} value={value || "-"} tone={value ? "plain" : "empty"} />
@@ -78,6 +78,7 @@ export function PhoneDetails({ phone, apps, chatApps, walks, paused, onControl }
         {fact(<SmartphoneIcon />, "Date app", phone.appVersion)}
         <PropertyFact icon={<PlugIcon />} label="Paired" value={phone.pairedAt ? <PropertyDate value={phone.pairedAt} time /> : "-"} tone={phone.pairedAt ? "plain" : "empty"} />
         {facebook ? <BreakLine app={facebook} walks={walks?.facebook ?? []} paused={paused || facebook.paused} /> : null}
+        {apps.length ? <AiLines data={data} /> : null}
       </PropertyRows>
       {/* A warning, so it is never behind an "i". */}
       {slower ? <p className="text-sm text-muted-foreground">{slower}</p> : null}
@@ -240,23 +241,18 @@ export function StopsCard({ app, named, stops }: { app: DatingApp; named: boolea
   )
 }
 
-/** What the AI cost this month against the one cap, and how many of the member's swipes it learns from. Both count every app. */
-export function AiCard() {
-  const { data } = useDating()
+/**
+ * What the AI cost this month against the one cap, and how many of the member's
+ * swipes it learns from. Both count every app. Two lines of the phone's
+ * Details, since one or two lines are no block of their own (Tyler, 1 Jan 2027).
+ */
+export function AiLines({ data }: { data: DatingDashboard }) {
   return (
-    <PanelCard icon={<SparklesIcon />} storageId="date-phone-ai" title="AI">
-      <AiDetails data={data} />
-    </PanelCard>
-  )
-}
-
-export function AiDetails({ data }: { data: DatingDashboard }) {
-  return (
-    <PropertyRows>
-      <PropertyFact icon={<WalletIcon />} label="Spent this month" value={`${dollars(data.spend.dollars)} of $${data.spend.capDollars}`} tip={data.apps.length > 1 ? "On every app together, against the one cap." : undefined} />
+    <>
+      <PropertyFact icon={<WalletIcon />} label="AI spent this month" value={`${dollars(data.spend.dollars)} of $${data.spend.capDollars}`} tip={data.apps.length > 1 ? "On every app together, against the one cap." : undefined} />
       <PropertyFact
         icon={<GraduationCapIcon />}
-        label="Learning from"
+        label="AI learning from"
         value={data.learningFrom ? `${data.learningFrom} of your swipes` : "None of your swipes yet"}
         tone={data.learningFrom ? "plain" : "empty"}
         tip={
@@ -265,7 +261,7 @@ export function AiDetails({ data }: { data: DatingDashboard }) {
             : "Like or pass a card against the AI's score and it is shown as an example next time."
         }
       />
-    </PropertyRows>
+    </>
   )
 }
 

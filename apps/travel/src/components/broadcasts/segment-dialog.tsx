@@ -561,7 +561,7 @@ function ContactPicker({
             ? "A hand-picked segment stays exactly as you leave it. Nobody joins or leaves it on their own."
             : chosen.length
               ? `${chosen.length} ${plural(chosen.length, "person", "people")} chosen. A hand-picked segment stays exactly as you leave it. Nobody joins or leaves it on their own.`
-              : "Nobody yet, which is fine. Save it empty and fill it from the contacts list: press Mass select, tick people, then Add to segment."}
+              : "Nobody yet, which is fine. Save it empty and fill it from the contacts list: click Select, tick people, then Add to segment."}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">

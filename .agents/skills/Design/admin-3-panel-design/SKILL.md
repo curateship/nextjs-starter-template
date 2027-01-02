@@ -200,6 +200,10 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
     the tab it belongs with, under a small heading, or is a block of its own below.
   - **20px between tabs,** as a list's tabs have (the same day, of 12px: "Tabs too close
     together"). The piece sets it.
+  - **The tabs follow Settings → Styling → Dashboard tabs,** pills or underline (Tyler,
+    1 Jan 2027, of an underlined row on a site with pills: "not using the standard Ui
+    thats already in settings"). The piece reads the setting. Never pass a style, and
+    never draw a row of tabs in a block any other way.
   - **In a narrower panel, tabs that don't fit** go into a ⋮ after them. None is cut in
     half.
   - **A line that stops the save opens its tab,** so the words in Changes still lead to it.

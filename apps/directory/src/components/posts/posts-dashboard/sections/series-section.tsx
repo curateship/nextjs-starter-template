@@ -137,6 +137,7 @@ export function SeriesSection({ data, search, frame, onChanged }: PostsSectionPr
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: "updated", direction: seriesSortDirection("updated") }}
       actions={actionsOf}
       bulk={{
         actions: [deleteBulk(list, deleteWords(rows.filter((series) => ticked.includes(series.id))), () => removeSeries(ticked))],

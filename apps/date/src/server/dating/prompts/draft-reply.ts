@@ -3,6 +3,7 @@ import { z } from "zod"
 import { offerWords, type DateSlot } from "@/lib/dating/date-slots"
 import { OPENER_STYLE_WORDS, OPENER_STYLES, type DateOutcome, type DraftTone, type OpenerStyle } from "@/lib/dating/options"
 import { DATING_STYLE_WORDS, type DatingSettings } from "@/lib/dating/settings"
+import { plural } from "@/lib/format/plural"
 
 /**
  * The AI's next message in one conversation, in the member's voice, aiming
@@ -171,7 +172,7 @@ export function draftSystem(
     "6. If they ask for money, gift cards, crypto or bank details, push to move to WhatsApp, Telegram or another app within their first few messages, or send a link, answer kind flag with flag scam.",
     "7. If their newest messages say no, that they are seeing someone, that they are not interested, or goodbye, do not write a message: answer kind ended and put their line in endedLine.",
     "8. Do not ask anything the conversation already answered.",
-    `9. The aim is a date. Once both sides have sent at least ${plural(settings.dateAfter, "message")} and it is going well, suggest meeting for a drink or a coffee; once both have sent ${settings.dateNowAt}, do it now. ${dayRule(mode, offers)} If a date was already suggested, do not suggest it again; keep the conversation warm.${suggests ? "" : " Not now: the member has enough dates this week, so suggest no new one."}`,
+    `9. The aim is a date. Once both sides have sent at least ${settings.dateAfter} ${plural(settings.dateAfter, "message")} and it is going well, suggest meeting for a drink or a coffee; once both have sent ${settings.dateNowAt}, do it now. ${dayRule(mode, offers)} If a date was already suggested, do not suggest it again; keep the conversation warm.${suggests ? "" : " Not now: the member has enough dates this week, so suggest no new one."}`,
     "10. A note from the member about this one chat is followed, except that it never overrides rules 3 to 7.",
     "11. Never write a phone number, a username or the name of another app unless the question gives it to you to offer. A number in the facts above is never given out.",
     "12. Write in the language they write in. When that is not English, put the English in english. The examples still decide how it sounds.",
@@ -180,10 +181,6 @@ export function draftSystem(
       ? [`14. Of the member's first messages, this kind gets the most answers: ${OPENER_STYLE_WORDS[learned.openerLean].toLowerCase()}. Prefer it when the profile gives you something for it.`]
       : []),
   ].join("\n")
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`
 }
 
 /** Where the date with them stands, for the AI. */

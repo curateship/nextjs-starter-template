@@ -5,6 +5,7 @@ import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { RainbowEdge } from "@/components/shared/rainbow-edge"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { HOVER_ARROW } from "@/lib/layout/hover-arrow"
 import { cn } from "@/lib/utils"
 
 /**
@@ -208,12 +209,12 @@ export function SelectedMenuRow({
       data-page={page}
       onClick={onClick}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
+        "group/arrow flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
         className
       )}
     >
       {children}
-      {page ? <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" /> : null}
+      {page ? <ChevronRightIcon className={cn("ml-auto size-4 text-muted-foreground", HOVER_ARROW)} /> : null}
     </button>
   )
 }

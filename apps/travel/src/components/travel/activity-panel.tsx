@@ -24,7 +24,7 @@ import { repeatsOf } from "@/lib/travel/repeat-cards"
 /**
  * The open activity, in the right panel, as every record is drawn
  * (`RecordFrame`, Travel trips 4, part 6): its name, renamed in place, with a
- * dot for whether it is done, its Details and Contact cards, its notes, and
+ * dot for whether it is done, its Details with a Contact tab, its notes, and
  * what can be done to it in the footer, Add tips too.
  *
  * The first activity opens on arrival and another opens when its card is

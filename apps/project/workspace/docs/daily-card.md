@@ -352,7 +352,7 @@ back when it is added again from the "/" menu, with nothing lost.
   label"), then its habits in one bordered list.
   - Each habit is a handle, its icon on a grey tile (pressing it opens the
     icon picker), its name with how many a day ("4× a day") and its time, and
-    a ⋯ with Change (opens its form under it) and "Retire, keeping its ticks".
+    a ⋮ with Change (opens its form under it) and "Retire, keeping its ticks".
     Its days are not on the line ("Remove these dates").
   - Dragging a habit into another part's list moves it to that part of the
     day, at the place it was dropped. A part already holding 12 refuses it.

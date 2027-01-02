@@ -1,8 +1,8 @@
 import * as React from "react"
-import { CheckIcon, CircleDotIcon, ContactIcon, ShapesIcon } from "lucide-react"
+import { CheckIcon, CircleDotIcon, ShapesIcon } from "lucide-react"
 
-import { PropertyBoxRow, PropertyButton, PropertyFact, PropertyMenuRow } from "@/components/shared/property-rows"
-import { RecordGroup } from "@/components/shared/record-details"
+import { PropertyBoxRow, PropertyButton, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import type { RecordTab } from "@/components/shared/record-tabs"
 import { useAskedFields } from "@/components/travel/copy-question"
 import { DayFinder, typeToFind } from "@/components/travel/day-finder"
 import { OneLine } from "@/components/travel/one-line"
@@ -275,20 +275,18 @@ export function DayLine({ day, readOnly = false, onPick, ...look }: Look & { day
 }
 
 /**
- * Where a place is and how to reach it. Three lines or more are a card of their
- * own, and fewer stay in Details, as on every record (`RecordGroup`). Decided
- * as the record opens, so a line that is added or emptied never moves the box
- * it is being typed in.
+ * Where a place is and how to reach it. Three lines or more are the Contact tab
+ * of Details, and fewer stay in its first tab, as on every record (Tyler,
+ * 1 Jan 2027: "Combine relevant blocks into one big block with horizontal
+ * tabs"). Decided as the record opens, so a line that is added or emptied never
+ * moves the box it is being typed in.
  */
-export function useContactCard(lines: readonly React.ReactNode[]) {
+export function useContactTab(lines: readonly React.ReactNode[]) {
   const shown = lines.filter(Boolean)
   const [apart] = React.useState(shown.length > 2)
-  return {
-    inDetails: apart ? null : shown,
-    card: apart ? (
-      <RecordGroup storageId="travel-contact" icon={<ContactIcon />} title="Contact">
-        {shown}
-      </RecordGroup>
-    ) : null,
-  }
+  const tab: RecordTab | null = apart ? { key: "contact", name: "Contact", lines: <PropertyRows>{shown}</PropertyRows> } : null
+  return { inGeneral: apart ? null : shown, tab }
 }
+
+/** The first tab of a record's Details: its status, its type and the lines that belong to no other tab. */
+export const generalTab = (lines: React.ReactNode): RecordTab => ({ key: "general", name: "General", lines })

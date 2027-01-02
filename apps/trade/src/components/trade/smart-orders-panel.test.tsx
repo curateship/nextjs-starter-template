@@ -180,7 +180,7 @@ function draw(state: {
 
 async function openSmartOrderDetails(host: HTMLElement, symbol = "XMR") {
   const trigger = host.querySelector<HTMLButtonElement>(
-    `[aria-label="${symbol} smart order details"]`
+    `[aria-label^="${symbol} "][aria-label$=" details"]`
   )
   await act(async () => {
     trigger?.click()
@@ -504,12 +504,12 @@ describe("the Smart orders panel", () => {
     })
     expect(rowTickers()).toEqual(["BTC", "XMR"])
     const details = host.querySelector(
-      '[aria-label="XMR smart order details"]'
+      '[aria-label="XMR DCA ladder details"]'
     )
     expect(
       host.querySelector('[data-slot="dashboard-card-header"]')?.className
     ).toContain("min-h-[var(--dashboard-card-header-height)]")
-    expect(details?.getAttribute("aria-label")).toBe("XMR smart order details")
+    expect(details?.getAttribute("aria-label")).toBe("XMR DCA ladder details")
     // The $0.00 before a first sale left with the Banked column; what an
     // order has sold is read in its details card now.
     expect(host.textContent).not.toContain("$0.00")
@@ -809,7 +809,13 @@ describe("the Smart orders panel", () => {
         refusalStreak: 5,
       },
     }
-    const onResumeSmartOrder = vi.fn(async () => true)
+    let finish: (resumed: boolean) => void = () => undefined
+    const onResumeSmartOrder = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve
+        })
+    )
     const host = document.createElement("div")
     document.body.appendChild(host)
     const root = createRoot(host)
@@ -837,6 +843,12 @@ describe("the Smart orders panel", () => {
     )
     await act(async () => resume?.click())
     expect(onResumeSmartOrder).toHaveBeenCalledWith(paused)
+    // One icon at a time: the spinner takes the play icon's place.
+    expect(resume?.querySelectorAll("svg")).toHaveLength(1)
+    expect(resume?.querySelector(".animate-spin")).not.toBeNull()
+    await act(async () => finish(true))
+    expect(resume?.querySelectorAll("svg")).toHaveLength(1)
+    expect(resume?.querySelector(".animate-spin")).toBeNull()
 
     await act(async () => root.unmount())
     host.remove()

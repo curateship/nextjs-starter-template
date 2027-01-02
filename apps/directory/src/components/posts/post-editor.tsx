@@ -230,7 +230,7 @@ function ListingCardView({
   return (
     <NodeViewWrapper
       className={cn(
-        "my-3 flex items-center gap-3 rounded-md border bg-muted/40 p-2",
+        "my-3 flex items-center gap-3 rounded-md border bg-muted/50 p-2",
         selected && "ring-2 ring-ring"
       )}
       data-drag-handle
@@ -358,7 +358,7 @@ function LinkPopover({ editor, active, findPages }: { editor: Editor; active?: b
         </TooltipTrigger>
         <TooltipContent>Link</TooltipContent>
       </Tooltip>
-      <PopoverContent className="w-72 p-3" align="start">
+      <PopoverContent align="start">
         <div className="grid gap-4">
           <div className="relative grid gap-2">
             <Label htmlFor="post-link-url">Link</Label>

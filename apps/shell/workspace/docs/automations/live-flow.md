@@ -131,7 +131,8 @@ the tab is hidden. Test runs never count.
   about now: who is in the flow, held, waiting, or next in line.
 - **One card per step, in the order the steps run.** Each says how many are
   on it now, how many passed, how many failed, and the newest failure in its
-  own words.
+  own words. The three numbers are the right panel's shared lines
+  (`PropertyFact`), an icon and the name and then the value, 28px each.
 - **Pressing a step on the canvas** scrolls the panel to that step's card and
   opens it. The panel stays.
 

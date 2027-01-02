@@ -183,7 +183,8 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
 - **Details** says its status, when a scheduled one goes out, and how far a
   sending one has got.
 - **The footer** has Review and send, which saves what is typed and then opens
-  the last check (who, how many, when, a test). The ⋮ adds Send a test, Save as a
+  the last check (who, how many, when, a test). Review and send is always a button
+  and has no eye in the ⋮, so nobody can hide it. The ⋮ has Send a test, Save as a
   template, Make a copy and Delete.
 - **Send a test** (Tyler, 4 Dec 2026: "broadcast is missing a test send feature",
   then "The send myself a test should open a popover that i can put any email

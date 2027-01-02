@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { stripRetiredAccountEntries } from "@/components/shell/shell-layout"
-import type { ShellItem, ShellSection } from "@/lib/custom-shell"
+import { getStickyHeaderNavLinks, stripRetiredAccountEntries } from "@/components/shell/shell-layout"
+import type { ShellConfig, ShellItem, ShellSection } from "@/lib/custom-shell"
 
 function link(href: string): ShellItem {
   return {
@@ -54,5 +54,34 @@ describe("stripRetiredAccountEntries", () => {
     ])
 
     expect(result.map((entry) => entry.id)).toEqual(["empty", "kept"])
+  })
+})
+
+describe("the left menu's links in the header", () => {
+  const config = {
+    sections: [
+      section("one", [
+        {
+          ...link("/admin/projects"),
+          children: [
+            { id: "people", label: "People", href: "/admin/people" },
+            { id: "old", label: "Old", href: "/admin/projects/old" },
+          ],
+        } as ShellItem,
+      ]),
+    ],
+  } as ShellConfig
+  const marked = (path: string) =>
+    getStickyHeaderNavLinks(config, path, "admin").filter((each) => each.active).map((each) => each.href)
+
+  it("marks the page's own link", () => {
+    expect(marked("/admin/projects")).toEqual(["/admin/projects"])
+    expect(marked("/admin/people")).toEqual(["/admin/people"])
+  })
+
+  // Inside one project nothing was marked (Tyler's pick, 1 Jan 2027).
+  it("keeps the closest link marked on a page with no link of its own", () => {
+    expect(marked("/admin/projects/91c9")).toEqual(["/admin/projects"])
+    expect(marked("/admin/projects/old/3")).toEqual(["/admin/projects/old"])
   })
 })
