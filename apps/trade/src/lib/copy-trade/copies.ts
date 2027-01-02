@@ -7,6 +7,7 @@ import {
 } from "@/lib/trade/copy/copy-rules"
 import type { TradeOrder } from "@/lib/copy-trade/round-trips"
 import { TAKER_FEE_RATE } from "@/lib/trade/paper"
+import { dayEnd, dayKeyOf, dayStart, type DayKey } from "@/lib/trade/pnl/periods"
 
 /** A copy of a Hyperliquid address, as Copy trade's screens read it. */
 
@@ -50,6 +51,8 @@ export type CopyListRow = CopyScore & {
   startedAt: number
   /** Made or lost since midnight in Toronto, open trades included, in percent of the same amount. */
   today: number
+  /** What it banked each day, oldest first. Empty before its first finished trade. */
+  days: CopyDay[]
 }
 
 export type CopiedTrade = {
@@ -93,6 +96,8 @@ export type CopyFill = {
   at: number
   /** Every fee the fill cost. */
   fee: number
+  /** What it banked before that fee. Zero on a fill that only bought in. */
+  closedPnl: number
   traderAt: number | null
   /** Null when it answered no trade of theirs, as when a copy is stopped. */
   traderPx: number | null
@@ -345,6 +350,62 @@ export function scoreCopy(
   }
 }
 
+// ----- What each day made -----------------------------------------------------
+
+/** The Toronto day of moments given oldest first, worked out once for each day. */
+function daysInOrder(): (at: number) => DayKey {
+  let day: DayKey = ""
+  let ends = -Infinity
+  return (at) => {
+    if (at >= ends) {
+      day = dayKeyOf(at)
+      ends = dayEnd(day)
+    }
+    return day
+  }
+}
+
+/** One day of a copy's calendar: a percent of the most it may hold at once, and its trades. */
+export type CopyDay = { day: DayKey; made: number; trades: number }
+
+/**
+ * What a copy banked each day after fees, oldest first: a sale on the day it
+ * sold, a fee on the day it was paid. None before its first finished trade.
+ */
+export function copyDays(
+  fills: readonly Pick<CopyFill, "at" | "fee" | "closedPnl">[],
+  trades: readonly Pick<CopiedTrade, "closedAt" | "orders">[],
+  maxOpenUsd: number
+): CopyDay[] {
+  if (!trades.some((trade) => trade.closedAt !== null)) return []
+  const days = new Map<DayKey, CopyDay>()
+  const dayOf = daysInOrder()
+  for (const fill of [...fills].sort((a, b) => a.at - b.at)) {
+    const key = dayOf(fill.at)
+    const day = days.get(key) ?? { day: key, made: 0, trades: 0 }
+    day.made += ((fill.closedPnl - fill.fee) / maxOpenUsd) * 100
+    days.set(key, day)
+  }
+  for (const { orders } of trades) {
+    const its = daysInOrder()
+    for (const key of new Set(orders.map((order) => its(order.at)))) {
+      const day = days.get(key)
+      if (day) day.trades += 1
+    }
+  }
+  return [...days.values()]
+}
+
+/** The trades behind one day of the calendar: the ones that bought or sold on it. */
+export function tradesOnDay<Trade extends Pick<CopiedTrade, "orders">>(
+  trades: readonly Trade[],
+  day: DayKey
+): Trade[] {
+  const from = dayStart(day)
+  const to = dayEnd(day)
+  return trades.filter(({ orders }) => orders.some(({ at }) => at >= from && at < to))
+}
+
 // ----- "If you had copied" ----------------------------------------------------
 
 /** The smallest order Hyperliquid takes. */
@@ -383,6 +444,8 @@ export function hadYouCopied(
   type Held = { leg: CopyLeg | null; trader: number; money: Money; trade: PastTrade }
   const held = new Map<string, Held>()
   const copied = new Set<PastTrade>()
+  const openedOn = new Map<DayKey, number>()
+  const dayOf = daysInOrder()
   let fees = 0
   let made = 0
   const events = trades
@@ -434,11 +497,16 @@ export function hadYouCopied(
       direction: trade.direction,
       traderUsd: Math.abs(after) * order.px,
     })
+    const day = dayOf(order.at)
+    const opened = openedOn.get(day) ?? 0
+    const dayFull =
+      !decision.adding && choices.tradesPerDay !== null && opened >= choices.tradesPerDay
     const holding = [...held.values()].reduce((sum, one) => sum + one.money.cost, 0)
     const stopped =
       choices.lossLimitUsd !== null && made - fees <= -choices.lossLimitUsd
     const buys =
       !stopped &&
+      !dayFull &&
       (!choice || (choice.kind === "small-trade" && decision.adding)) &&
       choices.dollarsPerTrade >= SMALLEST_ORDER_USD &&
       holding + choices.dollarsPerTrade <= choices.maxOpenUsd + 1e-9
@@ -446,12 +514,15 @@ export function hadYouCopied(
       money.add((Math.sign(delta) * choices.dollarsPerTrade) / px, px)
       fees += choices.dollarsPerTrade * TAKER_FEE_RATE
       copied.add(trade)
+      if (!decision.adding) openedOn.set(day, opened + 1)
       position.leg = decision.leg
     } else if (decision.adding) {
       position.leg = decision.leg
     } else {
-      position.leg =
-        choice?.kind === "small-trade" ? { ...decision.leg, waiting: true } : null
+      // Opened after the day's limit, it is never followed, also not tomorrow.
+      // One that waited already goes on waiting.
+      const waits = choice?.kind === "small-trade" && (!dayFull || position.leg?.waiting)
+      position.leg = waits ? { ...decision.leg, waiting: true } : null
     }
   }
   const madeUsd = made - fees

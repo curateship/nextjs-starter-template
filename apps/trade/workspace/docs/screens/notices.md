@@ -18,6 +18,8 @@ there.
   read back later. The market key carries its own exchange and network, so a
   practice fill opens the practice chart rather than the real one wearing the
   same coin's name.
+- **A fill a copy made opens that copy**, not the chart, since 1 Jan 2027. So does a
+  copy that can't buy.
 - **A flow notice opens that run's own page**, where the reason and the coins it
   watched are already written down. A flow a trigger could not start has no run
   to open, so that one opens the flow's canvas instead.
@@ -242,6 +244,14 @@ always carry the dollars, the price and the wallet's own label:
   an ordinary order filled by somebody else's liquidation said it too, and the
   fills saved before then still do.
 - **A practice wallet** says so in the label: "(Test wallet, practice)".
+- **A copied fill** has "Copied from" and the trader's name among its figures (Tyler,
+  1 Jan 2027: "Name the trader, practice too"). The wallet goes last there, because a
+  narrow bell cuts the line off at the end: "@ $42.40 · made $3.10 · Copied from Stock
+  guy · HL1". A liquidation, a grid's sale and the separate stop or target notice read
+  as before. A real order can fill before Trade has written down that a copy sent it. The same notice is then
+  rewritten with the trader's name, and it does not ring twice.
+- **A practice copy's fill** sends these notices only with Bell for practice trades on
+  (`../copy-trade/copying.md`). It plays no sound, and no other practice fill rings.
 
 **The bell says entered or exited, never bought, sold, long or short.** Tyler's
 rule, 4 September 2026: closing a long is not "shorting", and opening one is
@@ -397,6 +407,10 @@ reason and a Resume button in the Smart orders panel; a paused watched price
 shows "Paused" and Resume on its Open orders row instead, because a watched
 price is never listed in that panel (`../orders/watched-orders.md`). Resume
 clears the count, but it never happens on its own.
+
+A copy's buy that pauses this way says "Copying Stock guy can't buy TSLA" and opens
+the copy, in place of this notice (`../copy-trade/copying.md`). A copy's sale that
+pauses keeps this one.
 
 One accepted order resets the count to zero. A rate limit, timeout or exchange
 outage neither adds to the count nor clears it, because those problems belong

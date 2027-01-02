@@ -137,6 +137,8 @@ describe("a set of trade rules", () => {
     minTraderUsd: 5_000,
     priceAllowance: 0.005,
     lossLimitUsd: 300,
+    tradesPerDay: 5,
+    practiceBell: true,
   }
 
   it("fills the boxes and reads back the same, every choice of it", () => {
@@ -147,7 +149,7 @@ describe("a set of trade rules", () => {
     const saved = { dollarsPerTrade: 75, maxOpenUsd: 600, maxLeverage: 3, priceAllowance: 0.02, lossLimitUsd: 50, budgetUsd: 2_000 }
     const { budgetUsd: _budget, ...six } = saved
     expect(readCopyRules(saved)).toEqual({ ...COPY_RULES, ...six })
-    expect(COPY_RULES).toMatchObject({ adds: "same", partSales: "share", percentPerTrade: null, sellsPaused: false })
+    expect(COPY_RULES).toMatchObject({ adds: "same", partSales: "share", percentPerTrade: null, sellsPaused: false, tradesPerDay: null, practiceBell: false })
   })
 
   it("keeps the other fields when one of them can't be read", () => {

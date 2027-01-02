@@ -1,7 +1,8 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { ArrowLeftIcon, XIcon } from "lucide-react"
+import { ArrowLeftIcon } from "lucide-react"
 
+import { DayChip } from "@/components/copy-trade/day-chip"
 import { TraderAccount, TraderPeriodPick } from "@/components/copy-trade/trader-account"
 import type { CopyTradeSectionProps } from "@/components/copy-trade/copy-trade-dashboard"
 import { TraderTradeView } from "@/components/copy-trade/trade-view"
@@ -17,10 +18,8 @@ import { traderFiltersOf, type CopyTradeSearch } from "@/lib/copy-trade/copy-tra
 import { DEFAULT_TRADER_PERIOD } from "@/lib/copy-trade/rules"
 import { tradePercent, type TraderList, type TraderTradeRow } from "@/lib/copy-trade/trader"
 import { marketSymbolOf, shortAddress, traderName } from "@/lib/copy-trade/trader-names"
-import { formatDate } from "@/lib/format/format-time"
 import { formatChange } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
-import { dayStart } from "@/lib/trade/pnl/periods"
 import { tradeTime } from "@/lib/trade/trade-time"
 
 /**
@@ -73,16 +72,7 @@ export function TraderRecord({
           ]}
         />
         {search.day ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            aria-label={`Only trades from ${formatDate(new Date(dayStart(search.day)))}. Show every day`}
-            onClick={() => change({ day: undefined, trade: undefined })}
-          >
-            {formatDate(new Date(dayStart(search.day)))}
-            <XIcon />
-          </Button>
+          <DayChip day={search.day} onClear={() => change({ day: undefined, trade: undefined })} />
         ) : null}
         <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1">
           {reading.state === "reading" ? (

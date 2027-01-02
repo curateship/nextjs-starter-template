@@ -12,6 +12,7 @@ import {
   COPY_PRICE_ALLOWANCE_DEFAULT,
   COPY_PRICE_ALLOWANCE_MAX,
   COPY_SIDES,
+  COPY_TRADES_PER_DAY_MAX,
   type CopySettings,
 } from "@/lib/trade/copy/copy-rules"
 
@@ -45,6 +46,8 @@ const copyRulesSchema = z.object({
   priceAllowance: z.number().gt(0).max(COPY_PRICE_ALLOWANCE_MAX).catch(COPY_PRICE_ALLOWANCE_DEFAULT),
   /** Null is no limit, which is how it starts. */
   lossLimitUsd: z.number().gt(0).max(COPY_MONEY_MAX).nullable().catch(null),
+  tradesPerDay: z.number().int().min(1).max(COPY_TRADES_PER_DAY_MAX).nullable().catch(null),
+  practiceBell: z.boolean().catch(false),
 })
 
 export const COPY_RULES: CopyRules = copyRulesSchema.parse({})

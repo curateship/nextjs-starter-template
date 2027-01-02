@@ -16,8 +16,9 @@ import {
 } from "@/lib/trade/watch-order"
 import { getProtocol } from "@/server/protocols/registry"
 import { rememberEngineTimestamp } from "./engine-memory"
-import { formatPrice } from "@/lib/trade/format"
+import { formatPrice, formatUsd } from "@/lib/trade/format"
 import { writeCopyNote } from "@/server/trade/copy-ledger"
+import { sayCantBuy } from "@/server/trade/copy-trade/bells"
 import type {
   LadderAdvanceInput,
   LadderEngineDeps,
@@ -159,6 +160,8 @@ export async function advanceWatch(
   const live = liveOrderIds(book)
   const position = book.positions.get(row.marketKey) ?? null
   const positionSize = Math.abs(position?.szi ?? 0)
+  const practiceCopyOpens =
+    !!plan.copyId && !plan.reduceOnly && book.wallet.kind === "paper"
   // What a maker order still has to trade, with the position as the count: a
   // close counts how far the holding has come down, and a copy's opening
   // order how far it has come up. See `heldAtStart`.
@@ -178,9 +181,16 @@ export async function advanceWatch(
   // back, more than the copy asked for. So it stops, keeping what it bought.
   // A position read that lags a fill can only look smaller, which stops the
   // copy early: it buys less, never more.
+  //
+  // A practice wallet catching up can fill the order and lose the position,
+  // to a liquidation say, before this looks. The fill is then the only sign.
+  const boughtAndLost =
+    practiceCopyOpens &&
+    makerRemaining > 1e-9 &&
+    book.fills.some((fill) => fill.orderId && fill.orderId === plan.orderId)
   if (plan.maker && !plan.reduceOnly && plan.phase === "taking") {
     const peak = Math.max(plan.peakHeld ?? plan.heldAtStart, positionSize)
-    if (positionSize + 1e-9 < peak) {
+    if (boughtAndLost || positionSize + 1e-9 < peak) {
       if (plan.orderId) deps.dropOrder(book, plan.orderId)
       plan.orderId = null
       plan.orderPx = null
@@ -228,15 +238,20 @@ export async function advanceWatch(
       // Missing, and nothing yet says what became of it. Placing a
       // replacement here is exactly how the same money gets spent twice,
       // unless the exchange itself says the order has ended.
+      //
+      // Practice orders are this app's own, so there absence is proof: one
+      // that did not fill, which is settled above, was dropped, as the wallet
+      // could not pay for it by then. A copy waited on such an order for good and said nothing.
       if (
-        plan.maker &&
-        (await endedOnTheExchange(
-          deps,
-          row.marketKey,
-          plan,
-          position?.szi ?? 0,
-          now
-        ))
+        practiceCopyOpens ||
+        (plan.maker &&
+          (await endedOnTheExchange(
+            deps,
+            row.marketKey,
+            plan,
+            position?.szi ?? 0,
+            now
+          )))
       ) {
         plan.orderId = null
         plan.orderPx = null
@@ -451,12 +466,32 @@ export async function advanceWatch(
     await deps.saveLadder(row, "done", now)
     return
   }
-  // A buy has to be paid for. A sell that only reduces what is held does not.
+  // A buy has to be paid for, and so does a practice copy's short, which the
+  // practice book would drop unsaid. A sell that only reduces what is held does not.
+  const costs = (wanted * sz) / Math.max(1, plan.leverage)
+  const free = deps.freeCash(book)
   if (
-    plan.side === "buy" &&
     !plan.reduceOnly &&
-    (wanted * sz) / Math.max(1, plan.leverage) > deps.freeCash(book) + 1e-9
+    (plan.side === "buy" || practiceCopyOpens) &&
+    costs > free + 1e-9
   ) {
+    // Said once, and never while nobody knows what is free: a read that failed,
+    // or a real order only just taken back, whose money is still on its way.
+    if (
+      plan.copyId &&
+      !plan.saidNoMoney &&
+      !deps.cashUnknown &&
+      plan.orderId === null &&
+      (practiceCopyOpens || plan.aimedPx === undefined)
+    ) {
+      plan.saidNoMoney = true
+      changed = true
+      sayCantBuy({
+        copyId: plan.copyId,
+        marketKey: row.marketKey,
+        why: `The wallet has too little free money: this needs ${formatUsd(costs)} and ${formatUsd(Math.max(0, free))} is free. The copy buys if money comes free before the price moves too far.`,
+      })
+    }
     if (changed) await deps.saveLadder(row, "active", now)
     return
   }

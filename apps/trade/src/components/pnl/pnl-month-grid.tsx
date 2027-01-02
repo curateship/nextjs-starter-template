@@ -23,12 +23,25 @@ import {
   type DayKey,
 } from "@/lib/trade/pnl/periods"
 import { PnlAmount } from "@/components/trade/pnl-amount"
-import { formatSignedUsd, formatWholeUsd } from "@/lib/trade/format"
+import { formatChange, formatSignedUsd, formatWholeUsd } from "@/lib/trade/format"
 import { moneyTone, moneyToneSurface } from "@/lib/trade/money-tone"
 import { walletProfitWindowStart } from "@/lib/trade/wallets"
 import { cn } from "@/lib/utils"
 
 const WEEKDAY_HEADS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+/**
+ * What a day's `money` is counted in: dollars, or a percent out of 100. `short`
+ * is for a tile, which has room for five characters or so.
+ */
+const UNITS = {
+  dollars: { full: formatSignedUsd, short: formatWholeUsd },
+  percent: {
+    full: (percent: number) => formatChange(percent / 100),
+    short: (percent: number) => `${percent.toFixed(Math.abs(percent) < 10 ? 1 : 0)}%`,
+  },
+}
+type Unit = keyof typeof UNITS
 
 type Month = { year: number; month: number }
 
@@ -66,6 +79,7 @@ export function PnlMonthGrid({
   countsTrades = true,
   recordsSince,
   inPanel = false,
+  unit = "dollars",
   picked,
   onPick,
 }: {
@@ -85,6 +99,7 @@ export function PnlMonthGrid({
    * month and its arrows are one line, and the month's total is the line under.
    */
   inPanel?: boolean
+  unit?: Unit
   /** The day whose trades are listed beside this, drawn with a ring. */
   picked?: DayKey
   /** Makes a day with trades a button. */
@@ -108,7 +123,7 @@ export function PnlMonthGrid({
       "No trades"
     ) : (
       <>
-        <PnlAmount>{formatSignedUsd(total.money)}</PnlAmount>
+        <PnlAmount>{UNITS[unit].full(total.money)}</PnlAmount>
         {countsTrades
           ? ` across ${total.trades} ${total.trades === 1 ? "trade" : "trades"}${total.unpriced ? `, ${total.unpriced} unpriced` : ""}`
           : total.unpriced
@@ -164,7 +179,11 @@ export function PnlMonthGrid({
                 key={head}
                 className="pb-1 text-center text-xs font-medium text-muted-foreground"
               >
-                {head}
+                {/* One letter where three would run into the next day's. */}
+                <span className="@max-[13rem]/month:hidden">{head}</span>
+                <span aria-hidden className="hidden @max-[13rem]/month:inline">
+                  {head[0]}
+                </span>
               </div>
             ))}
             {Array.from({ length: leading }, (_, index) => (
@@ -179,6 +198,7 @@ export function PnlMonthGrid({
                 sinceLabel={sinceLabel}
                 future={dayStart(day) > now}
                 countsTrades={countsTrades}
+                unit={unit}
                 picked={day === picked}
                 onPick={onPick}
               />
@@ -197,6 +217,7 @@ function DayTile({
   future,
   countsTrades,
   sinceLabel,
+  unit,
   picked,
   onPick,
 }: {
@@ -206,6 +227,7 @@ function DayTile({
   future: boolean
   countsTrades: boolean
   sinceLabel: string
+  unit: Unit
   picked: boolean
   onPick?: (day: DayKey) => void
 }) {
@@ -220,7 +242,7 @@ function DayTile({
       ? "Not yet."
       : !traded
         ? "No trades."
-        : `${formatSignedUsd(result.money)}${countsTrades ? ` across ${result.trades} ${result.trades === 1 ? "trade" : "trades"}` : ""}${result.unpriced ? `, plus ${result.unpriced} ${result.unpriced === 1 ? "fill" : "fills"} the exchange has not priced` : ""}.`
+        : `${UNITS[unit].full(result.money)}${countsTrades ? ` across ${result.trades} ${result.trades === 1 ? "trade" : "trades"}` : ""}${result.unpriced ? `, plus ${result.unpriced} ${result.unpriced === 1 ? "fill" : "fills"} the exchange has not priced` : ""}.`
 
   const pick = onPick && traded && !quiet ? () => onPick(day) : undefined
   const Tile = pick ? "button" : "div"
@@ -232,7 +254,8 @@ function DayTile({
           {...(pick ? { type: "button" as const, onClick: pick, "aria-pressed": picked } : { tabIndex: 0 })}
           aria-label={`${day}: ${words}`}
           className={cn(
-            "flex aspect-square min-h-11 flex-col items-center justify-center rounded-md text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            // The width is the column's: a square this tall would cover the next day.
+            "flex aspect-square min-h-11 w-full flex-col items-center justify-center rounded-md text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             pick && "cursor-pointer hover:brightness-95 dark:hover:brightness-125",
             picked && "ring-2 ring-foreground",
             quiet
@@ -249,7 +272,7 @@ function DayTile({
             <PnlAmount className={cn("tabular-nums @max-[19rem]/month:hidden", moneyTone(result.money))}>
               {result.money === 0 && result.unpriced
                 ? "-"
-                : formatWholeUsd(result.money)}
+                : UNITS[unit].short(result.money)}
             </PnlAmount>
           ) : null}
         </Tile>

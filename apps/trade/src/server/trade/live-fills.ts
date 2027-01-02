@@ -35,6 +35,7 @@ import {
 import { liveRefusalKey, type LiveRefusal } from "@/lib/trade/live"
 import type { TradeSide } from "@/lib/trade/paper"
 import {
+  ANNOUNCED_IF_NEWER_MS,
   fillNoticeWords,
   fillWasExit,
   ladderFillNoticeWords,
@@ -45,7 +46,8 @@ import type { TradeWallet } from "@/lib/trade/wallets"
 import { writeTradeNotice } from "@/server/trade/notices"
 import { scrubSecrets } from "@/server/protocols/scrub"
 import { OVERRODE_PREFIX, overrodeNames } from "@/lib/trade/trading-rules"
-import { recordFreshCopiedFills, stampCopiedTrades } from "@/server/trade/copy-ledger"
+import { copyHref } from "@/lib/copy-trade/copy-trade-search"
+import { copiesOfOrders, recordFreshCopiedFills, stampCopiedTrades, type CopiedOrder } from "@/server/trade/copy-ledger"
 import {
   db,
   lockWalletForPlan,
@@ -194,14 +196,6 @@ const MAX_REMEMBERED_TRIGGERS = 5_000
 
 /** How many old closing orders are looked up per sweep. See `resolveClosingOrders`. */
 const MAX_LOOKUPS = 8
-
-/**
- * How old a fill may be and still get a bell notice. Anything older is
- * catch-up — a first sweep, a long reconnect — and belongs in the Journal, not
- * in the bell. Comfortably wider than the sweep's own pacing, so a fill made
- * while nobody was reading is still announced by the read that finds it.
- */
-const ANNOUNCED_IF_NEWER_MS = 15 * 60_000
 
 /** Keeps a catch-up batch below the database's parameter limit. */
 const NOTICE_LOOKUP_CHUNK = 500
@@ -507,6 +501,21 @@ async function announceFills(
           runs: new Map<string, number>(),
         }
       })
+    // The same for the copies: without this read a copied fill reads as your own.
+    const copiedBy = await tx
+      .transaction((reading) =>
+        copiesOfOrders(
+          reading,
+          userId,
+          wallet.id,
+          // A close the exchange forced is its own doing, and says so.
+          orders.flatMap((fill) => (fill.orderId && !fill.liquidation ? [fill.orderId] : []))
+        )
+      )
+      .catch((error) => {
+        recordEngineError("live-fills", "copied order read failed", error)
+        return new Map<string, CopiedOrder>()
+      })
     const rungRows = await tx
       .select({
         orderId: tradeGridOrderRungs.orderId,
@@ -596,6 +605,7 @@ async function announceFills(
             marketId: fill.marketId,
           })
           const practice = wallet.network !== "mainnet"
+          const copy = fill.liquidation ? undefined : copiedBy.get(fill.orderId)
           const sale = fill.liquidation
             ? undefined
             : gridSales.sales.get(`${key} ${fill.orderId}`)
@@ -604,7 +614,7 @@ async function announceFills(
           if (!already) {
             await writeTradeNotice({
               userId,
-              href: marketChartHref(key),
+              href: copy ? copyHref(copy.copyId) : marketChartHref(key),
               soundKind: "fill",
               database: noticeTx,
               noticeKey: JSON.stringify(
@@ -639,6 +649,7 @@ async function announceFills(
                 liquidation: fill.liquidation,
                 walletLabel: wallet.label,
                 practice,
+                copiedFrom: copy?.trader,
               }),
             })
             // Only once it is really written. Marking the event first would
@@ -673,6 +684,37 @@ async function announceFills(
       }
     }
   })
+}
+
+/**
+ * Says the fills of these orders again, now that they are known to be a copy's.
+ * An order can fill and ring before its id is written down. The key is the
+ * order's, so the row in the bell is rewritten and nothing rings twice.
+ */
+export async function announceCopiedOrders(
+  userId: string,
+  wallet: TradeWallet,
+  orderIds: readonly string[]
+): Promise<void> {
+  try {
+    const rows = await db
+      .select()
+      .from(tradeLiveFills)
+      .where(
+        and(
+          eq(tradeLiveFills.userId, userId),
+          eq(tradeLiveFills.walletId, wallet.id),
+          inArray(tradeLiveFills.orderId, [...orderIds])
+        )
+      )
+    const fills = rows.flatMap((row) => {
+      const marketId = parseMarketKey(row.marketKey)?.marketId
+      return marketId ? [{ ...row, marketId, at: Number(row.at) }] : []
+    })
+    await announceFills(userId, wallet, fills)
+  } catch (error) {
+    recordEngineError("live-fills", "copied order notice failed", error)
+  }
 }
 
 /**

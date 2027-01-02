@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { and, count, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm"
 
 import {
+  copyDays,
   hadYouCopied,
   middle,
   scoreCopy,
@@ -390,6 +391,8 @@ const settingsOf = (copy: CopyRow): CopySettings => ({
   minTraderUsd: copy.minTraderUsd,
   priceAllowance: copy.priceAllowance,
   lossLimitUsd: copy.lossLimitUsd,
+  tradesPerDay: copy.tradesPerDay,
+  practiceBell: copy.practiceBell,
 })
 
 async function fillsOf(copyIds: readonly string[]): Promise<Map<string, CopyFill[]>> {
@@ -410,6 +413,7 @@ async function fillsOf(copyIds: readonly string[]): Promise<Map<string, CopyFill
       sz: row.sz,
       at: row.at,
       fee: row.exchangeFee + row.feeUsd,
+      closedPnl: row.closedPnl,
       traderAt: row.traderAt,
       traderPx: row.traderPx,
     })
@@ -549,6 +553,7 @@ async function copyRows(userId: string, id?: string) {
       settings: settingsOf(copy),
       skipped: skippedBy.get(copy.id) ?? 0,
       startedAt: copy.createdAt.getTime(),
+      days: copyDays(own, trades, copy.maxOpenUsd),
       today: (((banked.get(copy.id) ?? 0) + movedUsd) / copy.maxOpenUsd) * 100,
     }
     return [{ row, trades }]

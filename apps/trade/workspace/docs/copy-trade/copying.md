@@ -138,9 +138,32 @@ Every skip writes a row in the Journal with the reason. The bin takes one away.
 - A trade that would take all your copies together past Most money in all copies. Practice and real copies are counted apart.
 - A coin another copy already holds in that wallet: "First trader keeps the
   coin" (Tyler, 30 Dec 2026).
+- A new trade once the copy has opened its Most trades a day.
 
 Trades the trader opens while a copy is paused are never copied. Resuming sells
 the share the trader sold meanwhile.
+
+## Most trades a day
+
+Tyler picked this on 1 Jan 2027, and "New trades only" is what counts. Empty means
+no limit, and that is how every set and every copy from before started.
+
+- **What counts:** a trade the copy opened today, once its first order is sent. A
+  trade it opened and closed today still counts.
+- **What never counts and is never blocked:** an add under Buy again, and every sale.
+- **A day** runs from midnight to midnight in Toronto.
+- **One trade counts once,** on the day its first order went out. One opening can
+  send many orders as it follows the price.
+- **Coins opened in the same second** count too. An opening that is still waiting to
+  be sent takes a place, or a trader who opens five at once would get past a limit
+  of two.
+- **A trade opened after the limit is never followed,** also after midnight, and also
+  when it was too small to copy and grows the next day. One that was already waiting
+  for the smallest trade goes on waiting.
+
+`openedToday` in `copy-engine.ts` counts them from `trade_copy_orders`, where each
+order says since migration 0279 whether it opened, added or sold. Orders from before
+say nothing and don't count, so the day of the update can start low.
 
 ## Stocks and other hosted markets
 
@@ -213,6 +236,39 @@ first, and off on every copy that ran before 1 Jan 2027.
 `followsTheTrader` in `copy-engine.ts` is the one question every step of the engine
 asks, from listening to saving what the trader holds.
 
+## When a copy can't buy
+
+The bell rings when a copy's buy is refused, such as "Copying Stock guy can't buy
+TSLA". It says why and names the wallet, and a click opens the copy (Tyler, 1 Jan
+2027). Practice copies ring too.
+
+- **Once a day for each copy and reason.** Another coin with the same reason that day
+  only gets its row in the Journal.
+- **It rings when** the wallet has too little free money, the exchange refused the
+  order five times and it paused, the buy broke part way, or the wallet's worth could
+  not be read for a size in percent.
+- **It never rings for your own rules,** such as top leverage, Most at once or Most
+  trades a day. It never rings for a sale either.
+- **With too little money the order waits.** It buys if money comes free before the
+  price runs past your allowance. Before 1 Jan 2027 it waited and said nothing.
+- **A real wallet's money is only judged before its first order.** Once Hyperliquid
+  has taken an order, the money behind it can look spent for a moment.
+- **A practice order that disappears without filling** was dropped for lack of money.
+  The copy then looks at the money again. Before, it waited on that order for good.
+- **One that filled and lost its position while the server was off,** to a liquidation
+  for example, is over. The copy never buys it a second time.
+
+`src/server/trade/copy-trade/bells.ts` writes it. A notice that can't be written is a
+line in the engine's log and never stops a copy.
+
+## The bell for a copied trade
+
+- **A real wallet always rings,** as for every fill. Since 1 Jan 2027 a copied one says
+  "Copied from" and the trader's name, and a click opens the copy.
+- **A practice copy rings with Bell for practice trades on,** once when it buys and
+  once when it sells, with what it made. It is off at first and plays no sound.
+- `../screens/notices.md` holds the rest.
+
 ## When Trade hears nothing
 
 The bell rings once when the line to Hyperliquid has been down for five minutes, and
@@ -264,6 +320,24 @@ counted closed trades only.
   anyway, so nothing more is asked of it. `copy-trade/open-trades.ts` does it, and
   the website only adds up.
 
+## A copy's Months
+
+A month calendar on an opened copy, between Result and Choices (Tyler, 1 Jan 2027:
+"Money banked that day").
+
+- **A day's number** is what the copy's sales made or lost that day after fees, as a
+  percent of Most at once. A part sale counts on the day it was sold, and a buy's fee
+  on the day of the buy.
+- **The days add up to closed trades only.** Made / lost also counts open trades at the
+  price now. The card's "i" says so.
+- **The trades of a day** are those that bought or sold that day. A click on the day
+  lists them in the Copied tab, and a second click lists them all again. The day is in
+  the address as `?day=`.
+- **A copy with no finished trade has no card.** A stopped copy keeps its card.
+
+`copyDays` in `src/lib/copy-trade/copies.ts` works it out from the fills the table
+reads anyway.
+
 ## The Copying table
 
 - **Made** is the copy's result as a percent of the most it may hold at once.
@@ -279,7 +353,7 @@ counted closed trades only.
 
 The card puts the trader's last 30 days through the trade rules for new copies,
 with Hyperliquid's fee taken off. A size in percent counts as the dollars typed in
-the card. Three things can't be known afterwards, so it
+the card, and Most trades a day is followed. Three things can't be known afterwards, so it
 skips nothing for them: how much leverage the trader used, how far the price had
 moved, and how busy the coin was. The real result is usually lower. Once your
 copies of a trader have been measured, the card uses their price difference.

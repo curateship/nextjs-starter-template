@@ -457,7 +457,7 @@ export async function lookOnce(trader: CopiedTrader): Promise<number | null> {
             `Copying ${address} into copy ${copy.id} failed`,
             error
           )
-          await noteFailedCopy(copy, name, marketKey, error)
+          await noteFailedCopy(copy, name, marketKey, error, putsIn(move))
         }
       }
       if (squaring && !cutShort) {

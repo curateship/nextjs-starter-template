@@ -45,5 +45,7 @@ export async function checkedChoices(input: CopySettings): Promise<Omit<Required
     minTraderUsd: input.minTraderUsd ?? null,
     priceAllowance: input.priceAllowance,
     lossLimitUsd: input.lossLimitUsd,
+    tradesPerDay: input.tradesPerDay,
+    practiceBell: input.practiceBell,
   }
 }

@@ -19,7 +19,18 @@ const SETTINGS: CopySettings = {
   coins: null,
   priceAllowance: 0.01,
   lossLimitUsd: null,
+  tradesPerDay: null,
+  practiceBell: false,
 }
+
+describe("most trades a day", () => {
+  it("takes nothing, or a whole number from 1 to 500", () => {
+    for (const tradesPerDay of [null, 1, 500]) expect(copySettingsProblem({ ...SETTINGS, tradesPerDay })).toBeNull()
+    for (const tradesPerDay of [0, -1, 2.5, 501, Number.NaN]) {
+      expect(copySettingsProblem({ ...SETTINGS, tradesPerDay })?.field).toBe("tradesPerDay")
+    }
+  })
+})
 
 describe("what one trader trade means for a copy", () => {
   it("opens a new leg when the trader buys from nothing", () => {

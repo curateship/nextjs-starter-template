@@ -2,6 +2,7 @@ import * as React from "react"
 import { ArrowLeftIcon } from "lucide-react"
 
 import type { CopyTradeSectionProps } from "@/components/copy-trade/copy-trade-dashboard"
+import { DayChip } from "@/components/copy-trade/day-chip"
 import { CopiedTradeView } from "@/components/copy-trade/trade-view"
 import { CrmTable, CrmTableRow, Dot, MainCell } from "@/components/crm/crm-table"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
@@ -14,7 +15,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { getCopyTradeErrorMessage, loadTradesOfCopy } from "@/lib/api/trade/copy-trade"
-import { endOf, type CopiedTrade, type CopyListRow, type SkippedTrade } from "@/lib/copy-trade/copies"
+import { endOf, tradesOnDay, type CopiedTrade, type CopyListRow, type SkippedTrade } from "@/lib/copy-trade/copies"
 import { awayText, speedText } from "@/lib/copy-trade/sort-copies"
 import { marketSymbolOf, traderName } from "@/lib/copy-trade/trader-names"
 import { formatMonthDay } from "@/lib/format/format-time"
@@ -47,10 +48,11 @@ export function CopyRecord({
   const detail = data?.id === copy.id ? data.detail : null
   // The big window lists the trades in the table's order.
   const [order, toggleSort] = useOrder<CopiedColumn>("closed", ["coin", "side"])
-  const trades = React.useMemo(
-    () => inOrderOf(detail?.trades ?? [], COPIED_VALUE[order.sort], order.dir),
-    [detail, order]
-  )
+  const { day } = search
+  const trades = React.useMemo(() => {
+    const all = detail?.trades ?? []
+    return inOrderOf(day ? tradesOnDay(all, day) : all, COPIED_VALUE[order.sort], order.dir)
+  }, [detail, order, day])
   const pick = (trade: string | undefined, how?: { push: boolean }) => go({ ...search, trade }, how)
 
   return frame({
@@ -64,7 +66,7 @@ export function CopyRecord({
           variant="ghost"
           size="icon-sm"
           aria-label="Back to the copies"
-          onClick={() => go({ ...search, full: undefined, tab: undefined, trade: undefined }, { push: true })}
+          onClick={() => go({ ...search, full: undefined, tab: undefined, day: undefined, trade: undefined }, { push: true })}
         >
           <ArrowLeftIcon className="size-4" />
         </Button>
@@ -78,6 +80,7 @@ export function CopyRecord({
             { value: "skipped", label: `Skipped ${copy.skipped.toLocaleString("en-US")}` },
           ]}
         />
+        {day ? <DayChip day={day} onClear={() => go({ ...search, day: undefined, trade: undefined })} /> : null}
         <div className="ml-auto flex shrink-0 items-center gap-1">{headingEnd}</div>
       </DashboardCardHeader>
     ),
@@ -86,6 +89,7 @@ export function CopyRecord({
         <CopiedTrades
           trades={trades}
           name={name}
+          oneDay={day !== undefined}
           order={order}
           onSort={toggleSort}
           openTradeId={search.trade}
@@ -172,6 +176,7 @@ const COPIED_VALUE: Record<CopiedColumn, (trade: CopiedTrade) => number | string
 function CopiedTrades({
   trades,
   name,
+  oneDay,
   order,
   onSort,
   openTradeId,
@@ -179,6 +184,8 @@ function CopiedTrades({
 }: {
   trades: readonly CopiedTrade[]
   name: string
+  /** Only the trades of a day picked in the calendar. */
+  oneDay: boolean
   order: Order<CopiedColumn>
   onSort: (column: CopiedColumn) => void
   openTradeId: string | undefined
@@ -192,7 +199,9 @@ function CopiedTrades({
       onSort={onSort}
       actions={false}
       empty={
-        trades.length ? null : (
+        trades.length ? null : oneDay ? (
+          "Nothing copied on this day."
+        ) : (
           <span className="whitespace-normal">{`Nothing copied yet. The next trade ${name} makes shows here.`}</span>
         )
       }

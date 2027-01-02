@@ -23,6 +23,7 @@ import {
   type TraderMove,
 } from "@/lib/trade/copy/copy-rules"
 import { floorSize } from "@/lib/trade/dca"
+import { dayKeyOf, dayStart } from "@/lib/trade/pnl/periods"
 import { checkOrderMinimum, orderMinimumRefusal } from "@/lib/trade/market-info"
 import type { TradeSide } from "@/lib/trade/paper"
 import type { WatchPlan } from "@/lib/trade/watch-order"
@@ -31,6 +32,7 @@ import { hostOf, type TraderHoldings } from "@/server/protocols/hyperliquid/trad
 import { getProtocol } from "@/server/protocols/registry"
 import { db, hasWalletPlanWrite, withWalletPlanWrite } from "@/server/trade/db"
 import { realMoneyCopying, writeCopyNote } from "@/server/trade/copy-ledger"
+import { ringCantBuy } from "@/server/trade/copy-trade/bells"
 import { legKey, readLegFills } from "@/server/trade/copy-trade/leg-fills"
 import { loadCopyBudget } from "@/server/trade/copy-trade/settings"
 import { recordEngineError } from "@/server/trade/engine-errors"
@@ -46,6 +48,7 @@ import {
   tradeCopyLegs,
   tradeCopyNotes,
   tradeCopyOpen,
+  tradeCopyOrders,
   tradeSmartLadders,
   tradeTraderListings,
   tradeWallets,
@@ -115,22 +118,25 @@ function copierMarketKey(traderMarketKey: string, copy: CopyRow): string {
   return traderMarketKey.replace(/^[^:]+:[^:]+:/, `${copy.protocol}:mainnet:`)
 }
 
-/** A copy that broke part way says so in the Journal, like any other skip. */
+/**
+ * A copy that broke part way says so in the Journal, like any other skip. When
+ * the trader was putting money in, the bell says so too.
+ */
 export async function noteFailedCopy(
   copy: CopyRow,
   trader: string,
   marketKey: string,
-  error: unknown
+  error: unknown,
+  buying: boolean
 ): Promise<void> {
-  await writeCopyNote({
-    copyId: copy.id,
-    marketKey: copierMarketKey(marketKey, copy),
-    note: copySkipWords(
-      { kind: "failed", detail: plainError(error) },
-      trader,
-      marketSymbol(marketKey)
-    ),
-  })
+  const why = copySkipWords(
+    { kind: "failed", detail: plainError(error) },
+    trader,
+    marketSymbol(marketKey)
+  )
+  const about = { copyId: copy.id, marketKey: copierMarketKey(marketKey, copy) }
+  await writeCopyNote({ ...about, note: why })
+  if (buying) await ringCantBuy({ ...about, why })
 }
 
 function plainError(error: unknown): string {
@@ -561,6 +567,20 @@ async function actOnOneMove(
     direction: decision.leg.traderSz > 0 ? "long" : "short",
     traderUsd: Math.abs(decision.leg.traderSz) * move.px,
   })
+  // Before a new trade is saved as waiting, or one opened after the limit would
+  // be bought when the trader adds to it tomorrow. One that waits already was
+  // there first, and goes on waiting.
+  const waitsOn = choice?.kind === "small-trade" && legRow?.waiting
+  if (
+    !decision.adding &&
+    !waitsOn &&
+    (!choice || choice.kind === "small-trade") &&
+    copy.tradesPerDay !== null &&
+    (await openedToday(copy.id, now)) >= copy.tradesPerDay
+  ) {
+    await skipOpen({ kind: "day-limit", tradesPerDay: copy.tradesPerDay })
+    return
+  }
   if (choice?.kind === "small-trade" && !decision.adding) {
     // Not enough yet. The trader may still add up to it, so the position is
     // remembered with nothing bought, and said once.
@@ -586,7 +606,9 @@ async function actOnOneMove(
   }
   const dollars = await dollarsOf(copy, wallet)
   if (dollars === null) {
-    await skipOpen({ kind: "worth-unknown" })
+    const skip: CopySkip = { kind: "worth-unknown" }
+    await skipOpen(skip)
+    await ringCantBuy({ copyId: copy.id, marketKey, why: copySkipWords(skip, trader, coin) })
     return
   }
   const copiedUsd = await copiedTodayUsd(marketKey, now)
@@ -683,6 +705,36 @@ async function actOnOneMove(
       leg: decision.adding ? followed : { ...followed, openedAt: now },
     })
   })
+}
+
+/**
+ * How many trades this copy opened since midnight in Toronto. One opening can
+ * send many orders as it follows the price, and they all answer the same trade
+ * of the trader's, so it counts once, on the day the first of them went out.
+ *
+ * One still working counts as well: a trader can open several coins at once,
+ * and then the next is decided before the first is sent.
+ */
+async function openedToday(copyId: string, now: number): Promise<number> {
+  const today = dayStart(dayKeyOf(now))
+  const [sent, working] = await Promise.all([
+    db
+      .select({
+        marketKey: tradeCopyOrders.marketKey,
+        traderAt: tradeCopyOrders.traderAt,
+        firstAt: sql`min(${tradeCopyOrders.createdAt})`.mapWith(tradeCopyOrders.createdAt),
+      })
+      .from(tradeCopyOrders)
+      .where(and(eq(tradeCopyOrders.copyId, copyId), eq(tradeCopyOrders.part, "open")))
+      .groupBy(tradeCopyOrders.marketKey, tradeCopyOrders.traderAt),
+    workingEntries(copyId),
+  ])
+  const opened = new Map(sent.map((one) => [`${one.marketKey} ${one.traderAt}`, one.firstAt.getTime()]))
+  for (const { marketKey, plan } of working) {
+    const key = `${marketKey} ${plan.traderTrade?.at ?? null}`
+    if (plan.heldAtStart <= DUST && !opened.has(key)) opened.set(key, now)
+  }
+  return [...opened.values()].filter((at) => at >= today).length
 }
 
 /** What one buy of this copy puts in, or null when its wallet could not be read. */

@@ -47,6 +47,8 @@ const choices = (extra: object = {}) => ({
   minTraderUsd: null,
   priceAllowance: 0.01,
   lossLimitUsd: null,
+  tradesPerDay: null,
+  practiceBell: false,
   ...extra,
 })
 /** The sentence the screen shows when a call is refused. */

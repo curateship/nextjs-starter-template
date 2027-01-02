@@ -35,7 +35,8 @@ Active trades dropdown is gone; there is one switch now, not two.
   about months that have already happened, not money in a wallet.
 - **Never blurred: a Hyperliquid trader's months in Copy trade.** They are
   somebody else's public figures, not yours. They are wrapped in
-  `ShowPublicFigures` from `pnl-amount.tsx`.
+  `ShowPublicFigures` from `pnl-amount.tsx`. The Months of your own copy are your
+  money, so they blur.
 
 ## Frosted glass, not a dash
 

@@ -8,6 +8,7 @@ import { createTestDatabase, insertUser } from "@/server/test-support"
 import { customShellNotifications } from "@/server/schema"
 import { writeTradeNotice } from "@/server/trade/notices"
 import {
+  announceCopiedOrders,
   hideLiveTrade,
   liveHistoryStamp,
   loadLiveHistory,
@@ -347,6 +348,29 @@ describe("live fill storage", () => {
     expect(await database.select().from(tradeCopyFills)).toMatchObject([
       { fillId: "copy-fill", copyId: "copy", real: true, notionalUsd: 100, traderAddress: trader, feeUsd: 0, traderShareUsd: 0 },
     ])
+
+    // The copied fill names the trader and opens the copy. The one by hand is as ever.
+    const notices = vi.mocked(writeTradeNotice).mock.calls.map(([notice]) => notice)
+    expect(notices).toHaveLength(2)
+    expect(notices.find((notice) => notice.href?.startsWith("/copy-trade"))).toMatchObject({
+      href: "/copy-trade?view=copying&open=copy&full=1",
+      meta: ["@ $100", "Copied from 0xaaaa…aaaa", "Main"],
+      soundKind: "fill",
+    })
+    expect(notices.find((notice) => !notice.href?.startsWith("/copy-trade"))?.meta).toEqual(["@ $100", "Main", "filled"])
+
+    // A fill that rang before its order was known to be the copy's is said again, on the same row.
+    await database.insert(tradeCopyOrders).values({
+      userId: user.id,
+      walletId: wallet.id,
+      orderId: byHand.orderId,
+      copyId: "copy",
+      marketKey: "hyperliquid:mainnet:ETH",
+    })
+    await announceCopiedOrders(user.id, wallet, [byHand.orderId])
+    const again = vi.mocked(writeTradeNotice).mock.calls.at(-1)?.[0]
+    expect(again?.meta).toContain("Copied from 0xaaaa…aaaa")
+    expect(notices.map((notice) => notice.noticeKey)).toContain(again?.noticeKey)
   })
 
   it("continues announcing other orders when one notice fails", async () => {

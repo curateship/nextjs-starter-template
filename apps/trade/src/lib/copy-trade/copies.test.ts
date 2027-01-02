@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import {
   coinsOfCopy,
+  copyDays,
   hadYouCopied,
   scoreCopy,
+  tradesOnDay,
   type CopyFill,
   type HeldTrade,
   type PastTrade,
@@ -15,7 +17,7 @@ import { TAKER_FEE_RATE } from "@/lib/trade/paper"
 let id = 0
 const fill = (side: "buy" | "sell", px: number, sz: number, extra: Partial<CopyFill> = {}): CopyFill => {
   id += 1
-  return { fillId: `f${id}`, marketId: "SOL", side, px, sz, at: id * 1_000, fee: 0, traderAt: id * 1_000 - 2_000, traderPx: px, ...extra }
+  return { fillId: `f${id}`, marketId: "SOL", side, px, sz, at: id * 1_000, fee: 0, closedPnl: 0, traderAt: id * 1_000 - 2_000, traderPx: px, ...extra }
 }
 
 describe("which coins are the copy's", () => {
@@ -167,7 +169,66 @@ const past = (marketId: string, orders: PastTrade["orders"], direction: "long" |
   marketId, direction, orders, closedAt: orders[orders.length - 1].at,
 })
 
+describe("what a copy banked each day", () => {
+  // 11pm on 24 September in Toronto is the 25th in Greenwich.
+  const late = Date.UTC(2026, 8, 25, 3)
+  const hour = 3_600_000
+  const bought = fill("buy", 100, 10, { at: late, fee: 1 })
+  const half = fill("sell", 110, 5, { at: late + 2 * hour, fee: 1, closedPnl: 50 })
+  const rest = fill("sell", 90, 5, { at: late + 26 * hour, fee: 1, closedPnl: -50 })
+  const daysOf = (fills: CopyFill[]) => copyDays(fills, scoreCopy(fills, 1_000).trades, 1_000)
+
+  it("counts a part sale and a fee on their own days, in percent of the most at once", () => {
+    const days = daysOf([rest, bought, half])
+    expect(days.map(({ day, trades }) => [day, trades])).toEqual([
+      ["2026-09-24", 1],
+      ["2026-09-25", 1],
+      ["2026-09-26", 1],
+    ])
+    expect(days.map(({ made }) => Number(made.toFixed(4)))).toEqual([-0.1, 4.9, -5.1])
+    // With nothing open, the days come to what the copy made.
+    expect(days.reduce((sum, { made }) => sum + made, 0)).toBeCloseTo(scoreCopy([bought, half, rest], 1_000).made, 9)
+  })
+
+  it("has no days before the first finished trade", () => {
+    expect(daysOf([bought, half])).toEqual([])
+  })
+
+  it("lists the trades that bought or sold on a day, as many as the day says", () => {
+    const other = fill("buy", 1, 1, { marketId: "ETH", at: late + 3 * hour })
+    const fills = [bought, half, rest, other]
+    const { trades } = scoreCopy(fills, 1_000)
+    for (const { day, trades: count } of daysOf(fills)) expect(tradesOnDay(trades, day)).toHaveLength(count)
+    expect(tradesOnDay(trades, "2026-09-24").map((trade) => trade.marketId)).toEqual(["SOL"])
+    expect(tradesOnDay(trades, "2026-09-27")).toEqual([])
+  })
+})
+
 describe("if you had copied", () => {
+  it("opens no more than the limit on one day, adds all the same, and starts again the next", () => {
+    const noon = Date.UTC(2026, 8, 24, 16)
+    const nextDay = noon + 86_400_000
+    const trades = [
+      past("A", [order("buy", 1, 100, noon), order("buy", 1, 100, noon + 5), order("sell", 1, 200, nextDay)]),
+      past("B", [order("buy", 1, 100, noon + 1), order("sell", 1, 100, nextDay)]),
+      past("C", [order("buy", 1, 100, nextDay), order("sell", 1, 100, nextDay + 1)]),
+    ]
+    expect(hadYouCopied(trades, { ...choices, tradesPerDay: 1 }, null)).toMatchObject({ copied: 2, skipped: 1 })
+    expect(hadYouCopied(trades, { ...choices, tradesPerDay: null }, null)).toMatchObject({ copied: 3 })
+  })
+
+  it("never follows a small trade opened after the limit, also when it grows the next day", () => {
+    const noon = Date.UTC(2026, 8, 24, 16)
+    const nextDay = noon + 86_400_000
+    const trades = [
+      past("A", [order("buy", 1, 100, noon), order("sell", 1, 100, noon + 9)]),
+      past("B", [order("buy", 1, 10, noon + 1), order("buy", 1, 100, nextDay), order("sell", 1, 110, nextDay + 1)]),
+    ]
+    const rules = { ...choices, minTraderUsd: 50 }
+    expect(hadYouCopied(trades, { ...rules, tradesPerDay: 1 }, null).copied).toBe(1)
+    expect(hadYouCopied(trades, { ...rules, tradesPerDay: 2 }, null).copied).toBe(2)
+  })
+
   it("puts in the same dollars per trade and takes off Hyperliquid's fee", () => {
     const result = hadYouCopied([past("SOL", [order("buy", 100, 50, 1), order("sell", 110, 50, 2)])], choices, null)
     expect(result.madeUsd).toBeCloseTo(20 - (200 + 220) * TAKER_FEE_RATE, 9)

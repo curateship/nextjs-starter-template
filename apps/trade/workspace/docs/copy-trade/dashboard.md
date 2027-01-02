@@ -128,6 +128,15 @@ where it is.
   save as you type, and the line under them says Saved, or why not. Notes written as
   plain text before that open with their lines as they were.
 
+## One copy
+
+A click on a row in Copying opens the copy in the middle, with Copied and Skipped. The
+right panel has its details, Result, Months and Choices, and one footer.
+
+- **Months** is the calendar of what the copy banked each day. A click on a day lists
+  that day's trades in the Copied tab, and from the Copying table it opens the copy with
+  that day picked. `copying.md` says how a day is counted.
+
 ## Ways in from the rest of Trade
 
 - **The header search:** pasting a Hyperliquid address shows one row that opens

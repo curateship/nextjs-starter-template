@@ -99,6 +99,7 @@ const copy = (over: Partial<CopyListRow>): CopyListRow =>
     today: 1,
     unpriced: [],
     stillSells: false,
+    days: [],
     ...over,
   }) as CopyListRow
 
@@ -370,6 +371,8 @@ describe("Go real", () => {
         onChanged={async () => undefined}
         onOpenTrader={() => undefined}
         onOpenCopy={onOpenCopy}
+        day={undefined}
+        onPickDay={() => undefined}
       />
     )
     await click(button("Go real"))
@@ -398,7 +401,7 @@ describe("Go real", () => {
     await openForm(copy({ money: "practice", status: "stopped" }))
     expect(document.body.textContent).not.toContain("Your practice copy stops")
     await draw(
-      <CopyPanel copy={copy({})} hearing="hearing" onChanged={async () => undefined} onOpenTrader={() => undefined} onOpenCopy={onOpenCopy} />
+      <CopyPanel copy={copy({})} hearing="hearing" onChanged={async () => undefined} onOpenTrader={() => undefined} onOpenCopy={onOpenCopy} day={undefined} onPickDay={() => undefined} />
     )
     expect(() => button("Go real")).toThrow()
   })
@@ -518,6 +521,30 @@ describe("a trader's calendar", () => {
     expect(button("Earlier month").disabled).toBe(true)
     await click(day("2026-07-23") as HTMLButtonElement)
     expect(pick).toHaveBeenLastCalledWith("2026-07-23")
+  })
+})
+
+describe("a copy's Months", () => {
+  const days = [{ day: "2026-09-23", made: -0.1, trades: 1 }, { day: "2026-09-24", made: 2.5, trades: 2 }]
+  const panel = (over: Partial<CopyListRow>, day?: string) => (
+    <CopyPanel copy={copy(over)} hearing="hearing" onChanged={async () => undefined} onOpenTrader={() => undefined} onOpenCopy={() => undefined} day={day} onPickDay={pick} />
+  )
+  const pick = vi.fn()
+
+  it("says each day in percent, and picks and lets go of one", async () => {
+    await draw(panel({ days }, "2026-09-24"))
+    const tile = document.querySelector<HTMLButtonElement>('[aria-label^="2026-09-24"]')
+    expect(tile?.getAttribute("aria-label")).toBe("2026-09-24: +2.50% across 2 trades.")
+    expect(document.body.textContent).toContain("+2.40% across 3 trades")
+    await click(tile as HTMLButtonElement)
+    expect(pick).toHaveBeenLastCalledWith(undefined)
+    await click(document.querySelector('[aria-label^="2026-09-23"]') as HTMLButtonElement)
+    expect(pick).toHaveBeenLastCalledWith("2026-09-23")
+  })
+
+  it("is not there before the first finished trade", async () => {
+    await draw(panel({ days: [] }))
+    expect(document.body.textContent).not.toContain("Months")
   })
 })
 

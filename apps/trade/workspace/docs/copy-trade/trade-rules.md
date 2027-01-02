@@ -35,7 +35,8 @@ should be a trade settings in the left 3 dot dropdown to set trade rules").
 | When the trader sells part | Sell the same share, or Keep all until they are out | Sell the same share |
 | Most in copied positions at once | In dollars, for one copy. Its results are a percent of it | $1,000 |
 | Which trades | Longs, shorts or both, the smallest trade to copy, and the coins to copy or leave out | Everything |
-| Limits | Top leverage, how far the price may move, when to pause, and Still sell while paused (`copying.md`) | 5x, $1 in every $100, no loss limit, does not sell while paused |
+| Bell for practice trades | The bell rings when a practice copy buys or sells. A real wallet always rings, so the Copy form shows this for a practice wallet only | Off |
+| Limits | Most trades a day, top leverage, how far the price may move, when to pause, and Still sell while paused (`copying.md`) | No limit on trades, 5x, $1 in every $100, no loss limit, does not sell while paused |
 
 **Most money in all copies** is a row of its own in the ⋮ and no part of a set,
 because every running copy counts against it.

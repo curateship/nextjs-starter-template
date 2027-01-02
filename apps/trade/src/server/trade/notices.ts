@@ -29,6 +29,7 @@ export async function writeTradeNotice({
   href,
   soundKind,
   noticeKey,
+  once = false,
   createdAt = new Date(),
   database = db,
 }: {
@@ -57,6 +58,8 @@ export async function writeTradeNotice({
   soundKind?: TradeSoundKind | null
   /** Stable within this recipient. Later pieces update the same inbox row. */
   noticeKey?: string
+  /** With a key already used, write nothing and ring nothing, in place of updating the row. */
+  once?: boolean
   createdAt?: Date
   database?: CustomShellDb
 }): Promise<void> {
@@ -68,23 +71,28 @@ export async function writeTradeNotice({
         .digest("hex")
         .slice(0, 36)
     : randomUUID()
-  await database
-    .insert(customShellNotifications)
-    .values({
-      id: noticeId,
-      recipientUserId: userId,
-      type: "app_activity",
-      message: title,
-      detail: body,
-      createdAt,
-    })
-    .onConflictDoUpdate({
+  const notice = database.insert(customShellNotifications).values({
+    id: noticeId,
+    recipientUserId: userId,
+    type: "app_activity",
+    message: title,
+    detail: body,
+    createdAt,
+  })
+  if (once) {
+    const written = await notice
+      .onConflictDoNothing()
+      .returning({ id: customShellNotifications.id })
+    if (written.length === 0) return
+  } else {
+    await notice.onConflictDoUpdate({
       target: customShellNotifications.id,
       // Only the words. The arrival time and the read dot belong to the notice
       // the reader has already seen, and a later piece of the same fill is not
       // a new thing to look at.
       set: { message: title, detail: body },
     })
+  }
   // Written after the notice itself. A notice that arrives without its page,
   // sound and level is still true; one that never arrives because this row
   // would not save is a lost notice.
