@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeftIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
+import { Loader2Icon, RefreshCwIcon } from "lucide-react"
 
 import { When } from "@/components/content-app/when"
 import { listTimeText } from "@/lib/content-app/list-time"
@@ -7,11 +7,10 @@ import { OUTLINED_TOOLBAR } from "@/components/content-app/list-header"
 import { CrmGroupRow, CrmTable, CrmTableRow, Dot, DOT, MainCell, useFolds } from "@/components/crm/crm-table"
 import { IconNameHint } from "@/components/content-app/icon-name-hint"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
+import { HeaderBack } from "@/components/shared/header-back"
 import { DashboardToolbarButton, DashboardToolbarSearch } from "@/components/shared/dashboard-toolbar"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { Hint } from "@/components/social/hint"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -208,12 +207,11 @@ export function MailboxInboxPanel({
     <div ref={box} className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAMES_FIT)}>
       <DashboardCardHeader className={OUTLINED_TOOLBAR}>
         <PanelReopenButton side="left" label="Show the menu" />
-        <Hint label="Back to the emails">
-          <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label="Back to the emails" onClick={onBack}>
-            <ArrowLeftIcon />
-          </Button>
-        </Hint>
-        <h2 className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>{address}</h2>
+        {/* The shell's back arrow, which starts where the list's words start. */}
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <HeaderBack label="Back to the emails" onClick={onBack} />
+          <h2 className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>{address}</h2>
+        </span>
         {/* Asked on Enter, not as it is typed: each search is a trip through the profile's browser. */}
         <form
           role="search"
@@ -424,16 +422,14 @@ function MessageView({
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <DashboardCardHeader className={OUTLINED_TOOLBAR}>
         <PanelReopenButton side="left" label="Show the menu" />
-        <Hint label="Back to the inbox">
-          <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label="Back to the inbox" onClick={onBack}>
-            <ArrowLeftIcon />
-          </Button>
-        </Hint>
-        <Avatar aria-hidden className="shrink-0">
-          <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
-        </Avatar>
+        <span className="flex shrink-0 items-center gap-1">
+          <HeaderBack label="Back to the inbox" onClick={onBack} />
+          <Avatar aria-hidden className="shrink-0">
+            <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
+          </Avatar>
+        </span>
         <span className="grid min-w-0 flex-1 leading-tight">
-          <h2 className="font-heading truncate text-[0.891rem] font-medium">{who}</h2>
+          <h2 className={cn("truncate", dashboardCardHeadingClassName)}>{who}</h2>
           {address && address !== who ? <span className="truncate text-xs text-muted-foreground">{address}</span> : null}
         </span>
         <PanelReopenButton side="right" label="Show the email" />

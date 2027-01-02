@@ -10,7 +10,8 @@ A tab of each program, `/programs/<program>?view=history`: the workouts logged i
 
 ## On the right
 
-- Its details, the records it broke, each exercise with its sets, and the coach's notes (`coach-notes.md`).
+- **Details** has up to three tabs. General has the day, minutes, sets done, total lifted, how hard it was and the workout's note. Records lists what it broke, and is left out when it broke none. Exercises has each exercise with its sets.
+- **Coach notes** is a block of its own under Details, since the coach writes there (`coach-notes.md`).
 - **Change a past set:** click "60 kg × 5", type, Enter. Records and charts follow. Next time's weights never move.
 - **Open** logs or changes it in the middle. **Do this again** starts a new one with the same exercises and last time's weights.
 - **Delete** moves it to the program's Bin for 30 days, without asking. A calendar day it was on goes back to planned (`the-bin.md`).

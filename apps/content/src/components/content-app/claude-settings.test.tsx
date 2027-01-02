@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ClaudeKeyStatus } from "@/lib/content-app/claude-key"
 
-/** The ⋮ of Projects, under Claude (`workspace/docs/claude-key.md`): the key shown once, and the two buttons that ask first. */
+/** The ⋮ of Projects, under Claude (`workspace/docs/claude-key.md`): the key shown once, and the two buttons that ask first, in the view's footer. */
 
 const site = vi.hoisted(() => ({ status: null as ClaudeKeyStatus | null, made: 0, off: 0 }))
 
@@ -36,7 +36,7 @@ async function show() {
   await act(async () =>
     root.render(
       <TooltipProvider>
-        <ClaudeSettings />
+        <ClaudeSettings frame={{ title: "Claude", onLeave: () => undefined }} />
       </TooltipProvider>
     )
   )
@@ -64,6 +64,10 @@ describe("the Claude tab", () => {
   it("makes a key at the first click and shows it, and not again once the tab is left", async () => {
     await show()
     expect(host.textContent).toContain("No key yet")
+    // In the view's footer, which stays in sight, never in the part that scrolls.
+    const make = [...host.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Make a key")
+    expect(make?.closest("[data-slot=scroll-area]")).toBeNull()
+    expect(host.querySelector("[data-slot=scroll-area]")?.textContent).toContain("No key yet")
     await click("Make a key")
     expect(shownKey()).toBe("cck_key-number-1")
     expect(host.textContent).toContain("Made just now. Not used yet.")

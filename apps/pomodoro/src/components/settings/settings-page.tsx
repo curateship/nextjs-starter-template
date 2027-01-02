@@ -222,19 +222,16 @@ export function SettingsPage({
           activeTab={activeTab}
         />
 
-        {/* The app's own card, always drawn so an admin can see at a glance
-            whether this app added any settings of its own.
+        {/* The app's own card, left out when the app has no settings here
+            (Tyler's polish pick, 1 Jan 2027): most of them are in the left ⋮
+            of its dashboards.
 
             Called "App settings" rather than the app's own name: the name is an
             editable field, so the card would rename itself the moment somebody
             changed it, and an admin already knows which app they are in. */}
-        <SettingsTabGroup
-          storageId="settings-rail-app"
-          title="App settings"
-          groups={appRows.length > 0 ? [{ tabs: appRows }] : []}
-          empty="This app has no settings of its own."
-          activeTab={activeTab}
-        />
+        {appRows.length > 0 ? (
+          <SettingsTabGroup storageId="settings-rail-app" title="App settings" groups={[{ tabs: appRows }]} activeTab={activeTab} />
+        ) : null}
       </div>
 
       <div className="min-w-0 flex-1">
@@ -328,14 +325,11 @@ function SettingsTabGroup({
   storageId,
   title,
   groups,
-  empty,
   activeTab,
 }: {
   storageId: string
   title: string
   groups: readonly SettingsTabGroupSection[]
-  /** What to say in place of the rows when there are none. */
-  empty?: string
   activeTab: SettingsTabId
 }) {
   return (
@@ -350,22 +344,11 @@ function SettingsTabGroup({
       className="px-2 data-[size=sm]:py-5"
       contentClassName="px-3 pt-4"
     >
-      {groups.length === 0 && empty ? (
-        // A sentence rather than a blank card: the card is drawn whether or not
-        // the app added anything, so it has to say which of the two this is.
-        <p className="pb-1 text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <nav className="flex flex-col gap-1">
-          {groups.map((group, index) => (
-            <SettingsTabSection
-              key={group.label ?? index}
-              label={group.label}
-              tabs={group.tabs}
-              activeTab={activeTab}
-            />
-          ))}
-        </nav>
-      )}
+      <nav className="flex flex-col gap-1">
+        {groups.map((group, index) => (
+          <SettingsTabSection key={group.label ?? index} label={group.label} tabs={group.tabs} activeTab={activeTab} />
+        ))}
+      </nav>
     </CollapsibleSettingsCard>
   )
 }

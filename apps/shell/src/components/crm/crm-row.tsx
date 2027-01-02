@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ListChecksIcon, PencilIcon, TextCursorInputIcon } from "lucide-react"
+import { ListChecksIcon, SettingsIcon, TextCursorInputIcon } from "lucide-react"
 
 import { PointAnchor } from "@/components/crm/point-anchor"
 import { ChoiceMenu } from "@/components/shared/choice-menu"
@@ -97,7 +97,7 @@ export function CrmRowMenu({
         ) : null}
         {changes.map(({ name, change }) => (
           <DropdownMenuItem key={name} onSelect={() => open(change)}>
-            <PencilIcon className="size-4" />
+            <SettingsIcon className="size-4" />
             Change {name.toLowerCase()}
           </DropdownMenuItem>
         ))}

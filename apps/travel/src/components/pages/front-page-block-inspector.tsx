@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeftIcon, EyeIcon, InfoIcon, MoveVerticalIcon } from "lucide-react"
+import { EyeIcon, InfoIcon, MoveVerticalIcon } from "lucide-react"
 
 import { AppFrontPageRowEditor } from "@/components/pages/app-front-page-row-editor"
 import { FrontPageRowContentEditor } from "@/components/pages/front-page-row-content-editor"
@@ -180,11 +180,8 @@ export function FrontPageBlockInspector({
   return (
     <RecordFrame
       hideLabel="Hide the block"
-      avatar={
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to the page's settings" onClick={onClose}>
-          <ArrowLeftIcon />
-        </Button>
-      }
+      avatar={null}
+      back={{ label: "Back to the page's settings", onClick: onClose }}
       title={draft.heading.trim() || "Untitled block"}
       line={appKind ? appKind.label : FRONT_PAGE_ROW_KIND_LABELS[kind]}
       body={

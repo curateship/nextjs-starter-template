@@ -19,6 +19,7 @@ import { RecordTabs, type RecordTabList } from "@/components/shared/record-tabs"
 export function RecordDetails({
   storageId,
   openWhen,
+  startShut,
   tabs,
   children,
 }: {
@@ -26,10 +27,14 @@ export function RecordDetails({
   storageId: string
   /** Opens the card when it turns true, such as for a line inside it that stops the save. */
   openWhen?: boolean
+  /** Folded until somebody opens it, as the Details over a conversation is. */
+  startShut?: boolean
 } & ({ tabs: RecordTabList; children?: undefined } | { tabs?: undefined; children: React.ReactNode })) {
-  if (tabs) return <RecordTabs icon={<InfoIcon />} storageId={storageId} title="Details" tabs={tabs} openWhen={openWhen} />
+  if (tabs) {
+    return <RecordTabs icon={<InfoIcon />} storageId={storageId} title="Details" tabs={tabs} openWhen={openWhen} startShut={startShut} />
+  }
   return (
-    <PanelCard icon={<InfoIcon />} storageId={storageId} title="Details" openWhen={openWhen}>
+    <PanelCard icon={<InfoIcon />} storageId={storageId} title="Details" openWhen={openWhen} startShut={startShut}>
       {children}
     </PanelCard>
   )

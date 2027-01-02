@@ -4,8 +4,7 @@ import { ActivityIcon, CalendarRangeIcon, ClipboardListIcon, MoonIcon, SendIcon,
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { checkInWeekWords } from "@/components/fitness/coaching/check-in"
 import type { ProgramsSectionProps } from "@/components/fitness/programs/programs-section"
-import { PanelCard } from "@/components/shared/panel-card"
-import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { RecordsList, useRecordsList, type ListColumn } from "@/components/shared/three-panel/records-list"
@@ -107,36 +106,34 @@ export function CheckInsSection({ page, search, frame, tabs, onChanged, clientNa
           title={`Week of ${formatShortDay(open.week)}`}
           hideLabel="Hide the check-in"
           body={
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              <RecordDetails storageId="fitness-check-in-details">
-                <PropertyRows>
-                  <PropertyFact icon={<CalendarRangeIcon />} label="Week" value={checkInWeekWords(open.week)} />
+            <RecordDetails storageId="fitness-check-in-details">
+              <PropertyRows>
+                <PropertyFact icon={<CalendarRangeIcon />} label="Week" value={checkInWeekWords(open.week)} />
+                <PropertyFact
+                  icon={<WeightIcon />}
+                  label="Bodyweight"
+                  value={open.weightKg === null ? NONE : formatWeight(open.weightKg, unit)}
+                  tone={open.weightKg === null ? "empty" : undefined}
+                />
+                {CHECK_IN_SCORES.map((question) => (
                   <PropertyFact
-                    icon={<WeightIcon />}
-                    label="Bodyweight"
-                    value={open.weightKg === null ? NONE : formatWeight(open.weightKg, unit)}
-                    tone={open.weightKg === null ? "empty" : undefined}
+                    key={question.key}
+                    icon={SCORE_ICONS[question.key]}
+                    label={SHORT[question.key]}
+                    // Stress runs the other way from sleep and training, so each says what 5 means.
+                    tip={`1 is ${question.low.toLowerCase()}, 5 is ${question.high.toLowerCase()}.`}
+                    value={open[question.key] === null ? NONE : `${open[question.key]} of 5`}
+                    tone={open[question.key] === null ? "empty" : undefined}
                   />
-                  {CHECK_IN_SCORES.map((question) => (
-                    <PropertyFact
-                      key={question.key}
-                      icon={SCORE_ICONS[question.key]}
-                      label={SHORT[question.key]}
-                      // Stress runs the other way from sleep and training, so each says what 5 means.
-                      tip={`1 is ${question.low.toLowerCase()}, 5 is ${question.high.toLowerCase()}.`}
-                      value={open[question.key] === null ? NONE : `${open[question.key]} of 5`}
-                      tone={open[question.key] === null ? "empty" : undefined}
-                    />
-                  ))}
-                  <PropertyFact icon={<SendIcon />} label="Sent" value={formatDay(open.sentAt.slice(0, 10))} />
-                </PropertyRows>
-              </RecordDetails>
-              {open.note ? (
-                <PanelCard icon={<StickyNoteIcon />} storageId="fitness-check-in-note" title="Note">
-                  <p className="text-sm whitespace-pre-line [overflow-wrap:anywhere]">{open.note}</p>
-                </PanelCard>
-              ) : null}
-            </div>
+                ))}
+                <PropertyFact icon={<SendIcon />} label="Sent" value={formatDay(open.sentAt.slice(0, 10))} />
+                {open.note ? (
+                  <PropertyLong icon={<StickyNoteIcon />} label="Note">
+                    {open.note}
+                  </PropertyLong>
+                ) : null}
+              </PropertyRows>
+            </RecordDetails>
           }
         />
       ) : (

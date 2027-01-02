@@ -1,7 +1,7 @@
 import * as React from "react"
 
 import type { OpenWith } from "@/components/travel/new-activity"
-import { useLongPress } from "@/components/travel/use-long-press"
+import { useLongPress } from "@/lib/hooks/use-long-press"
 import { timeOfMinutes } from "@/lib/travel/day-hours"
 
 /** Marks one of a day's times, holding its minutes after the day's midnight. */

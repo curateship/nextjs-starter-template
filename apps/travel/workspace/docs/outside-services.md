@@ -111,7 +111,8 @@ can sign up, so each person gets 100 a day, counted from midnight UTC.
   counts everyone on the site and shows their emails, which only admins may see. It
   shows the lookups today, this month, and the five people who used the most this
   month, whatever range Overview is on. An admin adds it from the left ⋮'s Widgets
-  tab, since a saved Overview never gets a widget by itself. Its
+  tab, since a saved Overview never gets a widget by itself. An old link to
+  `/admin/settings/google-use` opens the Admin dashboard. Its
   first line says when the count starts over, on the reader's own clock:
   "Each person gets 100 Google lookups a day. The count starts again at 7:00
   PM." On a

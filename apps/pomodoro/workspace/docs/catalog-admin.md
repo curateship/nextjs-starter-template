@@ -105,7 +105,7 @@ Flowfly → Library → Backgrounds and Sounds, one component
 - **The open item has one Details card:** its video (playable, with the browser's
   own controls, muted), its still while the video is not ready, or a sound's wave
   with Play. Every line under it changes by a click and saves itself: Status,
-  Free or Pro, Hint, Tags, Kind, Artist, Source link, Licence and Licence note.
+  Free or Pro, Hint, Tags, Type, Artist, Source link, Licence and Licence note.
   There are no Preview, Files or Credits cards (Tyler, 15 Nov 2026: "the preview
   should also be playable", "Put the video in details", "remove these 2
   toggles"). Going Live still needs a picture, and a sound needs a file; a

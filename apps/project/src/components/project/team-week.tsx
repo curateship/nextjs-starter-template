@@ -8,6 +8,7 @@ import { awayWords, deadlineWords, dueWords } from "@/lib/project/due-days"
 import { MEETING_CHIP, meetingWords, timeRangeLabel, type DayMeeting } from "@/lib/project/meetings"
 import { dayBlocks, weekDays, weekHours, type WeekBlock } from "@/lib/project/week-view"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 /** One hour's height in the time grid. */
 const HOUR_PX = 48
@@ -133,7 +134,8 @@ export function TeamWeek({
                 aria-label={label}
                 onClick={() => onSelect(day)}
                 className={cn(
-                  "flex min-h-16 min-w-0 flex-col items-start gap-1 rounded-md border p-1.5 text-left text-xs hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "flex min-h-16 min-w-0 flex-col items-start gap-1 rounded-md border p-1.5 text-left text-xs hover:bg-accent/40",
+                  focusRing,
                   day === selected && "ring-2 ring-ring"
                 )}
               >
@@ -196,7 +198,8 @@ export function TeamWeek({
                 aria-label={label}
                 onClick={() => onSelect(day)}
                 className={cn(
-                  "grid w-full gap-1.5 rounded-md border p-2 text-left text-xs hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "grid w-full gap-1.5 rounded-md border p-2 text-left text-xs hover:bg-accent/40",
+                  focusRing,
                   day === selected && "ring-2 ring-ring"
                 )}
               >
@@ -241,7 +244,7 @@ function MeetingBlock({
           aria-label={`${block.meeting.title}, ${time}`}
           onClick={onPick}
           // A solid card under the chip's light wash, so the hour lines don't show through.
-          className="absolute overflow-hidden rounded bg-card text-left text-[11px] leading-tight focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className={cn("absolute overflow-hidden rounded bg-card text-left text-[11px] leading-tight", focusRing)}
           style={{ top: top + 1, height, left: `calc(${block.slot * width}% + 2px)`, width: `calc(${width}% - 4px)` }}
         >
           <span className={cn("block h-full px-1 py-0.5", MEETING_CHIP[block.meeting.color])}>

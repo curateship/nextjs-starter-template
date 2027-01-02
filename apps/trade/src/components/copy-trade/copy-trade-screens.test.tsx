@@ -206,7 +206,7 @@ describe("the Copying table", () => {
     const all = [copy({}), copy({ id: "two", name: "Ben", status: "paused" }), copy({ id: "three", name: "Cat" })]
     for (const one of [api.pauseCopy, api.resumeCopy, api.stopCopy]) one.mockResolvedValue(undefined)
     await section(all)
-    await click(button("Mass select"))
+    await click(button("Select"))
     const tick = async (row: number) => click(host.querySelectorAll("tbody tr")[row].querySelector("[role=checkbox]")!)
     await tick(0)
     await tick(1)

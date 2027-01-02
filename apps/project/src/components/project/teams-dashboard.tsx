@@ -14,6 +14,7 @@ import { type ListColumn, RecordsList, useRecordsList } from "@/components/share
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { WorkspacePanel } from "@/components/ui/resizable"
 import { createProjectTeam, deleteProjectTeam, type TeamDashboard, type TeamListRow } from "@/lib/api/project/teams"
+import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 import { browserTimeZone } from "@/lib/project/days"
@@ -25,6 +26,7 @@ import { TEAM_SORTS, type TeamsList, type TeamsSort } from "@/lib/project/teams-
 import { useListPage } from "@/lib/project/use-list-page"
 import { zoneLabel } from "@/lib/project/zone-rows"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 const USUAL = { sort: TEAM_SORTS[0], direction: "asc" } as const
 
@@ -73,7 +75,8 @@ function CountButton({
       // The row leaves a click on a button inside it alone (`TableRow`).
       onClick={onClick}
       className={cn(
-        "rounded-sm tabular-nums underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "rounded-sm tabular-nums underline-offset-4 hover:underline",
+        focusRing,
         late && "font-medium text-red-600 dark:text-red-400"
       )}
     >
@@ -82,9 +85,8 @@ function CountButton({
   )
 }
 
-function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`
-}
+/** "3 people": the count with its word, from the shell's one plural helper. */
+const counted = (count: number, one: string, many?: string) => `${count} ${plural(count, one, many)}`
 
 /**
  * The site admin's Teams dashboard (Tyler, 19 Oct 2026: "There should be a
@@ -280,8 +282,8 @@ function NewTeam({ onCreated }: { onCreated: () => unknown }) {
 /** A team with people or open projects can't go, so this says what is left and links to where it is moved. */
 function CantDeleteYet({ team, back, onLeave }: { team: TeamListRow; back: boolean; onLeave: () => void }) {
   const left = [
-    team.people ? plural(team.people, "person", "people") : null,
-    team.openProjects ? plural(team.openProjects, "open project", "open projects") : null,
+    team.people ? counted(team.people, "person", "people") : null,
+    team.openProjects ? counted(team.openProjects, "open project") : null,
   ].filter(Boolean)
   const link = "w-fit underline-offset-4 hover:underline"
   return (
@@ -293,12 +295,12 @@ function CantDeleteYet({ team, back, onLeave }: { team: TeamListRow; back: boole
         {team.people ? (
           // Opens the team's dashboard with its settings showing Members.
           <Link to="/teams/$teamId" params={{ teamId: team.id }} search={{ settings: "members" }} className={link}>
-            Remove its {plural(team.people, "person", "people")} in Members
+            Remove its {counted(team.people, "person", "people")} in Members
           </Link>
         ) : null}
         {team.openProjects ? (
           <Link to="/projects" search={{ team: team.id }} className={link}>
-            Archive its {plural(team.openProjects, "open project", "open projects")} on Projects
+            Archive its {counted(team.openProjects, "open project")} on Projects
           </Link>
         ) : null}
       </div>
@@ -318,7 +320,7 @@ function DeleteTeam({ team, onClose }: { team: TeamListRow; onClose: () => void 
       title={`Delete ${team.name}?`}
       description={
         team.archivedProjects
-          ? `It goes for good, with its ${plural(team.archivedProjects, "archived project", "archived projects")} and their tasks, check-ins and meetings. This can't be undone.`
+          ? `It goes for good, with its ${counted(team.archivedProjects, "archived project")} and their tasks, check-ins and meetings. This can't be undone.`
           : "It goes for good, with its check-ins and meetings. This can't be undone."
       }
       confirmLabel="Delete team"

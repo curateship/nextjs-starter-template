@@ -110,7 +110,7 @@ export function StickyHeader({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Toggle sidebar"
+              aria-label="Show or hide the left menu"
               onClick={toggleSidebar}
             >
               <PanelLeftIcon className="h-3.5 w-3.5" />

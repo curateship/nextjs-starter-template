@@ -123,7 +123,7 @@ export function CounterForm({
 
 /** How the counter works, for the card it is in. */
 export const COUNTER_TIP =
-  "Point a phone camera at the customer’s QR and it opens their code with a Mark used button on it. Their code can be typed in here instead, which is the way that always works."
+  "Point a phone camera at the customer's QR and it opens their code with a Mark used button on it. Their code can be typed in here instead, which is the way that always works."
 
 /** What the code turned out to be, in a sentence, with the one action it has. */
 function CounterResult({

@@ -200,7 +200,7 @@ describe("the Trips table's flags and Past by country (parts 1 and 2)", () => {
   it("ticks and counts a trip with two rows once", async () => {
     table(past(), { show: "past", group: "country" })
     await settle()
-    await click("Mass select")
+    await click("Select")
     const ticks = () => [...host.querySelectorAll<HTMLElement>('tbody [role="checkbox"]')]
     const ticked = () => ticks().map((tick) => tick.getAttribute("aria-checked") === "true")
     await act(async () => ticks()[1].click())
@@ -420,8 +420,10 @@ describe("Rename and Delete on a tag (part 9)", () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
     // The table was narrowed to another tag, so it stays there.
     expect(onTag).not.toHaveBeenCalled()
-    await press(button("More for Beach")!, "Enter")
-    await pickItem("Rename")
+    // The row's ⋮ is the shell's menu of actions, whose rows are buttons.
+    await click("More for Beach")
+    expect([...document.body.querySelectorAll('[aria-label="More for Beach"][data-slot="popover-content"] button')].map((each) => each.textContent)).toEqual(["Rename", "Delete"])
+    await click("Rename")
     expect(windowText()).toContain("every trip with this tag: 3 trips (1 in the Bin).")
     await rename("Sand")
     expect(renameTripTag).toHaveBeenLastCalledWith("Beach", "Sand")

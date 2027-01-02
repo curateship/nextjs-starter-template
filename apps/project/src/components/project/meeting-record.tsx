@@ -9,6 +9,7 @@ import {
   GlobeIcon,
   ListTodoIcon,
   Loader2Icon,
+  NotebookPenIcon,
   RepeatIcon,
   SettingsIcon,
   Trash2Icon,
@@ -100,7 +101,7 @@ export function MeetingSidePanel({
             label: "Join",
             icon: ExternalLinkIcon,
             primary: true,
-            act: () => void window.open(meeting.videoUrl!, "_blank", "noopener,noreferrer"),
+            href: meeting.videoUrl,
           },
         ]
       : []),
@@ -134,26 +135,36 @@ export function MeetingSidePanel({
         hideLabel="Hide the meeting"
         body={
           <>
-            <RecordDetails storageId="project-meeting-details">
-              <PropertyRows>
-                <PropertyFact icon={<CalendarIcon />} label="Day" value={shortDayLabel(occurrence.day)} />
-                <PropertyFact icon={<ClockIcon />} label="Time" value={otherZone ? `${time}, your time` : time} />
-                <PropertyFact
-                  icon={<RepeatIcon />}
-                  label="Repeats"
-                  value={repeatWords(meeting.day, meeting.repeatEvery) ?? "Never"}
-                  tone={meeting.repeatEvery ? undefined : "empty"}
-                />
-                <PropertyFact icon={<GlobeIcon />} label="Time zone" value={meeting.timeZone.replaceAll("_", " ")} />
-                <PropertyFact
-                  icon={<VideoIcon />}
-                  label="Video"
-                  value={meeting.videoUrl ? (meeting.service ?? "Video link") : "None"}
-                  tone={meeting.videoUrl ? undefined : "empty"}
-                />
-              </PropertyRows>
-            </RecordDetails>
-            <WhosComing meeting={meeting} myUserId={team.myUserId} />
+            <RecordDetails
+              storageId="project-meeting-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  lines: (
+                    <PropertyRows>
+                      <PropertyFact icon={<CalendarIcon />} label="Day" value={shortDayLabel(occurrence.day)} />
+                      <PropertyFact icon={<ClockIcon />} label="Time" value={otherZone ? `${time}, your time` : time} />
+                      <PropertyFact
+                        icon={<RepeatIcon />}
+                        label="Repeats"
+                        value={repeatWords(meeting.day, meeting.repeatEvery) ?? "Never"}
+                        tone={meeting.repeatEvery ? undefined : "empty"}
+                        tip={meeting.repeatEvery ? "An answer counts for every time the meeting repeats." : undefined}
+                      />
+                      <PropertyFact icon={<GlobeIcon />} label="Time zone" value={meeting.timeZone.replaceAll("_", " ")} />
+                      <PropertyFact
+                        icon={<VideoIcon />}
+                        label="Video"
+                        value={meeting.videoUrl ? (meeting.service ?? "Video link") : "None"}
+                        tone={meeting.videoUrl ? undefined : "empty"}
+                      />
+                    </PropertyRows>
+                  ),
+                },
+                { key: "people", name: "Who's coming", count: meeting.people.filter((person) => person.answer === "going").length || undefined, lines: <WhosComing meeting={meeting} myUserId={team.myUserId} /> },
+              ]}
+            />
             <NotesCard key={ownDay} meeting={meeting} day={ownDay} dayLabel={shortDayLabel(occurrence.day)} />
           </>
         }
@@ -193,40 +204,31 @@ function downloadCalendarFile(meeting: Meeting) {
 
 const ANSWER_WORDS: Record<MeetingAnswer, string> = { going: "Going", not_going: "Not going" }
 
+/** Who is invited and what each answered: the second tab of Details (Tyler, 1 Jan 2027: one block with tabs). */
 function WhosComing({ meeting, myUserId }: { meeting: Meeting; myUserId: string }) {
-  const going = meeting.people.filter((person) => person.answer === "going").length
-  return (
-    <PanelCard
-      storageId="project-meeting-people"
-      title="Who's coming"
-      meta={going ? `${going} going` : undefined}
-      tip={meeting.repeatEvery ? "An answer counts for every time the meeting repeats." : undefined}
-    >
-      {meeting.people.length ? (
-        <ul className="grid gap-2">
-          {meeting.people.map((person) => (
-            <li key={person.id} className="flex items-center gap-3 text-sm">
-              <PersonAvatar name={person.name} avatarUrl={person.avatarUrl} />
-              {/* The answer goes under the name, which a narrow panel cut to one letter beside it. */}
-              <span className="grid min-w-0 flex-1">
-                <span className="truncate">
-                  {person.name}
-                  {person.id === myUserId ? " (you)" : ""}
-                </span>
-                <span className={cn("truncate text-xs", person.answer === "going" ? "text-foreground" : "text-muted-foreground")}>
-                  {person.answer ? ANSWER_WORDS[person.answer] : "No answer yet"}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Nobody is invited yet.
-          {meeting.canEdit ? " Add people with Change meeting." : ""}
-        </p>
-      )}
-    </PanelCard>
+  return meeting.people.length ? (
+    <ul className="grid gap-2">
+      {meeting.people.map((person) => (
+        <li key={person.id} className="flex items-center gap-3 text-sm">
+          <PersonAvatar name={person.name} avatarUrl={person.avatarUrl} />
+          {/* The answer goes under the name, which a narrow panel cut to one letter beside it. */}
+          <span className="grid min-w-0 flex-1">
+            <span className="truncate">
+              {person.name}
+              {person.id === myUserId ? " (you)" : ""}
+            </span>
+            <span className={cn("truncate text-xs", person.answer === "going" ? "text-foreground" : "text-muted-foreground")}>
+              {person.answer ? ANSWER_WORDS[person.answer] : "No answer yet"}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="text-sm text-muted-foreground">
+      Nobody is invited yet.
+      {meeting.canEdit ? " Add people with Change meeting." : ""}
+    </p>
   )
 }
 
@@ -290,6 +292,7 @@ function NotesCard({
 
   return (
     <PanelCard
+      icon={<NotebookPenIcon />}
       storageId="project-meeting-notes"
       title="Notes"
       meta={state.kind === "ready" && state.notes.updatedAt ? `${dayLabel}, changed by ${state.notes.updatedBy ?? "a former member"}` : dayLabel}

@@ -1,19 +1,14 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { EllipsisVerticalIcon, MegaphoneIcon, XIcon } from "lucide-react"
+import { EllipsisVerticalIcon, MegaphoneIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react"
 
 import { PersonAvatar } from "@/components/project/task-bits"
 import { FormButtons } from "@/components/shared/clicked-dropdown"
 import { DropdownView } from "@/components/shared/dropdown-view"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import type { ActionView } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -33,6 +28,7 @@ import { getProjectErrorMessage } from "@/lib/project/errors"
 import { ANNOUNCEMENT_KINDS, ANNOUNCEMENT_KIND_LABEL, LIMITS, type AnnouncementKind } from "@/lib/project/rules"
 import { cn } from "@/lib/utils"
 import { useTeamId } from "@/lib/project/team-scope"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 /**
  * Each importance's bar and megaphone (Tyler, 7 Nov 2026: "make this a
@@ -88,6 +84,7 @@ export function AnnouncementCard({
   const router = useRouter()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   const [confirmTakeDown, setConfirmTakeDown] = React.useState(false)
+  const [menuOpen, setMenuOpen] = React.useState(false)
   const by = announcement.by?.name ?? "A former member"
   const look = KIND_LOOK[announcement.kind]
 
@@ -127,19 +124,37 @@ export function AnnouncementCard({
         </span>
       </p>
       {canRun ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <FoldingMenu
+          fit
+          label="Announcement options"
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          trigger={
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Announcement options" disabled={busy}>
               <EllipsisVerticalIcon className="size-4" />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onSelect={onReplace}>Post a new one</DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onSelect={() => setConfirmTakeDown(true)}>
-              Take down
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          }
+        >
+          <MenuAction
+            icon={<PlusIcon />}
+            onClick={() => {
+              setMenuOpen(false)
+              onReplace()
+            }}
+          >
+            Post a new one
+          </MenuAction>
+          <MenuAction
+            icon={<Trash2Icon />}
+            destructive
+            onClick={() => {
+              setMenuOpen(false)
+              setConfirmTakeDown(true)
+            }}
+          >
+            Take down
+          </MenuAction>
+        </FoldingMenu>
       ) : null}
       <Tooltip>
         <TooltipTrigger asChild>
@@ -186,7 +201,7 @@ function ReadBy({ readers }: { readers: Readers }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className="rounded hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <button type="button" className={cn("rounded hover:text-foreground hover:underline", focusRing)}>
           Read by {readers.seen.length} of {total}
         </button>
       </PopoverTrigger>

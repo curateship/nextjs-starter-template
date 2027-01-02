@@ -59,7 +59,7 @@ export function Block({
 /** The grey row at a block's foot: its own controls, and the bin last. */
 export function BlockFoot({ label, onRemove, children }: { label: string; onRemove: () => void; children?: React.ReactNode }) {
   return (
-    <div contentEditable={false} className="flex min-h-10 flex-wrap items-center gap-2 border-t bg-muted/40 px-2 py-1">
+    <div contentEditable={false} className="flex min-h-10 flex-wrap items-center gap-2 border-t bg-muted/50 px-2 py-1">
       {children}
       <Tooltip>
         <TooltipTrigger asChild>

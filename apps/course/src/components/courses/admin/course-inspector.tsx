@@ -8,11 +8,11 @@ import {
   useInspectorCollapseAll,
 } from "@/components/shared/inspector-card"
 import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -475,7 +475,8 @@ export function CourseInspector({
         </InspectorCollapseAllProvider>
       </ScrollArea>
 
-      <ConfirmDialog
+      {/* Asked at Delete chapter, in a dropdown and not a window (UI standard). */}
+      <QuestionDropdown
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="Delete this chapter?"

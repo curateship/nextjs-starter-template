@@ -28,7 +28,7 @@ type PhotoTest = NonNullable<Own["photoTest"]>
 
 /**
  * The member's own Tinder profile, a row of Phone and profile (`?open=me`).
- * The profile as the phone last read it; the AI's suggested photo order, bio
+ * The profile as the phone last read it, a tab of Details; the AI's suggested photo order, bio
  * and prompt answers, each with before and after and its own Apply (Tyler, 18
  * Oct 2026: "nothing changes until you press Apply"), and Undo for the last
  * one; under an applied one, what the two weeks before and after it came to
@@ -144,31 +144,44 @@ export function MyProfileRecord() {
         footer={<RecordFooter kind="dating-profile" defaults={["read", "review"]} label="More for your profile" actions={own ? [readIt, reviewIt] : [readIt]} />}
         body={
           <>
-            <RecordDetails storageId="date-me-details">
-              <PropertyRows>
-                <PropertyFact icon={<ScanSearchIcon />} label="Read" value={own ? <PropertyDate value={own.readAt} time /> : "-"} tone={own ? "plain" : "empty"} tip="Reading it lets the AI suggest a photo order, a bio and new prompt answers. Nothing changes on Tinder until you click Apply on a suggestion." />
-                <PropertyFact icon={<ClockIcon />} label="Reviewed" value={own?.reviewMadeAt ? <PropertyDate value={own.reviewMadeAt} time /> : "-"} tone={own?.reviewMadeAt ? "plain" : "empty"} />
-                {reading ? <PropertyFact icon={<SmartphoneIcon />} label="Reading it" value={phoneReadWords(reading)} /> : null}
-              </PropertyRows>
-            </RecordDetails>
-
-            {own && (own.photoIds.length || own.bio || (own.before && !review)) ? (
-              <PanelCard icon={<UserRoundIcon />} storageId="date-me-profile" title="Your Tinder profile">
-                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-                  {own.photoIds.length ? <PhotoGrid title="Your Tinder photos" ids={own.photoIds} onOpen={openPicture} /> : null}
-                  {own.bio ? <p className="leading-relaxed whitespace-pre-line">{own.bio}</p> : null}
-                  {own.before && !review ? (
-                    <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
-                      Your last applied change can still be undone.
-                      <Button type="button" variant="ghost" size="sm" disabled={busy === "undo"} onClick={onUndo}>
-                        {busy === "undo" ? <Loader2Icon className="animate-spin" /> : null}
-                        Undo
-                      </Button>
-                    </p>
-                  ) : null}
-                </div>
-              </PanelCard>
-            ) : null}
+            <RecordDetails
+              storageId="date-me-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  lines: (
+                    <PropertyRows>
+                      <PropertyFact icon={<ScanSearchIcon />} label="Read" value={own ? <PropertyDate value={own.readAt} time /> : "-"} tone={own ? "plain" : "empty"} tip="Reading it lets the AI suggest a photo order, a bio and new prompt answers. Nothing changes on Tinder until you click Apply on a suggestion." />
+                      <PropertyFact icon={<ClockIcon />} label="Reviewed" value={own?.reviewMadeAt ? <PropertyDate value={own.reviewMadeAt} time /> : "-"} tone={own?.reviewMadeAt ? "plain" : "empty"} />
+                      {reading ? <PropertyFact icon={<SmartphoneIcon />} label="Reading it" value={phoneReadWords(reading)} /> : null}
+                    </PropertyRows>
+                  ),
+                },
+                // The profile as the phone last read it, which was a block of its own until 1 Jan 2027.
+                own && (own.photoIds.length || own.bio || (own.before && !review))
+                  ? {
+                      key: "profile",
+                      name: "Profile",
+                      lines: (
+                        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+                          {own.photoIds.length ? <PhotoGrid title="Your Tinder photos" ids={own.photoIds} onOpen={openPicture} /> : null}
+                          {own.bio ? <p className="leading-relaxed whitespace-pre-line">{own.bio}</p> : null}
+                          {own.before && !review ? (
+                            <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
+                              Your last applied change can still be undone.
+                              <Button type="button" variant="ghost" size="sm" disabled={busy === "undo"} onClick={onUndo}>
+                                {busy === "undo" ? <Loader2Icon className="animate-spin" /> : null}
+                                Undo
+                              </Button>
+                            </p>
+                          ) : null}
+                        </div>
+                      ),
+                    }
+                  : null,
+              ]}
+            />
 
             {own ? (
               <PanelCard icon={<SparklesIcon />} storageId="date-me-review" title="What the AI suggests">

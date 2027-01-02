@@ -181,7 +181,7 @@ describe("duplicating a note", () => {
     const video = await savedVideo()
     const copy = await duplicateNote(user.id, video.id)
     const row = await rowOf(copy.id)
-    expect(copy.title).toBe("Copy of Me at the zoo")
+    expect(copy.title).toBe("Me at the zoo (copy)")
     expect(row.videoMediaId).toBe(video.mediaId)
     expect(row.actionPlan).toEqual([
       { text: "Visit the zoo", done: false },

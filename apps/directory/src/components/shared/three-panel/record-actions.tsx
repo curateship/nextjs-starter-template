@@ -112,7 +112,12 @@ export function rowAfter(ids: readonly string[], openId: string | undefined, gon
   return ids.slice(at + 1).find(stays) ?? ids.slice(0, Math.max(0, at)).reverse().find(stays)
 }
 
-/** Opens the record's public page in a new tab. A draft has none, so it says so, or shows how it will look. */
+/**
+ * Opens the record's public page in a new tab, as a real link. A draft has no
+ * page, so a click says so, or the link shows how it will look (`preview`).
+ * With `flush` it can't be a link, because the save has to start first: then
+ * the page is opened for it, as before.
+ */
 export function pageAction({
   word,
   path,
@@ -129,18 +134,20 @@ export function pageAction({
   flush?: () => Promise<boolean>
 }): RecordAction {
   const draft = !published && preview
-  return {
+  const href = draft || path
+  const action = {
     tick: "page",
     label: draft ? "See it as a page" : "Open its page",
     short: "Page",
     icon: ExternalLinkIcon,
+    refusal: !published && !preview ? `A draft has no public page. Publish the ${word} and this opens it.` : null,
+  }
+  if (!flush) return { ...action, href }
+  return {
+    ...action,
     act: () => {
-      if (!published && !preview) {
-        showErrorToast(`A draft has no public page. Publish the ${word} and this opens it.`)
-        return
-      }
-      void flush?.()
-      window.open(draft ? preview : path, "_blank", "noopener")
+      void flush()
+      window.open(href, "_blank", "noopener")
     },
   }
 }

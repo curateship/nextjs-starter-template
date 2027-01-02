@@ -403,10 +403,13 @@ Saved tab.
 - **Details**, between the header and the messages, starts folded to its headings,
   so the messages have the room. The fold icon in the header opens them all. Open,
   it takes at most 45% of the screen's height and scrolls by itself, with a shadow
-  under it so it stands apart from the messages. Its groups are Details (name, email, company, phone), Deal
-  (status, worth, tags), Follow up (date, note) and Files (every file the
-  conversation carried). `src/components/crm/lead-details.tsx` draws them, for a lead with no
-  conversation too.
+  under it so it stands apart from the messages. Details is one block with three
+  tabs (Tyler, 1 Jan 2027: "Consolidate them into as one blocks with 3 tabs that make
+  sense"): General (name, email, company, phone), Deal (status, worth, tags) and
+  Follow up (date, note), whose "i" at the end of the row says what happens on the
+  day. Until that day they were three blocks. Files (every file the conversation
+  carried) is a block of its own under it. `src/components/crm/lead-details.tsx`
+  draws Details, for a lead with no conversation too.
 - **The ⋮** is last in the footer under the reply box: Mark unread, Not a robot or Move
   to Other, Forward, Summarise, Add to subscribers or Open in Subscribers, and
   Block this address. A ticked one is a button in that footer.
@@ -689,6 +692,11 @@ picked "Send a reply later" on 25 Nov 2026, and on 30 Dec 2026: "the send later
 should be its own button"), so a quote written at 11:40 PM can
 arrive at 9 AM. Its three picks are Tomorrow morning, Monday morning (each
 9 AM, with the time shown beside it) and Pick a time, a day and a time.
+
+- **Pick a time and Change are one view** (`PickTimeView` in
+  `src/components/crm/send-later.tsx`): the day, the time, and the button that
+  finishes in the dropdown's grey footer, "Schedule" or "Move it". Change opens it
+  as a dropdown from its own button.
 
 - **The moment is worked out in the person's own clock** and sent to the
   server exact, so there is no site time zone to guess
@@ -1055,7 +1063,9 @@ of days is the CRM settings ⋮'s "Unanswered mail" row: Off, or after 1, 2,
   pill is not drawn.
 - **The Outbox pill** sits after Waiting on a laptop only: the mail this
   server would have sent, one row each, the open one on the right as it
-  would have arrived (`outbox-panels.tsx`). A live server keeps none.
+  would have arrived (`outbox-panels.tsx`). A live server keeps none. The dot
+  after its subject is grey and says "Not really sent", the words of its
+  Status line.
 
 ## A notice when mail lands
 

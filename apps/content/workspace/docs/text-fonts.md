@@ -100,13 +100,14 @@ a few KB each; the heaviest flag is about 250 KB.
 Every face ships twice, and the two copies must stay in step or an export
 wraps its lines differently from the preview:
 
-- The browser loads woff2 files from `public/fonts/`. Four are declared in
-  `src/theme.css`. Anton, Fredoka, Instrument Serif and Geist Mono are
-  declared in the app's own
+- The browser loads woff2 files from `public/fonts/`. The shell's
+  `src/theme.css` declares the faces every app has. Content's own seven,
+  Playfair Display, Space Grotesk, Caveat, Anton, Fredoka, Instrument Serif
+  and Geist Mono, are declared in the app's own
   `src/components/video-editor/text-fonts.css`, because `theme.css` belongs to
-  the shell and must not be edited again; the editor, the carousel studio and
-  the caption look's fields import it. A face is only downloaded once
-  something on screen uses it.
+  the shell and an app never edits it. `src/app/options.ts` imports that file,
+  so every page has them. A face is only downloaded once something on screen
+  uses it.
 - The server's rasterizer loads ttf files from
   `src/server/assets/`, listed in `src/server/video/text-font-files.ts`. The
   family name inside each ttf must match the `svgFamily` in

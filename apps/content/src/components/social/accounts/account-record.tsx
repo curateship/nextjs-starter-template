@@ -25,8 +25,8 @@ import { NumberCard } from "@/components/phone-numbers/number-card"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PropertyDate, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { PanelCard } from "@/components/shared/panel-card"
 import { RecordDetails } from "@/components/shared/record-details"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -39,8 +39,8 @@ import { AppProfileCard } from "@/components/social/accounts/app-profile-card"
 import { BanCard } from "@/components/social/accounts/ban-card"
 import { EmailedCodeCard } from "@/components/social/accounts/emailed-code-card"
 import { LinkedinAccountCard } from "@/components/social/accounts/linkedin-account-card"
-import { RedditHealthCard } from "@/components/social/accounts/reddit-health-card"
-import { RedditResultsCard } from "@/components/social/accounts/reddit-results-card"
+import { RedditHealthLines } from "@/components/social/accounts/reddit-health-card"
+import { RedditResultsLines } from "@/components/social/accounts/reddit-results-card"
 import { XAccountCard } from "@/components/social/accounts/x-account-card"
 import { NetworkIcon } from "@/components/social/network-icon"
 import { X_REACH_HINT, xReachWords } from "@/components/social/x/x-words"
@@ -281,54 +281,69 @@ export function AccountRecord({
               { key: "history", name: "History", lines: <AccountHistoryPanel accountId={row.id} /> },
             ]}
           />
-          <PanelCard icon={<ScanEyeIcon />} storageId="content-account-last-read" title="Last read">
-            <>
-              <PropertyRows>
-                {row.platform === "youtube" ? (
-                  <PropertyFact icon={<KeyRoundIcon />} label="Signed in" value={row.handle ? handleWords("youtube", row.handle) : "Not yet"} tone={row.handle ? "plain" : "empty"} />
-                ) : null}
-              <PropertyFact
-                icon={<CakeIcon />}
-                label={row.platform === "linkedin" ? "Signed in" : ["reddit", "medium", "x"].includes(row.platform) ? "Age" : "On the network"}
-                value={age ?? "Not read yet"}
-                tone={age ? "plain" : "empty"}
-              />
-              <PropertyFact
-                icon={<UsersIcon />}
-                label={reddit ? "Karma" : row.platform === "youtube" ? "Subscribers" : "Followers"}
-                value={followers === null ? "Not read yet" : reddit ? followers.toLocaleString() : countWords(followers)}
-                tone={followers === null ? "empty" : "plain"}
-              />
-              <PropertyFact
-                icon={<ClockIcon />}
-                label={reddit ? "Last comment" : row.platform === "medium" ? "Last writing" : row.platform === "youtube" ? "Last upload" : "Last post"}
-                value={row.lastPostedAt ? <PropertyDate value={row.lastPostedAt} /> : "Never"}
-                tone={row.lastPostedAt ? "plain" : "empty"}
-              />
-              {row.shadowbanned === null ? null : (
-                <PropertyFact icon={<EyeIcon />} label="Shadowbanned" value={row.shadowbanned ? "Yes" : "No"} tone={row.shadowbanned ? "wrong" : "plain"} />
-              )}
-              {row.platform === "x" && row.x.reach ? <PropertyFact icon={<GaugeIcon />} label="Reach" value={xReachWords(row.x.reach)} tip={X_REACH_HINT} /> : null}
-              {row.platform === "linkedin" && row.linkedin.seen ? (
-                <PropertyFact
-                  icon={<GaugeIcon />}
-                  label="Comments"
-                  value={LINKEDIN_SEEN_WORDS[row.linkedin.seen]}
-                  tip="Content's best guess from its weekly look for the account's latest comments, as a stranger sees them. LinkedIn never says."
-                />
-              ) : null}
-              {row.platform === "linkedin" && row.linkedin.premium ? <PropertyFact icon={<CrownIcon />} label="Premium" value="Yes" /> : null}
-              <PropertyFact icon={<GlobeIcon />} label="Goes out through" {...wayOut(row)} />
-              </PropertyRows>
-              {row.platform === "youtube" && !row.handle ? (
-                <DetailNote>
-                  {row.profile
-                    ? `Sign in to YouTube in its browser profile, ${row.profile.name}, then click Check now.`
-                    : "Pick a browser profile under Runs on, sign in to YouTube there, then click Check now."}
-                </DetailNote>
-              ) : null}
-            </>
-          </PanelCard>
+          {/* What the network says of it is one block. A Reddit account's has a tab each for its last read,
+              how a stranger sees it and how its comments did. Any other network's is Last read alone. */}
+          <RecordTabs
+            icon={<ScanEyeIcon />}
+            storageId="content-account-last-read"
+            title={reddit ? "On Reddit" : "Last read"}
+            tabs={[
+              {
+                key: "last-read",
+                name: "Last read",
+                lines: (
+                  <>
+                    <PropertyRows>
+                      {row.platform === "youtube" ? (
+                        <PropertyFact icon={<KeyRoundIcon />} label="Signed in" value={row.handle ? handleWords("youtube", row.handle) : "Not yet"} tone={row.handle ? "plain" : "empty"} />
+                      ) : null}
+                    <PropertyFact
+                      icon={<CakeIcon />}
+                      label={row.platform === "linkedin" ? "Signed in" : ["reddit", "medium", "x"].includes(row.platform) ? "Age" : "On the network"}
+                      value={age ?? "Not read yet"}
+                      tone={age ? "plain" : "empty"}
+                    />
+                    <PropertyFact
+                      icon={<UsersIcon />}
+                      label={reddit ? "Karma" : row.platform === "youtube" ? "Subscribers" : "Followers"}
+                      value={followers === null ? "Not read yet" : reddit ? followers.toLocaleString() : countWords(followers)}
+                      tone={followers === null ? "empty" : "plain"}
+                    />
+                    <PropertyFact
+                      icon={<ClockIcon />}
+                      label={reddit ? "Last comment" : row.platform === "medium" ? "Last writing" : row.platform === "youtube" ? "Last upload" : "Last post"}
+                      value={row.lastPostedAt ? <PropertyDate value={row.lastPostedAt} /> : "Never"}
+                      tone={row.lastPostedAt ? "plain" : "empty"}
+                    />
+                    {row.shadowbanned === null ? null : (
+                      <PropertyFact icon={<EyeIcon />} label="Shadowbanned" value={row.shadowbanned ? "Yes" : "No"} tone={row.shadowbanned ? "wrong" : "plain"} />
+                    )}
+                    {row.platform === "x" && row.x.reach ? <PropertyFact icon={<GaugeIcon />} label="Reach" value={xReachWords(row.x.reach)} tip={X_REACH_HINT} /> : null}
+                    {row.platform === "linkedin" && row.linkedin.seen ? (
+                      <PropertyFact
+                        icon={<GaugeIcon />}
+                        label="Comments"
+                        value={LINKEDIN_SEEN_WORDS[row.linkedin.seen]}
+                        tip="Content's best guess from its weekly look for the account's latest comments, as a stranger sees them. LinkedIn never says."
+                      />
+                    ) : null}
+                    {row.platform === "linkedin" && row.linkedin.premium ? <PropertyFact icon={<CrownIcon />} label="Premium" value="Yes" /> : null}
+                    <PropertyFact icon={<GlobeIcon />} label="Goes out through" {...wayOut(row)} />
+                    </PropertyRows>
+                    {row.platform === "youtube" && !row.handle ? (
+                      <DetailNote>
+                        {row.profile
+                          ? `Sign in to YouTube in its browser profile, ${row.profile.name}, then click Check now.`
+                          : "Pick a browser profile under Runs on, sign in to YouTube there, then click Check now."}
+                      </DetailNote>
+                    ) : null}
+                  </>
+                ),
+              },
+              reddit ? { key: "health", name: "How Reddit sees it", lines: <RedditHealthLines account={row} /> } : null,
+              reddit && row.results ? { key: "comments", name: "Its comments", count: row.results.sent || undefined, lines: <RedditResultsLines account={row} /> } : null,
+            ]}
+          />
           {row.banScreen ? (
             <BanCard
               ban={
@@ -358,8 +373,6 @@ export function AccountRecord({
           {appNetwork ? <AppProfileCard accountId={row.id} network={appNetwork} /> : null}
           {row.platform === "x" ? <XAccountCard account={row} onChanged={onChanged} /> : null}
           {row.platform === "linkedin" ? <LinkedinAccountCard account={row} onChanged={onChanged} /> : null}
-          {reddit ? <RedditHealthCard account={row} /> : null}
-          {reddit ? <RedditResultsCard account={row} /> : null}
         </>
       }
       footer={<RecordFooter kind="content-account" defaults={["check", "back"]} label="More for this account" actions={actions} />}

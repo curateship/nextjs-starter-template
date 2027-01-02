@@ -21,6 +21,8 @@ import { dayOffNote } from "@/lib/project/days-off"
 import { TASK_PRIORITIES, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type ProjectColor, isOpenStatus } from "@/lib/project/rules"
 import { useDaysOff } from "@/lib/project/use-days-off"
 import { useTaskChange } from "@/lib/project/use-task-change"
+import { focusRing } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
 
 /**
  * The List's Status, Priority, Assigned to and Due cells, and the status dot
@@ -33,8 +35,10 @@ import { useTaskChange } from "@/lib/project/use-task-change"
  */
 
 /** The cell's own look, kept, with a hover that says it can be clicked. */
-const CELL_TRIGGER =
-  "-mx-1.5 inline-flex min-h-7 max-w-[calc(100%+0.75rem)] cursor-pointer items-center gap-2 rounded-md px-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-expanded:bg-muted"
+const CELL_TRIGGER = cn(
+  "-mx-1.5 inline-flex min-h-7 max-w-[calc(100%+0.75rem)] cursor-pointer items-center gap-2 rounded-md px-1.5 text-left hover:bg-muted aria-expanded:bg-muted",
+  focusRing
+)
 
 /** The status, as its badge in the Status column or as a dot before the title. */
 export function StatusCellMenu({ task, look }: { task: TaskCard; look: "badge" | "dot" }) {
@@ -49,7 +53,7 @@ export function StatusCellMenu({ task, look }: { task: TaskCard; look: "badge" |
           className={
             look === "dot"
               ? // A bigger target than the dot itself.
-                "-ml-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-expanded:bg-muted"
+                cn("-ml-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-muted aria-expanded:bg-muted", focusRing)
               : CELL_TRIGGER
           }
         >

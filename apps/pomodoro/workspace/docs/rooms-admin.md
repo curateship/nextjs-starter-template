@@ -32,8 +32,9 @@ again rather than staying blank until a reload.
 ## A room on the right
 
 A room opens in the right panel of Flowfly → Rooms (`?open=<id>`), with its
-Details, Reports, Invites, Room bans, Weekly rule and Chat as cards; see
-[The Flowfly admin dashboard](admin-dashboard.md). Room settings in its ⋮
+Details, its Chat, and one Activity card with Reports, Invites and Bans as
+tabs. Its weekly rule is in Details, with a line that opens the weekly room.
+See [The Flowfly admin dashboard](admin-dashboard.md). Room settings in its ⋮
 drops the form that changes it:
 
 - **Name and who can find it** (Listed on Browse rooms, or Invite link only).

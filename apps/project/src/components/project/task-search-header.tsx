@@ -16,6 +16,7 @@ import { searchProjectTasks, type SearchHit } from "@/lib/api/project/finding"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { LIMITS } from "@/lib/project/rules"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 /** A match's id in the page, for the box to name the marked one to a screen reader. */
 const hitDomId = (listId: string, hit: SearchHit) => `${listId}-${hit.id}`
@@ -196,7 +197,8 @@ function SearchView({ back, onLeave, onClose }: ActionView) {
                       aria-selected={hit === markedHit}
                       onClick={() => openHit(hit)}
                       className={cn(
-                        "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent/60",
+                        focusRing,
                         hit === markedHit && "bg-accent"
                       )}
                     >

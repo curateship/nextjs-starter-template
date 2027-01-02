@@ -58,7 +58,7 @@ export function AdminUploadsDashboard({ data }: { data: FlowflyDataOf<"uploads">
       filters={[
         {
           key: "purpose",
-          label: "Kind",
+          label: "Type",
           options: [
             { value: "background", label: "Background" },
             { value: "sound", label: "Sound" },

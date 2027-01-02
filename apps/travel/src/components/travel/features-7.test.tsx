@@ -403,7 +403,7 @@ describe("adding several to a trip (part 2)", () => {
   async function pickAll(sort?: "name") {
     saved = [place("Tofu"), place("Ramen"), place("Sushi")]
     await draw({ sort }, [trip("Tokyo")])
-    await click("Mass select")
+    await click("Select")
     for (const name of ["Tofu", "Ramen", "Sushi"]) {
       await act(async () => host.querySelector<HTMLElement>(`[aria-label="Tick ${name}"]`)!.click())
     }
@@ -454,7 +454,7 @@ describe("adding several to a trip (part 2)", () => {
   it("is not offered in the Bin", async () => {
     saved = [place("Tofu", { deletedAt: new Date().toISOString() })]
     await draw({ tab: "bin" }, [trip("Tokyo")])
-    await click("Mass select")
+    await click("Select")
     await act(async () => host.querySelector<HTMLElement>('[aria-label="Tick Tofu"]')!.click())
     await click("1 selected")
     expect(button("Delete for good")).toBeDefined()
@@ -733,7 +733,7 @@ describe("By country (part 5)", () => {
     await draw({ group: "country" })
     const spans = () => [...host.querySelectorAll("tbody td[colspan]")].map((cell) => cell.getAttribute("colspan"))
     expect(new Set(spans())).toEqual(new Set(["4"]))
-    await click("Mass select")
+    await click("Select")
     expect(new Set(spans())).toEqual(new Set(["5"]))
   })
 })

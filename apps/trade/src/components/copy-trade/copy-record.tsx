@@ -1,15 +1,14 @@
 import * as React from "react"
-import { ArrowLeftIcon } from "lucide-react"
 
 import type { CopyTradeSectionProps } from "@/components/copy-trade/copy-trade-dashboard"
 import { CopiedTradeView } from "@/components/copy-trade/trade-view"
 import { CrmTable, CrmTableRow, Dot, MainCell } from "@/components/crm/crm-table"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
+import { HeaderBack } from "@/components/shared/header-back"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { ChartWait, tradeStatus, TradeWindow, type WindowTrade } from "@/components/trade/trade-window/trade-window"
-import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell, TableRow } from "@/components/ui/table"
@@ -59,15 +58,7 @@ export function CopyRecord({
     header: (
       <DashboardCardHeader className="gap-2">
         <PanelReopenButton side="left" label="Show the page" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Back to the copies"
-          onClick={() => go({ ...search, full: undefined, tab: undefined, trade: undefined }, { push: true })}
-        >
-          <ArrowLeftIcon className="size-4" />
-        </Button>
+        <HeaderBack label="Back to the copies" onClick={() => go({ ...search, full: undefined, tab: undefined, trade: undefined }, { push: true })} />
         <h2 className={cn(dashboardCardHeadingClassName, "min-w-0 shrink truncate")}>{`Copy of ${name}`}</h2>
         <DashboardTabs
           className="flex-none"

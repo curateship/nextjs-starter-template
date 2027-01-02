@@ -1,6 +1,6 @@
 import { Loader2Icon, PinIcon, PlusIcon } from "lucide-react"
 
-import { holdMark } from "@/components/travel/hold-rows"
+import { holdMark } from "@/components/shared/hold-rows"
 import { NoteRowsMenu } from "@/components/travel/note-menu"
 import { STAR_ON } from "@/components/travel/stars"
 import { useTrip } from "@/components/travel/trip-context"

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { ExternalLinkIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
 import { useNewPageForm } from "@/components/admin-dashboard/new-page-form"
@@ -151,7 +151,7 @@ export function PagesTab({
       ? [
           {
             label: "Edit page",
-            icon: <PencilIcon className="size-4" />,
+            icon: <SettingsIcon className="size-4" />,
             onSelect: () => void router.navigate({ to: "/admin/dashboard", search: pageEditSearch(row.path) }),
           },
         ]
@@ -170,9 +170,9 @@ export function PagesTab({
 
   const columns: TableHeaderColumn<PageSort>[] = [
     { key: "page", label: "Page", column: "main", className: "min-w-40" },
-    { key: "address", label: "Address", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
-    { key: "status", label: "Shown to", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-    { key: "visits", label: `Visits, ${loaded.visitDays} days`, column: "meta" },
+    { key: "address", label: "Address", column: "meta", width: 190 },
+    { key: "status", label: "Shown to", column: "meta", width: 130 },
+    { key: "visits", label: `Visits, ${loaded.visitDays} days`, column: "meta", width: 140 },
   ]
 
   return frame({
@@ -207,7 +207,11 @@ export function PagesTab({
       <div className="@container flex min-h-0 flex-1 flex-col">
         <CrmTable<PageSort>
           name="pages"
-          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+          usualSort={{ sort: "visits", direction: "desc" }}
+          onSortReset={() => {
+            setSort("visits")
+            setDirection("desc")
+          }}
           columns={columns}
           sort={sort}
           direction={direction}
@@ -259,10 +263,10 @@ export function PagesTab({
                   ) : null}
                 </span>
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
+              <TableCell column="mutedMeta">
                 <span className="block max-w-48 truncate">{row.path}</span>
               </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+              <TableCell column="mutedMeta">
                 {row.canSwitchOff ? (
                   <ChoiceCell
                     label={`${row.name} is shown to: ${PAGE_VISIBILITY_LABELS[row.visibility]}`}

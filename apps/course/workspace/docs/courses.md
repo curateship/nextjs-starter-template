@@ -125,15 +125,33 @@ button and the card says so, until the audio is made again.
 
 ## Questions and Stats
 
+Write, Questions and Stats are the tabs of the editor's middle panel. They are
+the shell's tabs, so they are pills or underlined words as Settings → Styling →
+Dashboard tabs says. Questions shows how many still wait for an answer after
+its name, and no number once all are answered.
+
 A new question puts a notice in every admin's bell. The editor's Questions
 tab lists them, unanswered first; an answer saves when "Save answer" is
-pressed, not as it is typed, because readers see it at once.
+clicked, not as it is typed, because readers see it at once.
 
 The Stats tab shows, for each chapter, how many members opened it, how many
 marked it done, and how many stopped there. "Stopped here" counts members
 whose last opened chapter is this one and who have not finished the course.
 Nothing an admin reads is ever recorded, so admins never appear in these
 numbers.
+
+## Questions before a delete, and New course
+
+Deleting a course, a chapter or a question asks first in a dropdown that hangs
+from the button that was clicked, not in a window over the page (Tyler, 30 Dec
+2026: "I want all modals to be dropdowns"). New course is the same kind of
+dropdown: one Name box and Create course. Adding a video to a chapter is still
+a window, because it belongs to the chapter editor, which is Courses' own.
+
+The editor is an editor and not a three-panel dashboard, so its right panel is
+an options panel of cards that fold (the shell's `InspectorCard`), not a
+record with Details. The UI standard leaves editors out of the dashboard
+rules.
 
 ## Where the code is
 

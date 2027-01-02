@@ -9,7 +9,7 @@ import { When } from "@/components/content-app/when"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PropertyDate, PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
 import { STATUS_DOT, StatusLabel, type StatusTone } from "@/components/shared/status-label"
@@ -285,29 +285,44 @@ function PostRecord({ post, network, accountLabel, actions }: { post: NetworkPos
               </ul>
             </RecordNotice>
           ) : null}
-          <RecordDetails storageId="content-network-post-details">
-            <PropertyRows>
-              <PropertyFact icon={<AtSignIcon />} label={accountLabel} value={accountNameWords(network, post.account.handle)} />
-              <PropertyFact icon={<TypeIcon />} label="Kind" value={post.kind.label} />
-              <PropertyFact icon={<ClockIcon />} label={post.postedAt ? "Posted" : "Added"} value={<PropertyDate value={whenOf(post)} time />} />
-              {post.words.trim() ? <PropertyLong icon={<AlignLeftIcon />} label="Words">{post.words}</PropertyLong> : null}
-              {post.extras?.map((extra) => (
-                <PropertyFact key={extra.label} icon={extra.icon} label={extra.label} value={extra.value} />
-              ))}
-            </PropertyRows>
-          </RecordDetails>
-          <RecordGroup storageId="content-network-post-numbers" icon={<EyeIcon />} title="Numbers">
-            {counts.map((count) => (
-              <PropertyFact key={count.label} icon={count.icon} label={count.label} value={count.value === null ? "None" : count.value.toLocaleString("en-US")} tone={count.value === null ? "empty" : "plain"} />
-            ))}
-            <PropertyFact
-              icon={<ClockIcon />}
-              label="Read"
-              value={post.numbersReadAt ? <PropertyDate value={post.numbersReadAt} time /> : "Not read yet"}
-              tone={post.numbersReadAt ? "plain" : "empty"}
-              tip="Once a day, off the post itself."
-            />
-          </RecordGroup>
+          <RecordDetails
+            storageId="content-network-post-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyFact icon={<AtSignIcon />} label={accountLabel} value={accountNameWords(network, post.account.handle)} />
+                    <PropertyFact icon={<TypeIcon />} label="Kind" value={post.kind.label} />
+                    <PropertyFact icon={<ClockIcon />} label={post.postedAt ? "Posted" : "Added"} value={<PropertyDate value={whenOf(post)} time />} />
+                    {post.words.trim() ? <PropertyLong icon={<AlignLeftIcon />} label="Words">{post.words}</PropertyLong> : null}
+                    {post.extras?.map((extra) => (
+                      <PropertyFact key={extra.label} icon={extra.icon} label={extra.label} value={extra.value} />
+                    ))}
+                  </PropertyRows>
+                ),
+              },
+              {
+                key: "numbers",
+                name: "Numbers",
+                lines: (
+                  <PropertyRows>
+                    {counts.map((count) => (
+                      <PropertyFact key={count.label} icon={count.icon} label={count.label} value={count.value === null ? "None" : count.value.toLocaleString("en-US")} tone={count.value === null ? "empty" : "plain"} />
+                    ))}
+                    <PropertyFact
+                      icon={<ClockIcon />}
+                      label="Read"
+                      value={post.numbersReadAt ? <PropertyDate value={post.numbersReadAt} time /> : "Not read yet"}
+                      tone={post.numbersReadAt ? "plain" : "empty"}
+                      tip="Once a day, off the post itself."
+                    />
+                  </PropertyRows>
+                ),
+              },
+            ]}
+          />
         </>
       }
       footer={<RecordFooter kind="content-network-post" defaults={["open-on", "call-off"]} label="More for this post" actions={actions} />}

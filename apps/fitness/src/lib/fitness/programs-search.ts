@@ -34,6 +34,21 @@ export type ClientNeed = (typeof CLIENT_NEEDS)[number]
 const ORDERS = ["name", "type", "status", "next", "days", "muscle", "equipment", "movement", "last", "week", "missed", "checkIn"] as const
 export type ProgramsOrder = (typeof ORDERS)[number]
 
+/**
+ * The rows of the left ⋮'s Settings an address can open, by the row's own id
+ * (`components/fitness/programs/programs-menu.tsx`). Never renamed: old
+ * Settings links are sent to them.
+ */
+export const PROGRAMS_SETTINGS = [
+  "fitness-calendar-feed",
+  "fitness-coaches",
+  "fitness-my-units",
+  "fitness-warm-ups",
+  "fitness-sex",
+  "fitness-new-accounts",
+  "fitness-site-reminders",
+] as const
+
 export type ProgramsSearch = {
   section?: ProgramsSection
   show?: ProgramsShow
@@ -60,6 +75,8 @@ export type ProgramsSearch = {
   /** Exercises in one list, without the body part headings. */
   flat?: "yes"
   need?: ClientNeed
+  /** The row of the left ⋮ an address opens. The frame takes it out again once the ⋮ shuts. */
+  setting?: (typeof PROGRAMS_SETTINGS)[number]
 }
 
 /** What each list keeps between visits: its filters, never the words typed. */
@@ -90,6 +107,7 @@ export function readProgramsSearch(search: Record<string, unknown>): ProgramsSea
     painful: readOneOf(search.painful, YES),
     flat: readOneOf(search.flat, YES),
     need: readOneOf(search.need, CLIENT_NEEDS),
+    setting: readOneOf(search.setting, PROGRAMS_SETTINGS),
   }
 }
 

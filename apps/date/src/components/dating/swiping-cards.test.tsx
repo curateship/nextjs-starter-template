@@ -51,7 +51,7 @@ import { DatesMonth } from "@/components/dating/dates-month"
 import { DatingOverview } from "@/components/dating/dating-overview"
 import { drawnDashboard, FACEBOOK, TINDER } from "@/components/dating/fixtures/drawn"
 import { drawnDating, InDating } from "@/components/dating/fixtures/in-dating"
-import { AiDetails, SwipingDetails } from "@/components/dating/phone-cards"
+import { AiLines, SwipingDetails } from "@/components/dating/phone-cards"
 import { LIKE_AT_ROW, SWIPING_HOURS_ROW } from "@/components/dating/app-rules"
 import type { Dating } from "@/components/dating/use-dating"
 import { useDatingSettings } from "@/components/dating/use-dating-settings"
@@ -120,7 +120,7 @@ describe("an open phone's Swiping, and Overview", () => {
     await mount(
       <div>
         <SwipingDetails data={dashboard} app={tinder} onFillIn={vi.fn()} />
-        <AiDetails data={dashboard} />
+        <AiLines data={dashboard} />
       </div>
     )
     const shown = text()
@@ -220,7 +220,7 @@ function Menu({ children }: { children: React.ReactNode }) {
   const [spot, setSpot] = useState<HTMLElement | null>(null)
   const [shown, show] = useState<string | null>(null)
   return (
-    <MenuViewsContext.Provider value={{ spot, shown, show }}>
+    <MenuViewsContext.Provider value={{ spot, shown, show, asked: null, answered: () => {} }}>
       <div data-rows>{children}</div>
       <div data-view ref={setSpot} />
     </MenuViewsContext.Provider>
@@ -499,8 +499,9 @@ describe("the Dating settings", () => {
     await shut()
 
     // Only evenings are offered, so the wrong half of the day can't be picked (part 6 of "Polish/01").
-    await act(async () => void rowOf("Usual evening time").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 })))
-    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    // Twelve or more times, so the shell draws them as a list with a search box, which a click opens.
+    await act(async () => rowOf("Usual evening time").click())
+    const items = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
     const choices = items.map((choice) => choice.textContent)
     expect(choices[0]).toBe("None")
     expect(choices).toContain("7:30 PM")

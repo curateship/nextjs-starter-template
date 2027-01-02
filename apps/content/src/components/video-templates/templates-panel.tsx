@@ -386,7 +386,7 @@ function CarouselFromScript({ script, writer }: { script: string; writer: Writer
           <span className="truncate">Make it a carousel too</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="right" align="start" className="studio-root w-72 p-3">
+      <PopoverContent side="right" align="start" className="studio-root w-72">
         <div className="grid gap-4">
           <div className="grid grid-cols-2 gap-4">
             <NumberField
@@ -564,7 +564,7 @@ function NewTemplateMenu({
         </TooltipTrigger>
         <TooltipContent>New template</TooltipContent>
       </Tooltip>
-      <PopoverContent side="right" align="start" className="studio-root w-72 p-3">
+      <PopoverContent side="right" align="start" className="studio-root w-72">
         {open ? (
           <NewTemplateForm
             templates={templates}

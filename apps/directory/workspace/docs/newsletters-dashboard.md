@@ -38,7 +38,8 @@ dashboards is in `shared-dashboards.md`, and `newsletters.md` holds the rules.
   - **A draft written without the AI,** with the reason and Write it with the AI.
 - **Review and send** opens the shell's own dropdown with "Only certain tags:
   Newsletter" chosen. With changed records in the draft it names them first and
-  still opens.
+  still opens. It is always a button in the footer: it has no eye in the ⋮, so nobody
+  can hide it.
 - **Once scheduled,** the button says "Do not send it", which makes it a draft
   again.
 - **Once sent,** the newsletter can't be changed, and its numbers show above it.

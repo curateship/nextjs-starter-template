@@ -63,7 +63,7 @@ export function AppField({ id, apps, value, disabled, note, onPick }: { id: stri
     <div className="grid content-start gap-2">
       <Label htmlFor={id}>App</Label>
       <Select value={value} disabled={disabled} onValueChange={(next) => onPick(next as ChatApp)}>
-        <SelectTrigger id={id} className="w-full">
+        <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

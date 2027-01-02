@@ -130,7 +130,7 @@ export function PostsList({
   })
   const actionsOf = (post: FoundPost): RecordAction[] => [
     ...(post.status === "new" || post.status === "shortlisted" ? [skipFindsAction({ ids: [post.id], leave: tab === "new", list, work, skip: onSkip })] : []),
-    { tick: "open", label: `Open on ${def.name}`, short: "Open", icon: ExternalLinkIcon, act: () => void window.open(post.url, "_blank", "noopener,noreferrer") },
+    { tick: "open", label: `Open on ${def.name}`, short: "Open", icon: ExternalLinkIcon, href: post.url },
     // A post already answered is never hidden, and hiding reaches every project.
     ...(post.status === "commented"
       ? []

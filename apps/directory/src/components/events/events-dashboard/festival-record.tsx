@@ -10,7 +10,7 @@ import { CharacterCount } from "@/components/shared/character-count"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyBoxRow, PropertyFact, PropertyMenuRow, PropertyRows, PropertySaveRow } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
 import { type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
@@ -189,7 +189,14 @@ function FestivalForm({ record, work, actionsOf, onSaved }: FestivalRecordProps 
         status={{ label: FESTIVAL_STATUS_LABELS[status], dot: STATUS_DOT[published ? "live" : "quiet"] }}
         body={
           <>
-            <RecordDetails storageId="festival-details">
+            <RecordDetails
+              storageId="festival-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  openWhen: openRow === "title",
+                  lines: (
               <PropertyRows>
                 <PropertyTextRow
                   {...rowState("title")}
@@ -235,8 +242,14 @@ function FestivalForm({ record, work, actionsOf, onSaved }: FestivalRecordProps 
                 />
                 <ListingPhotosRow name="Cover photo" main="cover photo" featuredImage={coverImage} gallery={[]} max={0} onFeaturedImage={setCoverImage} onGallery={() => undefined} />
               </PropertyRows>
-            </RecordDetails>
-            <RecordGroup storageId="festival-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
+                  ),
+                },
+                {
+                  key: "page",
+                  name: "Page",
+                  openWhen: openRow === "page-address",
+                  lines: (
+              <PropertyRows>
               <PropertyTextRow
                 icon={<TextIcon />}
                 label="Summary"
@@ -278,7 +291,11 @@ function FestivalForm({ record, work, actionsOf, onSaved }: FestivalRecordProps 
                 title={title}
                 hint="The part after /festivals/ in the festival's address. Changing it changes the address. Old links forward to the new one."
               />
-            </RecordGroup>
+              </PropertyRows>
+                  ),
+                },
+              ]}
+            />
             <PanelCard
               storageId="festival-events"
               icon={<CalendarIcon />}

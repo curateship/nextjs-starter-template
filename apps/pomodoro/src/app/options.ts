@@ -41,6 +41,7 @@ import {
   POMODORO_ROW_KEYS,
   POMODORO_ROW_LABELS,
 } from "@/lib/pomodoro/front-page-rows"
+import { POMODORO_SETTINGS_TABS } from "@/lib/pomodoro/app-settings"
 import {
   NOTICE_KIND_CATEGORY,
   noticeKindFromWords,
@@ -293,5 +294,11 @@ export const appOptions: AppOptions = {
         ])
       )
     },
+  },
+  settings: {
+    // These are in the left ⋮ of the Flowfly dashboard now, so an old link opens the one it named there.
+    moved: Object.fromEntries(
+      Object.values(POMODORO_SETTINGS_TABS).map((id) => [id, { to: "/admin/flowfly", search: { settings: id } }])
+    ),
   },
 }

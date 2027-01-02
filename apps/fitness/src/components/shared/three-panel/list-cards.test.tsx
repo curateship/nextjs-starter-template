@@ -121,7 +121,7 @@ describe("a list shown as cards", () => {
     await send(cards()[1]!, "click", 1)
     expect(nav.open).toHaveBeenCalledWith("b")
     nav.open.mockClear()
-    await act(async () => button("Mass select")!.click())
+    await act(async () => button("Select")!.click())
     await send(cards()[2]!, "click", 1)
     expect(nav.open).not.toHaveBeenCalled()
     expect(document.querySelector('[aria-label="Tick Museum"]')?.getAttribute("aria-checked")).toBe("true")
@@ -174,7 +174,7 @@ describe("a list whose records a double click goes into", () => {
     it(`${look}: only ticks while Select is on`, async () => {
       const entered: string[] = []
       await draw({ withGrid, onEnter: (id) => entered.push(id) })
-      await act(async () => button("Mass select")!.click())
+      await act(async () => button("Select")!.click())
       await doubleClick(at("Cafe"))
       await send(at("Bar"), "click", 1)
       expect(entered).toEqual([])
@@ -193,10 +193,10 @@ describe("a list whose records a double click goes into", () => {
     expect(entered).toEqual(["a"])
   })
 
-  it("has no cog, which a list without it keeps", async () => {
+  it("has no cog on a row, whether or not a double click goes in", async () => {
     await draw({ withGrid: false, onEnter: () => {} })
     expect(button("Open Cafe")).toBeNull()
     await draw({ withGrid: false })
-    expect(button("Open Cafe")).toBeTruthy()
+    expect(button("Open Cafe")).toBeNull()
   })
 })

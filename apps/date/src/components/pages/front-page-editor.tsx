@@ -1,5 +1,4 @@
 import * as React from "react"
-import { FileTextIcon, LayersIcon, LayoutGridIcon } from "lucide-react"
 
 import { arrayMove } from "@dnd-kit/sortable"
 
@@ -664,19 +663,11 @@ export function FrontPageEditor({
           onValueChange={(value) => setTab(value as typeof tab)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <TabsList className="w-full">
-            <TabsTrigger value="blocks">
-              <LayersIcon className="size-4" />
-              Blocks
-            </TabsTrigger>
-            <TabsTrigger value="kinds">
-              <LayoutGridIcon className="size-4" />
-              Add
-            </TabsTrigger>
-            <TabsTrigger value="panel">
-              <FileTextIcon className="size-4" />
-              {selection ? "Block" : "Page"}
-            </TabsTrigger>
+          {/* Words only, each as wide as its word, like every other row of tabs. */}
+          <TabsList>
+            <TabsTrigger value="blocks">Blocks</TabsTrigger>
+            <TabsTrigger value="kinds">Add</TabsTrigger>
+            <TabsTrigger value="panel">{selection ? "Block" : "Page"}</TabsTrigger>
           </TabsList>
           <TabsContent value="blocks" className="min-h-0 flex-1">
             <WorkspacePanel className="flex min-w-0 flex-1 flex-col">

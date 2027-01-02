@@ -52,7 +52,8 @@ stays a table. The table is still there, as the middle of the Trips section.
   - **Tags** lists every tag on the person's trips with how many trips carry
     it. Pressing one opens Trips narrowed to that tag; pressing it again lets
     it go. It took the place of the Trips table's tag dropdown.
-    - Right-clicking a tag, or its ⋮, has Rename and Delete. The ⋮ takes the
+    - Right-clicking a tag, or its ⋮, has Rename and Delete. The ⋮ opens the
+      shell's menu of actions (`FoldingMenu`). It takes the
       number's place while the tag is pointed at or reached by keyboard, and
       always on a phone. Both change every
       trip that has the tag, Archived and the Bin included, so a trip put back
@@ -116,8 +117,8 @@ scroll.
     read for it.
   - With no trip to come at all, it has a New trip button, whose form opens
     right there on Overview. With no signal the button isn't there.
-- **Map:** the map that sat above the Trips table, with Destinations and Been as underlined tabs
-  in its heading.
+- **Map:** the map that sat above the Trips table, with Destinations and Been as tabs in its
+  heading. They are pills or underlined, as Settings → Styling → Dashboard tabs says.
   - Destinations pins each trip's destination. A pin shows a small card with the trip, where it
     goes and Open trip (Travel trips 4, part 14; it opened the trip at once before).
   - Been pins every activity marked Done, and a pin shows a small card with the
@@ -406,10 +407,15 @@ to the trip is at the foot, so the panel has no ⋮ at its top.
 - **A trip opened before shows at once,** from its last read in this browser
   tab, and changes once the new read lands. If that read fails, the error and
   Try again sit under the lines that are already there.
-- **The cards,** one under the next. Each folds from its heading, remembered in
-  this browser for every trip, and takes its look from Settings → Styling →
-  Panel cards.
-  - **Details:** Status, Destination, Tags, Currency, Getting around, Repeats on
+- **The cards,** one under the next: Details, Itinerary and On this trip. Each
+  folds from its heading, remembered in this browser for every trip, and takes
+  its look from Settings → Styling → Panel cards.
+- **Details has three tabs** (Tyler, 1 Jan 2027: "Comb through all apps and find
+  all the right panel that has many blocks. Consolidate them into as one blocks
+  with 3 tabs that make sense"). Dates and Hours were cards of their own until
+  then. The tabs are pills or underlined, as Settings → Styling → Dashboard tabs
+  says, and the one picked last is the one every trip opens on.
+  - **General:** Status, Destination, Tags, Currency, Getting around, Repeats on
     a trip that has some, Rating and Cover photo. Rating only reads, since it is
     the average of its activities' stars.
   - **Dates:** Start date, End date, Time zone and the countdown, such as "in 67
@@ -418,8 +424,9 @@ to the trip is at the foot, so the panel has no ⋮ at its top.
   - **Hours:** Available time, Weekends, Show times every and Time between
     activities.
   - **What only reads:** in the Bin, with no signal and until the trip is read,
-    there is one card, Details, with the status, destination, tags, dates,
-    countdown and rating.
+    Details has no tabs. It holds the status, destination, tags, dates, countdown
+    and rating, and is the only card.
+- **Itinerary is a card of its own,** since days are picked in it.
   - **Repeats** come first in the plan, each one once with its days and time
     ([Repeat activities](repeat-activities.md)).
   - **Itinerary,** a week at a time, as Tyler drew it on 28 Dec 2026 ("Revamp ui"). It
@@ -444,13 +451,15 @@ to the trip is at the foot, so the panel has no ⋮ at its top.
     - An activity opens on the trip page ("clicking on the activity links to the
       activity page"). "Open day plan" always opens the Board on that day, through
       `?day=`, with the day's first card open when it has one.
+- **On this trip has a tab for each thing the trip holds:** Places, Photos and Notes, which
+  were three cards until 1 Jan 2027.
   - **Places** (Travel features 11, part 32): a line per type, such as "Restaurants: 4 on the
     trip, 2 saved", with the same numbers as the trip's own lists. A click opens the trip on that
     list. A type with neither is left out, and so are the types hidden in the trip's Places
-    block.
-  - **Photos,** with how many: every photo on the trip's cards, each picture once. A photo
-    opens the trip on its card. Six show, then "Show all 12".
-  - **Notes,** with how many: the trip's notes, pinned first with a pin. A right-click has Pin,
+    block. A trip with no such line has no Places tab.
+  - **Photos,** with how many after the tab's name: every photo on the trip's cards, each
+    picture once. A photo opens the trip on its card. Six show, then "Show all 12".
+  - **Notes,** with how many after the tab's name: the trip's notes, pinned first with a pin. A right-click has Pin,
     Duplicate and Delete. A note opens the trip with that note showing in its left panel, through
     `?note=`, which
     the address lets go once it is shown. Five show, then "Show all 12".
@@ -660,8 +669,9 @@ switch on the map, until 12 Nov 2026.
 
 ### The picked place, on the right
 
-It is drawn as an open activity is ([Activities](activities.md)): the header, a Details and a
-Contact card, the Quick notes card, and a footer. The panel starts at its top for each place. It has no
+It is drawn as an open activity is ([Activities](activities.md)): the header, a Details card
+whose tabs are General, Contact and Visits, the Quick notes card, and a footer. A tab with
+nothing in it is left out, and a place with one tab has no row of tabs. The panel starts at its top for each place. It has no
 map, so a click on a place is never a paid map load. Places' own Map view and Google Maps in
 the footer show where it is.
 
@@ -699,10 +709,11 @@ the footer show where it is.
     refused. Pressing the stars given again takes them away.
   - "Open it in Tokyo, 5 days" opens the card on its trip.
   - Its photo, with whose it is when it came from Unsplash.
-  - A place visited more than once lists every visit under that, the latest
-    first with its stars, each opening its card. "Before Travel" is last when
-    the place is also ticked Been here, and opens the saved place. The stars and Would go again
-    are the latest visit's.
+  - A place visited more than once has a Visits tab in Details, with how many after
+    its name. It lists every visit, the latest first with its stars, each opening its
+    card. "Before Travel" is last when the place is also ticked Been here, and opens
+    the saved place. The stars and Would go again are the latest visit's. The list was
+    a card of its own until 1 Jan 2027.
 - **The footer:** Google Maps and Add to a trip as buttons, and Delete in its ⋮. In the Bin it
   is Put back and Delete for good. A row's right-click has the same list.
   - Google Maps opens the place in a new tab.

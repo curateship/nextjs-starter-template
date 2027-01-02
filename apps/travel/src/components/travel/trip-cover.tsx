@@ -19,8 +19,13 @@ export const coverWords = (url: string | null) => (url === null ? "None" : url =
  * Sky, then the trip's own photos. They are drawn again here because the
  * shell's + opens the media library alone, and a trip's offers Unsplash too,
  * behind the one Add a photo button (Travel trips 4, part 16).
+ *
+ * The tiles and the button come apart, so a dropdown view can put the button
+ * in its grey footer (Tyler, 1 Jan 2027: "make sure bottom buttons in the 3 dot
+ * dropdown are in the footer"). `add` is null once the trip has every photo it
+ * can hold, and the tiles then say so.
  */
-export function TripCover() {
+export function useTripCover(): { tiles: React.ReactNode; add: React.ReactNode } {
   const { trip } = useTrip().page
   const save = useSaveTrip()
   const [busy, setBusy] = React.useState(false)
@@ -39,7 +44,9 @@ export function TripCover() {
       ...(credit ? { coverCredit: credit } : {}),
       coverImages: tiles.includes(url) ? tiles : [...tiles, url],
     })
-  return (
+  const full = tiles.length >= MAX_COVER_IMAGES
+  return {
+    tiles: (
     <>
       <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Cover photo">
         <Tile label="None" picked={trip.coverUrl === null} busy={busy} onPick={() => pick(null)}>
@@ -61,20 +68,20 @@ export function TripCover() {
           </Tile>
         ))}
       </div>
-      {tiles.length < MAX_COVER_IMAGES ? (
-        <PhotoSource searchWords={trip.destination || trip.name} onPick={add}>
-          {(onClick) => (
-            <Button type="button" variant="outline" disabled={busy} onClick={onClick}>
-              <PlusIcon className="size-4" />
-              Add a photo
-            </Button>
-          )}
-        </PhotoSource>
-      ) : (
-        <p className="text-xs text-muted-foreground">{MAX_COVER_IMAGES} photos at most. Take one off with its × to add another.</p>
-      )}
+      {full ? <p className="text-xs text-muted-foreground">{MAX_COVER_IMAGES} photos at most. Take one off with its × to add another.</p> : null}
     </>
-  )
+    ),
+    add: full ? null : (
+      <PhotoSource searchWords={trip.destination || trip.name} onPick={add}>
+        {(onClick) => (
+          <Button type="button" variant="outline" disabled={busy} onClick={onClick}>
+            <PlusIcon className="size-4" />
+            Add a photo
+          </Button>
+        )}
+      </PhotoSource>
+    ),
+  }
 }
 
 /** One square tile, the picked one with the shell's dark ring and the white gap inside it. */

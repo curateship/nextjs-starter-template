@@ -3,12 +3,12 @@ import { useNavigate, useRouter } from "@tanstack/react-router"
 import {
   ExternalLinkIcon,
   GraduationCapIcon,
-  Loader2Icon,
   PlusIcon,
   SettingsIcon,
   Trash2Icon,
 } from "lucide-react"
 
+import { FormDropdown, QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardTable } from "@/components/shared/dashboard-table"
 import {
   DashboardToolbarButton,
@@ -20,19 +20,8 @@ import {
 } from "@/components/shared/sortable-table-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { TableCell, TableHead, TableRow } from "@/components/ui/table"
 import { removeCourses, saveNewCourse } from "@/lib/api/courses/admin"
@@ -190,7 +179,7 @@ export function CoursesDashboard({ courses }: { courses: AdminCourseRow[] }) {
         emptyText={
           search.trim()
             ? "No course matches that search."
-            : "No courses yet. Press New course to write the first one."
+            : "No courses yet. Click New course to write the first one."
         }
         emptyColSpan={8}
         footer={{ type: "summary", count: visible.length }}
@@ -271,7 +260,8 @@ export function CoursesDashboard({ courses }: { courses: AdminCourseRow[] }) {
         }}
       />
 
-      <ConfirmDialog
+      {/* Asked where Delete was clicked, in a dropdown and not a window (UI standard). */}
+      <QuestionDropdown
         open={confirm !== null}
         onOpenChange={(open) => {
           if (!open) setConfirm(null)
@@ -308,7 +298,6 @@ function NewCourseDialog({
   const [title, setTitle] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const [invalid, setInvalid] = React.useState(false)
-  const inputRef = React.useRef<HTMLInputElement | null>(null)
 
   async function create() {
     if (!title.trim()) {
@@ -329,64 +318,32 @@ function NewCourseDialog({
   }
 
   return (
-    <FormDialog open={open} dirty={title.trim().length > 0} busy={busy} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent
-          variant="admin"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            inputRef.current?.focus()
+    // A dropdown from New course, not a window (UI standard, "I want all modals to be dropdowns").
+    <FormDropdown
+      open={open}
+      title="New course"
+      tip="It starts as a draft with one empty chapter. Nobody sees it until you publish it."
+      dirty={title.trim().length > 0}
+      busy={busy}
+      submitLabel="Create course"
+      onSubmit={() => void create()}
+      onClose={onClose}
+    >
+      <div className="grid gap-2">
+        <FieldLabel htmlFor="new-course-title">Name</FieldLabel>
+        <Input
+          id="new-course-title"
+          autoFocus
+          value={title}
+          maxLength={200}
+          aria-invalid={invalid || undefined}
+          placeholder="Notion for beginners"
+          onChange={(event) => {
+            setTitle(event.target.value)
+            setInvalid(false)
           }}
-        >
-          <DialogHeader>
-            <DialogTitle>New course</DialogTitle>
-            <DialogDescription>
-              It starts as a draft with one empty chapter. Nobody sees it until you publish it.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void create()
-            }}
-          >
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Course</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                  <div className="grid gap-2">
-                    <FieldLabel htmlFor="new-course-title">Name</FieldLabel>
-                    <Input
-                      id="new-course-title"
-                      ref={inputRef}
-                      value={title}
-                      maxLength={200}
-                      aria-invalid={invalid || undefined}
-                      placeholder="Notion for beginners"
-                      onChange={(event) => {
-                        setTitle(event.target.value)
-                        setInvalid(false)
-                      }}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={requestClose}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                Create course
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+        />
+      </div>
+    </FormDropdown>
   )
 }

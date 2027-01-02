@@ -65,7 +65,8 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
   footer, asks first, naming the email ("Delete email 2, "Welcome"?").
 - **Pressing a row opens the email** in the newsletter editor (`EmailPage`),
   with the same "/" blocks and typing in place. The header says "Email 2 of
-  3" and its wait, with a back arrow to the list. Its
+  3" and its wait, with a back arrow to the list, the shell's shared one
+  (`back` on `RecordFrame`), standing where a record's icon does. Its
   Details has the From name and the wait. Its footer has Send myself a test,
   and the ⋮ adds Delete this email.
 - **An open email has its own send summary above it**, drawn like a
@@ -104,6 +105,8 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
 - **Details** has the sequence's name, which only admins see, and when it last
   changed. The footer has Send myself a test, and the ⋮ adds Make a copy and
   Delete.
+- **The dot after its name** is green when it is Ready and orange when an email
+  is not, and a click on it says the same words as Details' Status line.
 - **Details' Status line** says Ready, with how many people are partway through and how
   many got every email, or Not ready with the first thing to fix, such as
   "Email 2 needs a subject." Test runs are not counted.

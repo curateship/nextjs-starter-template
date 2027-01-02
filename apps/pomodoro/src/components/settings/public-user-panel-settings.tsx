@@ -120,7 +120,7 @@ export function PublicUserPanelDialog({
   return (
     <FormDialog open dirty={dirty} onClose={onClose}>
       {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-3xl">
+        <DialogContent variant="admin">
           <DialogHeader>
             <DialogTitle>User panel settings</DialogTitle>
             <DialogDescription>

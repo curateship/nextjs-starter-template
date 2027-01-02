@@ -163,7 +163,7 @@ export function SettingsCogLinksDropdown({
       }}
     >
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="start" className="grid w-auto max-w-[calc(100vw-1rem)] gap-3 p-3">
+      <PopoverContent align="start" className="grid w-auto max-w-[calc(100vw-1rem)]">
         <p className="text-sm font-medium">Links inside Settings</p>
         {links.length ? (
           <DndContext

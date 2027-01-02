@@ -80,7 +80,7 @@ repeat activity card").
 ## Its right panel
 
 It is drawn as an open activity is ([Activities](activities.md)): a dot for whether the open
-day is done, a Details and a Contact card, a Days card, the Quick notes card, and the footer with Mark
+day is done, a Details card with a Contact tab, a Days card, the Quick notes card, and the footer with Mark
 done, Skip this day, Make this day its own activity, Add tips and Delete. Its right-click has the same
 list.
 

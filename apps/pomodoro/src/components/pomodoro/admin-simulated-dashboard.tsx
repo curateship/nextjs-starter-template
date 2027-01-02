@@ -30,6 +30,7 @@ import {
   type SimulatedLineRow,
   type SimulatedWatchRow,
 } from "@/lib/api/pomodoro/admin-simulated"
+import { formatClockIn } from "@/lib/format/calendar-day"
 import { formatClockTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import type { LineSortColumn, ScheduleSortColumn, SimulatedSort } from "@/lib/pomodoro/admin-lists"
@@ -375,7 +376,7 @@ function formatCents(cents: number) {
 
 function localTime(timezone: string) {
   try {
-    return new Intl.DateTimeFormat(undefined, { timeZone: timezone, hour: "numeric", minute: "2-digit" }).format(new Date())
+    return formatClockIn(timezone, new Date())
   } catch {
     return null
   }

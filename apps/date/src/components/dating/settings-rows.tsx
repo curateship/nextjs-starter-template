@@ -84,7 +84,13 @@ export function DropRow({ id, view, ...look }: RowLook & { view: (leave: () => v
   )
 }
 
-/** One setting in a small box under its row: its whole name, what it does behind the "i", and its field, which saves by itself. */
+/**
+ * One setting in a small box under its row: its whole name, what it does behind
+ * the "i", and its field, which saves by itself. A box that can have a button,
+ * such as "Delete these hours", is a `DropdownView`, so the button is in the
+ * grey footer (Tyler, 1 Jan 2027: "make sure bottom buttons in the 3 dot
+ * dropdown are in the footer").
+ */
 export function FieldRow({
   title,
   tip,
@@ -95,22 +101,28 @@ export function FieldRow({
   /** What the box says at the top when the row's own name is too short for it: "Monthly cap, in dollars". */
   title?: string
   tip?: React.ReactNode
+  /** The box's button. Null while a box that can have one has none, so the box looks the same either way. */
   footer?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
     <DropRow
       {...row}
-      view={() => (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto p-3">
-          <div className="flex items-center gap-1.5 text-sm font-medium">
-            <span className="min-w-0">{title ?? row.label}</span>
-            {tip ? <InfoTip about={title ?? row.label} tip={tip} /> : null}
+      view={(leave) =>
+        footer === undefined ? (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto p-3">
+            <div className="flex items-center gap-1.5 text-sm font-medium">
+              <span className="min-w-0">{title ?? row.label}</span>
+              {tip ? <InfoTip about={title ?? row.label} tip={tip} /> : null}
+            </div>
+            {children}
           </div>
-          {children}
-          {footer ? <div className="flex flex-wrap justify-end gap-2">{footer}</div> : null}
-        </div>
-      )}
+        ) : (
+          <DropdownView title={title ?? row.label} tip={tip} back={false} footer={footer} onLeave={leave}>
+            {children}
+          </DropdownView>
+        )
+      }
     />
   )
 }
@@ -230,7 +242,7 @@ export function HoursPick({
     <div className="grid gap-2">
       <Label htmlFor={`${id}-${side}`}>{label}</Label>
       <Select value={hours ? String(hours[side]) : ""} onValueChange={(hour) => onPick(side, Number(hour))}>
-        <SelectTrigger id={`${id}-${side}`} className="w-full">
+        <SelectTrigger id={`${id}-${side}`}>
           <SelectValue placeholder="Pick an hour" />
         </SelectTrigger>
         <SelectContent>
@@ -356,7 +368,7 @@ export function MessageLimitRows({ id, values, set, commit }: RuleRowProps) {
             <Button type="button" variant="outline" size="sm" onClick={() => set({ quietEnd: quiet.start }, "now")}>
               No quiet hours
             </Button>
-          ) : undefined
+          ) : null
         }
       >
         <HoursPick id={`${id}-quiet`} hours={quiet} onPick={pick} />

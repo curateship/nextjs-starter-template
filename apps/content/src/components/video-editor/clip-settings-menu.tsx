@@ -27,7 +27,8 @@ import { formatClipLength, MIN_CLIP_MS } from "@/lib/video/timeline-utils"
  * (Tyler, 5 Dec 2026: "Add a 3 dot dropdown here and move things in there
  * that make sense like the loop card, the speed, steady";
  * workspace/docs/clip-settings-menu.md). The record ⋮ of the Admin 3 panel
- * design: one General tab of grouped rows, each saving as it changes.
+ * design: one Settings tab of grouped rows, each saving as it changes. The
+ * first tab of a ⋮ is Settings, never General (the UI standard, "The left ⋮").
  *
  * - **Footage** (Tyler, 5 Dec 2026: "move the footage into the dropdown as
  *   well"): one Replace media row with a small thumbnail of the file, which
@@ -59,7 +60,7 @@ export function ClipSettingsMenu({ clip }: { clip: EditorClip }) {
         tabs={[
           {
             value: "general",
-            label: "General",
+            label: "Settings",
             content: (
               <div className="grid gap-4 px-3 py-2">
                 <FootageGroup

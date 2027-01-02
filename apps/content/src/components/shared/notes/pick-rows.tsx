@@ -6,6 +6,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { focusRingInset } from "@/lib/layout/focus-ring"
+import { HOVER_ARROW } from "@/lib/layout/hover-arrow"
 import { cn } from "@/lib/utils"
 
 /**
@@ -71,7 +72,7 @@ export const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: b
         type="button"
         disabled={disabled}
         className={cn(
-          "flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm enabled:hover:bg-muted disabled:cursor-default",
+          "group/arrow flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm enabled:hover:bg-muted disabled:cursor-default",
           open && "bg-muted",
           focusRingInset,
           className
@@ -82,7 +83,7 @@ export const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: b
         <span className={cn("flex min-w-0 flex-1 items-center justify-end gap-2 truncate", empty && "text-muted-foreground/70")}>
           {typeof value === "string" || typeof value === "number" ? <span className="min-w-0 truncate">{value}</span> : value}
         </span>
-        {disabled ? null : <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/70" aria-hidden />}
+        {disabled ? null : <ChevronRightIcon className={cn("size-4 shrink-0 text-muted-foreground", HOVER_ARROW)} aria-hidden />}
       </button>
     )
   }

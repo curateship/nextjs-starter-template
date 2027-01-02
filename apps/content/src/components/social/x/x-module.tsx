@@ -209,7 +209,7 @@ export function XPostsModule({
     const name = askedName(post.pieces[0]?.text, "this post")
     if (post.status === "posted") {
       return [
-        ...(post.url ? [{ tick: "open", label: "Open on X", short: "Open", icon: ExternalLinkIcon, act: () => void window.open(post.url, "_blank", "noopener,noreferrer") }] : []),
+        ...(post.url ? [{ tick: "open", label: "Open on X", short: "Open", icon: ExternalLinkIcon, href: post.url }] : []),
         ...(post.deletedAt
           ? []
           : [

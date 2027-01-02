@@ -5,8 +5,8 @@ import {
   HandshakeIcon,
   InboxIcon,
   NewspaperIcon,
-  PencilIcon,
   PlusIcon,
+  TextCursorInputIcon,
   Trash2Icon,
   UserPlusIcon,
   UsersIcon,
@@ -192,7 +192,7 @@ export function CrmPagePanel({
                             <RenameAddressView address={email} onLeave={leave} onRenamed={onFiguresChanged} />
                           )}
                         >
-                          <PencilIcon className="size-4" />
+                          <TextCursorInputIcon className="size-4" />
                         </MenuViewIconButton>
                         <MenuViewIconButton
                           id={`remove-${email.id}`}

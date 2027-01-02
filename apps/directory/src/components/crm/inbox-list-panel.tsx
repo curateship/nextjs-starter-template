@@ -455,7 +455,7 @@ export function InboxListPanel({
         <div className="shrink-0 border-b px-2 py-1.5" aria-live="polite">
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             size="sm"
             className="w-full"
             onClick={onShowNewMail}

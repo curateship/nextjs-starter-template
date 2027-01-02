@@ -20,7 +20,7 @@ export function timeChoices(kept: string, from = 0, to = 24): { value: string; l
 export function TimePick({ id, value, onPick }: { id: string; value: string; onPick: (time: string) => void }) {
   return (
     <Select value={value} onValueChange={onPick}>
-      <SelectTrigger id={id} className="w-full">
+      <SelectTrigger id={id}>
         <SelectValue placeholder="Pick a time" />
       </SelectTrigger>
       <SelectContent>

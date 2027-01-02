@@ -224,6 +224,7 @@ export function VisitorsSection<Row extends Visitor, Stage extends string = neve
       sort={sort}
       direction={direction}
       onSort={onSort}
+      usualSort={visitorSortOf({}, soonestFirst)}
       actions={actionsOf}
       bulk={
         stages && remove

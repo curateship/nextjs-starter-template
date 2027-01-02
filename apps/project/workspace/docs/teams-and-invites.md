@@ -360,11 +360,11 @@ Friday", pinned at the top of the Team dashboard's middle panel.
 - **The site admin posts it.** The megaphone in the Calendar tab's header
   opens a dropdown with one box, up to 500 characters, Importance (Info
   first), and Post announcement.
-  While one is up, "Post a new one" in its "..." menu opens the same one.
+  While one is up, "Post a new one" in its ⋮ opens the same one.
 - **Everyone else on the team gets "Maya posted an announcement"** in the
   bell, with the start of it under the heading. It opens the Team dashboard.
 - **One at a time.** A new one replaces the old one and rings the bell again.
-  Take down, in the "..." menu, removes it for everyone after asking
+  Take down, in the ⋮, removes it for everyone after asking
   "Take the announcement down?".
 - **Each person can hide it for themselves** with the X. It stays hidden for
   them until the next one is posted, which shows again.
@@ -536,21 +536,28 @@ name or photo on a chat message, opens the same page in a dropdown, because
 there may be no right panel there. It was a window before. It answers "what's
 Ben on this week?" in one click.
 
+- **One Details block with up to three tabs** (Tyler, 1 Jan 2027:
+  "Consolidate them into as one blocks with 3 tabs that make sense"). It was
+  four blocks before. The tabs follow Settings → Styling → Dashboard tabs.
+- **General:** the job title, which the site admin changes here, the email,
+  and "Password: Not set yet" for someone invited.
 - **Open tasks:** theirs that aren't Done, soonest due first and undated
   last, each with its project, due date and status. Only shared projects I
   can see count: a task in a project I'm not on, a "Just me" task and an
-  archived project never show. Each opens on its project page.
-- **Time off** that hasn't ended yet. The site admin can add and remove it
-  here; everyone else reads the dates.
-- **Job title.** The site admin changes it here. "Hand over all their tasks"
-  is at the foot (see
+  archived project never show. Each opens on its project page. The tab has no
+  count, because the shell's tabs can't show one yet.
+- **Time off** that hasn't ended yet. Everyone but the site admin reads the
+  dates in the third tab. The site admin adds and removes it in a Time off
+  block of its own under Details, because something is done there.
+- **"Hand over all their tasks"** is at the foot (see
   [Handing over all of someone's tasks](#handing-over-all-of-someones-tasks)).
 - **Never a way for teammates to watch someone** (Tyler, 13 Oct 2026). To a
   teammate it shows only what the app already shows elsewhere.
 - **The site admin also sees their private things** (Tyler, 16 Oct 2026:
-  "Tyler sees private things too"), in a Private card: their check-in record
-  ("On time 18 of the last 20 work days"), this week's check-ins as My week
-  shows them, and the last 10 notes they left at check-out. The screens that
+  "Tyler sees private things too"), in the Private tab of Details: their
+  check-in record ("On time: 18 of the last 20 work days"), this week's
+  check-ins as My week shows them, and the last 10 notes they left at
+  check-out. The "i" after On time says "Only they and you see this." The screens that
   say "Only you see this" to an employee say "Only you and the site admin see
   this".
 - **Where it lives:** `loadTeammate` and `loadTeamMember` in

@@ -1,15 +1,11 @@
 import * as React from "react"
 import {
   ArrowLeftRightIcon,
-  BadgeDollarSignIcon,
   CalendarCheckIcon,
   CalendarIcon,
-  ChartLineIcon,
   CircleDotIcon,
   CoinsIcon,
-  HistoryIcon,
   HourglassIcon,
-  LayersIcon,
   ReceiptTextIcon,
   ShieldAlertIcon,
   TrendingUpIcon,
@@ -19,9 +15,9 @@ import {
 import { Area, AreaChart, ReferenceLine, YAxis } from "recharts"
 
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordTab, RecordTabs } from "@/components/shared/record-tabs"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { RecordNotice, type RecordStatus } from "@/components/shared/record-status"
 import { journalActions, positionActions } from "@/components/trade/trade-actions"
@@ -214,18 +210,74 @@ function TradeFrame({
 
 const CLOSED_DOT = "bg-muted-foreground"
 
-/** A trade's first card. */
-function DetailsCard({ children }: { children: React.ReactNode }) {
+/**
+ * A trade's first block: its facts, its money, and one more for a ladder's
+ * steps or the rules it skipped (Tyler, 1 Jan 2027, of Details and Summary:
+ * "Combine relevant blocks into one big block with horizontal tabs").
+ */
+function DetailsCard({
+  summary,
+  more = null,
+  children,
+}: {
+  summary?: React.ReactNode
+  more?: RecordTab | null
+  children: React.ReactNode
+}) {
   return (
-    <RecordDetails storageId="trade-details">
-      <PropertyRows>{children}</PropertyRows>
-    </RecordDetails>
+    <RecordDetails
+      storageId="trade-details"
+      tabs={[
+        { key: "general", name: "General", lines: <PropertyRows>{children}</PropertyRows> },
+        { key: "summary", name: "Summary", lines: summary },
+        more,
+      ]}
+    />
+  )
+}
+
+/** What was bought and sold: this trade's sales, its buys and sells, and the coin's earlier trades. */
+function TradesCard({
+  title = "Trades",
+  sales = null,
+  fills,
+  earlier,
+}: {
+  title?: string
+  sales?: RecordTab | null
+  /** Left out when nothing is held. */
+  fills?: readonly LiveFill[]
+  earlier: React.ComponentProps<typeof EarlierTrades>
+}) {
+  return (
+    <RecordTabs
+      storageId="trade-details-trades"
+      icon={<ArrowLeftRightIcon />}
+      title={title}
+      tabs={[
+        sales,
+        fills ? { key: "fills", name: "Buys and sells", count: fills.length, lines: <FillsTable fills={fills} /> } : null,
+        { key: "earlier", name: "Earlier", count: earlier.trades.length, lines: <EarlierTrades {...earlier} /> },
+      ]}
+    />
+  )
+}
+
+/** The coin's other finished trades, newest first. */
+function useEarlierTrades(marketKey: string, except: string | null, data: Data) {
+  return React.useMemo(
+    () =>
+      data.trades
+        .filter((trade) => trade.marketKey === marketKey && trade.id !== except)
+        .sort((left, right) => right.closedAt - left.closedAt),
+    [data.trades, marketKey, except]
   )
 }
 
 /** The charted coin: its open positions first, else its earlier trades. */
 function CoinDetails({ marketKey, data, actions }: { marketKey: string; data: Data; actions: DetailsActions }) {
   const held = data.positions.find((position) => position.marketKey === marketKey)
+  const earlier = useEarlierTrades(marketKey, null, data)
   if (held) return <PositionDetails position={held} data={data} actions={actions} />
   const symbol = symbolOf(data, marketKey)
   return (
@@ -234,7 +286,7 @@ function CoinDetails({ marketKey, data, actions }: { marketKey: string; data: Da
         <PropertyFact icon={<CoinsIcon />} label="Market" value={symbol} />
         <PropertyFact icon={<CircleDotIcon />} label="Status" value="Nothing held right now" />
       </DetailsCard>
-      <EarlierTrades marketKey={marketKey} except={null} data={data} actions={actions} />
+      <TradesCard title={`Earlier ${symbol} trades`} earlier={{ trades: earlier, onOpen: actions.onOpenTrade }} />
     </TradeFrame>
   )
 }
@@ -285,6 +337,8 @@ function PositionDetails({
   // counts, a coin held outright has none to set, and half a read says nothing.
   const stopPx = positionStopPx(position, data.smartOrders)
   const noStop = data.settled && stopPx === null && !position.owned
+  const earlier = useEarlierTrades(position.marketKey, null, data)
+  const sales = useSmartOrderSales(order, coin.fills, coin.whole, data.trades)
 
   return (
     <TradeFrame
@@ -311,7 +365,30 @@ function PositionDetails({
           No stop. Nothing closes this trade if the price goes the wrong way.
         </RecordNotice>
       ) : null}
-      <DetailsCard>
+      <DetailsCard
+        summary={
+          <>
+            <FigureGroup title="Now">
+              <FigureStat
+                label="Making / losing"
+                value={position.owned?.entryKnown === false ? "-" : formatSignedUsd(profit)}
+                tone={profit}
+                valueClassName={hiddenPnl}
+              />
+              <FigureLine label="Value" value={formatUsd(positionValue(position, mark))} />
+            </FigureGroup>
+            <FigureGroup title="Costs" small>
+              <FigureLine
+                label="Fees"
+                value={position.live ? (fees ? formatFeeUsd(fees.paid) : "-") : formatFeeUsd(position.feesPaid)}
+              />
+              <FigureLine label="Slippage" value={fees?.slippage == null ? "-" : formatSignedUsd(fees.slippage)} />
+            </FigureGroup>
+            {order?.kind === "grid" ? <GridSetup grid={order} /> : null}
+          </>
+        }
+        more={order?.kind === "dca" ? { key: "steps", name: "DCA steps", count: order.plan.rungs.length, lines: <LadderSteps ladder={order} /> } : null}
+      >
         <PropertyFact icon={<CoinsIcon />} label="Market" value={symbol} />
         <PropertyFact icon={<CircleDotIcon />} label="Status" value="Open" />
         <PropertyFact icon={<TrendingUpIcon />} label="Side" value={<PositionSideBadge position={position} />} />
@@ -326,30 +403,20 @@ function PositionDetails({
         <PropertyFact icon={<WalletIcon />} label="Wallet" value={data.walletName(position.walletId)} />
         <MakerFact maker={maker} flowRunId={flowRunId} copiedFrom={undefined} />
       </DetailsCard>
-      <PanelCard storageId="trade-details-summary" icon={<ChartLineIcon />} title="Summary">
-        <FigureGroup title="Now">
-          <FigureStat
-            label="Making / losing"
-            value={position.owned?.entryKnown === false ? "-" : formatSignedUsd(profit)}
-            tone={profit}
-            valueClassName={hiddenPnl}
-          />
-          <FigureLine label="Value" value={formatUsd(positionValue(position, mark))} />
-        </FigureGroup>
-        <FigureGroup title="Costs" small>
-          <FigureLine
-            label="Fees"
-            value={position.live ? (fees ? formatFeeUsd(fees.paid) : "-") : formatFeeUsd(position.feesPaid)}
-          />
-          <FigureLine label="Slippage" value={fees?.slippage == null ? "-" : formatSignedUsd(fees.slippage)} />
-        </FigureGroup>
-        {order?.kind === "grid" ? <GridSetup grid={order} /> : null}
-      </PanelCard>
-
-      {order ? <SalesCard order={order} fills={coin.fills} trades={data.trades} whole={coin.whole} capped={coin.capped} failed={coin.failed} onRetry={coin.retry} /> : null}
-      <EarlierTrades marketKey={position.marketKey} except={null} data={data} actions={actions} />
-      {order?.kind === "dca" ? <LadderSteps ladder={order} /> : null}
-      <FillsCard fills={fills} />
+      <TradesCard
+        sales={
+          sales
+            ? {
+                key: "sales",
+                name: "Sales",
+                count: sales.sells.length,
+                lines: <SalesList sales={sales} whole={coin.whole} capped={coin.capped} failed={coin.failed} onRetry={coin.retry} />,
+              }
+            : null
+        }
+        fills={fills}
+        earlier={{ trades: earlier, onOpen: actions.onOpenTrade }}
+      />
     </TradeFrame>
   )
 }
@@ -393,7 +460,17 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
   const maker = tradeMaker(trade.fills, trade.copiedFrom)
   const flowRunId = tradeFlowRunId(trade.fills)
   const share = () => shareTrade(symbol, trade, hideMoney)
-  const gridSales = trade.fills.some((fill) => fill.grid)
+  const earlier = useEarlierTrades(trade.marketKey, trade.id, data)
+  const gridSales = React.useMemo(() => {
+    if (!trade.fills.some((fill) => fill.grid)) return null
+    const trips = gridRoundTrips(trade.fills, trade.direction)
+    return trade.fills
+      .flatMap((fill) => {
+        const trip = trips.get(fill.fillId)
+        return trip ? [{ fill, trip }] : []
+      })
+      .reverse()
+  }, [trade])
   return (
     <TradeFrame
       title={symbol}
@@ -409,7 +486,44 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
         }),
       }}
     >
-      <DetailsCard>
+      <DetailsCard
+        summary={
+          <>
+            <FigureGroup title="Result">
+              <FigureStat label="Made / lost" value={formatSignedUsd(trade.pnl)} tone={trade.pnl} valueClassName={hiddenPnl} />
+              <FigureLine label="Return" value={`${trade.returnPct >= 0 ? "+" : ""}${trade.returnPct.toFixed(1)}%`} />
+              <FigureLine
+                label="Ended"
+                value={`${tradeEndingLabel(trade)}${trade.stopPx !== null ? ` at ${formatPrice(trade.stopPx)}` : ""}`}
+              />
+            </FigureGroup>
+            <FigureGroup title="The trade" small>
+              <FigureLine label="Entry" value={formatPrice(trade.entryPx)} />
+              <FigureLine label="Exit" value={formatPrice(trade.exitPx)} />
+              <FigureLine label="Size" value={`${formatSize(trade.sz)} ${symbol}`} />
+              <FigureLine label="Put in" value={formatUsd(trade.amountUsd)} />
+              <FigureLine label="Fees" value={formatFeeUsd(fees)} />
+              <FigureLine label="Slippage" value={slippage === null ? "-" : formatSignedUsd(slippage)} />
+            </FigureGroup>
+          </>
+        }
+        more={
+          trade.overrode?.length
+            ? {
+                key: "rules",
+                name: "Rules you skipped",
+                count: trade.overrode.length,
+                lines: (
+                  <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-sm">
+                    {trade.overrode.map((name) => (
+                      <li key={name} className="text-foreground/75">{name}</li>
+                    ))}
+                  </ul>
+                ),
+              }
+            : null
+        }
+      >
         <PropertyFact icon={<CoinsIcon />} label="Market" value={symbol} />
         <PropertyFact icon={<CircleDotIcon />} label="Status" value="Closed" />
         <PropertyFact icon={<TrendingUpIcon />} label="Side" value={trade.direction === "long" ? "Long" : "Short"} />
@@ -424,38 +538,11 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
           copiedAddress={trade.copiedAddress}
         />
       </DetailsCard>
-      <PanelCard storageId="trade-details-summary" icon={<ChartLineIcon />} title="Summary">
-        <FigureGroup title="Result">
-          <FigureStat label="Made / lost" value={formatSignedUsd(trade.pnl)} tone={trade.pnl} valueClassName={hiddenPnl} />
-          <FigureLine label="Return" value={`${trade.returnPct >= 0 ? "+" : ""}${trade.returnPct.toFixed(1)}%`} />
-          <FigureLine
-            label="Ended"
-            value={`${tradeEndingLabel(trade)}${trade.stopPx !== null ? ` at ${formatPrice(trade.stopPx)}` : ""}`}
-          />
-        </FigureGroup>
-        <FigureGroup title="The trade" small>
-          <FigureLine label="Entry" value={formatPrice(trade.entryPx)} />
-          <FigureLine label="Exit" value={formatPrice(trade.exitPx)} />
-          <FigureLine label="Size" value={`${formatSize(trade.sz)} ${symbol}`} />
-          <FigureLine label="Put in" value={formatUsd(trade.amountUsd)} />
-          <FigureLine label="Fees" value={formatFeeUsd(fees)} />
-          <FigureLine label="Slippage" value={slippage === null ? "-" : formatSignedUsd(slippage)} />
-        </FigureGroup>
-      </PanelCard>
-
-      {gridSales ? <FinishedGridSales trade={trade} /> : null}
-      <EarlierTrades marketKey={trade.marketKey} except={trade.id} data={data} actions={actions} />
-      {trade.overrode && trade.overrode.length > 0 ? (
-        <PanelCard storageId="trade-details-rules" icon={<ShieldAlertIcon />} title="Rules you skipped" meta={trade.overrode.length}>
-          <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-sm">
-            {trade.overrode.map((name) => (
-              <li key={name} className="text-foreground/75">{name}</li>
-            ))}
-          </ul>
-        </PanelCard>
-      ) : null}
-
-      <FillsCard fills={trade.fills} />
+      <TradesCard
+        sales={gridSales ? { key: "sales", name: "Grid sales", count: gridSales.length, lines: <FinishedGridSales sales={gridSales} /> } : null}
+        fills={trade.fills}
+        earlier={{ trades: earlier, onOpen: actions.onOpenTrade }}
+      />
     </TradeFrame>
   )
 }
@@ -473,6 +560,7 @@ function HistoryDetails({
   const held = history.open
     ? data.positions.find((one) => one.walletId === history.walletId && one.marketKey === history.marketKey)
     : undefined
+  const earlier = useEarlierTrades(history.marketKey, null, data)
   if (held) return <PositionDetails position={held} data={data} actions={actions} />
   const symbol = symbolOf(data, history.marketKey)
   return (
@@ -489,7 +577,14 @@ function HistoryDetails({
             }
       }
     >
-      <DetailsCard>
+      <DetailsCard
+        summary={
+          <p className="text-sm text-muted-foreground">
+            {history.fills.length.toLocaleString()} saved {history.fills.length === 1 ? "fill" : "fills"} whose
+            matching entry or exit is missing, so they do not make a whole trade.
+          </p>
+        }
+      >
         <PropertyFact icon={<CoinsIcon />} label="Market" value={symbol} />
         <PropertyFact icon={<CircleDotIcon />} label="Status" value={history.open ? "Open, history incomplete" : "History incomplete"} />
         <PropertyFact icon={<CalendarIcon />} label="First fill" value={<PropertyDate value={new Date(history.firstAt)} time />} />
@@ -497,14 +592,7 @@ function HistoryDetails({
         <PropertyFact icon={<WalletIcon />} label="Wallet" value={data.walletName(history.walletId)} />
         <MakerFact maker={tradeMaker(history.fills)} flowRunId={tradeFlowRunId(history.fills)} copiedFrom={undefined} />
       </DetailsCard>
-      <PanelCard storageId="trade-details-summary" icon={<ChartLineIcon />} title="Summary">
-        <p className="text-sm text-muted-foreground">
-          {history.fills.length.toLocaleString()} saved {history.fills.length === 1 ? "fill" : "fills"} whose
-          matching entry or exit is missing, so they do not make a whole trade.
-        </p>
-      </PanelCard>
-      <EarlierTrades marketKey={history.marketKey} except={null} data={data} actions={actions} />
-      <FillsCard fills={history.fills} />
+      <TradesCard fills={history.fills} earlier={{ trades: earlier, onOpen: actions.onOpenTrade }} />
     </TradeFrame>
   )
 }
@@ -537,7 +625,7 @@ function MakerFact({
 }
 
 /**
- * A grid's settings, as a group inside the Summary card. No Range, Take profit
+ * A grid's settings, as a group at the foot of Summary. No Range, Take profit
  * or Times the whole grid sold (Tyler, 11 Nov 2026: "Remove all these datas
  * ... theyre not useful").
  */
@@ -566,7 +654,7 @@ function LadderSteps({ ladder }: { ladder: SmartLadder }) {
     cancelled: "Off",
   }
   return (
-    <PanelCard storageId="trade-details-dca-steps" icon={<LayersIcon />} title="DCA steps" meta={plan.rungs.length}>
+    <>
       <FigureGroup title="Setup" small>
         <FigureLine label="Leverage" value={`${plan.leverage}x`} />
         <FigureLine
@@ -586,39 +674,42 @@ function LadderSteps({ ladder }: { ladder: SmartLadder }) {
           </li>
         ))}
       </ul>
-    </PanelCard>
+    </>
   )
 }
 
+/**
+ * A working grid or ladder's sales. Until the server's full read lands, the
+ * finished trades the page already holds on this coin count too
+ * (rules/instant-first.md). Once it lands, its fills hold those trades' fills
+ * as well, so they are not counted twice.
+ */
+function useSmartOrderSales(
+  order: SmartGrid | SmartLadder | null,
+  fills: readonly LiveFill[],
+  whole: boolean,
+  trades: readonly LiveTrade[]
+) {
+  return React.useMemo(() => (order ? smartOrderSales(order, fills, whole ? [] : trades) : null), [order, fills, whole, trades])
+}
+
 /** Every sale a working grid or ladder has made, from the fills read for it. */
-function SalesCard({
-  order,
-  fills,
-  trades,
+function SalesList({
+  sales,
   whole,
   capped,
   failed,
   onRetry,
 }: {
-  order: SmartGrid | SmartLadder
-  fills: readonly LiveFill[]
-  /** The page's finished trades, counted until the full read lands. */
-  trades: readonly LiveTrade[]
+  sales: ReturnType<typeof smartOrderSales>
   whole: boolean
   capped: boolean
   failed: boolean
   onRetry: () => void
 }) {
   const hiddenPnl = useHiddenPnlClass()
-  // Until the server's full read lands, the finished trades the page already
-  // holds on this coin count too (rules/instant-first.md). Once it lands, its
-  // fills hold those trades' fills as well, so they are not counted twice.
-  const sales = React.useMemo(
-    () => smartOrderSales(order, fills, whole ? [] : trades),
-    [order, fills, whole, trades]
-  )
   return (
-    <PanelCard storageId="trade-details-sales" icon={<BadgeDollarSignIcon />} title="Sales" meta={sales.sells.length.toLocaleString()}>
+    <>
       <FigureGroup title="Total">
         <FigureStat
           label={whole ? "Made by every sale" : "Made by the sales so far"}
@@ -655,25 +746,20 @@ function SalesCard({
           ))}
         </ul>
       )}
-    </PanelCard>
+    </>
   )
 }
 
 /** A finished trade's own grid sales, read straight off its fills. */
-function FinishedGridSales({ trade }: { trade: LiveTrade }) {
+function FinishedGridSales({
+  sales,
+}: {
+  sales: readonly { fill: LiveFill; trip: NonNullable<ReturnType<ReturnType<typeof gridRoundTrips>["get"]>> }[]
+}) {
   const hiddenPnl = useHiddenPnlClass()
-  const sales = React.useMemo(() => {
-    const trips = gridRoundTrips(trade.fills, trade.direction)
-    return trade.fills
-      .flatMap((fill) => {
-        const trip = trips.get(fill.fillId)
-        return trip ? [{ fill, trip }] : []
-      })
-      .reverse()
-  }, [trade])
   const total = sales.reduce((sum, sale) => sum + sale.trip.money, 0)
   return (
-    <PanelCard storageId="trade-details-sales" icon={<BadgeDollarSignIcon />} title="Grid sales" meta={sales.length.toLocaleString()}>
+    <>
       <FigureGroup title="Total">
         <FigureStat label="Made by every sale" value={formatSignedUsd(total)} tone={total} valueClassName={hiddenPnl} />
       </FigureGroup>
@@ -690,7 +776,7 @@ function FinishedGridSales({ trade }: { trade: LiveTrade }) {
           </li>
         ))}
       </ul>
-    </PanelCard>
+    </>
   )
 }
 
@@ -708,10 +794,9 @@ const FILL_TIME = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2
  * much of the coin, Date reads "11/10/26 9:27 PM", Value is what the coins
  * cost or fetched, and Fee is grey, blank under a cent. Its text is 10% under
  * the usual 12px (Tyler: "Maybe try resize the font by 10%"). Each heading
- * sorts. The table fills the card's white tile edge to edge, as the
- * backtest's Trades card does.
+ * sorts. The table goes to the block's edges, right under its tabs.
  */
-function FillsCard({ fills }: { fills: readonly LiveFill[] }) {
+function FillsTable({ fills }: { fills: readonly LiveFill[] }) {
   const [all, setAll] = React.useState(false)
   const table = React.useRef<HTMLDivElement>(null)
   const { sort, direction, toggleSort } = useTableSort<FillColumn>("date", "desc", () => "desc")
@@ -739,14 +824,14 @@ function FillsCard({ fills }: { fills: readonly LiveFill[] }) {
     </TableHead>
   )
   return (
-    <PanelCard storageId="trade-details-fills" icon={<ArrowLeftRightIcon />} title="Buys and sells" meta={fills.length.toLocaleString()}>
+    <>
       {fills.length === 0 ? (
         <p className="text-sm text-muted-foreground">No fills on hand for this trade.</p>
       ) : (
         // In a panel under 18rem wide Fee drops out, or every cell was cut short.
         <div
           ref={table}
-          className="@container -mx-4 -mb-4 mt-[calc(var(--shell-panel-card-tile-top,0px)*-1)] [&_thead_tr]:bg-transparent"
+          className="@container -mx-4 -mt-3 -mb-4 [&_thead_tr]:bg-transparent"
         >
           <Table className="table-fixed text-[0.675rem] [&_td]:overflow-hidden [&_td]:text-ellipsis [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th]:overflow-hidden [&_th:first-child]:pl-4 [&_th:last-child]:pr-4 [&_tbody_tr:first-child_td]:pt-2 [&_tbody_tr:last-child_td]:pb-2">
             <TableHeader>
@@ -809,34 +894,17 @@ function FillsCard({ fills }: { fills: readonly LiveFill[] }) {
           {all ? "Show fewer" : `Show all ${fills.length.toLocaleString()}`}
         </Button>
       ) : null}
-    </PanelCard>
+    </>
   )
 }
 
 const MONEY_CHART: ChartConfig = { total: { label: "Total", color: "var(--foreground)" } }
 
-/** The coin's other finished trades, newest first, and what they add up to over time. */
-function EarlierTrades({
-  marketKey,
-  except,
-  data,
-  actions,
-}: {
-  marketKey: string
-  except: string | null
-  data: Data
-  actions: DetailsActions
-}) {
+/** What the coin's earlier trades add up to over time, then each one. */
+function EarlierTrades({ trades: earlier, onOpen }: { trades: readonly LiveTrade[]; onOpen: (trade: LiveTrade) => void }) {
   const hiddenPnl = useHiddenPnlClass()
   const [all, setAll] = React.useState(false)
   const list = React.useRef<HTMLUListElement>(null)
-  const earlier = React.useMemo(
-    () =>
-      data.trades
-        .filter((trade) => trade.marketKey === marketKey && trade.id !== except)
-        .sort((left, right) => right.closedAt - left.closedAt),
-    [data.trades, marketKey, except]
-  )
   const total = earlier.reduce((sum, trade) => sum + trade.pnl, 0)
   const line = React.useMemo(
     () =>
@@ -850,7 +918,7 @@ function EarlierTrades({
     [earlier]
   )
   return (
-    <PanelCard storageId="trade-details-earlier" icon={<HistoryIcon />} title={`Earlier ${symbolOf(data, marketKey)} trades`} meta={earlier.length}>
+    <>
       {earlier.length === 0 ? (
         <p className="text-sm text-muted-foreground">No earlier trades on this coin.</p>
       ) : (
@@ -885,7 +953,7 @@ function EarlierTrades({
                 <button
                   type="button"
                   className="flex w-full items-baseline gap-2 rounded-md px-1 py-1 text-left hover:bg-muted"
-                  onClick={() => actions.onOpenTrade(trade)}
+                  onClick={() => onOpen(trade)}
                 >
                   <span className="min-w-0 flex-1 truncate text-foreground/75">
                     {formatDateTime(new Date(trade.closedAt))}
@@ -914,6 +982,6 @@ function EarlierTrades({
           ) : null}
         </>
       )}
-    </PanelCard>
+    </>
   )
 }

@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings/$tab")({
   // Navigation and Styling moved into the Admin dashboard on 9 Nov 2026; their
   // old addresses land there, unless the app drew its own screen in the row.
   beforeLoad: ({ params }) => {
-    // A page of the app's own that moved goes where the app says.
+    // A page of the app's own that moved goes where the app says (`settings.moved`).
     const own = movedAppSettingsTab(params.tab)
     if (own) throw redirect({ to: own.to, search: own.search, replace: true } as never)
     const moved = movedSettingsTab(params.tab)

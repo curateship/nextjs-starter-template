@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CalendarHeartIcon, CalendarPlusIcon, CheckIcon, ClockIcon, Loader2Icon, MapPinIcon, PencilIcon, PhoneIcon, RefreshCwIcon } from "lucide-react"
+import { CalendarHeartIcon, CalendarPlusIcon, CheckIcon, ClockIcon, Loader2Icon, MapPinIcon, PhoneIcon, RefreshCwIcon } from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyButton, PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
@@ -114,7 +114,7 @@ export function DateCard({ match, asks }: { match: MatchDetail; asks: ChatAsks }
         {over ? (
           asksNow ? null : (
             <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={asks.outcome}>
-              <PencilIcon /> Change
+              Change
             </Button>
           )
         ) : (

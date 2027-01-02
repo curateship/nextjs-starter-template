@@ -32,9 +32,8 @@ const RULES: { name: string; draws: RegExp; instead: string; except: string[] }[
   {
     name: "dots",
     draws: /EllipsisVertical|MoreVertical|MoreHorizontal|<RecordMenu\b/,
-    instead: "RecordFooter or RecordsList, which draw the ⋮",
-    // One line of a room's chat, inside a card, with actions of its own.
-    except: ["flowfly/line-menu.tsx"],
+    instead: "RecordFooter or RecordsList, which draw the ⋮, or FoldingMenu for one line inside a card",
+    except: [],
   },
   {
     name: "windows",

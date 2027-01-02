@@ -7,6 +7,7 @@ import type { TeamDeadline, TeamDueTask } from "@/lib/api/project/checkins"
 import { plural } from "@/lib/format/plural"
 import { PROJECT_COLOR_DOT } from "@/lib/project/rules"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 /** Due tasks named in one calendar square before "+4 more". */
 const NAMED_PER_DAY = 2
@@ -101,7 +102,7 @@ export function DayDueTasks({
               <Link
                 to="/projects/$projectId"
                 params={{ projectId: deadline.projectId }}
-                className="flex w-full min-w-0 items-center gap-3 rounded-lg border bg-background p-3 text-left hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className={cn("flex w-full min-w-0 items-center gap-3 rounded-lg border bg-background p-3 text-left hover:bg-accent/40", focusRing)}
               >
                 <span aria-hidden className={cn("h-9 w-1 shrink-0 rounded-full", PROJECT_COLOR_DOT[deadline.projectColor])} />
                 <span className="grid min-w-0 flex-1">
@@ -125,7 +126,7 @@ export function DayDueTasks({
               <button
                 type="button"
                 onClick={() => onOpenTask(task.id)}
-                className="flex w-full min-w-0 items-center gap-3 rounded-lg border bg-background p-3 text-left hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className={cn("flex w-full min-w-0 items-center gap-3 rounded-lg border bg-background p-3 text-left hover:bg-accent/40", focusRing)}
               >
                 <span aria-hidden className={cn("h-9 w-1 shrink-0 rounded-full", PROJECT_COLOR_DOT[task.projectColor])} />
                 <span className="grid min-w-0 flex-1">

@@ -13,10 +13,10 @@ import { appSettingsTabs, movedAppSettingsTab } from "@/lib/app-options"
 export const Route = createFileRoute("/_authenticated/admin/settings/$tab")({
   // Navigation and Styling moved into the Admin dashboard on 9 Nov 2026; their
   // old addresses land there, unless the app drew its own screen in the row.
-  // An app's own rows that left go where the app says (`settings.moved`).
   beforeLoad: ({ params }) => {
-    const elsewhere = movedAppSettingsTab(params.tab)
-    if (elsewhere) throw redirect({ href: elsewhere, replace: true })
+    // A page of the app's own that moved goes where the app says (`settings.moved`).
+    const own = movedAppSettingsTab(params.tab)
+    if (own) throw redirect({ to: own.to, search: own.search, replace: true } as never)
     const moved = movedSettingsTab(params.tab)
     if (!moved || appSettingsTabs().some((tab) => tab.id === params.tab)) return
     throw redirect({ to: "/admin/dashboard", search: moved, replace: true })

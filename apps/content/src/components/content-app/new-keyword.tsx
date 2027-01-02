@@ -91,7 +91,7 @@ export function NewModuleKeyword({
     <NewKeywordDropdown {...dropdown} busy={busy} onSubmit={() => void add()}>
       {projectField}
       <div className="grid gap-2">
-        <FieldLabel htmlFor={`${id}-kind`}>Kind</FieldLabel>
+        <FieldLabel htmlFor={`${id}-kind`}>Type</FieldLabel>
         <Select value={kind.value} onValueChange={setKind}>
           <SelectTrigger id={`${id}-kind`} className="w-full">
             <SelectValue />

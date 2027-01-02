@@ -83,7 +83,7 @@ export function TaskSelectButton({
       type="button"
       variant="outline"
       aria-pressed={on}
-      aria-label={on ? "Hide select" : "Mass select"}
+      aria-label={on ? "Hide select" : "Select"}
       className={cn(NARROW_SQUARE[narrow], on && "bg-muted")}
       onClick={onToggle}
     >

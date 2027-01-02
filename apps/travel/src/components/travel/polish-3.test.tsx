@@ -767,7 +767,7 @@ describe("the Trips table (parts 16, 17, 18 and 21)", () => {
   it("only ticks while Mass select is on, and does nothing for a trip in the Bin", async () => {
     table([tokyo])
     await settle()
-    act(() => button("Mass select")!.click())
+    act(() => button("Select")!.click())
     const ticked = () => row("Tokyo").querySelector('[role="checkbox"]')?.getAttribute("aria-checked")
     act(() => row("Tokyo").click())
     expect(ticked()).toBe("true")

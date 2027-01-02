@@ -149,7 +149,7 @@ export function QuickNewTask({
       ) : (
         <PopoverTrigger asChild>{children}</PopoverTrigger>
       )}
-      <PopoverContent align={align} collisionPadding={16} className="w-[20.4rem] p-3">
+      <PopoverContent align={align} collisionPadding={16} className="w-[20.4rem]">
         <form
           className="grid gap-4"
           aria-label="New task"

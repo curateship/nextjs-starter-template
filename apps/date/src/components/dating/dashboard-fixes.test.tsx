@@ -30,7 +30,7 @@ import { drawnDating, InDating } from "@/components/dating/fixtures/in-dating"
 import { secondLine } from "@/components/dating/lead-line"
 import { FactTags, type DeletedTag } from "@/components/dating/lead-tags"
 import { NoDraftReason } from "@/components/dating/no-draft-reason"
-import { PairingSteps } from "@/components/dating/pairing-steps"
+import { NewCodeButton, PairingSteps, useCodeExpired, type PairCode } from "@/components/dating/pairing-steps"
 import { NewestFive } from "@/components/dating/phone-cards"
 import { PhoneRecord } from "@/components/dating/phone-record"
 import { PictureDialog } from "@/components/dating/picture-dialog"
@@ -299,7 +299,17 @@ describe("an open phone", () => {
   it("says a code ran out, with New code in its place (part 23)", async () => {
     vi.useFakeTimers()
     const again = vi.fn()
-    await mount(<PairingSteps code={{ code: "123456", expiresAt: new Date(Date.now() + 5_000) }} busy={false} onNew={again} />)
+    // As the views that show a code draw it: the steps, and New code in their footer once it ran out.
+    function Code({ code }: { code: PairCode }) {
+      const expired = useCodeExpired(code)
+      return (
+        <>
+          <PairingSteps code={code} expired={expired} />
+          {expired ? <NewCodeButton busy={false} onNew={again} /> : null}
+        </>
+      )
+    }
+    await mount(<Code code={{ code: "123456", expiresAt: new Date(Date.now() + 5_000) }} />)
     expect(text()).toContain("123 456")
     await act(async () => vi.advanceTimersByTimeAsync(6_000))
     expect(text()).toContain("This code has expired.")

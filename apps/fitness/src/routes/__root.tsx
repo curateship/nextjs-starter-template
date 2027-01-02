@@ -15,6 +15,7 @@ import { BrandLogo } from "@/components/shell/brand-logo"
 import { PageLoadingBar } from "@/components/shell/page-loading-bar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Announcer } from "@/components/shared/announcer"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { loadBranding } from "@/lib/api/shell"
@@ -309,6 +310,7 @@ function RootComponent() {
             {hostIsUnknown ? <UnknownHost /> : <Outlet />}
           </div>
           <Toaster />
+          <Announcer />
           <PageLoadingBar />
         </TooltipProvider>
       </ThemeProvider>

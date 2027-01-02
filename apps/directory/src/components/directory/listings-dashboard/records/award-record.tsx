@@ -549,7 +549,7 @@ function QuestionRow({
               id={`${fieldId}-category`}
               aria-invalid={needsCategory || undefined}
               aria-describedby={note ? `${fieldId}-note` : undefined}
-              className="h-8 w-full"
+              className="w-full"
             >
               <SelectValue placeholder="Pick a category" />
             </SelectTrigger>

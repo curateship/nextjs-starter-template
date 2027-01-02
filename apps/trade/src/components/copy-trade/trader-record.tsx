@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { ArrowLeftIcon, XIcon } from "lucide-react"
+import { XIcon } from "lucide-react"
 
 import { TraderAccount, TraderPeriodPick } from "@/components/copy-trade/trader-account"
 import type { CopyTradeSectionProps } from "@/components/copy-trade/copy-trade-dashboard"
@@ -9,6 +9,7 @@ import { TraderPanel } from "@/components/copy-trade/trader-panel"
 import { TraderTrades, TradePages, useTraderTrades } from "@/components/copy-trade/trader-trades"
 import { useTraderReading } from "@/components/copy-trade/use-trader"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
+import { HeaderBack } from "@/components/shared/header-back"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { tradeStatus, TradeWindow, type WindowTrade } from "@/components/trade/trade-window/trade-window"
@@ -53,15 +54,7 @@ export function TraderRecord({
     header: (
       <DashboardCardHeader className="gap-2">
         <PanelReopenButton side="left" label="Show the page" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Back to the traders"
-          onClick={() => change({ full: undefined, tab: undefined, trade: undefined }, { push: true })}
-        >
-          <ArrowLeftIcon className="size-4" />
-        </Button>
+        <HeaderBack label="Back to the traders" onClick={() => change({ full: undefined, tab: undefined, trade: undefined }, { push: true })} />
         {/* No name: the right panel has it (Tyler, 1 Jan 2027: "remove wallet name, just back arrow is enough"). */}
         <DashboardTabs
           className="flex-none"

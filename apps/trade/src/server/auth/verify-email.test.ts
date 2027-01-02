@@ -24,9 +24,16 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
 vi.mock("@/server/auth/origin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/auth/origin")>()),
   requireAppOrigin: () => undefined,
+  requestIp: () => "test",
 }))
 
-import { verifyEmail } from "@/lib/api/auth/auth"
+const emails = vi.hoisted(() => [] as { actionUrl: string }[])
+vi.mock("@/server/email/send", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/email/send")>()),
+  sendAuthEmail: async (email: { actionUrl: string }) => void emails.push(email),
+}))
+
+import { resendVerification, verifyEmail } from "@/lib/api/auth/auth"
 import { createAuthToken } from "@/server/auth/security"
 import { customShellAuthTokens, customShellUsers } from "@/server/schema"
 import {
@@ -115,5 +122,19 @@ describe("verifyEmail", () => {
     await expect(verifyEmail("x".repeat(43))).rejects.toThrow(
       "INVALID_OR_EXPIRED_TOKEN"
     )
+  })
+})
+
+describe("the link in the email", () => {
+  it("carries the page the sign-up started from, and nothing outside the app", async () => {
+    const user = await unverifiedUser()
+    emails.length = 0
+    await resendVerification(user.email, "/room/night-owls?from=invite")
+    await resendVerification(user.email, "https://evil.com")
+    await resendVerification(user.email)
+    // Too long to carry is dropped, and the email still goes out.
+    await resendVerification(user.email, `/room/${"x".repeat(600)}`)
+    const redirects = emails.map((email) => new URL(email.actionUrl).searchParams.get("redirect"))
+    expect(redirects).toEqual(["/room/night-owls?from=invite", null, null, null])
   })
 })

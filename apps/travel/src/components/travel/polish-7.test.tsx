@@ -570,7 +570,7 @@ describe("the List's sort (part 4)", () => {
     await click("Cost")
     expect(now.search.direction).toBe("desc")
     expect(names()).toEqual(["Tea", "Sushi"])
-    await click("Mass select")
+    await click("Select")
     await click("Use the day's order")
     expect(now.search).toMatchObject({ order: undefined, direction: undefined })
   })
@@ -639,7 +639,7 @@ describe("today in lists of days (parts 6 and 8)", () => {
     expect(listBox("Day 22")!.textContent).toMatch(/Day 22 · [^·]+ · Today/)
     expect(listBox("Day 22")!.scrollTop).toBe(22 * 28 - (200 - 28) / 2)
     await press(document.activeElement!, "Escape")
-    await click("Mass select")
+    await click("Select")
     await click("Select Tea")
     await click("1 selected")
     await click("Move to day")
@@ -1097,7 +1097,7 @@ describe("the Trips table opens the next trip (part 18)", () => {
 
   it("after the last of the ticked ones, only when the open one is among them, and not at all when refused", async () => {
     const at = tripsTable(four(), { open: "Ankara" })
-    await click("Mass select")
+    await click("Select")
     const tick = (name: string) => act(async () => rowOf(name).querySelector<HTMLElement>('[role="checkbox"]')!.click())
     await tick("Ankara")
     await tick("Cadiz")
@@ -1421,7 +1421,7 @@ describe("right-click in Places (part 23)", () => {
     act(() => root.render(null))
     await placesSection({ cards, saved, trips })
     await rightClick("Typed")
-    expect(menu()).toEqual(["Mass select", "Add to a trip", "Delete"])
+    expect(menu()).toEqual(["Select", "Add to a trip", "Delete"])
     act(() => root.render(null))
     services.offline = true
     await placesSection({ cards, saved, trips })
@@ -1493,7 +1493,7 @@ describe("Add to a trip starts on the last trip added to (part 25)", () => {
   it("the same for the ones ticked", async () => {
     window.localStorage.setItem("travel-add-to-trip", "Rome")
     await placesSection({ saved: [savedPlace("Tea"), savedPlace("Sake")], trips })
-    await click("Mass select")
+    await click("Select")
     await act(async () => rowOf("Tea").querySelector<HTMLElement>('[role="checkbox"]')!.click())
     await click("1 selected")
     await act(async () => button("Add to a trip", document.body.querySelector('[data-slot="popover-content"]')!)!.click())

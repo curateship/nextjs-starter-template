@@ -1,7 +1,6 @@
 import * as React from "react"
 import {
   ArrowDownIcon,
-  ArrowLeftIcon,
   ArrowUpIcon,
   ChevronRightIcon,
   CircleDotIcon,
@@ -73,6 +72,7 @@ import { dropdownRow } from "@/lib/layout/dropdown-look"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { onSingleClick } from "@/lib/on-single-click"
+import { HOVER_ARROW } from "@/lib/layout/hover-arrow"
 import { cn } from "@/lib/utils"
 import type { SequenceEmailStats } from "@/server/email/sequence-stats"
 
@@ -259,11 +259,8 @@ export function SequenceRecord({
       <>
       <RecordFrame
         hideLabel="Hide the sequence"
-        avatar={
-          <button type="button" aria-label="Back to the emails" className="flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-foreground" onClick={() => setOpenEmailId(null)}>
-            <ArrowLeftIcon />
-          </button>
-        }
+        avatar={null}
+        back={{ label: "Back to the emails", onClick: () => setOpenEmailId(null) }}
         title={`Email ${openIndex + 1} of ${steps.emails.length}`}
         line={whenOf(openEmail, openIndex)}
         bare
@@ -306,7 +303,7 @@ export function SequenceRecord({
             }
             above={
               stats && summary ? (
-                <div className="overflow-hidden rounded-lg bg-muted/40 ring-1 ring-border">
+                <div className="overflow-hidden rounded-lg bg-muted/50 ring-1 ring-border">
                   {/* Keyed by the email, so moving to another email starts its
                       list, its error and its Load more afresh. */}
                   <SequenceEmailSummary
@@ -372,6 +369,8 @@ export function SequenceRecord({
       avatar={<ListOrderedIcon aria-hidden />}
       title={draft.name}
       line={`${steps.emails.length} ${plural(steps.emails.length, "email")}`}
+      // The same words as the Status line of Details.
+      status={{ label: problems[0] ?? "Ready", dot: problems.length ? "bg-amber-500" : "bg-green-600" }}
       body={
         <>
           <RecordDetails storageId="crm-sequence-details">
@@ -430,10 +429,10 @@ export function SequenceRecord({
                     <Link
                       to="/admin/automations"
                       search={{ open: flow.id, full: true }}
-                      className="flex items-center gap-2 rounded-md px-1 py-2 text-sm hover:bg-muted/60"
+                      className="group/arrow flex items-center gap-2 rounded-md px-1 py-2 text-sm hover:bg-muted/60"
                     >
                       <span className="min-w-0 flex-1 truncate">{flow.name}</span>
-                      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                      <ChevronRightIcon className={cn("size-4 shrink-0 text-muted-foreground", HOVER_ARROW)} aria-hidden />
                     </Link>
                   </li>
                 ))}
@@ -784,7 +783,7 @@ function WaitPopover({
         {/* 6px down, so the 28px ⋮ is centred on the subject's line. */}
         <span className="mt-1.5 inline-flex shrink-0">{children}</span>
       </PopoverAnchor>
-      <PopoverContent align="end" collisionPadding={16} onInteractOutside={keepOpenForInnerBoxes} className="w-[min(18rem,calc(100vw-2rem))] p-3">
+      <PopoverContent align="end" collisionPadding={16} onInteractOutside={keepOpenForInnerBoxes} className="w-[min(18rem,calc(100vw-2rem))]">
         <WaitFields wait={wait} onChange={onChange} />
       </PopoverContent>
     </Popover>

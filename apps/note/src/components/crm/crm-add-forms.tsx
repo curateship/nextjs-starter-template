@@ -92,7 +92,7 @@ export function useSegmentForm(options: SegmentRuleOptions | null, onCreated: ()
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="crm-new-segment-description">Description (optional)</Label>
+        <Label htmlFor="crm-new-segment-description">Description</Label>
         <Input
           id="crm-new-segment-description"
           value={description}

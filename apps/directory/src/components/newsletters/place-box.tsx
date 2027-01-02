@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChangeAppEmailBlock } from "@/lib/app-options"
 import { focusRingInset } from "@/lib/layout/focus-ring"
+import { HOVER_ARROW } from "@/lib/layout/hover-arrow"
 import { asContent, BLOCK_LIMITS, PLACE_BLOCK_SETUP, readPlacesContent, type NewsletterPlace, type PlaceBlock } from "@/lib/newsletters/block-types"
 import { cn } from "@/lib/utils"
 
@@ -67,7 +68,7 @@ export function PlaceBox({
     <DropdownView key="place" back={false} title={place.name} onLeave={onClose}>
       <div className="grid gap-1.5">
         <Label htmlFor={id}>The words under it</Label>
-        <Textarea id={id} rows={3} value={place.words} maxLength={BLOCK_LIMITS.words} onChange={(event) => type(event.target.value)} />
+        <Textarea id={id} rows={1} value={place.words} maxLength={BLOCK_LIMITS.words} onChange={(event) => type(event.target.value)} />
       </div>
       <div className="-mx-1 grid gap-0.5">
         <BoxAction icon={<ArrowLeftRightIcon />} opens onClick={() => setSwapping(true)}>
@@ -117,7 +118,7 @@ export function BoxAction({
       disabled={disabled}
       autoFocus={autoFocus}
       className={cn(
-        "flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+        "group/arrow flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
         destructive ? "text-destructive" : "[&_svg]:text-muted-foreground",
         focusRingInset
       )}
@@ -126,7 +127,7 @@ export function BoxAction({
       {icon}
       <span className="shrink-0">{children}</span>
       {value ? <span className="ml-auto min-w-0 truncate text-muted-foreground">{value}</span> : null}
-      {opens ? <ChevronRightIcon className={value ? undefined : "ml-auto"} aria-hidden /> : null}
+      {opens ? <ChevronRightIcon className={cn(HOVER_ARROW, !value && "ml-auto")} aria-hidden /> : null}
     </button>
   )
 }

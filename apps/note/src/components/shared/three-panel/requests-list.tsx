@@ -1,9 +1,8 @@
 import * as React from "react"
 import { CircleDotIcon, XIcon } from "lucide-react"
 
-import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { FilterPopover } from "@/components/shared/filter-popover"
+import type { ListFilter } from "@/components/shared/list-filters"
 import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
@@ -11,7 +10,6 @@ import { STATUS_DOT, StatusLabel, type StatusTone } from "@/components/shared/st
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { type ListColumn, type Noun, RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { type KeptNote, NoteBackCard, SentNoteCard, useKeptNotes, warnNotEmailed } from "@/components/shared/three-panel/request-answer"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { changeOneAtATime } from "@/lib/bulk-change"
 import { formatDate } from "@/lib/format/format-time"
 import { waitedText, waitedTooLong, waitingWords } from "@/lib/format/waiting"
@@ -51,57 +49,28 @@ export function WaitingLabel({ since }: { since: Date | string }) {
 
 const toneOf = ({ waiting, approved }: Standing): StatusTone => (waiting ? "waiting" : approved ? "live" : "quiet")
 
-/** Filter's Status, which opens on the ones waiting. `children` are the list's other filters. */
-export function RequestStatusFilter({
-  id,
+/** Filter's Status, which shows the ones waiting until another is picked. */
+export function requestStatusFilter({
   value,
   waiting,
   options,
-  count = 0,
-  onClear,
-  children,
+  onPick,
 }: {
-  id: string
   /** The status in the address, "all", or none for the waiting ones. */
   value: string | undefined
   /** The status that waits. */
   waiting: string
   options: { value: string; label: string }[]
-  /** How many of `children` are set. */
-  count?: number
-  /** Empties `children` too. */
-  onClear?: () => void
-  children?: React.ReactNode
-}) {
-  const setListSearch = useListSearchNavigate()
-  return (
-    <FilterPopover
-      contentClassName="w-60"
-      count={(value ? 1 : 0) + count}
-      onClear={onClear ?? (() => setListSearch({ status: undefined, page: undefined }))}
-      save={null}
-    >
-      <FilterRow id={id} label="Status">
-        <Select
-          value={value ?? waiting}
-          onValueChange={(next) => setListSearch({ status: next === waiting ? undefined : next, page: undefined })}
-        >
-          <SelectTrigger id={id} className="h-8 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-            <SelectItem value="all">All</SelectItem>
-          </SelectContent>
-        </Select>
-      </FilterRow>
-      {children}
-    </FilterPopover>
-  )
+  onPick: (status: string | undefined) => void
+}): ListFilter {
+  return {
+    id: "status",
+    label: "Status",
+    all: options.find((option) => option.value === waiting)?.label ?? "Waiting",
+    value,
+    options: [...options.filter((option) => option.value !== waiting), { value: "all", label: "All" }],
+    onPick,
+  }
 }
 
 /** What a list of requests remembers: the notes being written, and what happens once one is answered. */
@@ -166,10 +135,10 @@ export function useRequests<Row extends { id: string }>({
   const answerTicked = (send: (id: string) => Promise<{ emailed?: boolean } | void>) =>
     list.changeMany(
       list.ticked,
-      async () => {
+      async (ids) => {
         let missed = 0
         const change = await changeOneAtATime(
-          list.ticked,
+          ids,
           async (id) => {
             if ((await send(id))?.emailed === false) missed += 1
           },
@@ -216,7 +185,7 @@ export function RequestsList<Row extends { id: string }>({
   ...rest
 }: Pick<
   React.ComponentProps<typeof RecordsList<Row, RequestSortColumn>>,
-  "name" | "tabs" | "heading" | "search" | "filter" | "primary" | "actions" | "empty"
+  "name" | "tabs" | "heading" | "search" | "filters" | "primary" | "actions" | "empty"
 > & {
   requests: Requests<Row>
   main: { label: string; cell: React.ComponentProps<typeof RecordsList<Row, RequestSortColumn>>["main"]["cell"] }
@@ -236,6 +205,7 @@ export function RequestsList<Row extends { id: string }>({
         {
           key: "waited",
           label: "Waiting",
+          width: 130,
           cell: (row) => {
             const { waiting, since } = standingOf(row)
             return waiting ? <WaitingLabel since={since} /> : `Sent ${formatDate(since)}`
@@ -247,7 +217,7 @@ export function RequestsList<Row extends { id: string }>({
                 key: "status",
                 label: "Status",
                 sortable: false,
-                className: "hidden md:hidden @lg:table-cell",
+                width: 120,
                 cell: (row: Row) => <StatusLabel tone={toneOf(standingOf(row))}>{standingOf(row).label}</StatusLabel>,
               },
             ]
@@ -257,6 +227,7 @@ export function RequestsList<Row extends { id: string }>({
       sort={requests.sort}
       direction={requests.direction}
       onSort={(column) => requests.onSort(column as RequestSortColumn)}
+      usualSort={{ sort: "waited", direction: requests.answeredToo ? "desc" : "asc" }}
       bulk={ticked ? { actions: ticked } : null}
       pager={pager && total !== undefined ? { ...pager, total } : null}
     />

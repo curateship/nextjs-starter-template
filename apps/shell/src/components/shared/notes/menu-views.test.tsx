@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react"
+import { act, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
@@ -118,4 +118,53 @@ it("flips an on or off row with one click and says so", async () => {
   expect(row.getAttribute("aria-checked")).toBe("false")
   await act(async () => row.click())
   expect(onChange).toHaveBeenCalledWith(true)
+})
+
+it("draws a box row's name over its box and its footer, says when it shuts, and opens nothing while it is off", async () => {
+  const onLeave = vi.fn()
+  const told: boolean[] = []
+  function CapRow({ disabled = false }: { disabled?: boolean }) {
+    const [open, setOpen] = useState(!disabled)
+    return (
+      <MenuBoxRow
+        id="cap"
+        icon={<i />}
+        label="Cap"
+        value="$20"
+        title="Monthly cap, in dollars"
+        disabled={disabled}
+        open={open}
+        onOpenChange={setOpen}
+        onLeave={onLeave}
+        footer={(close) => (
+          <button type="button" onClick={close}>
+            Done
+          </button>
+        )}
+      >
+        {(_close, isOpen) => {
+          told.push(isOpen)
+          return <input aria-label="Cap in dollars" />
+        }}
+      </MenuBoxRow>
+    )
+  }
+  const draw = (key: string, content: React.ReactNode) =>
+    act(async () => root.render(<TabbedMenu key={key} label="More" flat open tabs={[{ value: "settings", label: "Settings", content }]} />))
+
+  await draw("on", <CapRow />)
+  await frames()
+  expect(document.querySelector("[data-slot=box-dropdown-title]")?.textContent).toBe("Monthly cap, in dollars")
+  expect(told.at(-1)).toBe(true)
+  await act(async () => document.querySelector<HTMLElement>("[data-slot=box-dropdown-footer] button")!.click())
+  expect(onLeave).toHaveBeenCalledTimes(1)
+  expect(told.at(-1)).toBe(false)
+  expect(document.querySelector('[aria-label="Cap in dollars"]')).toBeNull()
+
+  await draw("off", <CapRow disabled />)
+  await frames()
+  const row = document.querySelector<HTMLButtonElement>('[data-menu-row="cap"]')!
+  expect(row.disabled).toBe(true)
+  await act(async () => row.click())
+  expect(document.querySelector('[aria-label="Cap in dollars"]')).toBeNull()
 })

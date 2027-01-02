@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react"
 import { useSiteSettings } from "@/components/directory/dashboard-settings/site-settings"
 import { SecretKeyField } from "@/components/settings/secret-key-field"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
+import { SettingFooterButtons } from "@/components/shared/notes/setting-view"
 import { Button } from "@/components/ui/button"
 import { saveGeocodingKey, saveMapDisplayKey } from "@/lib/api/directory/geocoding-settings"
 import { loadMapKey, removeGoogleKey, testTownKey } from "@/lib/api/directory/site-settings"
@@ -91,17 +92,17 @@ export function GoogleKey({ which }: { which: keyof typeof KEYS }) {
       onCommit={commit}
     >
       {masked || typed ? (
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" aria-disabled={testing} onClick={() => (testing ? undefined : void test())}>
+        <SettingFooterButtons>
+          <Button type="button" variant="outline" aria-disabled={testing} onClick={() => (testing ? undefined : void test())}>
             {testing ? <Loader2Icon className="size-4 animate-spin" /> : null}
             Test this key
           </Button>
           {own ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => setAsking(true)}>
+            <Button type="button" variant="outline" onClick={() => setAsking(true)}>
               Remove
             </Button>
           ) : null}
-        </div>
+        </SettingFooterButtons>
       ) : null}
       {verdict ? (
         <p role="status" className={verdict.works ? "text-sm text-muted-foreground" : "text-sm text-destructive"}>

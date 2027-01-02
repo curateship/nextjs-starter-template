@@ -28,9 +28,9 @@ import { forgetMadeUpIds } from "@/components/pomodoro/admin-member-name"
 import { BusyLabel } from "@/components/pomodoro/busy-label"
 import type { SettingSave } from "@/components/pomodoro/flowfly/app-setting-saves"
 import { CheckedField } from "@/components/pomodoro/flowfly/flowfly-forms"
-import { BoxRow, NumberRow, OnOffRow, PickRow, WordsRow } from "@/components/pomodoro/flowfly/setting-rows"
+import { BoxRow, NumberRow, PickRow, WordsRow } from "@/components/pomodoro/flowfly/setting-rows"
 import { DropdownView, QuestionView } from "@/components/shared/dropdown-view"
-import { MenuBand } from "@/components/shared/notes/menu-views"
+import { MenuBand, MenuSwitchRow } from "@/components/shared/notes/menu-views"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -207,7 +207,8 @@ function HowManyBand({ settings, save }: Part) {
   const realFirst = settings["simulated.realFirst"]
   return (
     <MenuBand storageId="pomodoro-made-up-members" icon={<UsersIcon />} title="How many, how long">
-      <OnOffRow
+      <MenuSwitchRow
+        id="Pause everything"
         icon={<PauseIcon />}
         label="Pause everything"
         tip="No new sessions start and no new faces arrive. Sessions already running finish. Make them now still works. It outranks every switch under What they do."
@@ -273,7 +274,7 @@ function WhatTheyDoBand({ settings, save }: Part) {
   return (
     <MenuBand storageId="pomodoro-made-up-switches" icon={<BotIcon />} title="What they do">
       {BEHAVIOURS.map(({ key, ...row }) => (
-        <OnOffRow key={key} {...row} on={switches[key]} onChange={(on) => void save.now("simulated.switches", { ...switches, [key]: on })} />
+        <MenuSwitchRow key={key} id={row.label} {...row} on={switches[key]} onChange={(on) => void save.now("simulated.switches", { ...switches, [key]: on })} />
       ))}
       <VisitRow visit={settings["simulated.realRoomVisit"]} save={save} />
     </MenuBand>
@@ -400,8 +401,22 @@ function VoiceBand({ voice, cents, save }: { voice: Voice; cents: number; save: 
         selected={voice.typo}
         onPick={(value) => pick({ typo: value as Voice["typo"] })}
       />
-      <OnOffRow icon={<CaseLowerIcon />} label="All lowercase" on={voice.lowercase} onChange={(lowercase) => pick({ lowercase })} />
-      <OnOffRow icon={<SmileIcon />} label="Emoji now and then" on={voice.emoji} onChange={(emoji) => pick({ emoji })} />
+      <MenuSwitchRow
+        id="All lowercase"
+        icon={<CaseLowerIcon />}
+        label="All lowercase"
+        tip="On, every line they write in a room is in lower case."
+        on={voice.lowercase}
+        onChange={(lowercase) => pick({ lowercase })}
+      />
+      <MenuSwitchRow
+        id="Emoji now and then"
+        icon={<SmileIcon />}
+        label="Emoji now and then"
+        tip="Off, no line they write in a room has an emoji."
+        on={voice.emoji}
+        onChange={(emoji) => pick({ emoji })}
+      />
       <WordsRow
         icon={<MegaphoneOffIcon />}
         label="Never say"

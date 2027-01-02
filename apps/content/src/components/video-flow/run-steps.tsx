@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { ArrowLeftIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClapperboardIcon, SquareIcon, TriangleAlertIcon } from "lucide-react"
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClapperboardIcon, SquareIcon, TriangleAlertIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
@@ -9,7 +9,6 @@ import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { getFlowErrorMessage, getFlowRun, stopFlowRun, type FlowRunDetail } from "@/lib/api/video/flow"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { focusRingInset } from "@/lib/layout/focus-ring"
@@ -21,7 +20,7 @@ import { FLOW_RUN_STATUS_LABELS, flowRunIsLive, type FlowStepInput } from "@/lib
 import { runSavedWords } from "@/lib/video/flow/run-view"
 
 import { RunStepPanel } from "./run-step-panel"
-import { FlowLink, useFlowPlace } from "./flow-place"
+import { FlowBack, useFlowPlace } from "./flow-place"
 import { SavePreview, SaveStepPanel } from "./run-save-step"
 import { StepPreview } from "./run-step-preview"
 import { usePromptIdeas } from "./use-prompt-ideas"
@@ -112,18 +111,7 @@ export function RunStepsPage({
       {/* Back to the flow's canvas on the Flow row (Tyler, 14 Nov 2026: "Add arrow to go back
           to canvas"), or to the project's runs on its Flow tab ("In the project's Flow tab").
           A run whose flow was deleted has none on the Flow row. */}
-      {back ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button asChild variant="ghost" size="icon" className="-ml-1 shrink-0">
-              <FlowLink to={back.search} aria-label={back.label}>
-                <ArrowLeftIcon className="size-4" />
-              </FlowLink>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{back.label}</TooltipContent>
-        </Tooltip>
-      ) : null}
+      {back ? <FlowBack label={back.label} to={back.search} /> : null}
       <span className="flex min-w-0 shrink items-baseline gap-2.5">
         <h2 className={cn("min-w-0 shrink truncate", dashboardCardHeadingClassName)}>{run.flowName}</h2>
         <span className="shrink-0 text-sm text-muted-foreground">{FLOW_RUN_STATUS_LABELS[run.status]}</span>

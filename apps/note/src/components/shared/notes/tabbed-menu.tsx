@@ -107,6 +107,8 @@ export function TabbedMenu({
   onCloseAutoFocus,
   hideLoneTab = false,
   flat = false,
+  asked = null,
+  onAnswered,
 }: {
   label: string
   tabs: MySettingsTab[]
@@ -123,6 +125,10 @@ export function TabbedMenu({
    * still sit in boxes leaves it off.
    */
   flat?: boolean
+  /** The id of a row in `menu-views.tsx` to open at, as an address can name one. */
+  asked?: string | null
+  /** That row has opened. */
+  onAnswered?: () => void
   align?: "start" | "end"
   /** Its widest, as a CSS length; a phone gets the screen less 2rem. */
   width?: string
@@ -144,7 +150,7 @@ export function TabbedMenu({
   // A row's own view, open over the tabs in the same box (`menu-views.tsx`).
   const [openView, setOpenView] = React.useState<string | null>(null)
   const [viewSpot, setViewSpot] = React.useState<HTMLElement | null>(null)
-  const views = { spot: viewSpot, shown: openView, show: setOpenView }
+  const views = { spot: viewSpot, shown: openView, show: setOpenView, asked, answered: () => onAnswered?.() }
   // What the open view says of itself. Always empty in a menu with no views.
   const shownRef = React.useRef<ShownView | null>(null)
   // Opened from its own ⋮, it starts on the first tab.
@@ -192,7 +198,12 @@ export function TabbedMenu({
           // Cuts the grey tab row to the box's round corners.
           flat && "overflow-hidden",
           // A view is never taller than the screen has room for: its middle scrolls.
-          openView && "max-h-[min(44rem,var(--radix-popover-content-available-height))] overflow-hidden"
+          openView
+            ? "max-h-[min(44rem,var(--radix-popover-content-available-height))] overflow-hidden"
+            : // Nor are the tabs: their list scrolls, so a phone reaches the last
+              // row. Half the screen is always free on one side of the ⋮, so a ⋮
+              // low on the page opens upwards instead of squeezing in below.
+              "max-h-[max(50vh-2rem,var(--radix-popover-content-available-height))]"
         )}
       >
         <div ref={setViewSpot} className={openView ? "flex min-h-0 flex-1 flex-col" : "hidden"} />
@@ -201,7 +212,7 @@ export function TabbedMenu({
             left and add more spacings, its too condensed", then "a bit more space for the
             tabs"). The line under the tab showing sits on the row's own divider. */}
         {tabs.length > 1 || !hideLoneTab ? (
-          <div className={cn("flex h-12 items-stretch border-b px-3", flat && "bg-muted")}>
+          <div className={cn("flex h-12 shrink-0 items-stretch border-b px-3", flat && "bg-muted")}>
             <DashboardTabs
               style="underline"
               className="my-0 [&_[role=tablist]]:gap-8"
@@ -211,12 +222,12 @@ export function TabbedMenu({
             />
           </div>
         ) : null}
-        <ScrollArea className="min-h-0" viewportClassName="max-h-[min(75vh,44rem)]">
+        <ScrollArea className="flex min-h-0 flex-col" viewportClassName="max-h-[min(75vh,44rem)] min-h-0">
           {/* Plain rows, no lines between them (Tyler, 6 Nov 2026: "Remove email and dividers"). A tab's content
               brings its own space, `grid gap-3 p-3`, the same on every side. */}
           <div className="grid grid-cols-[minmax(0,1fr)]">{shown?.content}</div>
         </ScrollArea>
-        {shown?.footer ? <div className={cn("border-t px-1.5 py-1", flat && "bg-muted/50")}>{shown.footer}</div> : null}
+        {shown?.footer ? <div className={cn("shrink-0 border-t px-1.5 py-1", flat && "bg-muted/50")}>{shown.footer}</div> : null}
         </div>
       </PopoverContent>
     </Popover>

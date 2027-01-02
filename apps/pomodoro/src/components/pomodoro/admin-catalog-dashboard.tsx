@@ -45,13 +45,13 @@ import { MediaPreview, MediaThumb } from "@/components/pomodoro/flowfly/media-pr
 import { TagsField } from "@/components/pomodoro/tags-field"
 import { ViewDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { PropertyBoxRow, PropertyMenuRow } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
 import type { RecordAction } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
 import { STATUS_DOT, StatusLabel } from "@/components/shared/status-label"
 import { ChoiceCell } from "@/components/shared/table-cells"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Slider } from "@/components/ui/slider"
 import {
@@ -229,6 +229,7 @@ export function AdminCatalogDashboard({ kind, data }: { kind: CatalogKind; data:
   }
 
   const [importing, setImporting] = React.useState<"pixabay" | "youtube" | null>(null)
+  const [newOpen, setNewOpen] = React.useState(false)
   const preview = usePreviewAudio()
   const playing = (row: AdminCatalogRow) =>
     preview.playing && preview.previewing?.type === "curated" && preview.previewing.key === row.key
@@ -271,7 +272,7 @@ export function AdminCatalogDashboard({ kind, data }: { kind: CatalogKind; data:
               label: "Open on Pixabay",
               short: "Pixabay",
               icon: ExternalLinkIcon,
-              act: () => void window.open(row.sourceUrl ?? "", "_blank", "noopener,noreferrer"),
+              href: row.sourceUrl,
             },
           ]
         : []),
@@ -341,34 +342,57 @@ export function AdminCatalogDashboard({ kind, data }: { kind: CatalogKind; data:
               ]
         }
         primary={
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
+          <FoldingMenu
+            label={`New ${words.one}`}
+            fit
+            open={newOpen}
+            onOpenChange={setNewOpen}
+            trigger={
               <DashboardToolbarButton type="button" aria-label={`New ${words.one}`} disabled={uploading}>
                 {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
                 <span className="@max-3xl:sr-only">{`New ${words.one}`}</span>
               </DashboardToolbarButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-52">
-              <DropdownMenuItem onSelect={() => onAdding(tab)}>
-                <PlusIcon />
-                {`New ${words.one}`}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => severalInput.current?.click()}>
-                <UploadIcon />
-                Upload several
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setImporting("pixabay")}>
-                <ImportIcon />
-                Import Pixabay links
-              </DropdownMenuItem>
-              {kind === "theme" ? (
-                <DropdownMenuItem onSelect={() => setImporting("youtube")}>
-                  <FilmIcon />
-                  Import a YouTube video
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            }
+          >
+            <MenuAction
+              icon={<PlusIcon />}
+              onClick={() => {
+                setNewOpen(false)
+                onAdding(tab)
+              }}
+            >
+              {`New ${words.one}`}
+            </MenuAction>
+            <MenuAction
+              icon={<UploadIcon />}
+              onClick={() => {
+                setNewOpen(false)
+                severalInput.current?.click()
+              }}
+            >
+              Upload several
+            </MenuAction>
+            <MenuAction
+              icon={<ImportIcon />}
+              onClick={() => {
+                setNewOpen(false)
+                setImporting("pixabay")
+              }}
+            >
+              Import Pixabay links
+            </MenuAction>
+            {kind === "theme" ? (
+              <MenuAction
+                icon={<FilmIcon />}
+                onClick={() => {
+                  setNewOpen(false)
+                  setImporting("youtube")
+                }}
+              >
+                Import a YouTube video
+              </MenuAction>
+            ) : null}
+          </FoldingMenu>
         }
         grid={
           kind === "theme"
@@ -682,7 +706,7 @@ function CatalogRecord({
       <TagsRow row={row} tags={tags} onSave={(next) => save({ tags: next })} />
       <PropertyMenuRow
         icon={<ShapesIcon />}
-        label="Kind"
+        label="Type"
         value={DESCRIPTOR_LABELS[row.descriptor] ?? row.descriptor}
         options={CATALOG_DESCRIPTORS[kind].map((value) => ({ value, label: DESCRIPTOR_LABELS[value] }))}
         selected={row.descriptor}

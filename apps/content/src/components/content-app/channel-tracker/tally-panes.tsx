@@ -301,8 +301,8 @@ type MonthColumn = "month" | VideoKind | "views" | "shortViews" | "earned"
 const MONTH_COLUMNS: readonly MonthColumn[] = ["month", ...VIDEO_KINDS, "views", "shortViews", "earned"]
 const startsDown = () => "desc" as const
 /** Each side's count, and the Shorts' views: left out of the Months table while the middle is as narrow as a phone. */
-const MONTH_SIDE = cn(TIGHT_COLUMN, "hidden @lg:table-cell")
-const MONTH_SHORTS = cn(TIGHT_COLUMN, "hidden @xl:table-cell")
+const MONTH_SIDE = cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")
+const MONTH_SHORTS = cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell")
 
 function MonthTable({
   months,
@@ -481,12 +481,12 @@ function RunTable({ runs, marked }: { runs: TallyRun[]; marked: Set<string> }) {
       <SortableTableHeader<RunColumn>
         columns={[
           { key: "run", label: "Run", column: "main", className: "min-w-0" },
-          { key: "read", label: "Read", column: "meta", className: cn(TIGHT_COLUMN, "hidden @5xl:table-cell") },
+          { key: "read", label: "Read", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @5xl:table-cell") },
           { key: "long", label: "Long videos", column: "meta", className: TIGHT_COLUMN },
           { key: "short", label: "Shorts", column: "meta", className: TIGHT_COLUMN },
-          { key: "longViews", label: "Long views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
-          { key: "shortViews", label: "Shorts views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
-          { key: "subscribers", label: "Subscribers", column: "meta", className: cn(TIGHT_COLUMN, "hidden @4xl:table-cell") },
+          { key: "longViews", label: "Long views", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+          { key: "shortViews", label: "Shorts views", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+          { key: "subscribers", label: "Subscribers", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
         ]}
         sort={sort}
         direction={direction}
@@ -508,7 +508,7 @@ function RunRow({ run, marked }: { run: TallyRun; marked: boolean }) {
       <TableCell column="main" className={cn("min-w-0", marked && "font-medium")}>
         {formatDateTime(run.ranAt)}
       </TableCell>
-      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden @5xl:table-cell")}>
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @5xl:table-cell")}>
         {/* Part 43: a run without the key has rounded views and no likes for its older videos. */}
         {run.readBy === "key" ? "With the key" : "Without a key"}
       </TableCell>
@@ -518,13 +518,13 @@ function RunRow({ run, marked }: { run: TallyRun; marked: boolean }) {
       <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
         {run.totals.short.videos.toLocaleString("en-US")}
       </TableCell>
-      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @3xl:table-cell")}>
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden tabular-nums @3xl:table-cell")}>
         {formatCount(run.totals.long.views)}
       </TableCell>
-      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @3xl:table-cell")}>
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden tabular-nums @3xl:table-cell")}>
         {formatCount(run.totals.short.views)}
       </TableCell>
-      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @4xl:table-cell")}>
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden tabular-nums @4xl:table-cell")}>
         <CountCell value={run.subscribers} />
       </TableCell>
     </TableRow>

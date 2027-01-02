@@ -4,9 +4,9 @@ import {
   CopyIcon,
   Loader2Icon,
   PauseIcon,
-  PencilIcon,
   PlayIcon,
   PlusIcon,
+  TextCursorInputIcon,
   Trash2Icon,
   UserIcon,
 } from "lucide-react"
@@ -20,6 +20,7 @@ import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/cr
 import { Chip, CrmTable, CrmTableRow, Dot, OpenBar } from "@/components/crm/crm-table"
 import { NameDialog } from "@/components/shared/dashboard/name-dialog"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
@@ -323,7 +324,7 @@ export function AutomationsTab({
         ? [{ label: "Test with one person", icon: <UserIcon className="size-4" />, onSelect: () => setTestTarget(automation) }]
         : []),
       { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void handleDuplicate(automation.id) },
-      { label: "Rename", icon: <PencilIcon className="size-4" />, onSelect: () => openRename(automation) },
+      { label: "Rename", icon: <TextCursorInputIcon className="size-4" />, onSelect: () => openRename(automation) },
       {
         label: "Delete automation",
         icon: <Trash2Icon className="size-4" />,
@@ -471,10 +472,10 @@ export function AutomationsTab({
     // No 20rem floor on the name, so the table fits a phone: the name gives
     // way, cut short with "…", and the columns after it drop out first.
     { key: "name", label: "Name", column: "main", className: "!min-w-0" },
-    { key: "live", label: "Live", column: "meta" },
-    { key: "steps", label: "Steps", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-    { key: "nextRun", label: "Next run", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-    { key: "updated", label: "Updated", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
+    { key: "live", label: "Live", column: "meta", width: 235 },
+    { key: "steps", label: "Steps", column: "meta", width: 160, grows: true },
+    { key: "nextRun", label: "Next run", column: "meta", width: 160 },
+    { key: "updated", label: "Updated", column: "meta", width: 110 },
   ]
 
   const middle = (
@@ -493,15 +494,25 @@ export function AutomationsTab({
         massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
         selected={
           massSelect && selectedIds.length ? (
-            <DashboardToolbarButton
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => setDeleteTargets(automations.filter((item) => selection.selected.has(item.id)))}
-            >
-              <Trash2Icon className="size-4" />
-              Delete ({selectedIds.length})
-            </DashboardToolbarButton>
+            // "N selected" and its Delete row, as every other list in Admin and the CRM has.
+            <SelectedMenu
+              count={selectedIds.length}
+              busy={deleting}
+              onClear={selection.clear}
+              pages={{}}
+              main={(menu) => (
+                <SelectedMenuRow
+                  className="text-destructive"
+                  onClick={() => {
+                    menu.close()
+                    setDeleteTargets(automations.filter((item) => selection.selected.has(item.id)))
+                  }}
+                >
+                  <Trash2Icon className="size-4" />
+                  Delete
+                </SelectedMenuRow>
+              )}
+            />
           ) : null
         }
         view={
@@ -541,6 +552,7 @@ export function AutomationsTab({
       <CrmTable<AutomationSort>
         name="automations"
         listKey={`${q}|${sort}|${direction}`}
+        usualSort={{ sort: "updated", direction: "desc" }}
         onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
         columns={columns}
         sort={sort}
@@ -600,7 +612,9 @@ export function AutomationsTab({
                 ) : null}
               </span>
             </TableCell>
-            <TableCell column="meta">
+            {/* "actions" while it has a Run button: a click beside the button is the cell's, not the row's, which
+                would open the canvas. It looks the same as "meta". */}
+            <TableCell column={automation.trigger_name ? "actions" : "meta"}>
               <LiveCell
                 automation={automation}
                 people={people?.[automation.id]?.people ?? null}
@@ -609,15 +623,15 @@ export function AutomationsTab({
                 onAction={(action) => handleFlowControl(automation, action)}
               />
             </TableCell>
-            <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="block max-w-72 truncate text-muted-foreground">{automation.summary}</span>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="whitespace-nowrap">
                 {automation.next_run_at ? formatDateTime(automation.next_run_at) : "None"}
               </span>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="whitespace-nowrap">{formatInboxTime(automation.updated_at)}</span>
             </TableCell>
           </CrmTableRow>
@@ -720,8 +734,7 @@ function LiveCell({
   }
   const stalled = automation.enabled && !automation.isValid
   return (
-    // A press on the button is the button's, not the row's, which would open the canvas.
-    <div className="flex items-center gap-2" onClick={(event) => event.stopPropagation()}>
+    <div className="flex items-center gap-2">
       <FlowRunButton
         state={!automation.enabled ? "off" : automation.paused_at ? "paused" : "running"}
         stalled={stalled}

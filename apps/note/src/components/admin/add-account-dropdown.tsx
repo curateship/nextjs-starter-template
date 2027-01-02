@@ -134,7 +134,7 @@ export function useAccountForm(onCreated: () => Promise<void>) {
           htmlFor="add-account-password"
           hint={`Leave it empty to email them a link to set their own. ${PASSWORD_RULE_HINT}`}
         >
-          Password (optional)
+          Password
         </FieldLabel>
         <PasswordInput
           id="add-account-password"

@@ -19,11 +19,11 @@ import { SourceMark } from "@/components/note-library/library-dot"
 import { NewNoteDropdown } from "@/components/note-library/new-note-dropdown"
 import { NoteBulkMenu } from "@/components/note-library/note-bulk-menu"
 import { NoteFilterMenu, ViewsMenu } from "@/components/note-library/note-filter-menu"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { TableCell, TableSortButton } from "@/components/ui/table"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
@@ -101,7 +101,7 @@ export function LibraryTabs({ page, search, actions }: { page: LibraryPage; sear
  * heading sorts the table, and a second click turns it round.
  *
  * Every row has the shell's cog, which opens the note, its bin, which moves
- * it to Trash, and a right-click menu: Mass select, Pin, Archive, Duplicate,
+ * it to Trash, and a right-click menu: Select, Pin, Archive, Duplicate,
  * then Move to Trash under a line (Tyler, 15 Nov 2026: "shell has icons and
  * right click", "its not either or, its both"). In Trash the row restores or
  * deletes for good instead.
@@ -191,7 +191,7 @@ export function NotesListPanel({
     { key: "title", sortable: false, column: "main", className: "min-w-40", label: heading("title", "Note") },
     { key: "source", sortable: false, column: "preview", className: "hidden md:hidden @xl:table-cell", label: heading("source", "Source") },
     { key: "priority", sortable: false, column: "preview", className: "hidden md:hidden @2xl:table-cell", label: heading("priority", "Priority") },
-    { key: "edited", sortable: false, column: "meta", className: "hidden @lg:table-cell", label: trash ? "Trashed" : heading("edited", "Edited") },
+    { key: "edited", sortable: false, column: "meta", className: "hidden md:hidden @lg:table-cell", label: trash ? "Trashed" : heading("edited", "Edited") },
   ]
 
   // All notes shows its pinned ones first under their own heading; the Pinned
@@ -287,7 +287,7 @@ export function NotesListPanel({
         <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
           <PriorityChip priority={note.priority} />
         </TableCell>
-        <TableCell column="mutedMeta" className="hidden tabular-nums @lg:table-cell">
+        <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @lg:table-cell">
           {/* "How long ago" is worked out again when the page wakes up, a moment
               after the server drew it, so a minute that ticked over between the
               two is expected rather than an error. */}
@@ -505,7 +505,7 @@ export function NotesListPanel({
         />
       ) : null}
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={forGood !== null}
         onOpenChange={(next) => {
           if (!next) setForGood(null)
@@ -525,7 +525,7 @@ export function NotesListPanel({
           })
         }}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={emptying}
         onOpenChange={setEmptying}
         title="Empty Trash?"

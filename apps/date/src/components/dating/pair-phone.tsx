@@ -11,7 +11,7 @@ import { appName, PAIR_CODE_MINUTES, type AnyApp } from "@/lib/dating/options"
 import { useLoad } from "@/lib/hooks/use-load"
 
 import { ADD_APP_ROW } from "./apps-menu"
-import { PairingSteps } from "./pairing-steps"
+import { NewCodeButton, PairingSteps, useCodeExpired } from "./pairing-steps"
 import { appList, appsToAdd, phoneOf } from "./phone-apps"
 import { ActionRow } from "./settings-rows"
 import { useDating } from "./use-dating"
@@ -29,6 +29,7 @@ export function PairCodeView({ app, back, onLeave, onClose }: ActionView & { app
   const phone = on ? phoneOf(data, on) : null
   const madeAt = code.data ? new Date(code.data.expiresAt).getTime() - PAIR_CODE_MINUTES * 60_000 : null
   const paired = phone?.pairedAt && madeAt !== null && new Date(phone.pairedAt).getTime() > madeAt ? phone : null
+  const expired = useCodeExpired(code.data)
   return (
     <DropdownView
       title={`Pair a phone for ${appName(app)}`}
@@ -39,6 +40,8 @@ export function PairCodeView({ app, back, onLeave, onClose }: ActionView & { app
           <Button type="button" size="sm" onClick={onClose}>
             Done
           </Button>
+        ) : expired && !code.error ? (
+          <NewCodeButton busy={false} onNew={code.retry} />
         ) : undefined
       }
     >
@@ -49,7 +52,7 @@ export function PairCodeView({ app, back, onLeave, onClose }: ActionView & { app
       ) : code.error ? (
         <ErrorRow message={code.error} onRetry={code.retry} />
       ) : code.data ? (
-        <PairingSteps code={code.data} busy={false} onNew={code.retry} />
+        <PairingSteps code={code.data} expired={expired} />
       ) : (
         <div className="min-h-40" aria-busy="true" aria-label="Making a code" />
       )}

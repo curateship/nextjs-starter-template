@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
  * unverified).
  */
 
-const route = vi.hoisted(() => ({ token: "t" as string | undefined }))
+const route = vi.hoisted(() => ({ token: "t" as string | undefined, redirect: undefined as string | undefined }))
 const auth = vi.hoisted(() => ({
   verifyEmail: vi.fn(),
   loadSignInOptions: vi.fn(),
@@ -25,15 +25,16 @@ vi.mock("@tanstack/react-router", () => ({
     () =>
     (options: Record<string, unknown>) => ({
       options,
-      useSearch: () => ({ token: route.token }),
+      useSearch: () => ({ token: route.token, redirect: route.redirect }),
       useLoaderData: () => ({ linkExpiry: undefined }),
     }),
   Link: ({
     to,
+    search,
     children,
     ...props
-  }: React.ComponentProps<"a"> & { to: string }) => (
-    <a {...props} href={to}>
+  }: React.ComponentProps<"a"> & { to: string; search?: { redirect?: string } }) => (
+    <a {...props} href={search?.redirect ? `${to}?redirect=${search.redirect}` : to}>
       {children}
     </a>
   ),
@@ -91,6 +92,7 @@ beforeEach(() => {
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true
   route.token = "t"
+  route.redirect = undefined
   auth.verifyEmail.mockReset()
   container = document.createElement("div")
   document.body.append(container)
@@ -121,6 +123,17 @@ describe("/verify-email", () => {
     expect(link?.textContent).toBe("Sign in")
     expect(link?.getAttribute("href")).toBe("/login")
     expect(container.querySelector("input")).toBeNull()
+  })
+
+  it("carries the page the sign-up started from on to Sign in", async () => {
+    auth.verifyEmail.mockResolvedValue({ alreadyVerified: false })
+    route.redirect = "/room/night-owls"
+    await renderPage()
+
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/login?redirect=/room/night-owls")
+    const { validateSearch } = (Route as unknown as { options: { validateSearch: { parse: (search: unknown) => object } } }).options
+    expect(validateSearch.parse({ token: "t", redirect: "/room/night-owls" })).toEqual({ token: "t", redirect: "/room/night-owls" })
+    expect(validateSearch.parse({ token: "t", redirect: "//evil.com" })).toEqual({ token: "t", redirect: undefined })
   })
 
   it("asks for a new link when the link fails", async () => {

@@ -20,6 +20,8 @@ second line when they don't fit.
   like Day 3 - Tue 19 Jan"). The date always shows whole. Today's heading has a
   green Today chip in place of its date, folded or not: "Day 7 [Today]" (Tyler,
   27 Dec 2026: "if its today. replace the date with "Today" in green chip").
+  The chip is the shell's (`shared/today-chip.tsx`), in the green every live
+  status has, so it is the same chip in every app.
   Today's date still shows in the lists of days, such as Jump to a day. The
   count of activities and the city line are
   gone ("Remove this text"). Under the heading is the day's bar, and under the
@@ -1147,7 +1149,7 @@ carries its date, "Day 3 · Tue 19 Jan", and "· Today" on today. Opening a card
 Moving a card to another day is press and hold, then Move to day. Moving a whole
 day is Move day to in its ⋮.
 Press and hold opens the same menu a right-click does on a card, on every tab
-that has one, on a row of the List and on a trip note (`use-long-press.ts`), because an iPhone sends no
+that has one, on a row of the List and on a trip note (the shell's `lib/hooks/use-long-press.ts`), because an iPhone sends no
 right-click. A phone never folds days, so Fold all days isn't there, in the ⋮ or at the bottom right.
 Where the middle header is too narrow for Board, List, Calendar, Day, Map and
 Photos, as on a phone, they are one dropdown naming the view showing.

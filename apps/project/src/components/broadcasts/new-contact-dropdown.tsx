@@ -159,8 +159,11 @@ export function NewContactDropdown({
   knownTags,
   onCreated,
   onImport,
+  noun = "contact",
   ...options
 }: SubscriberFormOptions & {
+  /** What the list calls somebody, on the button and in its form. */
+  noun?: "contact" | "subscriber"
   /** Every tag in use in the workspace, offered as Tags is typed in. */
   knownTags: string[]
   /** The new person, opened in the right panel once the list has them. */
@@ -174,7 +177,7 @@ export function NewContactDropdown({
 
   return (
     <NewRecordDropdown
-      label="New contact"
+      label={`New ${noun}`}
       open={open}
       onOpenChange={(next) => {
         if (next) setChoosing(true)
@@ -191,7 +194,7 @@ export function NewContactDropdown({
               onClick={() => setChoosing(false)}
             >
               <UserPlusIcon className="size-4 text-muted-foreground" />
-              Add a contact
+              Add a {noun}
             </Button>
             <Button
               type="button"
@@ -209,7 +212,7 @@ export function NewContactDropdown({
           </div>
         ) : undefined
       }
-      submitLabel="Create contact"
+      submitLabel={`Create ${noun}`}
       busy={subscriber.saving}
       onSubmit={() =>
         void subscriber.submit().then((created) => {
@@ -217,9 +220,9 @@ export function NewContactDropdown({
         })
       }
       trigger={
-        <Button type="button" className="ml-1 @max-3xl:size-8 @max-3xl:px-0" aria-label="New contact">
+        <Button type="button" className="ml-1 @max-3xl:size-8 @max-3xl:px-0" aria-label={`New ${noun}`}>
           <PlusIcon className="size-4" />
-          <span className="@max-3xl:hidden">New contact</span>
+          <span className="@max-3xl:hidden">New {noun}</span>
         </Button>
       }
     >

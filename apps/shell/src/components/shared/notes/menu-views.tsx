@@ -459,7 +459,17 @@ export function MenuActionRow({
   )
 }
 
-/** A row whose small box of one field drops from its right edge and saves as it is left. `wide="writing"` is for long text. */
+/**
+ * A row whose small box of one field drops from its right edge and saves as it
+ * is left. `wide="writing"` is for long text.
+ *
+ * Everything after `wide` is optional, and a row without them is as it was:
+ * - `title` is a name over the box, for a row whose own name is too short.
+ * - `footer` is the box's buttons, in the grey footer.
+ * - `disabled` greys the row, which then opens nothing.
+ * - `open` and `onOpenChange` let whoever draws the row hold the box open or shut.
+ * - `onLeave` is called as the box shuts, however it shuts.
+ */
 export function MenuBoxRow({
   id,
   icon,
@@ -469,6 +479,12 @@ export function MenuBoxRow({
   empty,
   missing,
   wide,
+  title,
+  footer,
+  disabled = false,
+  open: openFromOutside,
+  onOpenChange,
+  onLeave,
   children,
 }: {
   id: string
@@ -478,10 +494,25 @@ export function MenuBoxRow({
   value: React.ReactNode
   empty?: boolean
   missing?: boolean
-  /** Handed what shuts the box, for a field whose Enter does. */
-  children: React.ReactNode | ((close: () => void) => React.ReactNode)
+  title?: React.ReactNode
+  /** Handed what shuts the box, for a button that does. */
+  footer?: React.ReactNode | ((close: () => void) => React.ReactNode)
+  disabled?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  onLeave?: () => void
+  /** Handed what shuts the box, for a field whose Enter does, and whether the box is open, for what is read only then. */
+  children: React.ReactNode | ((close: () => void, open: boolean) => React.ReactNode)
 } & Pick<React.ComponentProps<typeof BoxDropdown>, "wide">) {
-  const [open, setOpen] = React.useState(false)
+  const [ownOpen, setOwnOpen] = React.useState(false)
+  const open = openFromOutside ?? ownOpen
+  const setOpen = (next: boolean) => {
+    if (next && disabled) return
+    setOwnOpen(next)
+    onOpenChange?.(next)
+    if (open && !next) onLeave?.()
+  }
+  const close = () => setOpen(false)
   const rowRef = useAskedRow(id, () => setOpen(true))
   return (
     <RowTip label={label} tip={tip}>
@@ -491,9 +522,23 @@ export function MenuBoxRow({
         wide={wide}
         open={open}
         onOpenChange={setOpen}
-        trigger={() => <MenuRow ref={rowRef} data-menu-row={id} icon={icon} label={label} value={value} empty={empty} missing={missing} tipRoom={Boolean(tip)} />}
+        title={title}
+        footer={typeof footer === "function" ? footer(close) : footer}
+        trigger={() => (
+          <MenuRow
+            ref={rowRef}
+            data-menu-row={id}
+            icon={icon}
+            label={label}
+            value={value}
+            empty={empty}
+            missing={missing}
+            tipRoom={Boolean(tip)}
+            disabled={disabled}
+          />
+        )}
       >
-        {typeof children === "function" ? children(() => setOpen(false)) : children}
+        {typeof children === "function" ? children(close, open) : children}
       </BoxDropdown>
     </RowTip>
   )

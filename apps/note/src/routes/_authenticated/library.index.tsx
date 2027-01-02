@@ -17,6 +17,9 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * libraries lives in the dashboard's left panel now, and this table went).
  * Somebody with none sees the dashboard with only New library.
  *
+ * `?setting=` names a row of the left ⋮'s Settings to open, and goes on to
+ * the library with it.
+ *
  * `?save=` is the link the Save to Note button or the iPhone Shortcut sends:
  * it is imported into the library opened last, and that library opens on it.
  */
@@ -26,12 +29,21 @@ export const Route = createFileRoute("/_authenticated/library/")({
     save: typeof search.save === "string" && search.save.length <= 2048 ? search.save : undefined,
     // The button's own key, so only a button made for this person saves.
     key: typeof search.key === "string" && /^[0-9a-f]{32}$/.test(search.key) ? search.key : undefined,
+    // A row of the left ⋮'s Settings to open, which an old Settings address forwards to.
+    setting: typeof search.setting === "string" && /^[\w-]{1,36}$/.test(search.setting) ? search.setting : undefined,
   }),
-  loaderDeps: ({ search }) => ({ saving: Boolean(search.save) }),
+  loaderDeps: ({ search }) => ({ saving: Boolean(search.save), setting: search.setting }),
   loader: async ({ deps }) => {
     if (deps.saving) return null
     const last = await loadLastLibraryId()
-    if (last) throw redirect({ to: "/library/$libraryId", params: { libraryId: last }, search: {}, replace: true })
+    if (last) {
+      throw redirect({
+        to: "/library/$libraryId",
+        params: { libraryId: last },
+        search: deps.setting ? { setting: deps.setting } : {},
+        replace: true,
+      })
+    }
     return null
   },
   component: LibraryRoute,
@@ -39,9 +51,9 @@ export const Route = createFileRoute("/_authenticated/library/")({
 })
 
 function LibraryRoute() {
-  const { save, key } = Route.useSearch()
+  const { save, key, setting } = Route.useSearch()
   if (save) return <SavingLink link={save} saveKey={key} />
-  return <NoLibraryDashboard />
+  return <NoLibraryDashboard setting={setting} />
 }
 
 /** The Save to Note button or the iPhone Shortcut landed here: import the link, then open it in its library. */
@@ -54,7 +66,7 @@ function SavingLink({ link, saveKey }: { link: string; saveKey: string | undefin
     started.current = true
     if (!saveKey) {
       showErrorToast(LIBRARY_SAYS.saveKeyWrong)
-      void navigate({ to: "/library", search: { save: undefined, key: undefined }, replace: true })
+      void navigate({ to: "/library", search: { save: undefined, key: undefined, setting: undefined }, replace: true })
       return
     }
     saveLinkToLibrary(link, saveKey)
@@ -68,7 +80,7 @@ function SavingLink({ link, saveKey }: { link: string; saveKey: string | undefin
       })
       .catch((error) => {
         showErrorToast(getLibraryErrorMessage(error))
-        void navigate({ to: "/library", search: { save: undefined, key: undefined }, replace: true })
+        void navigate({ to: "/library", search: { save: undefined, key: undefined, setting: undefined }, replace: true })
       })
   }, [link, navigate, saveKey])
   return <LoadingRow label="Importing the link" />

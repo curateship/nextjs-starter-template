@@ -34,6 +34,7 @@ import {
 import { sendAuthEmail } from "@/server/email/send"
 import { enforceDeliverableEmail } from "@/server/email/deliverability"
 import { mayHaveWorkspace, whoMayHaveWorkspaces } from "@/lib/app-options"
+import { safeRedirectPath } from "@/lib/nav/redirect-path"
 import { isOwnedImageUrl } from "@/server/media/library"
 import { clearRateLimit, enforceRateLimit } from "@/server/auth/rate-limit"
 import { enforceLoginRateLimit } from "@/server/auth/login-lockout"
@@ -148,11 +149,18 @@ const tokenSchema = z.string().trim().min(32).max(200)
  */
 const humanCheckTokenSchema = z.string().max(4096).optional()
 
+/** The page a sign-up started from, such as a room invite. Anything outside the app, or too long, is dropped. */
+const redirectSchema = z
+  .string()
+  .optional()
+  .transform((value) => (value && value.length <= 500 ? safeRedirectPath(value) : undefined))
+
 const registerSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   name: nameSchema,
   humanCheckToken: humanCheckTokenSchema,
+  redirect: redirectSchema,
 })
 const loginSchema = z.object({
   email: emailSchema,
@@ -385,7 +393,7 @@ const registerFn = createServerFn({ method: "POST" })
     // session exists yet to carry it — verification comes first.
     await notifyAppAuthEvent({ kind: "register", userId: user.id })
 
-    await sendVerificationEmail(data.email, token, data.name, linkContext)
+    await sendVerificationEmail(data.email, token, data.name, linkContext, data.redirect)
     return { ok: true }
   })
 
@@ -460,7 +468,7 @@ const verifyEmailFn = createServerFn({ method: "POST" })
   })
 
 const resendVerificationFn = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ email: emailSchema }))
+  .inputValidator(z.object({ email: emailSchema, redirect: redirectSchema }))
   .handler(async ({ data }) => {
     requireAppOrigin()
     await enforceRateLimit(`verify-resend:${requestIp()}`, {
@@ -481,7 +489,7 @@ const resendVerificationFn = createServerFn({ method: "POST" })
           context: linkContext,
         }
       )
-      await sendVerificationEmail(user.email, token, user.name, linkContext)
+      await sendVerificationEmail(user.email, token, user.name, linkContext, data.redirect)
     }
 
     return { ok: true }
@@ -1160,7 +1168,7 @@ export function loadSignInOptions() {
   return loadSignInOptionsFn()
 }
 
-export function register(data: z.infer<typeof registerSchema>) {
+export function register(data: z.input<typeof registerSchema>) {
   return registerFn({ data })
 }
 
@@ -1168,8 +1176,8 @@ export function verifyEmail(token: string) {
   return verifyEmailFn({ data: { token } })
 }
 
-export function resendVerification(email: string) {
-  return resendVerificationFn({ data: { email } })
+export function resendVerification(email: string, redirect?: string) {
+  return resendVerificationFn({ data: { email, redirect } })
 }
 
 /**
@@ -1347,7 +1355,9 @@ function sendVerificationEmail(
   email: string,
   token: string,
   name: string,
-  linkContext: AuthLinkContext
+  linkContext: AuthLinkContext,
+  /** Carried through the email, which may be opened in another browser. */
+  redirect?: string
 ) {
   return sendAuthEmail({
     kind: "verify-email",
@@ -1355,6 +1365,8 @@ function sendVerificationEmail(
     recipientName: name,
     workspaceId: linkContext.workspaceId ?? undefined,
     linkExpiry: linkContext.expiry,
-    actionUrl: appUrlFor(`/verify-email?token=${encodeURIComponent(token)}`),
+    actionUrl: appUrlFor(
+      `/verify-email?token=${encodeURIComponent(token)}${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ""}`
+    ),
   })
 }

@@ -44,7 +44,7 @@ import { priceBox, rateBox, readCurrency, readFree, readPrice, readRate } from "
 type Row = { settings: SiteSettings }
 
 const refused = (name: string) => (error: unknown) =>
-  describeAuthError(error instanceof Error ? error.message : "") ?? `The ${name} settings could not be saved. Please try again.`
+  describeAuthError(error instanceof Error ? error.message : "") ?? `The ${name} settings could not be saved. Try again.`
 
 // Events
 

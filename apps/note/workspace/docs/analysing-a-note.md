@@ -17,8 +17,9 @@ only the person's "Add to note" press copies a line into it.
 - Analyse again replaces all of it, ticked and edited steps included, and the
   price line warns before the press. ("Replace all, warn first", 19 Oct 2026)
 - Analyse many and One plan from many stay. (20 Oct 2026)
-- One line in Settings → App settings says who the plans are written for. ("One
-  line for the whole app", 19 Oct 2026)
+- One line says who the plans are written for. ("One line for the whole app",
+  19 Oct 2026) It is About you in the Library dashboard's left ⋮; until 1 Jan
+  2027 it was in Settings → App settings.
 
 ## Defaults Tyler was offered and did not change
 
@@ -62,6 +63,15 @@ shell's one price list, never a number typed here.
 
 `src/components/note-library/import-cards.tsx`.
 
+- **Analysis is one block with a tab each for Summary, Quotes and
+  Transcript**, since all three are what the AI read in the same video or
+  post (Tyler, 1 Jan 2027: "Combine relevant blocks into one big block with
+  horizontal tabs"). It folds as one, and remembers its tab and whether it is
+  folded under `note-library-analysis`. The tabs follow Settings → Styling →
+  Dashboard tabs. The Transcript tab says how many lines it has, after its
+  name. A post of words only has no Transcript tab.
+- **The Action plan stays a block of its own**, under Analysis, because it is
+  ticked and rewritten and not only read.
 - **Summary**: the bullets.
 - **Action plan**: a tick box per step, the words editable in place, steps
   added, deleted and dragged, and Copy as text or Markdown. Each change saves
@@ -73,11 +83,11 @@ shell's one price list, never a number typed here.
   after a video quote (`note-editor.md`). The toast says "Added to your note."
   A note in Trash has none.
 - **Transcript**: the words of a video, or of an X post's video, line by line
-  with their times, in a box that scrolls past about 400px so the cards under
-  it stay in reach. A line's time plays the video from there. The line playing
+  with their times, in a box that scrolls past about 400px so the Action plan
+  under it stays in reach. A line's time plays the video from there. The line playing
   now is shaded, and kept in view while the video plays, never while it is
   paused, so reading back is not pulled away. A post of words only has no
-  Transcript card.
+  Transcript tab.
 - **Highlights on the transcript**: selecting words in a line brings up the
   same Highlight button an X post has, and clicking a yellow stretch takes it
   off. Each is stored as `line-<n>` in the note's `highlights`. Analyse again
@@ -85,7 +95,8 @@ shell's one price list, never a number typed here.
   removing the video takes them with it. Search reads them, and the Quotes list
   shows them (`library-dashboard.md`).
 - **Tags the AI suggests join the note's own** and are never taken off.
-- Before an analysis each card says "Not analysed yet. Analyse writes this." A
+- Before an analysis Summary, Quotes and the Action plan each say "Not
+  analysed yet. Analyse writes this." A
   video where nobody speaks says so.
 
 ## Refusals

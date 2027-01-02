@@ -213,7 +213,7 @@ describe("a task's right-click", () => {
   it("turns Mass select on from the task, where the tab has it", async () => {
     const onToggle = vi.fn()
     await rightClick(detailOf(), { massSelect: { on: false, onToggle } })
-    await pick("Mass select")
+    await pick("Select")
     expect(onToggle).toHaveBeenCalledWith("t1")
   })
 })

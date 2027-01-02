@@ -261,7 +261,7 @@ export const LIBRARY_SAYS = {
   threadsBusy: "Threads didn't answer. Try again in a minute.",
   threadsUnreadable: "Threads didn't show this post. It may be private or deleted, or Threads changed its page.",
   saveKeyWrong:
-    "This Save to Note button is not yours, or is an old one. Drag it again from Settings → App settings → Library.",
+    "This Save to Note button is not yours, or is an old one. Drag it again from the ⋮ at the top left of Library, under Save to Note.",
   saveKeyUnavailable: "Save to Note needs the server's secret key, which is not set here.",
   sameName: "That is already its name",
   playedOutOfRange: "That place in the video is out of range",

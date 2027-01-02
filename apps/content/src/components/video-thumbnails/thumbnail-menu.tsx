@@ -105,7 +105,8 @@ export function ThumbnailMenu() {
       width="20.4rem"
       open={menuOpen}
       onOpenChange={setMenuOpen}
-      tabs={[{ value: "general", label: "General", content: general }]}
+      // The first tab of a ⋮ is Settings, never General (the UI standard, "The left ⋮").
+      tabs={[{ value: "general", label: "Settings", content: general }]}
     />
   )
 }

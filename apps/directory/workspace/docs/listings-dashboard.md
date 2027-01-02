@@ -183,8 +183,8 @@ other seven dashboards, such as the left panel, the ⋮, saving and Needs you, i
   narrowed to that category.
 - **A listing is picked by its name and address.** Every "Find a listing" box shows
   the address in grey under the name, so two branches can be told apart.
-- **A category's fields are lines:** Name, Sits under, Photo, Description, Search
-  description and Page address. Its Listings card lists every listing filed under it,
+- **A category's fields are lines** in two tabs of Details: Name, Sits under and Photo in
+  General, and Description, Search description and Page address in Page. Its Listings card lists every listing filed under it,
   in any status, A to Z ("Add a new block there to list all the listings linked to
   that catergory"), 25 at a time up to 200.
   - **Sits under** opens a search box over the categories (`pick-search-row.tsx`).
@@ -196,12 +196,17 @@ A listing's fields are lines in Details: an icon and a name in grey, then the va
 Tyler asked for it on 21 Dec 2026: "Too much of essestinals info is hidden in the 3
 dot dropdown. I want to bring it out into the right panel."
 
-- **The order, top to bottom:** Name, Status, Type, Categories, Rating, Hours,
-  Address, Map pin, Phone, Website, Email, the photos, Description, Search
-  description, Owner, Saved by, Page address, Display order and Changes. Featured and
-  Looks like show only when they apply.
+- **Details has three tabs.** General has Name, Status, Type, Categories, Rating, Owner,
+  Saved by, Display order, Changes and the photos. Featured and Looks like show there
+  only when they apply. Visit has Hours, Address and Map pin, then Phone, Website and
+  Email under a small Contact heading. Page has Description, Search description and Page
+  address.
+- **A line that stops the save opens its tab.** A click on the words in Changes, such as
+  "Fix the map pin to save", shows Visit with the Map pin box open.
 - **The cards under it:** People, Where it appears, Claims and reports, one for each of
-  the site's own sections, and Views. The People card links somebody, makes a
+  the site's own sections, and Views. A listing that has both Where it appears and Claims
+  and reports shows them as the two tabs of one card, Linked, each with its count. One of
+  them alone keeps its own card. The People card links somebody, makes a
   new one, and sets their order here (`people-dashboard.md`).
 - **Closing a listing** can put it on City tracker, and so can a "Closed for
   good" report (`city-tracker-dashboard.md`). Deleting one leaves its place up,

@@ -146,6 +146,7 @@ export function SavedSection({ data, search, frame, onChanged }: SectionProps<Da
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: "name", direction: "asc" }}
       rename={(row) => oneName(row.name, NAME_MAX, (name) => work.saves(row.id, () => adminRenameSavedList(row.id, name)))}
       actions={actionsOf}
       bulk={{ actions: [deleteBulk(list, deleteSavedListsWords(ticked.length), () => deleteLists(ticked))] }}

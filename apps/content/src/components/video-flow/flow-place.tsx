@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 
+import { HeaderBack } from "@/components/shared/header-back"
 import { flowRowTarget, type FlowTarget } from "@/lib/video/flow/flow-place"
 import type { FlowSearch } from "@/lib/video/flow/flow-search"
 
@@ -65,5 +66,16 @@ export function FlowLink({
     <Link to="/admin/projects" search={where.search} {...anchor} />
   ) : (
     <Link to="/admin/projects/$projectId" params={{ projectId: where.projectId }} search={where.search} {...anchor} />
+  )
+}
+
+/** The arrow back to a Flow address, a real link, so it can open in a new tab. */
+export function FlowBack({ to, label }: { to: FlowSearch; label: string }) {
+  const { target } = useFlowPlace()
+  const where = target(to)
+  return where.projectId === null ? (
+    <HeaderBack label={label} to="/admin/projects" search={where.search as never} />
+  ) : (
+    <HeaderBack label={label} to="/admin/projects/$projectId" params={{ projectId: where.projectId } as never} search={where.search as never} />
   )
 }

@@ -8,7 +8,7 @@ import {
   dashboardToolbarButtonGroupItemClassName,
 } from "@/components/shared/dashboard-toolbar"
 import { GoogleMap, type MapPin } from "@/components/travel/google-map"
-import { holdMark } from "@/components/travel/hold-rows"
+import { holdMark } from "@/components/shared/hold-rows"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"

@@ -13,6 +13,7 @@ import {
 import { useTeamId } from "@/lib/project/team-scope"
 import { useLoaded } from "@/lib/project/use-loaded"
 import { cn } from "@/lib/utils"
+import { focusRing, focusRingInset } from "@/lib/layout/focus-ring"
 
 /** Each figure's word under it, and what a screen reader hears ("2 due this week"). */
 const BUCKETS: { bucket: WorkloadBucket; label: string; spoken: string }[] = [
@@ -128,7 +129,8 @@ function WorkloadLine({
               aria-label={`${row.person.name}: ${count} ${spoken}`}
               onClick={() => onBucket(bucket)}
               className={cn(
-                "grid min-w-0 content-start justify-items-center gap-0.5 px-0 py-1.5 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+                "grid min-w-0 content-start justify-items-center gap-0.5 px-0 py-1.5 hover:bg-accent/40",
+                focusRingInset,
                 openBucket === bucket && "bg-accent"
               )}
             >
@@ -155,7 +157,7 @@ function WorkloadLine({
                 <button
                   type="button"
                   onClick={() => onOpenTask(task.id)}
-                  className="grid w-full rounded-md px-2 py-1 text-left text-sm hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className={cn("grid w-full rounded-md px-2 py-1 text-left text-sm hover:bg-muted/50", focusRing)}
                 >
                   <span className="break-words">{task.title}</span>
                   <span className="text-xs text-muted-foreground">{task.projectName}</span>

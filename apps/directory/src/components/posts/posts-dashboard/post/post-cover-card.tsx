@@ -6,7 +6,6 @@ import type { PostRowState } from "@/components/posts/posts-dashboard/post/post-
 import type { PostForm } from "@/components/posts/posts-dashboard/post/use-post-form"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyBoxRow, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -23,15 +22,17 @@ import { cn } from "@/lib/utils"
 
 const MIDDLE = { coverFocusX: 50, coverFocusY: 50 }
 
-/** The Cover card of an open post (task posts/01, Parts 13 and 19 to 22): the photo, and everything about how it shows. */
-export function PostCoverCard({ form, rowState }: { form: PostForm; rowState: PostRowState }) {
+/**
+ * The Cover tab of an open post's Details (task posts/01, Parts 13 and 19 to
+ * 22): the photo, and everything about how it shows.
+ */
+export function PostCoverLines({ form, rowState }: { form: PostForm; rowState: PostRowState }) {
   const { draft, set } = form
   const video = readVideoLink(draft.coverVideo)
   const centred = draft.coverFocusX === 50 && draft.coverFocusY === 50
   const noCover = form.gaps.includes("cover")
 
   return (
-    <PanelCard storageId="post-cover" icon={<ImageIcon />} title="Cover" openWhen={rowState("cover").open}>
       <PropertyRows>
         <PropertyBoxRow
           {...rowState("cover")}
@@ -83,7 +84,6 @@ export function PostCoverCard({ form, rowState }: { form: PostForm; rowState: Po
           </PropertyBoxRow>
         ) : null}
       </PropertyRows>
-    </PanelCard>
   )
 }
 

@@ -1,11 +1,8 @@
 import * as React from "react"
 
 import type { TeamFigures } from "@/lib/api/project/teams"
+import { plural } from "@/lib/format/plural"
 import { cn } from "@/lib/utils"
-
-function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`
-}
 
 /**
  * The four figures in the This week card, as Tyler drew them on 16 Oct 2026:
@@ -46,7 +43,7 @@ export function TeamFiguresGrid({ figures }: { figures: TeamFigures }) {
         value={String(figures.members)}
         detail={
           figures.pendingInvites
-            ? plural(figures.pendingInvites, "pending invite", "pending invites")
+            ? `${figures.pendingInvites} ${plural(figures.pendingInvites, "pending invite")}`
             : "No pending invites"
         }
       />

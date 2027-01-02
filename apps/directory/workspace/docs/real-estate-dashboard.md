@@ -76,6 +76,15 @@ where the rest is filled in.
 
 ## The property on the right
 
+- **Details has three tabs:** General, Rooms and Page (`shared-dashboards.md` has the
+  rule). Five kinds of lines share the two after General, since a fourth tab has no
+  place:
+  - **Rooms** has Beds, Baths and Size, then the rental's lines under a small Renting
+    heading. On a building with units the tab is named Renting and holds only those.
+  - **Page** has Video tour, Description and Page address, then who listed it under
+    Contact, then its numbers and times under Visitors.
+  - **A property that waits for an answer** is read as it was sent, so its page's
+    lines are in General and the third tab is Contact alone.
 - **The street address saves when its box is left, never mid-word, because each
   address saved is looked up on the map.
 - **A box that cannot be saved** says why under it, and its line reads "Not

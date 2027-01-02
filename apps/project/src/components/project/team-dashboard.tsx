@@ -102,6 +102,7 @@ import { cn } from "@/lib/utils"
 import type { TeamSearch } from "@/lib/project/team-route"
 import { useTeamId } from "@/lib/project/team-scope"
 import { PageCover, RightCoverProvider } from "@/components/shared/notes/page-cover"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 /** An employee's own Team dashboard, and one team's for the site admin under Teams. */
 const TEAM_ROUTE_IDS = new Set(["/_authenticated/team/", "/_authenticated/teams/$teamId/"])
@@ -767,7 +768,7 @@ function CalendarPanel({
             >
               <ChevronRightIcon className="size-4" />
             </Button>
-            <Button type="button" variant="secondary" onClick={onToday}>
+            <Button type="button" variant="outline" onClick={onToday}>
               Today
             </Button>
           </div>
@@ -814,7 +815,8 @@ function CalendarPanel({
                     onClick={() => onSelect(date)}
                     className={cn(
                       dayCellClassName(inMonth),
-                      "hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none",
+                      "hover:bg-accent/40 disabled:pointer-events-none",
+                      focusRing,
                       date === selected && "ring-2 ring-foreground"
                     )}
                   >

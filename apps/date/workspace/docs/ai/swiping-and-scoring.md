@@ -10,7 +10,7 @@ Two of his older rules changed on 24 Dec 2026, and he picked each change knowing
 - **Wrong call**, in the lead's ⋮, marks a card the AI liked or passed as the wrong way round. It counts as an overruled card from then on, the opposite of what the AI did. The swipe on the app stays as it was. **Undo wrong call** takes the mark back. It is only there where the AI's score decided the card, so never on one a rule passed or the member swiped, and on a card the AI swiped as it was swiped before (below).
 - **The AI sees the last 10** each time it scores a card, as their short read, their score and "the member liked it" or "passed it". No photos, to keep the cost down, about a cent a card more (`overruledCards` in `src/server/dating/ai.ts`).
 - **Left out**: cards the AI swiped that nobody marked, cards it would not read, cards a rule passed, cards swiped as they were before, and samples.
-- **The AI card of an open phone says** "Learning from 7 of your swipes".
+- **The Details of an open phone says** "AI learning from 7 of your swipes".
 
 ## Two looks at a card
 

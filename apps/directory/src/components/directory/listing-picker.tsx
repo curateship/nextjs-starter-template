@@ -101,7 +101,7 @@ export function ListingPicker({
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-3" align="start" collisionPadding={8}>
+      <PopoverContent className="w-80" align="start" collisionPadding={8}>
         <div className="grid gap-2">
           <Label htmlFor={inputId}>Find a listing</Label>
           <Input

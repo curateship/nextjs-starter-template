@@ -168,7 +168,7 @@ const pressButton = async (name: string | RegExp) => {
 /** Select, then every card ticked, then the "N selected" menu open. */
 async function tickAll() {
   await rightClick(card("Wide thumbnail"))
-  await pressItem("Mass select")
+  await pressItem("Select")
   for (const box of document.querySelectorAll<HTMLElement>('[role="checkbox"][aria-label^="Tick"]')) {
     if (box.getAttribute("aria-checked") !== "true") await act(async () => box.click())
   }
@@ -181,7 +181,7 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
     await mount()
     await rightClick(card("Union Station"))
     expect(menu()).toEqual([
-      "Mass select",
+      "Select",
       "Open in the editor",
       "Rename",
       "Duplicate",
@@ -202,11 +202,11 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
     // The copy opens in place of the one it was made from.
     expect(nav.open).toHaveBeenCalledWith("copy")
     await rightClick(card("Wide thumbnail"))
-    expect(menu()).toEqual(["Mass select", "Open in the editor", "Rename", "Duplicate", "Delete"])
+    expect(menu()).toEqual(["Select", "Open in the editor", "Rename", "Duplicate", "Delete"])
     await pressItem("Duplicate")
     expect(calls.duplicateThumbnail).toHaveBeenCalledWith("t1")
     await rightClick(card("Five hooks"))
-    expect(menu()).toEqual(["Mass select", "Open in the editor", "Rename", "Duplicate", "Make a video", "Offer as template", "Delete"])
+    expect(menu()).toEqual(["Select", "Open in the editor", "Rename", "Duplicate", "Make a video", "Offer as template", "Delete"])
   })
 
   it("renames where it was clicked, and won't save an empty name", async () => {
@@ -259,11 +259,11 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
   it("offers an Archived video only what needs no files: Undo inside its day, then nothing in its place", async () => {
     await mount([ARCHIVED, { ...ARCHIVED, id: "v10", name: "Gone walk", archivedFiles: { goAt: null, unfinished: false } }, { ...ARCHIVED, id: "v11", name: "Stuck walk", archivedFiles: { goAt: null, unfinished: true } }])
     await rightClick(card("Gone walk"))
-    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Move to the Bin"])
+    expect(menu()).toEqual(["Select", "Rename", "Make a thumbnail", "Move to the Bin"])
     await rightClick(card("Stuck walk"))
-    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Delete the rest of its files", "Move to the Bin"])
+    expect(menu()).toEqual(["Select", "Rename", "Make a thumbnail", "Delete the rest of its files", "Move to the Bin"])
     await rightClick(card("Old bridge"))
-    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Undo Archived", "Move to the Bin"])
+    expect(menu()).toEqual(["Select", "Rename", "Make a thumbnail", "Undo Archived", "Move to the Bin"])
     await pressItem("Undo Archived")
     expect(calls.undoArchivedVideo).toHaveBeenCalledWith("v9")
   })

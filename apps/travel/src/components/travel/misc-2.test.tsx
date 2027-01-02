@@ -176,7 +176,7 @@ it("no right-click menu has Open, which a click does", async () => {
     await act(async () => void cardRow(id).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })))
     return [...document.body.querySelectorAll("[role=menuitem]")].map((each) => each.textContent)
   }
-  expect((await menuOf("Tea")).slice(0, 2)).toEqual(["Mass select", "Mark done"])
+  expect((await menuOf("Tea")).slice(0, 2)).toEqual(["Select", "Mark done"])
   const work = panel().querySelector<HTMLElement>("li[data-repeat]")!.dataset.activityId!
   expect((await menuOf(work)).slice(0, 2)).not.toContain("Open")
 })

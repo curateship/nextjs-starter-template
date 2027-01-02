@@ -17,7 +17,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
-import { ArchiveIcon, ArchiveRestoreIcon, ChevronDownIcon, ClockIcon, EllipsisVerticalIcon, GripVerticalIcon, PencilIcon, PlusIcon } from "lucide-react"
+import { ArchiveIcon, ArchiveRestoreIcon, ChevronDownIcon, ClockIcon, EllipsisVerticalIcon, GripVerticalIcon, PlusIcon, SettingsIcon } from "lucide-react"
 
 import { useSaveHours } from "@/components/project/my-settings"
 import { SaveLine } from "@/components/project/save-line"
@@ -25,9 +25,9 @@ import { leaveOnEnter, SavedField, useSavedText, wholeNumber } from "@/component
 import { ViewDropdown } from "@/components/shared/clicked-dropdown"
 import { DropdownView } from "@/components/shared/dropdown-view"
 import { ShellIconPicker } from "@/components/settings/shell-icon-picker"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -514,6 +514,7 @@ function HabitLine({
     ? { transform: `translate3d(0, ${transform.y}px, 0)`, transition }
     : undefined
   const summary = habitSummary(habit)
+  const [menuOpen, setMenuOpen] = React.useState(false)
   return (
     <li ref={setNodeRef} style={style} className={cn("grid gap-3 px-3 py-2.5", isDragging && "relative z-10 bg-muted shadow-md")}>
       <div className="flex items-center gap-3">
@@ -559,30 +560,39 @@ function HabitLine({
           {habit.name}
           {summary ? <span className="ml-2 text-xs text-muted-foreground">{summary}</span> : null}
         </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <FoldingMenu
+          fit
+          label={`${habit.name} options`}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          trigger={
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`${habit.name} options`} className="text-muted-foreground">
               <EllipsisVerticalIcon className="size-4" />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => onEdit(!editing)}>
-              <PencilIcon className="size-4" />
-              {editing ? "Close the form" : "Change"}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() =>
-                void run(() => retireMyHabit(habit.id)).then((ok) => {
-                  if (ok) void reload()
-                })
-              }
-            >
-              <ArchiveIcon className="size-4" />
-              Retire, keeping its ticks
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          }
+        >
+          <MenuAction
+            icon={<SettingsIcon />}
+            onClick={() => {
+              setMenuOpen(false)
+              onEdit(!editing)
+            }}
+          >
+            {editing ? "Close the form" : "Change"}
+          </MenuAction>
+          <MenuAction
+            icon={<ArchiveIcon />}
+            disabled={busy}
+            onClick={() => {
+              setMenuOpen(false)
+              void run(() => retireMyHabit(habit.id)).then((ok) => {
+                if (ok) void reload()
+              })
+            }}
+          >
+            Retire, keeping its ticks
+          </MenuAction>
+        </FoldingMenu>
       </div>
       {editing ? <HabitEditor habit={habit} /> : null}
     </li>
@@ -732,7 +742,7 @@ function HabitEditor({ habit }: { habit: DailyHabit }) {
         </div>
         <SavedField
           id={`${prefix}-time`}
-          label="At a time (optional)"
+          label="At a time"
           type="time"
           saved={habit.atTime ?? ""}
           onSave={(time) => send({ atTime: time || null })}

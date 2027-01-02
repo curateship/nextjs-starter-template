@@ -1,12 +1,13 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { ChevronDownIcon, InboxIcon, Link2Icon, Loader2Icon, MailSearchIcon, MonitorIcon, RefreshCwIcon } from "lucide-react"
+import { ChevronDownIcon, ClockIcon, InboxIcon, Link2Icon, Loader2Icon, MailSearchIcon, MonitorIcon, RefreshCwIcon } from "lucide-react"
 
 import { listTimeText } from "@/lib/content-app/list-time"
 import { AddAccountFor, type AddAccountRequest } from "@/components/anti-detect/add-account-for"
-import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { NetworkIcon } from "@/components/social/network-icon"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { EmailView } from "@/lib/api/account-emails"
@@ -88,10 +89,12 @@ export function EmailMailCards({
       <PanelCard icon={<InboxIcon />} storageId="promo-email-mailbox" title="Mailbox" meta={mail.unread ? `${mail.unread} new` : undefined}>
         {email.webInbox ? (
           <>
-            <DetailRows>
-              <DetailRow label="Last read" value={mail.reading ? "Reading it now" : mail.readAt ? listTimeText(mail.readAt) : "Not yet"} />
-              <DetailRow
+            <PropertyRows>
+              <PropertyFact icon={<ClockIcon />} label="Last read" value={mail.reading ? "Reading it now" : mail.readAt ? listTimeText(mail.readAt) : "Not yet"} tone={mail.reading || mail.readAt ? "plain" : "empty"} />
+              <PropertyFact
+                icon={<MonitorIcon />}
                 label="Read in"
+                tone={profiles[0] ? "plain" : "empty"}
                 value={
                   profiles[0] ? (
                     <Link to="/admin/anti-detect" search={{ section: "profiles", open: profiles[0].id }} className="hover:underline">
@@ -102,7 +105,7 @@ export function EmailMailCards({
                   )
                 }
               />
-            </DetailRows>
+            </PropertyRows>
             {mail.error && !mail.reading ? <p className="text-sm text-destructive">{mail.error}</p> : null}
             {profiles.length ? null : <DetailNote>Make or sign in to this mailbox in a browser profile first. It is read there once a day.</DetailNote>}
             <div className="flex flex-wrap gap-2">

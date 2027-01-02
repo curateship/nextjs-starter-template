@@ -38,7 +38,7 @@ The Board, the List, the Day tab, a live workout and this list share one picker 
 
 - Tick several, then "Add 3 exercises", each with its usual sets, reps and rest.
 - A search with no match ends in `Add "Cable fly"`, which asks for the muscle and makes your own.
-- Swap lists the ones for the same muscle that fit your equipment first, then "Show all".
+- Swap lists the ones for the same muscle that fit your equipment first, then "Show all 120", with how many there are.
 
 ## Code
 

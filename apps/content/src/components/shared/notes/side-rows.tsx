@@ -50,7 +50,7 @@ export type SideRow = {
  * screen; one drawn after, as on a refresh, snaps in (`press-motion.ts`).
  * `flex: none`, so it never shrinks.
  */
-export function SlideBar({ on }: { on: boolean }) {
+export function SlideBar({ on, tight = false }: { on: boolean; /** Shorter in a narrow panel, so the picked name isn't cut for it. */ tight?: boolean }) {
   return (
     <span
       aria-hidden
@@ -58,7 +58,7 @@ export function SlideBar({ on }: { on: boolean }) {
       className={cn(
         "h-1.5 flex-none rounded-full bg-foreground",
         pressSlideClassName,
-        on ? "mr-2 w-3" : "mr-0 w-0"
+        on ? cn("mr-2 w-3", tight && "@max-[14rem]/left-panel:mr-1.5 @max-[14rem]/left-panel:w-2") : "mr-0 w-0"
       )}
     />
   )

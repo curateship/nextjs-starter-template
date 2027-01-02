@@ -5,14 +5,12 @@ import {
   BookmarkIcon,
   CircleDotIcon,
   ClockIcon,
-  ContactIcon,
   CopyIcon,
   FileTextIcon,
   FlagIcon,
   GlobeIcon,
   LinkIcon,
   MailIcon,
-  MapIcon,
   MapPinIcon,
   PhoneIcon,
   SearchIcon,
@@ -41,7 +39,8 @@ import type { ActionListing } from "@/components/directory/listings-dashboard/us
 import { MissingNotice } from "@/components/directory/missing-notice"
 import { ViewsCard } from "@/components/directory/views-card"
 import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
-import { PanelCard } from "@/components/shared/panel-card"
+import { BoxProblem } from "@/components/shared/box-problem"
+import { PanelCard, PanelHeading } from "@/components/shared/panel-card"
 import {
   PropertyBoxRow,
   PropertyButton,
@@ -52,8 +51,9 @@ import {
   type PropertyTone,
 } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { STATUS_DOT } from "@/components/shared/status-label"
 import { type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
@@ -344,222 +344,251 @@ function ListingForm({
         body={
           <>
             <MissingNotice lines={gaps.map((gap) => NEEDS_WORK_GAP_LABELS[gap])} />
-            <RecordDetails storageId="listing-details">
-              <PropertyRows>
-                <PropertyTextRow
-                  {...rowState("title")}
-                  icon={<StoreIcon />}
-                  label="Name"
-                  value={title}
-                  shown={title.trim() ? undefined : "Missing"}
-                  tone={title.trim() ? "plain" : "wrong"}
-                  maxLength={LISTING_TITLE_MAX}
-                  onType={setTitle}
-                />
-                <PropertyMenuRow
-                  icon={<CircleDotIcon />}
-                  label="Status"
-                  value={DIRECTORY_LISTING_STATUS_LABELS[status]}
-                  options={DIRECTORY_LISTING_STATUSES.map((each) => ({ value: each, label: DIRECTORY_LISTING_STATUS_LABELS[each] }))}
-                  selected={status}
-                  onPick={(next) => pickStatus(next as ListingStatus)}
-                />
-                <PropertyMenuRow
-                  icon={<ShapesIcon />}
-                  label="Type"
-                  value={type ? <ListingTypeChip type={type} /> : "None"}
-                  tone={type ? "plain" : "empty"}
-                  options={[
-                    ...types.map((each) => ({ value: each.id, label: <ListingTypeChip type={each} /> })),
-                    ...(types.length ? [{ value: NO_TYPE, label: "None" }] : []),
-                  ]}
-                  selected={type?.id ?? NO_TYPE}
-                  onPick={(next) => setTypeId(next === NO_TYPE ? null : next)}
-                  empty="Make a type first, under Listing types on the left."
-                />
-                <PropertyBoxRow
-                  icon={<TagIcon />}
-                  label="Categories"
-                  {...(chosenCategories.length
-                    ? { value: <CategoryWords categories={chosenCategories} primaryId={primaryCategoryId} /> }
-                    : empty("category"))}
-                >
-                  <div className="grid gap-2">
-                    <FieldLabel
-                      htmlFor="listing-category-field"
-                      hint="Where visitors find it when browsing. The starred one is the primary, the category its breadcrumb names."
-                    >
-                      Categories
-                    </FieldLabel>
-                    <CategoryCombobox
-                      idPrefix="listing-category"
-                      rows={orderedCategories}
-                      checked={categoryIds}
-                      primary={{ id: primaryCategoryId, onChange: setPrimaryCategoryId }}
-                      onToggle={(id) => {
-                        const next = new Set(categoryIds)
-                        if (next.delete(id)) {
-                          if (id === primaryCategoryId) setPrimaryCategoryId(null)
-                        } else next.add(id)
-                        setCategoryIds(next)
-                      }}
-                    />
-                  </div>
-                </PropertyBoxRow>
-                <PropertyBoxRow
-                  {...rowState("rating")}
-                  icon={<StarIcon />}
-                  label="Rating"
-                  {...(ratingInvalid ? { value: "Not a rating", tone: "wrong" } : plainOr(rating.trim()))}
-                >
-                  <div className="grid gap-2">
-                    <FieldLabel htmlFor="listing-rating" hint="Use a rating from a trusted editorial source. This is not a visitor review score.">
-                      Rating
-                    </FieldLabel>
-                    <Input
-                      id="listing-rating"
-                      autoFocus
-                      inputMode="decimal"
-                      placeholder="4.3"
-                      className="max-w-32"
-                      value={rating}
-                      aria-invalid={ratingInvalid}
-                      onChange={(event) => setRating(event.target.value)}
-                    />
-                    {ratingInvalid ? <p className="text-xs text-destructive">{LISTING_RATING_ERROR}</p> : null}
-                  </div>
-                </PropertyBoxRow>
-                <FactLines facts={facts} listingId={listing.id} title={title} />
-                <PropertyBoxRow icon={<ArrowDownNarrowWideIcon />} label="Display order" value={displayOrder.toLocaleString()}>
-                  <div className="grid gap-2">
-                    <FieldLabel htmlFor="listing-display-order" hint="Lower numbers show first.">
-                      Display order
-                    </FieldLabel>
-                    <SavesWhenLeft
-                      id="listing-display-order"
-                      inputMode="numeric"
-                      value={String(displayOrder)}
-                      onSave={(next) =>
-                        setDisplayOrder(Math.max(-HIGHEST_ORDER, Math.min(HIGHEST_ORDER, Number.parseInt(next, 10) || 0)))
-                      }
-                    />
-                  </div>
-                </PropertyBoxRow>
-                <NewsletterPickLine kind="listings" id={listing.id} />
-                <PropertySaveRow
-                  state={pagePart.saving ? "saving" : auto.state}
-                  stopped={
-                    nameless
-                      ? { words: "Give it a name to save", fix: () => setOpenRow("title") }
-                      : ratingInvalid
-                      ? { words: "Fix the rating to save", fix: () => setOpenRow("rating") }
-                      : mapProblem
-                        ? { words: "Fix the map pin to save", fix: () => setOpenRow("map-pin") }
-                        : pagePart.problem
-                          ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
-                          : null
-                  }
-                />
-                <ListingPhotosRow
-                  featuredImage={featuredImage}
-                  gallery={gallery}
-                  missing={gaps.includes("photo")}
-                  onFeaturedImage={setFeaturedImage}
-                  onGallery={setGallery}
-                />
-              </PropertyRows>
-            </RecordDetails>
-            <RecordGroup storageId="listing-visit" icon={<MapIcon />} title="Visit" openWhen={openRow === "map-pin"}>
-              <PropertyBoxRow wide icon={<ClockIcon />} label="Hours" {...(todaysHours ? { value: todaysHours } : empty("hours"))}>
-                <div className="grid gap-2">
-                  <FieldLabel hint="Turn on each open day. Closed days stay off and show as closed publicly.">Hours</FieldLabel>
-                  <WeekdayHoursFields
-                    idPrefix="listing-hours"
-                    words={{ start: "Opens", end: "Closes" }}
-                    newDay={{ open: "09:00", close: "17:00" }}
-                    hours={hours}
-                    disabled={false}
-                    onChange={setHours}
-                  />
-                </div>
-              </PropertyBoxRow>
-              <PropertyBoxRow icon={<SignpostIcon />} label="Address" {...plainOr(address.trim())}>
-                <div className="grid gap-2">
-                  <FieldLabel
-                    htmlFor="listing-address"
-                    hint="Shown as text on the page. A Get directions link, added in the Phone, Website or Email line, is what makes it clickable."
-                  >
-                    Street address
-                  </FieldLabel>
-                  {/* Never mid-word: each address saved is looked up for the map pin. */}
-                  <SavesWhenLeft id="listing-address" value={address} onSave={setAddress} />
-                </div>
-              </PropertyBoxRow>
-              <PropertyBoxRow
-                {...rowState("map-pin")}
-                icon={<MapPinIcon />}
-                label="Map pin"
-                {...(mapProblem ? { value: "Not finished", tone: "wrong" } : plainOr(pinned ? "Pinned" : ""))}
-              >
-                <MapPinFields
-                  latitude={latitude}
-                  longitude={longitude}
-                  fromAddress={record.site.pinsFromAddress}
-                  disabled={false}
-                  onLatitudeChange={setLatitude}
-                  onLongitudeChange={setLongitude}
-                />
-              </PropertyBoxRow>
-            </RecordGroup>
-            <RecordGroup storageId="listing-contact" icon={<ContactIcon />} title="Contact">
-              {LINK_LINES.map((line) => {
-                const link = firstLinkOfKind(menuLinks, line.type)
-                return (
-                  // Each opens the whole list, so a directions link, a link of
-                  // its own and the social profiles are reached from any of them.
-                  <PropertyBoxRow
-                    key={line.type}
-                    wide
-                    icon={line.icon}
-                    label={line.label}
-                    {...plainOr(link ? (link.more ? `${link.words} · ${link.more} more` : link.words) : "")}
-                  >
-                    <MenuLinksFields links={menuLinks} disabled={false} onChange={setMenuLinks} />
-                    <SocialLinksFields links={socialLinks} disabled={false} onChange={setSocialLinks} />
-                  </PropertyBoxRow>
-                )
-              })}
-            </RecordGroup>
-            <RecordGroup storageId="listing-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
-              <PropertyBoxRow
-                wide="writing"
-                icon={<FileTextIcon />}
-                label="Description"
-                {...(hasWords(body) ? { value: writeUpStart(body) } : empty("writeUp"))}
-              >
-                <DocumentEditor value={body} onChange={setBody} placeholder="Write about this place…" />
-              </PropertyBoxRow>
-              <PropertyTextRow
-                icon={<SearchIcon />}
-                label="Search description"
-                tip="What a search result shows under the title. A sentence or two."
-                value={metaDescription}
-                multiline
-                maxLength={LISTING_META_DESCRIPTION_MAX}
-                counted
-                onType={setMetaDescription}
-              />
-              <PageAddressRow
-                {...rowState("page-address")}
-                part={pagePart}
-                title={title}
-                hint="The part after /directory/ in the page's address, like joes-diner. Old links forward to the new one."
-              />
-            </RecordGroup>
+            <RecordDetails
+              storageId="listing-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  lines: (
+                    <PropertyRows>
+                      <PropertyTextRow
+                        {...rowState("title")}
+                        icon={<StoreIcon />}
+                        label="Name"
+                        value={title}
+                        shown={title.trim() ? undefined : "Missing"}
+                        tone={title.trim() ? "plain" : "wrong"}
+                        maxLength={LISTING_TITLE_MAX}
+                        onType={setTitle}
+                      />
+                      <PropertyMenuRow
+                        icon={<CircleDotIcon />}
+                        label="Status"
+                        value={DIRECTORY_LISTING_STATUS_LABELS[status]}
+                        options={DIRECTORY_LISTING_STATUSES.map((each) => ({ value: each, label: DIRECTORY_LISTING_STATUS_LABELS[each] }))}
+                        selected={status}
+                        onPick={(next) => pickStatus(next as ListingStatus)}
+                      />
+                      <PropertyMenuRow
+                        icon={<ShapesIcon />}
+                        label="Type"
+                        value={type ? <ListingTypeChip type={type} /> : "None"}
+                        tone={type ? "plain" : "empty"}
+                        options={[
+                          ...types.map((each) => ({ value: each.id, label: <ListingTypeChip type={each} /> })),
+                          ...(types.length ? [{ value: NO_TYPE, label: "None" }] : []),
+                        ]}
+                        selected={type?.id ?? NO_TYPE}
+                        onPick={(next) => setTypeId(next === NO_TYPE ? null : next)}
+                        empty="Make a type first, under Listing types on the left."
+                      />
+                      <PropertyBoxRow
+                        icon={<TagIcon />}
+                        label="Categories"
+                        {...(chosenCategories.length
+                          ? { value: <CategoryWords categories={chosenCategories} primaryId={primaryCategoryId} /> }
+                          : empty("category"))}
+                      >
+                        <div className="grid gap-2">
+                          <FieldLabel
+                            htmlFor="listing-category-field"
+                            hint="Where visitors find it when browsing. The starred one is the primary, the category its breadcrumb names."
+                          >
+                            Categories
+                          </FieldLabel>
+                          <CategoryCombobox
+                            idPrefix="listing-category"
+                            rows={orderedCategories}
+                            checked={categoryIds}
+                            primary={{ id: primaryCategoryId, onChange: setPrimaryCategoryId }}
+                            onToggle={(id) => {
+                              const next = new Set(categoryIds)
+                              if (next.delete(id)) {
+                                if (id === primaryCategoryId) setPrimaryCategoryId(null)
+                              } else next.add(id)
+                              setCategoryIds(next)
+                            }}
+                          />
+                        </div>
+                      </PropertyBoxRow>
+                      <PropertyBoxRow
+                        {...rowState("rating")}
+                        icon={<StarIcon />}
+                        label="Rating"
+                        {...(ratingInvalid ? { value: "Not a rating", tone: "wrong" } : plainOr(rating.trim()))}
+                      >
+                        <div className="grid gap-2">
+                          <FieldLabel htmlFor="listing-rating" hint="Use a rating from a trusted editorial source. This is not a visitor review score.">
+                            Rating
+                          </FieldLabel>
+                          <Input
+                            id="listing-rating"
+                            autoFocus
+                            inputMode="decimal"
+                            placeholder="4.3"
+                            className="max-w-32"
+                            value={rating}
+                            aria-invalid={ratingInvalid}
+                            aria-describedby={ratingInvalid ? "listing-rating-problem" : undefined}
+                            onChange={(event) => setRating(event.target.value)}
+                          />
+                          <BoxProblem id="listing-rating" words={ratingInvalid ? LISTING_RATING_ERROR : undefined} />
+                        </div>
+                      </PropertyBoxRow>
+                      <FactLines facts={facts} listingId={listing.id} title={title} />
+                      <PropertyBoxRow icon={<ArrowDownNarrowWideIcon />} label="Display order" value={displayOrder.toLocaleString()}>
+                        <div className="grid gap-2">
+                          <FieldLabel htmlFor="listing-display-order" hint="Lower numbers show first.">
+                            Display order
+                          </FieldLabel>
+                          <SavesWhenLeft
+                            id="listing-display-order"
+                            inputMode="numeric"
+                            value={String(displayOrder)}
+                            onSave={(next) =>
+                              setDisplayOrder(Math.max(-HIGHEST_ORDER, Math.min(HIGHEST_ORDER, Number.parseInt(next, 10) || 0)))
+                            }
+                          />
+                        </div>
+                      </PropertyBoxRow>
+                      <NewsletterPickLine kind="listings" id={listing.id} />
+                      <PropertySaveRow
+                        state={pagePart.saving ? "saving" : auto.state}
+                        stopped={
+                          nameless
+                            ? { words: "Give it a name to save", fix: () => setOpenRow("title") }
+                            : ratingInvalid
+                            ? { words: "Fix the rating to save", fix: () => setOpenRow("rating") }
+                            : mapProblem
+                              ? { words: "Fix the map pin to save", fix: () => setOpenRow("map-pin") }
+                              : pagePart.problem
+                                ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
+                                : null
+                        }
+                      />
+                      <ListingPhotosRow
+                        featuredImage={featuredImage}
+                        gallery={gallery}
+                        missing={gaps.includes("photo")}
+                        onFeaturedImage={setFeaturedImage}
+                        onGallery={setGallery}
+                      />
+                    </PropertyRows>
+                  ),
+                },
+                {
+                  key: "visit",
+                  name: "Visit",
+                  openWhen: openRow === "map-pin",
+                  lines: (
+                    <>
+                      <PropertyRows>
+                        <PropertyBoxRow wide icon={<ClockIcon />} label="Hours" {...(todaysHours ? { value: todaysHours } : empty("hours"))}>
+                          <div className="grid gap-2">
+                            <FieldLabel hint="Turn on each open day. Closed days stay off and show as closed publicly.">Hours</FieldLabel>
+                            <WeekdayHoursFields
+                              idPrefix="listing-hours"
+                              words={{ start: "Opens", end: "Closes" }}
+                              newDay={{ open: "09:00", close: "17:00" }}
+                              hours={hours}
+                              disabled={false}
+                              onChange={setHours}
+                            />
+                          </div>
+                        </PropertyBoxRow>
+                        <PropertyBoxRow icon={<SignpostIcon />} label="Address" {...plainOr(address.trim())}>
+                          <div className="grid gap-2">
+                            <FieldLabel
+                              htmlFor="listing-address"
+                              hint="Shown as text on the page. A Get directions link, added in the Phone, Website or Email line, is what makes it clickable."
+                            >
+                              Street address
+                            </FieldLabel>
+                            {/* Never mid-word: each address saved is looked up for the map pin. */}
+                            <SavesWhenLeft id="listing-address" value={address} onSave={setAddress} />
+                          </div>
+                        </PropertyBoxRow>
+                        <PropertyBoxRow
+                          {...rowState("map-pin")}
+                          icon={<MapPinIcon />}
+                          label="Map pin"
+                          {...(mapProblem ? { value: "Not finished", tone: "wrong" } : plainOr(pinned ? "Pinned" : ""))}
+                        >
+                          <MapPinFields
+                            latitude={latitude}
+                            longitude={longitude}
+                            fromAddress={record.site.pinsFromAddress}
+                            disabled={false}
+                            onLatitudeChange={setLatitude}
+                            onLongitudeChange={setLongitude}
+                          />
+                        </PropertyBoxRow>
+                      </PropertyRows>
+                      {/* A fourth tab has no place, so how to reach the place is under the tab about going there. */}
+                      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                        <PanelHeading>Contact</PanelHeading>
+                        <PropertyRows>
+                          {LINK_LINES.map((line) => {
+                            const link = firstLinkOfKind(menuLinks, line.type)
+                            return (
+                              // Each opens the whole list, so a directions link, a link of
+                              // its own and the social profiles are reached from any of them.
+                              <PropertyBoxRow
+                                key={line.type}
+                                wide
+                                icon={line.icon}
+                                label={line.label}
+                                {...plainOr(link ? (link.more ? `${link.words} · ${link.more} more` : link.words) : "")}
+                              >
+                                <MenuLinksFields links={menuLinks} disabled={false} onChange={setMenuLinks} />
+                                <SocialLinksFields links={socialLinks} disabled={false} onChange={setSocialLinks} />
+                              </PropertyBoxRow>
+                            )
+                          })}
+                        </PropertyRows>
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: "page",
+                  name: "Page",
+                  openWhen: openRow === "page-address",
+                  lines: (
+                    <PropertyRows>
+                      <PropertyBoxRow
+                        wide="writing"
+                        icon={<FileTextIcon />}
+                        label="Description"
+                        {...(hasWords(body) ? { value: writeUpStart(body) } : empty("writeUp"))}
+                      >
+                        <DocumentEditor value={body} onChange={setBody} placeholder="Write about this place…" />
+                      </PropertyBoxRow>
+                      <PropertyTextRow
+                        icon={<SearchIcon />}
+                        label="Search description"
+                        tip="What a search result shows under the title. A sentence or two."
+                        value={metaDescription}
+                        multiline
+                        maxLength={LISTING_META_DESCRIPTION_MAX}
+                        counted
+                        onType={setMetaDescription}
+                      />
+                      <PageAddressRow
+                        {...rowState("page-address")}
+                        part={pagePart}
+                        title={title}
+                        hint="The part after /directory/ in the page's address, like joes-diner. Old links forward to the new one."
+                      />
+                    </PropertyRows>
+                  ),
+                },
+              ]}
+            />
             {facts.error ? <ErrorRow message={facts.error} onRetry={facts.retry} /> : null}
             <ListingPeopleCard listingId={listing.id} />
-            <AppearsCard facts={facts} />
-            <ClaimsCard facts={facts} />
+            <LinkedCards facts={facts} />
             {/* In the site's own order, the same place they sit on the public page. */}
             <ListingCustomCards sections={customSections} values={customValues} onChange={setCustomValues} />
             <ViewsCard kind="listing" id={listing.id} />
@@ -666,68 +695,90 @@ function FactLines({ facts, listingId, title }: { facts: Facts; listingId: strin
   )
 }
 
-/** The posts with its card in, its upcoming events and its live deals. Each row opens its own record. Left out when there are none. */
-function AppearsCard({ facts }: { facts: Facts }) {
+/**
+ * What the listing is linked to. Where it appears: the posts with its card in,
+ * its upcoming events and its live deals. Claims and reports: the owner's
+ * claim, waiting claims and open reports. Each row opens its own record.
+ *
+ * With both, they are the two tabs of one block (Tyler, 1 Jan 2027: "Consolidate
+ * them into as one blocks with 3 tabs that make sense"). One alone keeps its own
+ * heading and count, and with neither nothing is drawn.
+ */
+function LinkedCards({ facts }: { facts: Facts }) {
   const openRecord = useOpenRecordIn()
   const navigate = useNavigate()
   const data = facts.data
   if (!data) return null
   const count = data.posts.length + data.events.length + data.deals.length
-  if (!count) return null
-  return (
-    <PanelCard storageId="listing-appears" icon={<LinkIcon />} title="Where it appears" meta={count}>
-      <div className="-mx-1.5 grid">
-        {data.posts.map(({ id, title, tab }) => (
-          <LinkedRow
-            key={id}
-            name={title}
-            line={tab ? `Post, ${POST_STAGE_LABELS[tab]}` : "Post"}
-            onOpen={() => void navigate({ to: "/admin/posts", search: { tab, open: id } })}
-          />
-        ))}
-        {data.events.map((event) => (
-          <LinkedRow
-            key={event.id}
-            name={event.title}
-            // The event's own day, read as a calendar day. `formatDate` read the
-            // stored "2026-09-18" as midnight in London, the day before in Toronto.
-            line={`Event, ${formatEventShortDay(event.startDate)}`}
-            onOpen={() => void navigate({ to: "/admin/events", search: { open: event.id } })}
-          />
-        ))}
-        {data.deals.map((deal) => (
-          <LinkedRow key={deal.id} name={deal.title} line="Deal" onOpen={() => openRecord("promotions", deal.id)} />
-        ))}
-      </div>
-    </PanelCard>
-  )
-}
-
-/** What people have asked about it: the owner's claim, waiting claims and open reports. Left out when there are none. */
-function ClaimsCard({ facts }: { facts: Facts }) {
-  const openRecord = useOpenRecordIn()
-  const data = facts.data
-  if (!data) return null
   const asked = (data.owner ? 1 : 0) + data.waitingClaims.length + data.reports.length
-  if (!asked) return null
+  const appears = count ? (
+    <div className="-mx-1.5 grid">
+      {data.posts.map(({ id, title, tab }) => (
+        <LinkedRow
+          key={id}
+          name={title}
+          line={tab ? `Post, ${POST_STAGE_LABELS[tab]}` : "Post"}
+          onOpen={() => void navigate({ to: "/admin/posts", search: { tab, open: id } })}
+        />
+      ))}
+      {data.events.map((event) => (
+        <LinkedRow
+          key={event.id}
+          name={event.title}
+          // The event's own day, read as a calendar day. `formatDate` read the
+          // stored "2026-09-18" as midnight in London, the day before in Toronto.
+          line={`Event, ${formatEventShortDay(event.startDate)}`}
+          onOpen={() => void navigate({ to: "/admin/events", search: { open: event.id } })}
+        />
+      ))}
+      {data.deals.map((deal) => (
+        <LinkedRow key={deal.id} name={deal.title} line="Deal" onOpen={() => openRecord("promotions", deal.id)} />
+      ))}
+    </div>
+  ) : null
+  const claims = asked ? (
+    <div className="-mx-1.5 grid">
+      {data.owner ? (
+        <LinkedRow name={`${data.owner.name}'s claim`} line="Approved" onOpen={() => openRecord("claims", data.owner!.id, { status: "all" })} />
+      ) : null}
+      {data.waitingClaims.map((claim) => (
+        <LinkedRow key={claim.id} name={`${claim.name}'s claim`} line={waitingWords(claim.at)} onOpen={() => openRecord("claims", claim.id)} />
+      ))}
+      {data.reports.map((report) => (
+        <LinkedRow
+          key={report.id}
+          name={LISTING_REPORT_REASON_LABELS[report.reason as keyof typeof LISTING_REPORT_REASON_LABELS] ?? "Report"}
+          line={waitedText(report.at)}
+          onOpen={() => openRecord("reports", report.id)}
+        />
+      ))}
+    </div>
+  ) : null
+  if (appears && claims) {
+    return (
+      <RecordTabs
+        storageId="listing-linked"
+        icon={<LinkIcon />}
+        title="Linked"
+        tabs={[
+          { key: "appears", name: "Where it appears", count, lines: appears },
+          { key: "claims", name: "Claims and reports", count: asked, lines: claims },
+        ]}
+      />
+    )
+  }
   return (
-    <PanelCard storageId="listing-claims-reports" icon={<FlagIcon />} title="Claims and reports" meta={asked}>
-      <div className="-mx-1.5 grid">
-        {data.owner ? (
-          <LinkedRow name={`${data.owner.name}'s claim`} line="Approved" onOpen={() => openRecord("claims", data.owner!.id, { status: "all" })} />
-        ) : null}
-        {data.waitingClaims.map((claim) => (
-          <LinkedRow key={claim.id} name={`${claim.name}'s claim`} line={waitingWords(claim.at)} onOpen={() => openRecord("claims", claim.id)} />
-        ))}
-        {data.reports.map((report) => (
-          <LinkedRow
-            key={report.id}
-            name={LISTING_REPORT_REASON_LABELS[report.reason as keyof typeof LISTING_REPORT_REASON_LABELS] ?? "Report"}
-            line={waitedText(report.at)}
-            onOpen={() => openRecord("reports", report.id)}
-          />
-        ))}
-      </div>
-    </PanelCard>
+    <>
+      {appears ? (
+        <PanelCard storageId="listing-appears" icon={<LinkIcon />} title="Where it appears" meta={count}>
+          {appears}
+        </PanelCard>
+      ) : null}
+      {claims ? (
+        <PanelCard storageId="listing-claims-reports" icon={<FlagIcon />} title="Claims and reports" meta={asked}>
+          {claims}
+        </PanelCard>
+      ) : null}
+    </>
   )
 }

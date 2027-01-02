@@ -19,7 +19,7 @@ import { goToAnswer } from "./chat-notice"
 import { MissingButtons } from "./missing-buttons"
 import { PairCodeView } from "./pair-phone"
 import { appList, appNames, appsOnPhone, chatAppsOnPhone } from "./phone-apps"
-import { AiCard, PhoneDetails, PhoneLog, StopsCard, SwipingCard, whereWords } from "./phone-cards"
+import { PhoneDetails, PhoneLog, StopsCard, SwipingCard, whereWords } from "./phone-cards"
 import { ScreenWindow } from "./screen-window"
 import { StoppedLines } from "./stopped-lines"
 import { useDating } from "./use-dating"
@@ -61,10 +61,11 @@ export function usePhoneScreen() {
 }
 
 /**
- * An open phone (section F of "Polish/01"): Details first, then for each app on
- * it Swiping and its stops, then the AI and what the phone did. An app one of
- * its own screens stopped turns the header's dot orange, and the notice with
- * Resume is at the top. What can be done to the phone is in its footer.
+ * An open phone (section F of "Polish/01"): Details first, with the AI's two
+ * lines in it, then for each app on it Swiping and its stops, then what the
+ * phone did. An app one of its own screens stopped turns the header's dot
+ * orange, and the notice with Resume is at the top. What can be done to the
+ * phone is in its footer.
  */
 export function PhoneRecord({ phone }: { phone: PhoneView }) {
   const { data, busy, act, openMenu } = useDating()
@@ -153,7 +154,6 @@ export function PhoneRecord({ phone }: { phone: PhoneView }) {
                 {screen ? <StopsCard app={app.app} named={named} stops={screen.stops[app.app] ?? []} /> : null}
               </React.Fragment>
             ))}
-            {apps.length ? <AiCard /> : null}
             {screen ? <PhoneLog apps={names} actions={screen.phones.find((each) => each.phone.id === phone.id)?.actions ?? []} walks={screen.walks} /> : error ? <ErrorRow message={error} onRetry={() => void readAgain()} /> : null}
           </>
         }

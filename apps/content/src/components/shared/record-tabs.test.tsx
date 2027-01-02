@@ -11,6 +11,12 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 
 /** A record's Details with tabs: what shows, what is kept, and what brings a tab forward. */
 
+/** What Settings → Styling → Dashboard tabs says. Unset is a site that never chose, which reads as pills. */
+let tabStyle: "pills" | "underline" | undefined
+vi.mock("@/components/shell/shell-layout", () => ({
+  useOptionalShellRuntime: () => ({ config: { styling: { dashboardTabs: tabStyle } } }),
+}))
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 /** How wide the block is, and every word in it, which jsdom can't measure. */
@@ -19,6 +25,7 @@ const WORD_PX = 60
 let root: Root
 beforeEach(() => {
   room = 1000
+  tabStyle = "underline"
   window.localStorage.clear()
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => room)
@@ -123,4 +130,70 @@ it("tells the dot about a tab that isn't showing, and a click on it opens that t
   await act(async () => reason!.click())
   await frames()
   expect(document.querySelector("[data-record-tab][data-state=active]")?.getAttribute("data-record-tab")).toBe("check")
+})
+
+it("draws the row as the shell's pills when Styling says pills, or was never set", async () => {
+  tabStyle = "pills"
+  await draw(THREE)
+  expect(row().map((tab) => tab.getAttribute("data-slot"))).toEqual(["tabs-trigger", "tabs-trigger", "tabs-trigger"])
+  expect(document.querySelector("[data-slot=tabs-list]")).not.toBeNull()
+  await click(row()[1])
+  expect(showing()).toBe("Views")
+  tabStyle = undefined
+  await draw([...THREE])
+  expect(document.querySelector("[data-slot=tabs-list]")).not.toBeNull()
+})
+
+it("draws the row as words with a line when Styling says underline", async () => {
+  await draw(THREE)
+  expect(row().map((tab) => tab.getAttribute("data-slot"))).toEqual(["record-tab", "record-tab", "record-tab"])
+  expect(document.querySelector("[data-slot=tabs-list]")).toBeNull()
+})
+
+it("puts the pills that don't fit in the ⋮, and the arrows reach it", async () => {
+  tabStyle = "pills"
+  // Three pills of 60px need 184px with their grey track. Two and the ⋮ need 156px.
+  room = 183
+  await draw(THREE)
+  expect(row().map((tab) => tab.textContent)).toEqual(["General", "Numbers"])
+  room = 155
+  // A changed name is measured again, which a changed width alone is not here.
+  await draw([{ ...THREE[0], name: "General " }, THREE[1], THREE[2]])
+  expect(row().map((tab) => tab.textContent?.trim())).toEqual(["General"])
+  await act(async () => row()[0].focus())
+  await act(async () => void row()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })))
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("More tabs of Details")
+  await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })))
+  expect(document.activeElement).toBe(row()[0])
+})
+
+it("draws how many a tab holds after its name, in both styles, and says it out loud", async () => {
+  const counted: RecordTabList = [THREE[0], { ...THREE[1], name: "Open tasks", count: 1204 }]
+  for (const style of ["pills", "underline"] as const) {
+    tabStyle = style
+    await draw(counted)
+    expect(row()[1].querySelector("[data-slot=tabs-count]")?.textContent).toBe((1204).toLocaleString())
+    expect(row()[1].getAttribute("aria-label")).toBe(`Open tasks, ${(1204).toLocaleString()}`)
+    expect(row()[0].querySelector("[data-slot=tabs-count]")).toBeNull()
+  }
+})
+
+it("draws a tab's tip as an \"i\" at the end of the row while it shows, and in the heading when one tab is left", async () => {
+  const tipped: RecordTabList = [THREE[0], { ...THREE[1], tip: "Counted once a day." }]
+  const about = (name: string) => document.querySelector<HTMLElement>(`[aria-label="About ${name}"]`)
+  for (const style of ["pills", "underline"] as const) {
+    tabStyle = style
+    window.localStorage.clear()
+    await draw(tipped)
+    expect(about("Numbers")).toBeNull()
+    await click(row()[1])
+    expect(about("Numbers")?.closest("[data-slot=record-tabs-row]")).not.toBeNull()
+    await click(row()[0])
+    expect(about("Numbers")).toBeNull()
+  }
+
+  await draw([null, { ...THREE[1], tip: "Counted once a day." }])
+  expect(row()).toEqual([])
+  expect(about("Details")).not.toBeNull()
+  expect(about("Details")?.closest("[data-slot=record-tabs-row]")).toBeNull()
 })

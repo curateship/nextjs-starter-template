@@ -62,6 +62,11 @@ export function settingHref(setting: AppSetting): `/admin/${SettingsDashboard}?s
   return `/admin/${PLACES[setting].dashboard}?settings=${setting}`
 }
 
+/** The same address in two parts, the shape the shell sends an old Settings address on with. */
+function settingPlaceAddress(setting: AppSetting) {
+  return { to: `/admin/${PLACES[setting].dashboard}`, search: { settings: setting } }
+}
+
 const DASHBOARD_NAMES: Record<SettingsDashboard, string> = { projects: "Projects", "anti-detect": "Anti Detect" }
 
 /** Where a setting is, in the words every message uses: "the ⋮ of Anti Detect, under Numbers". */
@@ -76,7 +81,7 @@ export function settingWords(setting: AppSetting): string {
  * Reddit account page is gone: its account settings are in each account's right
  * panel, so its address opens the first setting of its own that is left.
  */
-export const MOVED_SETTINGS: Readonly<Record<string, `/${string}`>> = {
+export const MOVED_SETTINGS: Readonly<Record<string, { to: string; search: Record<string, string> }>> = {
   ...Object.fromEntries(
     (
       [
@@ -100,9 +105,9 @@ export const MOVED_SETTINGS: Readonly<Record<string, `/${string}`>> = {
         "storage",
         "phone",
       ] as const satisfies readonly AppSetting[]
-    ).map((id) => [id, settingHref(id)])
+    ).map((id) => [id, settingPlaceAddress(id)])
   ),
-  "reddit-account": settingHref("blocked-subreddits"),
+  "reddit-account": settingPlaceAddress("blocked-subreddits"),
 }
 
 /** How a trip to Google to connect a YouTube channel ended, as its codes in the address say. */

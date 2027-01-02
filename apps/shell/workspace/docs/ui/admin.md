@@ -459,8 +459,12 @@ page (`SideRows` in `components/shared/notes/side-rows.tsx`):
 - **The person on the right:** pressing a row opens them; with nothing open,
   the first row shows. Under their name are their Details, which the fold icon
   in the header folds. They hold every field once, as an icon, a
-  name and a value, in groups that fold: Details, Plan, Security reports (only
-  when there are any), Storage and Billing history. A value is always
+  name and a value, in one block with three tabs (Tyler, 1 Jan 2027: "Consolidate
+  them into as one blocks with 3 tabs that make sense"). General is the account,
+  with its two security report lines only when there are any. Plan is what they
+  are on, with Billing history under it. Storage is their files. The tab picked
+  last is the one the next person opens on. Until that day these were five
+  blocks. A value is always
   beside its name on one line, never under it (Tyler, 30 Dec 2026: "make sure it
   never wrap down to 2 rows", "its broken when its shrink to the narrowest"). As
   the panel narrows, values move to its right edge, dates lose their time and

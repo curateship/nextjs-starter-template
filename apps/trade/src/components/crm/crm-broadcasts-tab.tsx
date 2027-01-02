@@ -290,8 +290,8 @@ export function CrmBroadcastsTab({
           listKey={query}
           columns={[
             { key: "name", label: "Template", sortable: false, column: "main", className: "min-w-40" },
-            { key: "blocks", label: "Blocks", sortable: false, column: "preview" },
-            { key: "changed", label: "Changed", sortable: false, column: "meta" },
+            { key: "blocks", label: "Blocks", sortable: false, column: "meta", width: 100 },
+            { key: "changed", label: "Changed", sortable: false, column: "meta", width: 100 },
           ]}
           sort="changed"
           direction="desc"
@@ -334,7 +334,7 @@ export function CrmBroadcastsTab({
               <MainCell name={template.name} lead={<Dot className={DOT.quiet} />}>
                 {template.isDefault ? <Chip className="shrink-0">Default</Chip> : null}
               </MainCell>
-              <TableCell column="preview">
+              <TableCell column="mutedMeta">
                 <Chip muted>
                   {template.blocks.length} {plural(template.blocks.length, "block")}
                 </Chip>
@@ -349,9 +349,9 @@ export function CrmBroadcastsTab({
           listKey={query}
           columns={[
             { key: "name", label: "Broadcast", sortable: false, column: "main", className: "min-w-40" },
-            { key: "status", label: "Status", sortable: false, column: "preview" },
-            { key: "sent", label: "Progress", sortable: false, column: "preview", className: "hidden md:hidden @4xl:table-cell" },
-            { key: "changed", label: view === "drafts" ? "Changed" : view === "scheduled" ? "Goes" : view === "sent" ? "Went" : "When", sortable: false, column: "meta" },
+            { key: "status", label: "Status", sortable: false, column: "meta", width: 120 },
+            { key: "sent", label: "Progress", sortable: false, column: "meta", width: 170 },
+            { key: "changed", label: view === "drafts" ? "Changed" : view === "scheduled" ? "Goes" : view === "sent" ? "Went" : "When", sortable: false, column: "meta", width: 100 },
           ]}
           sort="changed"
           direction="desc"
@@ -405,10 +405,10 @@ export function CrmBroadcastsTab({
               onRightClick={(x, y) => setRightClick({ id: item.id, x, y })}
             >
               <MainCell name={item.subject} lead={<Dot className={DOT.broadcast[item.status]} label={BROADCAST_STATUS_LABELS[item.status]} />} />
-              <TableCell column="preview">
+              <TableCell column="mutedMeta">
                 <Chip muted={item.status === "draft"}>{BROADCAST_STATUS_LABELS[item.status]}</Chip>
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden @4xl:table-cell">
+              <TableCell column="mutedMeta">
                 <span className="block max-w-56 truncate">{broadcastProgress(item)}</span>
               </TableCell>
               <TableCell column="mutedMeta">

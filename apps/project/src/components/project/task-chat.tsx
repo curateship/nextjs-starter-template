@@ -21,15 +21,10 @@ import { TagTextarea, TaggedWords, type TaskLinking } from "@/components/project
 import { PersonAvatar } from "@/components/project/task-bits"
 import { TimeAgo } from "@/components/project/time-ago"
 import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { RecordFooter } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -66,6 +61,7 @@ import { LIMITS, REACTIONS, REACTION_LOOK, type ChatPlace, type Reaction } from 
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { useTeamId } from "@/lib/project/team-scope"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 export type ChatPerson = { id: string; name: string; avatarUrl: string }
 
@@ -467,7 +463,7 @@ function Composer({
         }
       />
       </div>
-      <div className={fill ? "border-t bg-muted/40 px-3.75 py-3" : "rounded-md bg-muted/50 p-2"}>
+      <div className={fill ? "border-t bg-muted/50 px-3.75 py-3" : "rounded-md bg-muted/50 p-2"}>
         {/* A footer's button fills its panel. In the middle panel that is a bar across the page. */}
         <div className={cn(fill && "ml-auto max-w-40")}>
           <RecordFooter
@@ -591,6 +587,7 @@ function MessageRow({
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState("")
   const [confirmDelete, setConfirmDelete] = React.useState(false)
+  const [menuOpen, setMenuOpen] = React.useState(false)
   const [dropFiles, setDropFiles] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const inFlight = React.useRef(false)
@@ -645,40 +642,54 @@ function MessageRow({
   const live = !message.deleted && !readOnly
   const menu =
     !editing && !confirmDelete && (live || message.canDelete) ? (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <FoldingMenu
+        fit
+        label={`Options for ${name}'s message`}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        trigger={
           <Button type="button" variant="ghost" size="icon-sm" aria-label={`Options for ${name}'s message`}>
             <EllipsisVerticalIcon className="size-4" />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {live ? (
-            <DropdownMenuItem onSelect={onReply}>
-              <ReplyIcon />
-              Reply
-            </DropdownMenuItem>
-          ) : null}
-          {message.canEdit ? (
-            <DropdownMenuItem onSelect={startEditing}>
-              <SettingsIcon />
-              Edit
-            </DropdownMenuItem>
-          ) : null}
-          {message.canDelete ? (
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => {
-                // A deleted message's only option is to delete the files it kept.
-                setDropFiles(message.deleted)
-                setConfirmDelete(true)
-              }}
-            >
-              <Trash2Icon />
-              {message.deleted ? `Delete its ${plural(fileCount, "file")}` : "Delete"}
-            </DropdownMenuItem>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        }
+      >
+        {live ? (
+          <MenuAction
+            icon={<ReplyIcon />}
+            onClick={() => {
+              setMenuOpen(false)
+              onReply()
+            }}
+          >
+            Reply
+          </MenuAction>
+        ) : null}
+        {message.canEdit ? (
+          <MenuAction
+            icon={<SettingsIcon />}
+            onClick={() => {
+              setMenuOpen(false)
+              startEditing()
+            }}
+          >
+            Edit
+          </MenuAction>
+        ) : null}
+        {message.canDelete ? (
+          <MenuAction
+            icon={<Trash2Icon />}
+            destructive
+            onClick={() => {
+              setMenuOpen(false)
+              // A deleted message's only option is to delete the files it kept.
+              setDropFiles(message.deleted)
+              setConfirmDelete(true)
+            }}
+          >
+            {message.deleted ? `Delete its ${plural(fileCount, "file")}` : "Delete"}
+          </MenuAction>
+        ) : null}
+      </FoldingMenu>
     ) : null
 
   const author = message.author
@@ -691,7 +702,7 @@ function MessageRow({
         <button
           type="button"
           aria-label={`Open ${author.name}'s page`}
-          className="self-start rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className={cn("self-start rounded-full", focusRing)}
           onClick={() => openPerson(author.id)}
         >
           <PersonAvatar name={name} avatarUrl={author.avatarUrl} />

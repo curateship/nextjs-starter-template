@@ -71,7 +71,7 @@ export function SamePersonNote({
               {person.askedDownAt ? ` Asked to come down on ${formatDate(person.askedDownAt)}.` : ""}
             </span>
             {onReject && person.status === "published" ? (
-              <Button type="button" variant="secondary" size="sm" className="mt-1 w-fit" disabled={busy} onClick={() => onReject(person.id)}>
+              <Button type="button" variant="outline" size="sm" className="mt-1 w-fit" disabled={busy} onClick={() => onReject(person.id)}>
                 Reject, point to it
               </Button>
             ) : null}

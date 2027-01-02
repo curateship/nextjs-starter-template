@@ -8,7 +8,7 @@ import { ActivityNameCell, ActivityTypeCell, CostCell, TimeCell } from "@/compon
 import { DoneTick } from "@/components/travel/done-tick"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDoneTick } from "@/components/travel/use-done-tick"
-import { useLongPress } from "@/components/travel/use-long-press"
+import { useLongPress } from "@/lib/hooks/use-long-press"
 import { Checkbox } from "@/components/ui/checkbox"
 import { TableCell, TableRow } from "@/components/ui/table"
 import type { Activity } from "@/lib/api/travel/trips"

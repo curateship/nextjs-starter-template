@@ -1,5 +1,4 @@
 import type { AppOptions } from "@/lib/app-options"
-import { defineSettingsTab } from "@/lib/settings-tab"
 
 /**
  * What this app changes about the shell.
@@ -18,19 +17,15 @@ import { defineSettingsTab } from "@/lib/settings-tab"
  */
 export const appOptions: AppOptions = {
   settings: {
-    tabs: [
-      /**
-       * The one line every imported note's plan is written for (Tyler, 19 Oct
-       * 2026: "One line for the whole app"), and the Save from x.com button.
-       * A pointer, never the component: this file is read by the server
-       * during boot.
-       */
-      defineSettingsTab({
-        id: "library",
-        label: "Library",
-        panel: () => import("@/components/note-library/library-settings-tab"),
-      }),
-    ],
+    /**
+     * Note's own settings are rows of the Library dashboard's left ⋮: About
+     * you, Save to Note and Save from your iPhone, in
+     * `note-library/library-settings-rows.tsx`. The old Settings address,
+     * `/admin/settings/library`, opens that ⋮ at its Settings tab.
+     */
+    moved: {
+      library: { to: "/library", search: { setting: "settings" } },
+    },
   },
   notifications: {
     /**

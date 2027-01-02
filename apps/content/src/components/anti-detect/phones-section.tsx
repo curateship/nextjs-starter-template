@@ -380,7 +380,7 @@ export function PhonesSection({
           menuItems={menuItems}
           groups={
             search.group
-              ? groups.map((group) => ({ key: `phones-${search.group}-${group.group}`, label: group.group, has: (phone: PhoneRecord) => group.phones.includes(phone) }))
+              ? groups.map((group) => ({ key: `phones-${search.group}-${group.group}`, label: group.group, has: (phone: PhoneRecord) => group.phones.some((each) => each.id === phone.id) }))
               : undefined
           }
           above={

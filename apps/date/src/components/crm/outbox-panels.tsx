@@ -29,8 +29,8 @@ export function OutboxTable({
       name="outbox"
       columns={[
         { key: "to", label: "To", sortable: false, column: "main", className: "min-w-40" },
-        { key: "subject", label: "Subject", sortable: false, column: "preview", className: "min-w-56" },
-        { key: "when", label: "When", sortable: false, column: "meta" },
+        { key: "subject", label: "Subject", sortable: false, column: "meta", width: 260, grows: true },
+        { key: "when", label: "When", sortable: false, column: "meta", width: 100 },
       ]}
       sort="when"
       direction="desc"
@@ -40,7 +40,7 @@ export function OutboxTable({
       {emails.map((email) => (
         <CrmTableRow key={email.id} open={email.id === openId} label={email.subject} onOpen={() => onOpen(email.id)}>
           <MainCell name={email.toEmail} lead={<Dot className={DOT.quiet} />} />
-          <TableCell column="preview" className="max-w-96 min-w-56">
+          <TableCell column="mutedMeta">
             <span className="block truncate text-muted-foreground">{email.subject}</span>
           </TableCell>
           <TableCell column="mutedMeta">{formatInboxTime(email.created_at)}</TableCell>
@@ -68,6 +68,8 @@ export function OutboxEmailPanel({ email }: { email: DevOutboxItem | null }) {
       avatar={<SendIcon aria-hidden />}
       title={email.subject}
       line={`To ${email.toEmail}`}
+      // The same words as the Status line of Details, and the list's own dot.
+      status={{ label: "Not really sent", dot: DOT.quiet }}
       body={
         <>
           <RecordDetails storageId="crm-outbox-details">

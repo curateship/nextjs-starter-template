@@ -276,10 +276,10 @@ export function AnnouncementsTab({
   )
   const columns: TableHeaderColumn<AnnouncementSortColumn>[] = [
     { key: "title", label: "Announcement", column: "main", className: "min-w-40" },
-    { key: "level", label: "Kind", column: "preview" },
-    { key: "where", label: "Shows on", sortable: false, column: "preview", className: "hidden md:hidden @2xl:table-cell" },
-    { key: "starts", label: "Starts", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-    { key: "ends", label: "Ends", column: "meta" },
+    { key: "level", label: "Kind", column: "meta", width: 120 },
+    { key: "where", label: "Shows on", sortable: false, column: "meta", width: 160 },
+    { key: "starts", label: "Starts", column: "meta", width: 125 },
+    { key: "ends", label: "Ends", column: "meta", width: 125 },
   ]
 
   const rowMenuItems = (item: Announcement): RowMenuItem[] => [
@@ -387,7 +387,8 @@ export function AnnouncementsTab({
         <CrmTable<AnnouncementSortColumn>
           name="announcements"
           listKey={listKey}
-          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+          usualSort={{ sort: "starts", direction: "desc" }}
+          onSortReset={() => setListSearch({ sort: undefined, direction: undefined, page: undefined })}
           columns={columns}
           sort={sort}
           direction={direction}
@@ -445,7 +446,7 @@ export function AnnouncementsTab({
                     </span>
                   </span>
                 </TableCell>
-                <TableCell column="preview">
+                <TableCell column="mutedMeta">
                   <ChoiceCell
                     label={`Kind of ${quoteOneLine(item.title)}: ${announcementLevelLabels[item.level]}`}
                     value={item.level}
@@ -455,7 +456,7 @@ export function AnnouncementsTab({
                     {(level) => <Chip>{announcementLevelLabels[level]}</Chip>}
                   </ChoiceCell>
                 </TableCell>
-                <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
+                <TableCell column="mutedMeta">
                   <BoxCell
                     label={`Where ${quoteOneLine(item.title)} shows: ${whereText(item)}`}
                     box={
@@ -492,7 +493,7 @@ export function AnnouncementsTab({
                     <span className="whitespace-nowrap text-muted-foreground">{whereText(item)}</span>
                   </BoxCell>
                 </TableCell>
-                <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
+                <TableCell column="mutedMeta">
                   <DayCell
                     label={`${quoteOneLine(item.title)} starts ${formatUtcDate(item.startsAt)}`}
                     day={dayOf(toDateField(item.startsAt))}

@@ -371,7 +371,6 @@ export function MessageLiveRoomsView({ back, onLeave, onClose }: ActionView) {
         {(field) => (
           <Textarea
             {...field}
-            rows={3}
             maxLength={500}
             value={body}
             placeholder="Flowfly will be down for ten minutes at 9pm UTC."

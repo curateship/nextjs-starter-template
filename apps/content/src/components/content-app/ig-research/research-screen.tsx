@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { ArrowLeftIcon, FilmIcon, GalleryHorizontalIcon, Loader2Icon, SlidersHorizontalIcon } from "lucide-react"
+import { FilmIcon, GalleryHorizontalIcon, Loader2Icon, SlidersHorizontalIcon } from "lucide-react"
 
 import { SettingLink } from "@/components/content-app/app-settings/open-setting"
 import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
@@ -13,9 +13,8 @@ import { VaultProjectProvider } from "@/components/content-app/ig-research/vault
 import { SectionTabs } from "@/components/content-app/project-tabs"
 import { ProjectsFrame } from "@/components/content-app/projects-frame"
 import { useCrmFrame } from "@/components/crm/crm-frame"
+import { HeaderBack } from "@/components/shared/header-back"
 import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
-import { Hint } from "@/components/social/hint"
-import { Button } from "@/components/ui/button"
 import { PlayerPanel } from "@/components/viral/player-panel"
 import { ProjectProvider, type ProjectContextValue } from "@/components/viral/project-context"
 import { useKeyedAction } from "@/components/viral/use-keyed-action"
@@ -313,11 +312,7 @@ export function ResearchScreen({
   const toList = () => void navigate({ to: "/admin/projects", search: { tool: "ig-research", open: project.id } })
   const tabs = (
     <span className="flex min-w-0 flex-1 items-center gap-1 self-stretch">
-      <Hint label="Back to every project">
-        <Button type="button" variant="ghost" size="icon" aria-label="Back to every project" onClick={toList}>
-          <ArrowLeftIcon className="size-4" />
-        </Button>
-      </Hint>
+      <HeaderBack label="Back to every project" onClick={toList} />
       <SectionTabs
         label="Which tab"
         value={tab}

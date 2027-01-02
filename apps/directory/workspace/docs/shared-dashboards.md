@@ -64,21 +64,26 @@ Directory, in `src/components/directory/`.
 
 - **Details is first.** Every field is a line in it, changed right there.
   Status is near its top, Changes ("Saved") is its last line, and photos sit under it.
-- **Lines that belong together have a card after Details** once there are three (Tyler,
-  31 Dec 2026: "it must be in a toggle like this"):
+- **Lines that belong together are a tab of Details** once there are three (Tyler,
+  1 Jan 2027: "Combine relevant blocks into one big block with horizontal tabs"). The
+  first tab is General, and a block has three tabs at most. Until that day each was a
+  card of its own after Details. The row of tabs follows Settings → Styling → Dashboard
+  tabs, and the tab picked last is kept in the browser for that kind of record.
 
-| Record | Its cards |
+| Record | Its tabs after General |
 | --- | --- |
-| Listing | Visit, Contact, Page |
+| Listing | Visit, Page. Contact is a small heading in Visit, since a fourth tab has no place |
 | Event | When, Page |
 | Festival, category, place | Page |
 | Job | Work, Applying |
-| Property | Rooms and size, Renting, Contact, Visitors, Page |
+| Property | Rooms, Page. Renting is a small heading in Rooms, and Contact and Visitors are in Page |
+| Post | Cover |
 | Deal | When, Page |
 | Person | Contact, Page |
 
-- **A property leaves out a card with fewer than three lines today**, and those lines are in
-  Details. One sent in by the public form has no Contact card.
+- **A property's Visitors heading is left out with fewer than three lines today**, and those
+  lines are in General. One sent in by the public form has no Contact heading, and its
+  lines are in General too. `real-estate-dashboard.md` has the rest.
 - **The dot after the name is the record's status:** green while it is up, grey for a
   draft or an ended one. It is orange while something needs a look. A click on it says the
   status and what needs a look, with any button for it.
@@ -105,6 +110,8 @@ Directory, in `src/components/directory/`.
 - **The line under a name** says something the columns don't, and goes while a column says the
   same.
 - **A day is written one way,** "Dec 14, 2026". An event's keeps its weekday and its hour.
+- **A sorted heading has an × that puts the list back in its usual order,** whenever the
+  list is in any other. A list with one fixed order, such as Newsletters' Needs you, has none.
 
 ## Duplicating
 

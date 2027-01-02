@@ -4,13 +4,13 @@ import { Loader2Icon, RefreshCwIcon, XIcon } from "lucide-react"
 import { listTimeText } from "@/lib/content-app/list-time"
 import { CrmTable, CrmTableRow } from "@/components/crm/crm-table"
 import { useShowMore } from "@/components/content-app/show-more"
+import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { usePromoShell } from "@/components/social/guest/guest-mode"
 import { Card, CardContent, CardDescription, CardGroup, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { TableCell, type TableSortDirection } from "@/components/ui/table"
-import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   cancelWaitingJobs,
   getJobsErrorMessage,
@@ -73,25 +73,28 @@ export function JobsDashboard({ initial }: { initial: JobList }) {
   }
   const waiting = groups.active.filter((job) => job.status === "queued").length
 
+  // The row follows Settings → Styling → Dashboard tabs, as every row of tabs does.
   const tabs = (
-    <Tabs value={tab} onValueChange={(value) => setTab(value as JobsTab)}>
-      <TabsList>
-        <TabsTrigger value="active" aria-label={`Running and waiting, ${groups.active.length}`}>
-          {/* Shorter on a phone, so the three tabs fit across it. */}
-          <span className="hidden sm:inline">Running and waiting</span>
-          <span className="sm:hidden">Waiting</span>
-          <TabsCount>{groups.active.length}</TabsCount>
-        </TabsTrigger>
-        <TabsTrigger value="done" aria-label={`Done today, ${groups.done.length}`}>
-          Done
-          <TabsCount>{groups.done.length}</TabsCount>
-        </TabsTrigger>
-        <TabsTrigger value="failed" aria-label={`Failed, ${groups.failed.length}`}>
-          Failed
-          <TabsCount>{groups.failed.length}</TabsCount>
-        </TabsTrigger>
-      </TabsList>
-    </Tabs>
+    <DashboardTabs
+      value={tab}
+      onValueChange={(value) => setTab(value as JobsTab)}
+      tabs={[
+        {
+          value: "active",
+          // Shorter on a phone, so the three tabs fit across it.
+          label: (
+            <>
+              <span className="hidden sm:inline">Running and waiting</span>
+              <span className="sm:hidden">Waiting</span>
+            </>
+          ),
+          count: groups.active.length,
+          ariaLabel: `Running and waiting, ${groups.active.length}`,
+        },
+        { value: "done", label: "Done", count: groups.done.length, ariaLabel: `Done today, ${groups.done.length}` },
+        { value: "failed", label: "Failed", count: groups.failed.length, ariaLabel: `Failed, ${groups.failed.length}` },
+      ]}
+    />
   )
 
   return (

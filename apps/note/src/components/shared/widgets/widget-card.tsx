@@ -1,6 +1,7 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 
+import { InfoTip } from "@/components/ui/field-label"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { cn } from "@/lib/utils"
 
@@ -72,6 +73,7 @@ export function useWidgetMenuOptions() {
  */
 export function WidgetCard({
   title,
+  tip,
   icon,
   count,
   menu,
@@ -79,6 +81,8 @@ export function WidgetCard({
   className,
 }: {
   title: string
+  /** How its figures are counted, behind an "i" after the title. */
+  tip?: string
   icon: React.ReactNode
   /** On a white patch after the title. */
   count?: number
@@ -113,6 +117,7 @@ export function WidgetCard({
       <div className="flex min-h-[var(--dashboard-card-header-height,57px)] shrink-0 items-center has-[[data-widget-buttons]:not(:empty)]:flex-wrap gap-x-2 gap-y-1.5 py-2.5 pr-2.5 pl-4">
         <span className="shrink-0 text-muted-foreground [&_svg]:size-4">{icon}</span>
         <h2 className="min-w-0 truncate text-base leading-tight font-semibold text-foreground/75">{title}</h2>
+        {tip ? <InfoTip about={title} tip={tip} /> : null}
         {count !== undefined ? (
           <span className="shrink-0 rounded-md bg-card px-1.5 py-0.5 text-xs tabular-nums">{count.toLocaleString()}</span>
         ) : null}

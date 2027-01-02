@@ -1,7 +1,7 @@
 import * as React from "react"
 
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { HoldRows, holdMark } from "@/components/fitness/hold-rows"
+import { HoldRows, holdMark } from "@/components/shared/hold-rows"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { Badge } from "@/components/ui/badge"
 import { TableCell } from "@/components/ui/table"
