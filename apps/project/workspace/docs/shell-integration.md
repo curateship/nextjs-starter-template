@@ -186,3 +186,23 @@ Every shell change from `d627d029f` to `21c3f5ab1` is in Project, as straight co
 **Fixed in the shell the same day, and copied here** (Tyler: "yea fix it"): a value in a Details card no longer runs past the card in a narrow panel. Under 9.25rem the icon stands for the line's name, and the value has the rest (`src/components/shared/property-rows.tsx`). The other apps get it at their next shell merge.
 
 **No migration was new,** and no shell file in Project differs from the shell's own.
+
+## Shell merge, 1 January 2027 (every app made to match the shell)
+
+The shell's changed files were merged into Project as part of the task `apps/shell/workspace/tasks/Misc/misc.md` (Tyler, 1 Jan 2027: "all apps MUST be consistence Ui wise").
+
+**What arrived that Project uses.**
+
+- **Tabs in a Details block** (`tabs` on `RecordDetails`). A teammate's page and an open meeting use them. They follow Settings → Styling → Dashboard tabs, and a block has three at most.
+- **Lines in a right panel are 28px tall.** They were 32px. Project's records already used the shell's rows, so nothing of Project's own changed for it.
+- **A row in a ⋮ can be opened from an address** (`?setting=`). The shell's `MenuViews` gained `asked` and `answered` for it.
+
+**Changed in Project for it.**
+
+- **`SettingsRows`** (`src/components/project/settings-rows.tsx`) is the ⋮'s rows opened from a row of the Projects or Teams table. No address can ask for one of its rows, so it hands the shell `asked: null` and an `answered` that does nothing.
+- **The Projects table's Active and Archived tabs** are the shell's `DashboardTabs`, so they follow the Styling setting like every other row of tabs.
+- **The ⋮ on a chat message, an announcement and a habit** is the shell's `FoldingMenu`.
+
+**What Project still draws itself,** because the shell's piece lacks something it needs: the rows of its left ⋮ that drop a month or a list (`SettingsBoxRow`, `SettingsDayRow`), its own frame for the three panels, and its "are you sure?" windows.
+
+**No migration came with it.**

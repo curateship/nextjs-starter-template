@@ -303,7 +303,6 @@ export function PixabayImportView({
               <Textarea
                 {...field}
                 aria-describedby={[field["aria-describedby"], linesId].filter(Boolean).join(" ")}
-                rows={3}
                 className="max-h-80"
                 placeholder={
                   kind === "theme" ? "https://pixabay.com/videos/rain-window-28470/" : "https://pixabay.com/music/lofi-chill-beats-573883/"

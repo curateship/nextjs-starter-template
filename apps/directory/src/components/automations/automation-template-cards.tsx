@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { PencilIcon, RotateCcwIcon } from "lucide-react"
+import { RotateCcwIcon, SettingsIcon } from "lucide-react"
 
 import { AUTOMATION_TEMPLATE_ICONS } from "@/components/automations/automation-template-icons"
 import { EmptyRow } from "@/components/shared/feed-card"
@@ -256,7 +256,7 @@ function TemplateCard({
           onOpenChange={setMenuOpen}
         >
           <MenuAction
-            icon={<PencilIcon className="size-4" />}
+            icon={<SettingsIcon className="size-4" />}
             onClick={() => {
               setMenuOpen(false)
               onEditDetails()

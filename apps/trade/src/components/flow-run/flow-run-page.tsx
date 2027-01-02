@@ -1,7 +1,6 @@
 import {
   ArrowLeftRightIcon,
   BotIcon,
-  ChartLineIcon,
 } from "lucide-react"
 
 import * as React from "react"
@@ -398,10 +397,7 @@ export function FlowRunPage({
       }
       body={
         <>
-      <BotDetails report={report} status={status} needsYou={needsYou} onOpenCanvas={onOpenCanvas} />
-      <PanelCard storageId="bot-result" icon={<ChartLineIcon />} title="Result">
-        {statsPanel}
-      </PanelCard>
+      <BotDetails report={report} status={status} needsYou={needsYou} onOpenCanvas={onOpenCanvas} result={statsPanel} />
       <TradesPopover
         open={tradesOpen && coinPicked !== undefined}
         onOpenChange={setTradesOpen}

@@ -216,6 +216,7 @@ export function FeaturedSpots<Row extends FeaturedSpot>({
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: DEFAULT_SPOT_SORT, direction: spotSortDirection(DEFAULT_SPOT_SORT) }}
       actions={actionsOf}
       bulk={{
         actions: [

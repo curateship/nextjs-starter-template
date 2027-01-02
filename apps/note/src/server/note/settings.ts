@@ -7,8 +7,8 @@ import { ABOUT_YOU_MAX } from "@/lib/note/library/notes"
 
 /**
  * The app's own settings: one row, keyed "app". Today it holds the one line
- * every imported note's plan is written for, set in Settings → App settings →
- * Library (Tyler, 19 Oct 2026: "One line for the whole app").
+ * every imported note's plan is written for, set in About you in the Library
+ * dashboard's left ⋮ (Tyler, 19 Oct 2026: "One line for the whole app").
  */
 
 const KEY = "app"

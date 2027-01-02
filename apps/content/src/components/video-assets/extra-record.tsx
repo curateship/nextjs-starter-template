@@ -100,7 +100,7 @@ export function ExtraRecord({
                 tip="Draw with AI makes the image from these words."
                 onType={set("prompt")}
               />
-              <PropertyFact icon={<ShirtIcon />} label="Kind" value={labels.tab} />
+              <PropertyFact icon={<ShirtIcon />} label="Type" value={labels.tab} />
               <PropertyFact icon={<CalendarIcon />} label="Added" value={<PropertyDate value={extra.created_at} />} />
               <PropertyLong icon={<ImageIcon />} label="Image" stacked>
                 <div className="max-w-48">

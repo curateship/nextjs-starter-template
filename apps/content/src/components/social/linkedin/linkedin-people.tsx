@@ -234,7 +234,7 @@ export function LinkedinPeopleList({ frame, tabs, filter, view, windows, search,
           },
         ]
       : []),
-    { tick: "open", label: "Open on LinkedIn", short: "Open", icon: ExternalLinkIcon, act: () => void window.open(linkedinPersonUrl(person.slug), "_blank", "noopener,noreferrer") },
+    { tick: "open", label: "Open on LinkedIn", short: "Open", icon: ExternalLinkIcon, href: linkedinPersonUrl(person.slug) },
   ]
 
   async function readNow() {

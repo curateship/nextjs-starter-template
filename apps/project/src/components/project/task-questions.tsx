@@ -25,6 +25,7 @@ import { LIMITS } from "@/lib/project/rules"
 import { assigneePatch, statusPatch } from "@/lib/project/shown-changes"
 import { useDaysOff } from "@/lib/project/use-days-off"
 import type { Change } from "@/lib/project/use-task-change"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * What a task asks before it changes, each one view of the dropdown that was
@@ -152,7 +153,7 @@ export function HandOverView({
       optional
       title={`Hand it to ${person.name}`}
       description="They are asked to accept it."
-      label="Note (optional)"
+      label="Note"
       maxLength={LIMITS.handoverNote}
       placeholder="Client wants it by Thursday"
       confirmLabel="Hand over"
@@ -204,7 +205,7 @@ export function KeepDateView({ task, change, askedBy, ...dropdown }: Asked & { a
       optional
       title="Keep the date"
       description={`${askedBy} is told no, and it stays due${task.dueDate ? ` ${shortDayLabel(task.dueDate)}` : " as it is"}.`}
-      label="Why not? (optional)"
+      label="Why not?"
       confirmLabel="Keep the date"
       save={(reason) => change(() => answerMoreTaskTime({ taskId: task.id, answer: "no", reason: reason || null }))}
     />
@@ -309,7 +310,9 @@ export function MoveView({
   const chosen = moveTargets.find((project) => project.id === target)
 
   async function confirm() {
-    if (!chosen || busy) return
+    if (busy) return
+    // The button stays clickable, and a click with nothing picked says what is missing.
+    if (!chosen) return showErrorToast("Pick a project to move it to.")
     setBusy(true)
     const ok = await move(chosen.id)
     setBusy(false)
@@ -323,7 +326,7 @@ export function MoveView({
       busy={busy}
       onLeave={onLeave}
       onSubmit={() => void confirm()}
-      footer={<FormButtons submitLabel="Move task" busy={busy} disabled={!chosen} onCancel={onLeave} />}
+      footer={<FormButtons submitLabel="Move task" busy={busy} onCancel={onLeave} />}
     >
       <p className="text-sm text-muted-foreground">Its chat, files and history go with it.</p>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">

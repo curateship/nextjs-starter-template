@@ -130,8 +130,9 @@ and the canvas cannot save one. A flow sends one with its Send sequence step
   off. Columns: Name, Live (its Run button, or "Runs by hand"), Steps, Next run,
   Updated. Every column sorts. On a narrow middle the name gives way and the
   columns after Live drop out.
-- **The header:** Search, Select (Mass select), the "Delete (N)" button
-  while lines are ticked, Pause all (Resume all while paused), and New
+- **The header:** Search, Select (Mass select), "N selected" while lines are
+  ticked, whose menu has Delete and Clear selection as every other list's has,
+  Pause all (Resume all while paused), and New
   automation, the same dropdown form as the page's +. The window with
   picture cards it opened before is gone, so a flow is made one way.
 - **A line's right-click:** Mass select, Run now (a flow that can run by

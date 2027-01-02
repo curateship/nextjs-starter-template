@@ -18,7 +18,7 @@ export default function PlaceholderFields({
           className="text-xs"
           hint="Shown as the step's description on the canvas."
         >
-          Note (optional)
+          Note
         </FieldLabel>
         <Textarea
           id={`placeholder-${node.id}-note`}

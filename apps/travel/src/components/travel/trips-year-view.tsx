@@ -2,7 +2,7 @@ import * as React from "react"
 import { ChevronLeftIcon, ChevronRightIcon, PlaneTakeoffIcon } from "lucide-react"
 
 import { CoverImage } from "@/components/travel/cover-image"
-import { holdMark } from "@/components/travel/hold-rows"
+import { holdMark } from "@/components/shared/hold-rows"
 import { useToday } from "@/components/travel/use-today"
 import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"

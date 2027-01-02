@@ -200,7 +200,7 @@ describe("the other tabs (parts 26 and 30)", () => {
     openPanel([LUNCH], withRepeats([VIDEO], { search: { view: "list" } }))
     await settle()
     expect(text()!.split("Video").length - 1).toBe(3)
-    await click("Mass select")
+    await click("Select")
     expect(button("Select Video")).toBeUndefined()
   })
 

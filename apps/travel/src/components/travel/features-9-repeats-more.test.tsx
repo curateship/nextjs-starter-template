@@ -130,7 +130,7 @@ describe("cards and repeats (parts 108 to 110)", () => {
       [card("a", 1, { ...at, title: "Gym", costCents: 500 }), card("b", 3, { ...at, title: "Gym", costCents: 700 }), card("c", 2, { title: "Lunch" })],
       withRepeats([], { trip: { currency: "CAD" }, value: { openActivityId: "b" } })
     )
-    await click("Mass select")
+    await click("Select")
     const tick = (index: number) => act(async () => [...document.body.querySelectorAll<HTMLElement>('[aria-label="Select Gym"]')][index].click())
     await tick(0)
     await click("1 selected")

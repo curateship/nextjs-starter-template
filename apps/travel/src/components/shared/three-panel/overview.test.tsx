@@ -5,8 +5,10 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 vi.mock("@/components/shared/widgets/widget-card", () => ({
-  WidgetCard: ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  WidgetCard: ({ title, tip, children }: { title: string; tip?: string; children: React.ReactNode }) => (
+    <section aria-label={title} data-tip={tip}>
+      {children}
+    </section>
   ),
 }))
 vi.mock("@/components/shared/widgets/widget-menus", () => ({ WidgetMenu: () => null }))
@@ -46,7 +48,7 @@ type Read = { rows: string[] }
 const retry = vi.fn()
 const overview = (read: { data: Read | null; error: string | null }) => (
   <DashboardOverview<"needs", Read>
-    offer={{ choices: [{ id: "needs", label: "Needs you", icon: InboxIcon }] }}
+    offer={{ choices: [{ id: "needs", label: "Needs you", icon: InboxIcon, tip: "Samples are not counted." }] }}
     layout={{} as never}
     onChange={vi.fn()}
     read={{ ...read, retry }}

@@ -1,10 +1,20 @@
 import * as React from "react"
-import { ExternalLinkIcon, FilmIcon, Loader2Icon, NotebookPenIcon, SparklesIcon, Trash2Icon } from "lucide-react"
+import {
+  ExternalLinkIcon,
+  FilmIcon,
+  ListChecksIcon,
+  Loader2Icon,
+  MessageSquareTextIcon,
+  NotebookPenIcon,
+  SparklesIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { PlanCard } from "@/components/note-library/plan-card"
 import { PlayerTools } from "@/components/note-library/player-tools"
 import { PostWords } from "@/components/note-library/post-words"
 import { PanelCard } from "@/components/shared/panel-card"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -31,10 +41,13 @@ import { cn } from "@/lib/utils"
 /**
  * The cards an imported note adds under its own text: the Video card (or the
  * Post card for X) with the player, the facts and the Analyse button, then
- * the Summary, Action plan, Quotes and Transcript the AI writes (Tyler, 20 Oct
- * 2026: "Cards on the right"). A note's own text stays its own; Analyse never
- * writes into it, and "Add to note" on a quote or a summary line is the
- * person's own press.
+ * what the AI writes (Tyler, 20 Oct 2026: "Cards on the right"). The Summary,
+ * the Quotes and the Transcript are one Analysis block with a tab each, since
+ * all three are what the AI read in the same video (Tyler, 1 Jan 2027:
+ * "Combine relevant blocks into one big block with horizontal tabs"). The
+ * Action plan is ticked and rewritten, so it stays a block of its own. A
+ * note's own text stays its own; Analyse never writes into it, and "Add to
+ * note" on a quote or a summary line is the person's own click.
  */
 
 const NOT_ANALYSED = "Not analysed yet. Analyse writes this."
@@ -97,6 +110,7 @@ export function SourceCard({
   return (
     <PanelCard
       storageId={x ? "note-library-post" : "note-library-video"}
+      icon={x ? <MessageSquareTextIcon /> : <FilmIcon />}
       title={x ? "Post" : "Video"}
       action={
         <span className="flex items-center">
@@ -427,7 +441,7 @@ function EmptyLine({ detail }: { detail: NoteDetail }) {
   return <p className="text-sm text-muted-foreground">{words}</p>
 }
 
-/** The AI's cards: Summary, Action plan with tick boxes, Quotes, and the Transcript. */
+/** The AI's cards: Analysis, with the Summary, the Quotes and the Transcript as its tabs, then the Action plan with tick boxes. */
 export function AiCards({
   detail,
   playable,
@@ -458,28 +472,72 @@ export function AiCards({
   const spoken = !merged && (!isPostSource(detail.source) || detail.videoStatus !== "none")
   const addButton = (text: string, startMs: number | null) =>
     readOnly ? null : <AddToNoteButton onAdd={() => onAddToNote(text, startMs)} />
+  const summary = detail.summary.length ? (
+    <ul className="grid list-disc gap-1.5 pl-5 text-sm">
+      {detail.summary.map((line, index) => (
+        <li key={index} className="group/line">
+          <span className="flex items-start gap-1">
+            <span className="min-w-0 flex-1">{line}</span>
+            {addButton(line, null)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <EmptyLine detail={detail} />
+  )
+  const quotes = detail.quotes.length ? (
+    <div className="grid gap-2">
+      {detail.quotes.map((quote, index) => (
+        <div key={index} className="group/line flex items-start gap-1">
+          {quote.startMs !== null && playable ? (
+            <button
+              type="button"
+              onClick={() => onSeek(quote.startMs ?? 0)}
+              className={cn("grid min-w-0 flex-1 gap-1 rounded-md border bg-background px-3 py-2 text-left text-sm hover:bg-muted", focusRing)}
+            >
+              <span>“{quote.text}”</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{formatTimecode(quote.startMs)}</span>
+            </button>
+          ) : (
+            <blockquote className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm">“{quote.text}”</blockquote>
+          )}
+          {addButton(quote.text, playable ? quote.startMs : null)}
+        </div>
+      ))}
+    </div>
+  ) : (
+    <EmptyLine detail={detail} />
+  )
+  const transcript = detail.transcript.length ? (
+    <TranscriptLines
+      lines={detail.transcript}
+      playable={playable}
+      playerRef={playerRef}
+      highlights={detail.highlights}
+      onSeek={onSeek}
+      onHighlights={readOnly ? undefined : onHighlights}
+    />
+  ) : (
+    <EmptyLine detail={detail} />
+  )
   return (
     <>
-      {merged ? null : (
-        <PanelCard storageId="note-library-summary" title="Summary">
-          {detail.summary.length ? (
-            <ul className="grid list-disc gap-1.5 pl-5 text-sm">
-              {detail.summary.map((line, index) => (
-                <li key={index} className="group/line">
-                  <span className="flex items-start gap-1">
-                    <span className="min-w-0 flex-1">{line}</span>
-                    {addButton(line, null)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyLine detail={detail} />
-          )}
-        </PanelCard>
-      )}
+      {/* One plan from many has a plan and nothing else, so it has no Analysis block. */}
+      <RecordTabs
+        storageId="note-library-analysis"
+        icon={<SparklesIcon />}
+        title="Analysis"
+        tabs={[
+          merged ? null : { key: "summary", name: "Summary", lines: summary },
+          merged ? null : { key: "quotes", name: "Quotes", lines: quotes },
+          // Its count is how many lines it has, which the Transcript card's heading said.
+          spoken ? { key: "transcript", name: "Transcript", count: detail.transcript.length || undefined, lines: transcript } : null,
+        ]}
+      />
       <PanelCard
         storageId="note-library-plan"
+        icon={<ListChecksIcon />}
         title="Action plan"
         meta={detail.actionPlan.length ? `${detail.actionPlan.filter((step) => step.done).length} of ${detail.actionPlan.length} done` : undefined}
       >
@@ -512,53 +570,6 @@ export function AiCards({
           <EmptyLine detail={detail} />
         )}
       </PanelCard>
-      {merged ? null : (
-        <PanelCard storageId="note-library-quotes" title="Quotes">
-          {detail.quotes.length ? (
-            <div className="grid gap-2">
-              {detail.quotes.map((quote, index) => (
-                <div key={index} className="group/line flex items-start gap-1">
-                  {quote.startMs !== null && playable ? (
-                    <button
-                      type="button"
-                      onClick={() => onSeek(quote.startMs ?? 0)}
-                      className={cn("grid min-w-0 flex-1 gap-1 rounded-md border bg-background px-3 py-2 text-left text-sm hover:bg-muted", focusRing)}
-                    >
-                      <span>“{quote.text}”</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">{formatTimecode(quote.startMs)}</span>
-                    </button>
-                  ) : (
-                    <blockquote className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm">“{quote.text}”</blockquote>
-                  )}
-                  {addButton(quote.text, playable ? quote.startMs : null)}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyLine detail={detail} />
-          )}
-        </PanelCard>
-      )}
-      {spoken ? (
-        <PanelCard
-          storageId="note-library-transcript"
-          title="Transcript"
-          meta={detail.transcript.length ? `${detail.transcript.length} ${plural(detail.transcript.length, "line")}` : undefined}
-        >
-          {detail.transcript.length ? (
-            <TranscriptLines
-              lines={detail.transcript}
-              playable={playable}
-              playerRef={playerRef}
-              highlights={detail.highlights}
-              onSeek={onSeek}
-              onHighlights={readOnly ? undefined : onHighlights}
-            />
-          ) : (
-            <EmptyLine detail={detail} />
-          )}
-        </PanelCard>
-      ) : null}
     </>
   )
 }

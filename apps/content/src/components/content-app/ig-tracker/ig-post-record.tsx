@@ -187,7 +187,7 @@ function PostRecord({
                 name: "General",
                 lines: (
                   <PropertyRows>
-                    {fact("Kind", <ImageIcon />, words.kinds[post.kind].slice(0, -1))}
+                    {fact("Type", <ImageIcon />, words.kinds[post.kind].slice(0, -1))}
                     <PropertyFact icon={<CalendarIcon />} label="Posted" value={<PropertyDate value={post.postedAt} time />} />
                     {post.kind === "reel" ? fact("Length", <TimerIcon />, formatDuration(post.durationSeconds)) : null}
                     {post.kind === "carousel" ? fact("Slides", <GalleryHorizontalIcon />, post.slides.length ? String(post.slides.length) : null) : null}

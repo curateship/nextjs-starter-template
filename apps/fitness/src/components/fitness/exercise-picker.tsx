@@ -157,7 +157,7 @@ export function ExerciseList({
       </ScrollArea>
       {short ? (
         <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setAll(true)}>
-          Show all
+          Show all {exercises.length.toLocaleString()}
         </Button>
       ) : null}
       {shown.length === 0 ? addRow : null}

@@ -2,7 +2,7 @@ import * as React from "react"
 import { CalendarDaysIcon, Loader2Icon, LockIcon, PinIcon, PinOffIcon, PlusIcon, StickyNoteIcon, Trash2Icon } from "lucide-react"
 
 import type { ProgramViewProps } from "@/components/fitness/dashboard/view-props"
-import { HoldRows, holdMark } from "@/components/fitness/hold-rows"
+import { HoldRows, holdMark } from "@/components/shared/hold-rows"
 import { SCHEDULE_STATUS } from "@/components/fitness/program/calendar-actions"
 import { runBin } from "@/components/fitness/move-to-bin"
 import { useProgramAction } from "@/components/fitness/program/use-program-action"

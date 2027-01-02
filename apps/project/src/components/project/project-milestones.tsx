@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
-import { CalendarIcon, FlagIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import { CalendarIcon, FlagIcon, ListTodoIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { Chip, Dot } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
@@ -511,6 +511,7 @@ function OpenMilestone({
             </PropertyRows>
           </RecordDetails>
           <PanelCard
+            icon={<ListTodoIcon />}
             storageId="project-milestone-tasks"
             title="Tasks"
             meta={milestone.total ? `${milestone.done} of ${milestone.total} done` : String(own.length)}
@@ -637,7 +638,7 @@ function AddTaskButton({
           Add task
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={8} collisionPadding={16} className="grid w-[min(20.4rem,calc(100vw-2rem))] gap-4 p-4">
+      <PopoverContent align="start" sideOffset={8} collisionPadding={16} className="grid w-[min(20.4rem,calc(100vw-2rem))] gap-4">
         {/* Plain, no grey box behind either part (Tyler, 16 Nov 2026: "remove bg"). */}
         <section className="grid gap-2" aria-label="New task">
           <h3 className="px-0.5 text-sm font-medium text-muted-foreground">New task</h3>

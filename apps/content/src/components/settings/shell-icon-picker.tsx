@@ -120,7 +120,7 @@ export function ShellIconPicker({
       </Button>
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent variant="admin" className="sm:max-w-3xl">
+        <DialogContent variant="admin">
           <DialogHeader>
             <DialogTitle>Choose icon</DialogTitle>
             <DialogDescription>

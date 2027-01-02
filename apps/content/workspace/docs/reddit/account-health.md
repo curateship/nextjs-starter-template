@@ -1,10 +1,10 @@
 # How Reddit sees the account
 
 Every Reddit account's right panel, on the
-[Projects dashboard's Accounts](accounts-dashboard.md), has a block called "How
-Reddit sees it". It says who the browser was last signed in as, when the karma and
+[Projects dashboard's Accounts](accounts-dashboard.md), has a tab called "How
+Reddit sees it" in its On Reddit block. It says who the browser was last signed in as, when the karma and
 age were read, and whether the profile loads for somebody who is not signed in.
-The karma and the age themselves are in the Last read block. A reading nobody
+The karma and the age themselves are in the Last read tab beside it. A reading nobody
 has taken says "Not read yet" or "Not yet", never a blank or a 0, because no karma
 and unknown karma are different answers.
 

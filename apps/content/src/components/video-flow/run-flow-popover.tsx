@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { getFlowErrorMessage, listFlows, startFlowRun } from "@/lib/api/video/flow"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -41,7 +42,7 @@ export function RunFlowPopover({
       {/* A box of its own to sit under, since a menu's button may draw no element it can measure. */}
       <PopoverAnchor className="inline-flex">{children}</PopoverAnchor>
       {/* As wide as Create video's and Create carousel's popovers. */}
-      <PopoverContent side="bottom" align="end" className="grid w-80 max-w-[calc(100vw-1rem)] gap-3 p-3">
+      <PopoverContent side="bottom" align="end" className="grid w-80 max-w-[calc(100vw-1rem)] gap-3">
         {/* Mounted only while open, so each opening reads the flows afresh. */}
         {open ? <FlowChoices projectId={projectId} onStarted={onStarted} onClose={() => onOpenChange(false)} /> : null}
       </PopoverContent>
@@ -92,7 +93,8 @@ function FlowChoices({
           row of the Projects dashboard.
         </p>
       ) : (
-        <ul className="-mx-1 grid max-h-72 gap-0.5 overflow-y-auto px-1" aria-label="Your flows">
+        <ScrollArea className="-mx-1" viewportClassName="max-h-72">
+        <ul className="grid gap-0.5 px-1" aria-label="Your flows">
           {flows.map((flow) => (
             <li key={flow.id}>
               <Button
@@ -116,6 +118,7 @@ function FlowChoices({
             </li>
           ))}
         </ul>
+        </ScrollArea>
       )}
     </>
   )

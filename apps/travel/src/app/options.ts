@@ -30,4 +30,12 @@ export const appOptions: AppOptions = {
       }),
     ],
   },
+  settings: {
+    // Travel has no Settings pages of its own any more (Tyler, 1 Jan 2027: "move this to trips 3 dot dropdown").
+    // These are the two it had, and where each went, so an old link still lands.
+    moved: {
+      "activity-types": { to: "/trips", search: { setting: "activity-types" } },
+      "google-use": { to: "/admin/dashboard" },
+    },
+  },
 }

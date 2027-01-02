@@ -62,7 +62,8 @@ blank part of a panel, and it shuts; a tab on the edge of the middle panel opens
 it again. This browser remembers the widths.
 
 A phone gets one panel at a time, as three tabs: Blocks, Add, and the third
-being whatever the right panel is holding.
+being whatever the right panel is holding. The tabs are words only, each as wide
+as its word, like every other row of tabs.
 
 ## A block saves itself, once it has enough to draw
 

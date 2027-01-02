@@ -14,7 +14,7 @@ import { CoverImage } from "@/components/travel/cover-image"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { NewTrip } from "@/components/travel/new-trip"
 import { NoMatchLine } from "@/components/travel/no-match-line"
-import { SectionTabs } from "@/components/travel/section-tabs"
+import { SectionTabs } from "@/components/shared/section-tabs"
 import { useTripActions, useTripWork } from "@/components/travel/trip-actions"
 import { CountdownCell, DatesCell, DaysCell, RateTripOf, RatingCell, StatusCell, useTripRows } from "@/components/travel/trip-cells"
 import { TripRecord } from "@/components/travel/trip-record"
@@ -248,7 +248,7 @@ export function TripsTableSection({
 
   // Each row under every heading that holds it: a trip through two countries has one under each.
   const listGroups: ListGroup<TripListRow>[] | undefined = groups.some((group) => group.label)
-    ? groups.map((group) => ({ key: group.key, label: group.label!, has: (trip) => group.rows.includes(trip) }))
+    ? groups.map((group) => ({ key: group.key, label: group.label!, has: (trip) => group.rows.some((each) => each.id === trip.id) }))
     : undefined
 
   const typed = q.trim()

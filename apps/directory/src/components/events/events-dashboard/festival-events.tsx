@@ -174,7 +174,7 @@ function AddAnEvent({
           align="start"
           collisionPadding={16}
           aria-label="Add an event"
-          className="w-[min(20rem,calc(100vw-2rem))] gap-2 p-3"
+          className="w-[min(20rem,calc(100vw-2rem))] gap-2"
           // The window that asks about a move opens over this box and leaves it open.
           onInteractOutside={keepOpenForInnerBoxes}
         >

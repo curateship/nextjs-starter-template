@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
-import { ArrowRightLeftIcon, BriefcaseIcon, KeyRoundIcon, MailIcon } from "lucide-react"
+import { ArrowRightLeftIcon, BriefcaseIcon, ClockIcon, KeyRoundIcon, MailIcon, PlaneIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { HandOverView } from "@/components/project/hand-over"
@@ -10,7 +10,7 @@ import { DueDate, PersonAvatar, StatusBadge } from "@/components/project/task-bi
 import { TimeOffSection } from "@/components/project/time-off-card"
 import { DropdownView } from "@/components/shared/dropdown-view"
 import { PanelCard } from "@/components/shared/panel-card"
-import { PropertyBoxRow, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyBoxRow, PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { type ActionView, RecordFooter } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
@@ -40,11 +40,13 @@ const canHandOver = ({ member, members, myRole, myUserId }: Person) =>
 
 /**
  * A teammate in the Team dashboard's right panel, opened from their name in
- * Members (Shell look, part 52): job title and email in Details,
- * then what they have open in projects I can see and their time off. To a
- * teammate it shows only what the app shows elsewhere (Tyler, 13 Oct 2026). The
- * site admin also sees their private things, changes their job title and time
- * off, and hands all their tasks on from the footer.
+ * Members (Shell look, part 52): one Details block with up to three tabs (Tyler,
+ * 1 Jan 2027: "Consolidate them into as one blocks with 3 tabs that make
+ * sense"). General has the job title and email, Open tasks what they have open
+ * in projects I can see, and the third is their time off. To a teammate it
+ * shows only what the app shows elsewhere (Tyler, 13 Oct 2026). The site admin
+ * has Private as the third tab, changes their job title, adds and removes time
+ * off in a block of its own below, and hands all their tasks on from the footer.
  */
 export function PersonSidePanel(person: Person) {
   const { member, members } = person
@@ -128,65 +130,83 @@ function PersonBody({ member, myRole }: Person) {
   }
   const tasks = loaded.state === "ready" ? loaded.page.openTasks : []
 
+  // Facts are tabs of Details. Time off is a tab for a teammate, who only reads the dates. For the site
+  // admin it is a block of its own below, since they add and remove it there.
+  const timeOff =
+    loaded.state !== "ready" ? null : loaded.page.timeOff.length === 0 ? (
+      <p className="text-sm text-muted-foreground">No time off coming up.</p>
+    ) : (
+      <ul className="grid gap-1 text-sm">
+        {loaded.page.timeOff.map((entry) => (
+          <li key={entry.id}>{dayRangeLabel(entry.firstDay, entry.lastDay)}</li>
+        ))}
+      </ul>
+    )
+
   return (
     <>
-      <RecordDetails storageId="project-person-details">
-        <PropertyRows>
-          <JobTitleLine member={member} canEdit={canRun} />
-          <PropertyFact icon={<MailIcon />} label="Email" value={member.email} />
-          {member.invited ? <PropertyFact icon={<KeyRoundIcon />} label="Password" value="Not set yet" /> : null}
-        </PropertyRows>
-      </RecordDetails>
-      <PanelCard
-        storageId="project-person-tasks"
-        title="Open tasks"
-        meta={loaded.state === "ready" ? String(tasks.length) : undefined}
-      >
-        {loaded.state === "loading" ? (
-          <LoadingRow label="Loading their tasks…" />
-        ) : loaded.state === "error" ? (
-          <ErrorRow message={loaded.message} onRetry={retry} />
-        ) : tasks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing open in the projects you can see.</p>
-        ) : (
-          <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)] gap-0.5">
-            {tasks.map((task) => (
-              <li key={task.id}>
-                <Link
-                  to="/projects/$projectId"
-                  params={{ projectId: task.projectId }}
-                  search={{ task: task.id }}
-                  className={cn("flex min-w-0 items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted", focusRingInset)}
-                >
-                  <span className="grid min-w-0 flex-1">
-                    <span className="truncate font-medium">{task.title}</span>
-                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className="truncate">{task.projectName}</span>
-                      <span aria-hidden>·</span>
-                      <DueDate dueDate={task.dueDate} dueAt={task.dueAt} status={task.status} className="shrink-0" />
-                    </span>
-                  </span>
-                  <StatusBadge status={task.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </PanelCard>
-      <PanelCard storageId="project-person-time-off" title="Time off">
-        {canRun ? (
+      <RecordDetails
+        storageId="project-person-details"
+        tabs={[
+          {
+            key: "general",
+            name: "General",
+            lines: (
+              <PropertyRows>
+                <JobTitleLine member={member} canEdit={canRun} />
+                <PropertyFact icon={<MailIcon />} label="Email" value={member.email} />
+                {member.invited ? <PropertyFact icon={<KeyRoundIcon />} label="Password" value="Not set yet" /> : null}
+              </PropertyRows>
+            ),
+          },
+          {
+            key: "tasks",
+            name: "Open tasks",
+            count: loaded.state === "ready" ? tasks.length : undefined,
+            lines:
+              loaded.state === "loading" ? (
+                <LoadingRow label="Loading their tasks…" />
+              ) : loaded.state === "error" ? (
+                <ErrorRow message={loaded.message} onRetry={retry} />
+              ) : tasks.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nothing open in the projects you can see.</p>
+              ) : (
+                <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)] gap-0.5">
+                  {tasks.map((task) => (
+                    <li key={task.id}>
+                      <Link
+                        to="/projects/$projectId"
+                        params={{ projectId: task.projectId }}
+                        search={{ task: task.id }}
+                        className={cn("flex min-w-0 items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted", focusRingInset)}
+                      >
+                        <span className="grid min-w-0 flex-1">
+                          <span className="truncate font-medium">{task.title}</span>
+                          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="truncate">{task.projectName}</span>
+                            <span aria-hidden>·</span>
+                            <DueDate dueDate={task.dueDate} dueAt={task.dueAt} status={task.status} className="shrink-0" />
+                          </span>
+                        </span>
+                        <StatusBadge status={task.status} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ),
+          },
+          canRun
+            ? loaded.state === "ready" && loaded.page.private
+              ? { key: "private", name: "Private", lines: <PrivateThings things={loaded.page.private} /> }
+              : null
+            : { key: "time-off", name: "Time off", lines: timeOff },
+        ]}
+      />
+      {canRun ? (
+        <PanelCard icon={<PlaneIcon />} storageId="project-person-time-off" title="Time off">
           <TimeOffSection userId={member.userId} idPrefix="member-time-off" />
-        ) : loaded.state !== "ready" ? null : loaded.page.timeOff.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No time off coming up.</p>
-        ) : (
-          <ul className="grid gap-1 text-sm">
-            {loaded.page.timeOff.map((entry) => (
-              <li key={entry.id}>{dayRangeLabel(entry.firstDay, entry.lastDay)}</li>
-            ))}
-          </ul>
-        )}
-      </PanelCard>
-      {loaded.state === "ready" && loaded.page.private ? <PrivateThings things={loaded.page.private} /> : null}
+        </PanelCard>
+      ) : null}
     </>
   )
 }
@@ -198,31 +218,31 @@ function PersonBody({ member, myRole }: Person) {
  */
 function PrivateThings({ things }: { things: NonNullable<Teammate["private"]> }) {
   return (
-    <PanelCard storageId="project-person-private" title="Private" meta="Only they and you see this">
-      <div className="grid gap-4 text-sm">
-        <p>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 text-sm">
+      <PropertyRows>
+        <PropertyLong icon={<ClockIcon />} label="On time" tip="Only they and you see this.">
           {things.record.of
-            ? `On time ${things.record.onTime} of the last ${things.record.of} work ${things.record.of === 1 ? "day" : "days"}`
+            ? `${things.record.onTime} of the last ${things.record.of} work ${things.record.of === 1 ? "day" : "days"}`
             : "No work days saved yet"}
-        </p>
-        <WeekLines week={things.week} />
-        <div className="grid gap-1">
-          <span className="text-muted-foreground">Notes left at check-out</span>
-          {things.notesLeft.length ? (
-            <ul className="grid gap-1">
-              {things.notesLeft.map((entry) => (
-                <li key={entry.day} className="break-words">
-                  <span className="text-muted-foreground">{dayLabel(entry.day)}: </span>
-                  {entry.note}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <span>None yet</span>
-          )}
-        </div>
+        </PropertyLong>
+      </PropertyRows>
+      <WeekLines week={things.week} />
+      <div className="grid gap-1">
+        <span className="text-muted-foreground">Notes left at check-out</span>
+        {things.notesLeft.length ? (
+          <ul className="grid gap-1">
+            {things.notesLeft.map((entry) => (
+              <li key={entry.day} className="break-words">
+                <span className="text-muted-foreground">{dayLabel(entry.day)}: </span>
+                {entry.note}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span>None yet</span>
+        )}
       </div>
-    </PanelCard>
+    </div>
   )
 }
 

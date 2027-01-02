@@ -240,7 +240,7 @@ describe("the site admin's My dashboard", () => {
     const middle = html.slice(html.indexOf('id="middle"'), html.indexOf('id="right"'))
     // Tyler, 16 Nov 2026: "move the mass select and search outside".
     const search = middle.indexOf('aria-label="Search tasks by title and notes"')
-    const select = middle.indexOf('aria-label="Mass select"')
+    const select = middle.indexOf('aria-label="Select"')
     expect(search).toBeGreaterThan(0)
     expect(select).toBeGreaterThan(search)
     expect(middle.indexOf('aria-label="New task"')).toBeGreaterThan(select)

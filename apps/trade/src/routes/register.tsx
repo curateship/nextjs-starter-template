@@ -43,7 +43,7 @@ export const Route = createFileRoute("/register")({
     if (deps.plan && !pricing?.plans.some((plan) => plan.slug === deps.plan)) {
       throw redirect({
         to: "/register",
-        search: { interval: deps.interval },
+        search: { interval: deps.interval, redirect: deps.redirect },
         replace: true,
       })
     }
@@ -55,7 +55,7 @@ export const Route = createFileRoute("/register")({
 
 function RegisterRoute() {
   const { siteKey, google, linkExpiry } = Route.useLoaderData()
-  const { email: carriedEmail } = Route.useSearch()
+  const { email: carriedEmail, redirect: redirectTo } = Route.useSearch()
   const [name, setName] = React.useState("")
   // Seeded once. A visitor who types over it must not have it put back on the
   // next render, and the address is already in the page's own address bar.
@@ -88,6 +88,7 @@ function RegisterRoute() {
           email,
           password,
           humanCheckToken: humanCheckToken ?? undefined,
+          redirect: redirectTo,
         })
         setRegistered(true)
       } catch (registerError) {
@@ -99,7 +100,7 @@ function RegisterRoute() {
         setLoading(false)
       }
     },
-    [email, name, password, siteKey]
+    [email, name, password, redirectTo, siteKey]
   )
 
   if (registered) {
@@ -109,7 +110,7 @@ function RegisterRoute() {
         description={`We sent a verification link to ${email}. Open it to finish setting up your account.`}
         footer={
           <p>
-            <Link to="/login" className={authLinkClassName}>
+            <Link to="/login" search={{ redirect: redirectTo }} className={authLinkClassName}>
               Back to sign in
             </Link>
           </p>
@@ -132,7 +133,7 @@ function RegisterRoute() {
       footer={
         <p>
           Already have an account?{" "}
-          <Link to="/login" className={authLinkClassName}>
+          <Link to="/login" search={{ redirect: redirectTo }} className={authLinkClassName}>
             Sign in
           </Link>
         </p>
@@ -186,7 +187,7 @@ function RegisterRoute() {
         )}
       </Button>
       {google ? (
-<GoogleSignIn label="Continue with Google" />
+        <GoogleSignIn label="Continue with Google" redirectTo={redirectTo} />
       ) : null}
     </AuthShell>
   )

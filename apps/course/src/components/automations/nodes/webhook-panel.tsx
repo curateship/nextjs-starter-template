@@ -55,7 +55,7 @@ export default function WebhookFields({
             className="text-xs"
             hint={`Sent as the ${WEBHOOK_SECRET_HEADER} header so the receiver can confirm the request came from this flow.`}
           >
-            Secret header (optional)
+            Secret header
           </FieldLabel>
           <Input
             id={`webhook-${node.id}-secret`}

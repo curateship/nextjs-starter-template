@@ -142,7 +142,7 @@ One box takes all three (`keywordKind` in `src/lib/viral/instagram.ts`):
 - **An @creator** reads that creator's newest posts, up to 12 a read, once a
   day. A creator's first read marks nothing New. Their reels become their
   usual for the Outlier figure, with no read spent on it.
-- **The Keywords tab** lists every keyword with its Kind, Found, Typical views
+- **The Keywords tab** lists every keyword with its Type, Found, Typical views
   (the middle number of its finds' views), its Best reel, up to 320px wide,
   and its Last search.
   One click shows it on the right with its five best finds and Search again

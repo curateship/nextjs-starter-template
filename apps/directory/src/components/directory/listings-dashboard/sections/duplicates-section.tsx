@@ -137,6 +137,7 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
         sort="name"
         direction={direction}
         onSort={() => onSort("name")}
+        usualSort={{ sort: "name", direction: "asc" }}
         actions={actionsOf}
         bulk={null}
         pager={data}

@@ -486,6 +486,36 @@ Pulling shell updates into an app is a fixed checklist, and it is an AI job:
 4. Open the app in a real browser through the `validate-app` skill. A merge that
    compiles can still break a page, so the browser check is not optional.
 
+### Which apps are behind the shell
+
+`node scripts/apps-behind-shell.mjs` answers it from the repo's root, in about two seconds, and
+changes nothing. For each file the shell has, an app's copy is one of four things:
+
+- **same:** the app has the shell's file as it is now.
+- **behind:** the app has an older version of the shell's file. A merge replaces it.
+- **missing:** the app does not have the file. A merge adds it.
+- **forked:** the app's copy was never the shell's, so somebody edited a shell file inside the
+  app. Move the change into the shell or take the shell's file back.
+
+It tells "behind" from "forked" by git: a copy that equals any version the shell's file ever had
+is only old. Name an app, or add `--files`, to list every file. It exits 1 while any app is
+behind, so a merge is finished when it prints zeros and exits 0. Files that are each app's own by
+design (`src/app/`, `workspace/`, the migrations, `package.json`, the generated route tree, the
+look the Personal IDE writes) are left out; the list is at the top of the script.
+
+On 1 Jan 2027 it found three real forks, and all three went the way the rule says. Directory's
+public card hover moved into the shell (`src/lib/layout/card-hover.ts`). The shell's `.prettierrc`
+named a stylesheet that does not exist, which Directory and Trade had each corrected, so the
+shell took their line. Content's own fonts left `src/theme.css` for Content's own
+`video-editor/text-fonts.css`.
+
+### Which pieces two apps both made
+
+`node scripts/apps-copied-files.mjs` lists the files with one name in two apps and how alike each
+pair is, and changes nothing. At 70% or more one was copied from the other, and the piece belongs
+in the shell once. Under 40% it is most likely two different things with one name, so those only
+show with `--all`. It exits 1 while any pair is at least 70% alike. On 1 Jan 2027 it found 28.
+
 ### Rules for writing option code
 
 - **Every reader is a `function`, never a `const`.** An app's options file

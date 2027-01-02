@@ -20,6 +20,8 @@ holds only what is Content's own.
 - **One coloured dot** after the name says how the record stands, and a click on it says
   why. No line of words stands above the cards.
 - **A field left empty** reads "None" in grey.
+- **Open on a network is a real link** that opens in a new tab, in the footer, in the ⋮, and
+  under a player, so a middle click and "Copy link address" work on it.
 
 - **One icon per line name,** the same on every record: Last edited is the clock with an
   arrow (`HistoryIcon`), Project the folder (`FolderIcon`), Status the circle with a dot
@@ -36,13 +38,13 @@ extras should find a new location"), so the rest joined a tab or became a block 
 | Record | Tabs in Details | Below |
 | --- | --- | --- |
 | Project | General, Networks, Content | nothing |
-| Account | General, Sign-in, History | Last read, a ban or clean-up, an emailed code, Phone number, Profile, On X, On LinkedIn, How Reddit sees it, Its comments |
+| Account | General, Sign-in, History | Last read, which on a Reddit account is On Reddit with Last read, How Reddit sees it and Its comments, then a ban or clean-up, an emailed code, Phone number, Profile, On X, On LinkedIn |
 | Browser profile | General, Connection, History | Newest mail, Accounts, Email, Backups |
 | Proxy | General, Check, Address | Seller, Used by |
 | Email | General, Sign-in, History | Mailbox, then Used by with Accounts, Emails and Signed in, then Link map |
 | Ban | General, and Proxy when more than two lines are kept about it | the rest as it was |
 | Phone | General, Connection | the phone's own controls |
-| Vault idea | General, Numbers | Tags, Notes, The post, then Analysis with Why it works, Script and Title, then More ideas |
+| Vault idea | General, Numbers, and Post on a saved post | Tags, Notes, then Analysis with Why it works, Script and Title, then More ideas |
 | Found video | General, Numbers | its ideas, Download |
 | Format | General, Parts | Scripts, with Write and Saved |
 | Tracked YouTube channel | General, Numbers, Money | Notes, which stays first |
@@ -51,12 +53,18 @@ extras should find a new location"), so the rest joined a tab or became a block 
 | Instagram or TikTok post | General, Numbers, Runs | Comments, Ideas |
 | IG Keyword Tracker project | General, Looks for, Readers | Hidden creators |
 | Video or carousel | General, Came from, Went out | Video stays first, then its own cards |
+| A post in a network's Posts list | General, Numbers | nothing |
+| Your own post that is up | plain lines | The post, with Words and Poll when it has a poll, then what people wrote under it |
+| A reply you sent in Commenting | plain lines | Your reply, with Words and What it answers, then Replies under it |
 
 - **A tab with nothing in it isn't drawn.** A project's Networks is the one exception, and says
   "No networks yet."
 - **Every other record** has plain lines in Details and no tabs: an actor and the other assets, a
-  voice, a hook, a flow, a run, a message, a thumbnail, an uploaded file, a network's own posts
-  and everything in Commenting.
+  voice, a hook, a flow, a run, a message, a thumbnail, an uploaded file and everything in
+  Commenting.
+- **Why something failed is a line of Details,** named Why and read whole, on a failed comment and
+  a failed reply. It was a block of its own until 1 Jan 2027.
+- **An edited reply** has a Last edited line in Details.
 - **In the video editor** there is no Details, so Came from and Where it went out stay blocks.
 
 ## Questions and forms

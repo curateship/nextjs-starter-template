@@ -46,7 +46,7 @@ export function AdminSessionsDashboard({ data }: { data: FlowflyDataOf<"sessions
       pageSize={data.pageSize}
       searchLabel="Search sessions by member or email"
       filters={[
-        { key: "mode", label: "Kind", options: optionsOf(SESSION_MODE_LABELS) },
+        { key: "mode", label: "Type", options: optionsOf(SESSION_MODE_LABELS) },
         { key: "status", label: "Status", options: optionsOf(SESSION_STATUS_LABELS) },
       ]}
       // Every row belongs to the one person asked for.
@@ -63,7 +63,7 @@ export function AdminSessionsDashboard({ data }: { data: FlowflyDataOf<"sessions
         }),
       }}
       columns={[
-        { key: "mode", label: "Kind", className: "hidden md:hidden @2xl:table-cell", cell: kindOf },
+        { key: "mode", label: "Type", className: "hidden md:hidden @2xl:table-cell", cell: kindOf },
         { key: "status", label: "Status", cell: (row) => <StatusLabel tone={toneOf(row)}>{statusOf(row)}</StatusLabel> },
         {
           key: "length",
@@ -90,7 +90,7 @@ export function AdminSessionsDashboard({ data }: { data: FlowflyDataOf<"sessions
         >
           <Fact icon={<CircleDotIcon />} label="Status" value={<StatusLabel tone={toneOf(row)}>{statusOf(row)}</StatusLabel>} />
           <PersonFact label="Member" id={row.userId} name={row.userName} email={row.userEmail} />
-          <Fact icon={<ShapesIcon />} label="Kind" value={kindOf(row)} />
+          <Fact icon={<ShapesIcon />} label="Type" value={kindOf(row)} />
           <Fact icon={<ListChecksIcon />} label="Task" value={row.taskTitle} />
           <Fact icon={<DoorOpenIcon />} label="Room" value={row.roomName} />
           <Fact icon={<TimerIcon />} label="Ran for" value={formatFocusTime(row.accumulatedSeconds)} />

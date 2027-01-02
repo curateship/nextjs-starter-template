@@ -640,7 +640,7 @@ describe("flip confirmation", () => {
         if (!found) throw new Error(`No button called ${named}.`)
         found.click()
       })
-    await press("Mass select")
+    await press("Select")
     await press("Tick a")
     await press("Tick c")
     await press("Cancel 2 ticked orders")

@@ -508,7 +508,10 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
     ...readRows.filter((row) => !list.order.includes(row.id)),
     ...list.order.flatMap((id) => {
       const row = byId.get(id)
-      return row ? { ...row, ...list.nowOf(id)?.fields } : []
+      if (!row) return []
+      // The very row it was handed unless it changed since, so a list can still find its own rows by it.
+      const now = list.nowOf(id)?.fields
+      return now ? { ...row, ...now } : row
     }),
   ]
   const clickedRow = menuAt ? heldRows.find((row) => row.id === menuAt.id) : undefined

@@ -2,7 +2,7 @@ import * as React from "react"
 
 import { SCHEDULE_STATUS } from "@/components/fitness/program/calendar-actions"
 import { StatusDot } from "@/components/fitness/status-dot"
-import { TodayChip } from "@/components/fitness/today-chip"
+import { TodayChip } from "@/components/shared/today-chip"
 import type { CalendarDay, loadProgram } from "@/lib/api/fitness/programs"
 import { measureOf } from "@/lib/fitness/calisthenics"
 import { addDays, formatDay, WEEKDAY_LABELS, weekdayOf, weekStart } from "@/lib/fitness/dates"

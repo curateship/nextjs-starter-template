@@ -34,13 +34,16 @@ import { cn } from "@/lib/utils"
  * Under 9.25rem a name and a value can't both fit, and values ran past the
  * card, which Tyler asked to have fixed on 1 Jan 2027. The icon standing in for
  * the name there is how, not his words. Pointing at the icon says the name.
+ *
+ * A line is 28px tall. It was 32px until Tyler's task of 1 Jan 2027 ("Reduce
+ * the padding by 4px here"), and his tick on "Between the lines" said where.
  */
 const PROPERTY_ROW =
-  "flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm @max-[9.25rem]/details:gap-1.5 @max-[9.25rem]/details:pr-0 @[16rem]/details:gap-3"
+  "flex min-h-7 w-full items-center gap-2 rounded-md px-2 py-0.5 text-left text-sm @max-[9.25rem]/details:gap-1.5 @max-[9.25rem]/details:pr-0 @[16rem]/details:gap-3"
 
 /** A line that goes somewhere: its icon and its words, for a `Link`'s class. */
 export const PROPERTY_LINK = cn(
-  "flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+  "flex min-h-7 w-full items-center gap-2 rounded-md px-2 py-0.5 text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
   focusRingInset
 )
 
@@ -596,6 +599,8 @@ export function BoxDropdown({
   align,
   trigger,
   onCloseAutoFocus,
+  title,
+  footer,
   children,
 }: {
   label: string
@@ -604,6 +609,10 @@ export function BoxDropdown({
   /** "writing" is for long text with its own toolbar. */
   wide?: boolean | "writing"
   busy?: boolean
+  /** What the box says at its top, when the button's own name is too short for it: "Monthly cap, in dollars". */
+  title?: React.ReactNode
+  /** The box's buttons, in the grey footer every dropdown has. It stays put while the fields scroll. */
+  footer?: React.ReactNode
   align: "start" | "end"
   /** The button it drops from. */
   trigger: (open: boolean) => React.ReactElement
@@ -635,9 +644,25 @@ export function BoxDropdown({
         className={cn("gap-0 p-0", wide === "writing" ? "w-[min(38rem,calc(100vw-2rem))]" : wide ? "w-[min(26rem,calc(100vw-2rem))]" : "w-[min(20rem,calc(100vw-2rem))]")}
       >
         {/* The height goes on the scrolling box itself, never its root, or a tall box spills past the screen. */}
-        <ScrollArea className="min-h-0" viewportClassName="max-h-(--radix-popover-content-available-height)">
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-3">{children}</div>
+        <ScrollArea
+          className="min-h-0"
+          // With a footer, the fields leave its height free: 20px of padding, a 32px button and the line.
+          viewportClassName={footer ? "max-h-[calc(var(--radix-popover-content-available-height)-3.5rem)]" : "max-h-(--radix-popover-content-available-height)"}
+        >
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-3">
+            {title ? (
+              <p data-slot="box-dropdown-title" className="text-sm font-medium">
+                {title}
+              </p>
+            ) : null}
+            {children}
+          </div>
         </ScrollArea>
+        {footer ? (
+          <div data-slot="box-dropdown-footer" className="flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-b-lg border-t bg-muted/50 px-3 py-2.5">
+            {footer}
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   )

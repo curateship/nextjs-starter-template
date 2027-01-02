@@ -8,35 +8,17 @@ import { NumberField } from "@/components/ui/number-field"
 import { Textarea } from "@/components/ui/textarea"
 
 /**
- * The rows Flowfly's settings are made of in its left ⋮: a few answers drop
- * from the row, and a number or some words are typed in a small box under it
- * (Tyler, 1 Jan 2027: "Simple fields in the 3 dot dropdown does not need open
- * its own panel").
+ * The rows Flowfly's settings are made of in its left ⋮, beside the shell's
+ * own: a few answers drop from the row, and a number or some words are typed
+ * in a small box under it (Tyler, 1 Jan 2027: "Simple fields in the 3 dot
+ * dropdown does not need open its own panel"). A setting that is only on or
+ * off is the shell's `MenuSwitchRow`.
  */
 type RowLook = {
   icon: React.ReactNode
   label: string
   /** Behind an "i". */
   tip?: string
-}
-
-const ON_OFF = [
-  { value: "on", label: "On" },
-  { value: "off", label: "Off" },
-]
-
-export function OnOffRow({ on, onChange, ...look }: RowLook & { on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <MenuChoiceRow
-      {...look}
-      id={look.label}
-      value={on ? "On" : "Off"}
-      empty={!on}
-      options={ON_OFF}
-      selected={on ? "on" : "off"}
-      onPick={(picked) => onChange(picked === "on")}
-    />
-  )
 }
 
 /** One of a few answers. `short` is said on the row where the whole answer has no room. */
@@ -185,7 +167,6 @@ export function WordsRow({
         </FieldLabel>
         <Textarea
           id={id}
-          rows={5}
           value={draft}
           placeholder={placeholder}
           aria-invalid={problem ? true : undefined}

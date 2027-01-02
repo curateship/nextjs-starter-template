@@ -58,6 +58,8 @@ import { byPosition } from "@/lib/project/task-order"
 import { useFoldedHeadings } from "@/lib/project/use-folded-headings"
 import { useKeptSort } from "@/lib/project/use-kept-sort"
 import { useListDrop } from "@/lib/project/use-list-drop"
+import { focusRing } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
 
 /** "order" is the project's own order, set by dragging; the rest are columns. */
 const TASK_SORTS = ["order", "title", "project", "status", "priority", "assignee", "due"] as const
@@ -481,7 +483,7 @@ function TaskRow({
       {...listeners}
       {...attributes}
       aria-label={`Drag ${task.title} to change the order`}
-      className="-ml-1 flex size-6 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className={cn("-ml-1 flex size-6 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground hover:text-foreground", focusRing)}
     >
       <GripVerticalIcon className="size-4" aria-hidden />
     </button>

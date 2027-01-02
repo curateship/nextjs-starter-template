@@ -57,6 +57,8 @@ slow database answer never reads as a stop.
 
 Three tabs: **Running and waiting** (oldest first, the order they run in),
 **Done** in the last day, and **Failed** in the last week (both newest first).
+The row of tabs is the shell's, so it is pills or underlined as Settings →
+Styling → Dashboard tabs says.
 Each row says what the job does and what it is about, who it works as and in
 which browser profile, and where it has got to:
 

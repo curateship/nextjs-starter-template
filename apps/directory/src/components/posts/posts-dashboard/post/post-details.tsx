@@ -5,6 +5,7 @@ import { CategoryCombobox } from "@/components/directory/category-combobox"
 import { ADDRESS_WHY, PageAddressRow } from "@/components/directory/listings-dashboard/address-part"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
 import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
+import { PostCoverLines } from "@/components/posts/posts-dashboard/post/post-cover-card"
 import { postDayText } from "@/components/posts/posts-dashboard/post/post-place-card"
 import type { PostForm } from "@/components/posts/posts-dashboard/post/use-post-form"
 import { CharacterCount } from "@/components/shared/character-count"
@@ -35,7 +36,13 @@ const CATEGORY_CHIPS = 6
 export type PostRow = "title" | "page-address" | "categories" | "summary" | "cover"
 export type PostRowState = (row: PostRow) => { open: boolean; onOpenChange: (open: boolean) => void }
 
-/** A post's first card: what it is and where it has got to. Its words are the card after it. */
+/** The lines of General that something elsewhere opens. Cover's is in its own tab. */
+const GENERAL_ROWS = ["title", "page-address", "categories", "summary"] as const satisfies readonly PostRow[]
+
+/**
+ * A post's first card: what it is and where it has got to in General, and its
+ * cover in a tab of its own. Its words are the card after it.
+ */
 export function PostDetails({
   form,
   categories,
@@ -54,7 +61,14 @@ export function PostDetails({
   const noCategory = gaps.includes("category")
   const [run] = useAsyncAction(getPostErrorMessage)
   return (
-    <RecordDetails storageId="post-details">
+    <RecordDetails
+      storageId="post-details"
+      tabs={[
+        {
+          key: "general",
+          name: "General",
+          openWhen: GENERAL_ROWS.some((row) => rowState(row).open),
+          lines: (
       <PropertyRows>
         <PropertyTextRow
           {...rowState("title")}
@@ -119,7 +133,7 @@ export function PostDetails({
             <Textarea
               id="post-summary"
               autoFocus
-              rows={4}
+              rows={1}
               value={draft.summary}
               maxLength={MAX_POST_SUMMARY}
               placeholder={postFirstSentence(draft.body)}
@@ -166,7 +180,11 @@ export function PostDetails({
           }
         />
       </PropertyRows>
-    </RecordDetails>
+          ),
+        },
+        { key: "cover", name: "Cover", openWhen: rowState("cover").open, lines: <PostCoverLines form={form} rowState={rowState} /> },
+      ]}
+    />
   )
 }
 

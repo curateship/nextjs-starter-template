@@ -16,7 +16,7 @@ import { RecordFrame } from "@/components/crm/record-frame"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { PropertyBoxRow, PropertyDate, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
 import { ActorSheetCard } from "@/components/video-assets/actor-sheet-card"
@@ -134,80 +134,96 @@ export function ActorRecord({
       hideLabel="Hide the actor"
       body={
         <>
-          <RecordDetails storageId="actor-character">
-            <PropertyRows>
-              <PropertyTextRow icon={<TypeIcon />} label="Name" value={form.name} tone={form.name.trim() ? "plain" : "missing"} maxLength={200} onType={(next) => set("name", next)} />
-              <PropertyMenuRow
-                icon={<CircleDotIcon />}
-                label="Status"
-                value={ACTOR_STATUS_LABELS[form.status]}
-                selected={form.status}
-                options={(["active", "inactive"] as const).map((status) => ({ value: status, label: ACTOR_STATUS_LABELS[status] }))}
-                onPick={(status) => set("status", status as Fields["status"])}
-              />
-              <PropertyTextRow
-                icon={<FileTextIcon />}
-                label="Description"
-                name="Description or new pose"
-                value={form.prompt}
-                tone={form.prompt.trim() ? "plain" : "missing"}
-                multiline
-                maxLength={5000}
-                counted
-                tip="Re-pose makes a new main image from these words."
-                onType={(next) => set("prompt", next)}
-              />
-              <ActorVoiceRow icon={<AudioLinesIcon />} value={form.voiceId} busy={reposing} onChange={(voiceId) => set("voiceId", voiceId)} />
-              <PropertyBoxRow icon={<TagsIcon />} label="Tags" value={tags.join(", ") || "None"} tone={tags.length ? "plain" : "empty"}>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="actor-tags">Tags</Label>
-                  <TagInput id="actor-tags" value={tags} onChange={(next) => set("tags", next.join(", "))} placeholder="Type a tag and press Enter" />
-                </div>
-              </PropertyBoxRow>
-              <PropertyFact icon={<CalendarIcon />} label="Added" value={<PropertyDate value={actor.created_at} />} />
-            </PropertyRows>
-          </RecordDetails>
+          <RecordDetails
+            storageId="actor-character"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyTextRow icon={<TypeIcon />} label="Name" value={form.name} tone={form.name.trim() ? "plain" : "missing"} maxLength={200} onType={(next) => set("name", next)} />
+                    <PropertyMenuRow
+                      icon={<CircleDotIcon />}
+                      label="Status"
+                      value={ACTOR_STATUS_LABELS[form.status]}
+                      selected={form.status}
+                      options={(["active", "inactive"] as const).map((status) => ({ value: status, label: ACTOR_STATUS_LABELS[status] }))}
+                      onPick={(status) => set("status", status as Fields["status"])}
+                    />
+                    <PropertyTextRow
+                      icon={<FileTextIcon />}
+                      label="Description"
+                      name="Description or new pose"
+                      value={form.prompt}
+                      tone={form.prompt.trim() ? "plain" : "missing"}
+                      multiline
+                      maxLength={5000}
+                      counted
+                      tip="Re-pose makes a new main image from these words."
+                      onType={(next) => set("prompt", next)}
+                    />
+                    <ActorVoiceRow icon={<AudioLinesIcon />} value={form.voiceId} busy={reposing} onChange={(voiceId) => set("voiceId", voiceId)} />
+                    <PropertyBoxRow icon={<TagsIcon />} label="Tags" value={tags.join(", ") || "None"} tone={tags.length ? "plain" : "empty"}>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="actor-tags">Tags</Label>
+                        <TagInput id="actor-tags" value={tags} onChange={(next) => set("tags", next.join(", "))} placeholder="Type a tag and press Enter" />
+                      </div>
+                    </PropertyBoxRow>
+                    <PropertyFact icon={<CalendarIcon />} label="Added" value={<PropertyDate value={actor.created_at} />} />
+                  </PropertyRows>
+                ),
+              },
+              {
+                // What Re-pose makes the next image with: three lines that belong together, so a tab of Details.
+                key: "next-image",
+                name: "Next image",
+                lines: (
+                  <PropertyRows>
+                    <PropertyMenuRow
+                      icon={<CpuIcon />}
+                      label="Model"
+                      value={IMAGE_MODELS.find((model) => model.id === form.model)?.label ?? form.model}
+                      selected={form.model}
+                      options={IMAGE_MODELS.map((model) => ({ value: model.id, label: model.label }))}
+                      onPick={(model) => set("model", model as ImageModelId)}
+                    />
+                    <PropertyBoxRow
+                      icon={<UserRoundIcon />}
+                      label="Reference photo"
+                      value={form.referenceMediaUrl ? "From Media" : "None"}
+                      tone={form.referenceMediaUrl ? "plain" : "empty"}
+                    >
+                      <ImageUpload
+                        label="Reference photo"
+                        value={form.referenceMediaUrl}
+                        onChange={(value) => set("referenceMediaUrl", value)}
+                        aspect="square"
+                        fit="cover"
+                        disabled={reposing}
+                        hint="Optional. Use a clear portrait to preserve a real person's appearance."
+                      />
+                    </PropertyBoxRow>
+                    <PropertyMenuRow
+                      icon={<PaletteIcon />}
+                      label="Project look"
+                      value={look?.name ?? "None"}
+                      tone={look ? "plain" : "empty"}
+                      selected={look?.id ?? NO_LOOK}
+                      options={[{ value: NO_LOOK, label: "None" }, ...withLook.map((project) => ({ value: project.id, label: project.name }))]}
+                      onPick={(next) => setLookProjectId(next === NO_LOOK ? "" : next)}
+                      tip={
+                        look?.look
+                          ? `${look.look.style ?? "No style line."}${look.look.picture_url ? " Plus its look image." : ""}`
+                          : "Re-pose makes the image in that project's style, with its look image as an extra reference. Only projects with a look are listed."
+                      }
+                    />
+                  </PropertyRows>
+                ),
+              },
+            ]}
+          />
           <ActorSheetCard actor={actor} onChange={onChanged} />
-          <RecordGroup storageId="actor-generation" icon={<SparklesIcon />} title="Next image">
-            <PropertyMenuRow
-              icon={<CpuIcon />}
-              label="Model"
-              value={IMAGE_MODELS.find((model) => model.id === form.model)?.label ?? form.model}
-              selected={form.model}
-              options={IMAGE_MODELS.map((model) => ({ value: model.id, label: model.label }))}
-              onPick={(model) => set("model", model as ImageModelId)}
-            />
-            <PropertyBoxRow
-              icon={<UserRoundIcon />}
-              label="Reference photo"
-              value={form.referenceMediaUrl ? "From Media" : "None"}
-              tone={form.referenceMediaUrl ? "plain" : "empty"}
-            >
-              <ImageUpload
-                label="Reference photo"
-                value={form.referenceMediaUrl}
-                onChange={(value) => set("referenceMediaUrl", value)}
-                aspect="square"
-                fit="cover"
-                disabled={reposing}
-                hint="Optional. Use a clear portrait to preserve a real person's appearance."
-              />
-            </PropertyBoxRow>
-            <PropertyMenuRow
-              icon={<PaletteIcon />}
-              label="Project look"
-              value={look?.name ?? "None"}
-              tone={look ? "plain" : "empty"}
-              selected={look?.id ?? NO_LOOK}
-              options={[{ value: NO_LOOK, label: "None" }, ...withLook.map((project) => ({ value: project.id, label: project.name }))]}
-              onPick={(next) => setLookProjectId(next === NO_LOOK ? "" : next)}
-              tip={
-                look?.look
-                  ? `${look.look.style ?? "No style line."}${look.look.picture_url ? " Plus its look image." : ""}`
-                  : "Re-pose makes the image in that project's style, with its look image as an extra reference. Only projects with a look are listed."
-              }
-            />
-          </RecordGroup>
         </>
       }
       footer={<RecordFooter kind="content-actor" defaults={["repose"]} label="More for this actor" actions={[reposeAction, ...actions]} />}

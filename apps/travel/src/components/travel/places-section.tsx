@@ -14,7 +14,7 @@ import { type BulkPick, BulkPickRows, type ListColumn, RecordsList, useRecordsLi
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { AddManyToTrip, addToTripAction } from "@/components/travel/add-to-trip"
 import { RenameCell, TypeCell } from "@/components/travel/cells"
-import { HoldRows, holdMark } from "@/components/travel/hold-rows"
+import { HoldRows, holdMark } from "@/components/shared/hold-rows"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { NewPlace } from "@/components/travel/new-place"
 import { NoMatchLine } from "@/components/travel/no-match-line"
@@ -24,7 +24,7 @@ import { PicturesHeading, PlacePictures } from "@/components/travel/place-pictur
 import { reachActions } from "@/components/travel/place-reach"
 import { PlaceRecord } from "@/components/travel/place-record"
 import { PlacesMap, PlaceViewSwitch } from "@/components/travel/places-map"
-import { SectionTabs } from "@/components/travel/section-tabs"
+import { SectionTabs } from "@/components/shared/section-tabs"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useOpenNext } from "@/components/travel/use-open-next"
 import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
@@ -349,14 +349,18 @@ export function PlacesSection({
   const canMassSelect = !readOnly && !showMap && !showPictures && (tab === "saved" || tab === "bin")
   const listShown = `${tab}|${q}|${typeFilter}|${tripId ?? ""}|${beenFilter ?? ""}`
   const work = useRecordWork({ describeError: getTravelErrorMessage, refresh: async () => reread() })
+  // A place just made opens before the list has read it again, so it waits for it.
+  const [madeId, setMadeId] = React.useState<string>()
   const list = useRecordsList({
     noun: { one: "place", many: "places" },
     rows: listed.map((row) => ({ id: row.id, name: placeFacts(row).title })),
     // Select all ticks the rows in view, never those under a shut heading.
     tickable: ids,
-    openId: openRow?.id ?? search.open,
+    // One that has left the tab has nothing to draw on the right, so its row goes too.
+    openId: openRow?.id ?? (search.open === madeId ? madeId : undefined),
     filterKey: listShown,
-    listKey: `${listShown}|${group ?? ""}|${sort}`,
+    // The kept copy may hold a place deleted since, so the order starts again once all three are read.
+    listKey: `${listShown}|${group ?? ""}|${sort}|${saved.fresh && binned.fresh && cards.fresh}`,
     work: { ...work, busy },
     describeError: getTravelErrorMessage,
   })
@@ -371,8 +375,6 @@ export function PlacesSection({
   // filter or search that leaves the open place out opens the first row.
   const firstId = listed[0]?.id
   const openInList = Boolean(search.open && openRow && rows.includes(openRow))
-  // A place just made opens before the list has read it again, so it waits for it.
-  const [madeId, setMadeId] = React.useState<string>()
   const [awaiting, setAwaiting] = React.useState<string>()
   if (awaiting && (all ?? []).some((row) => row.id === awaiting)) setAwaiting(undefined)
   const listRead = all !== null && !awaiting
@@ -697,7 +699,7 @@ export function PlacesSection({
     </>
   ) : undefined
 
-  const listGroup = (fold: Fold) => ({ key: fold.key, label: fold.label ?? "", has: (row: PlaceRow) => fold.rows.includes(row) })
+  const listGroup = (fold: Fold) => ({ key: fold.key, label: fold.label ?? "", has: (row: PlaceRow) => fold.rows.some((each) => each.id === row.id) })
   const middle = (
     <HoldRows onHold={setMenuAt}>
       <RecordsList<PlaceRow, PlaceColumn>
@@ -707,7 +709,7 @@ export function PlacesSection({
         tabs={
           <SectionTabs
             label="Which places"
-            roomy
+            wideAt="5xl"
             value={tab}
             onValueChange={showTab}
             tabs={PLACE_TABS.map((value) => ({ value, label: PLACE_TAB_LABELS[value], count: lists[value]?.length }))}

@@ -6,7 +6,6 @@ import {
   CalendarIcon,
   CalendarXIcon,
   CircleDotIcon,
-  FileTextIcon,
   GlobeIcon,
   HardHatIcon,
   HistoryIcon,
@@ -46,7 +45,7 @@ import {
   PropertySaveRow,
 } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordNotice } from "@/components/shared/record-status"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -328,7 +327,14 @@ function PlaceForm({ record, kinds, work, actionsOf, onSaved }: PlaceRecordProps
             {!published && named ? (
               <SamePlaceNote exceptId={place.id} typed={{ name: form.name, address: form.address, website: form.website }} />
             ) : null}
-            <RecordDetails storageId="tracker-place-details">
+            <RecordDetails
+              storageId="tracker-place-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  openWhen: openRow === "name" || openRow === "address",
+                  lines: (
             <PropertyRows>
               <PropertyTextRow
                 {...rowState("name")}
@@ -522,8 +528,14 @@ function PlaceForm({ record, kinds, work, actionsOf, onSaved }: PlaceRecordProps
                 }
               />
             </PropertyRows>
-            </RecordDetails>
-            <RecordGroup storageId="tracker-place-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
+                  ),
+                },
+                {
+                  key: "page",
+                  name: "Page",
+                  openWhen: openRow === "page-address",
+                  lines: (
+            <PropertyRows>
               <PropertyTextRow
                 icon={<AlignLeftIcon />}
                 label="Summary"
@@ -549,8 +561,11 @@ function PlaceForm({ record, kinds, work, actionsOf, onSaved }: PlaceRecordProps
                 title={form.name}
                 hint="The part after /city-tracker/ in its page's address. Old links forward to the new one."
               />
-            </RecordGroup>
-
+            </PropertyRows>
+                  ),
+                },
+              ]}
+            />
               <PeopleBehindCard people={people} onChange={setPeople} />
               <ListingCustomCards
                 noun="place"

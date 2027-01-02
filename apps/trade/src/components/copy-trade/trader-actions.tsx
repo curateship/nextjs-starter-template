@@ -100,8 +100,7 @@ export function traderActions({
       label: "Open on Hyperliquid",
       short: "Hyperliquid",
       icon: ExternalLinkIcon,
-      act: () =>
-        window.open(`https://app.hyperliquid.xyz/explorer/address/${address}`, "_blank", "noopener,noreferrer"),
+      href: `https://app.hyperliquid.xyz/explorer/address/${address}`,
     },
   ]
 }

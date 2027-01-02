@@ -193,7 +193,11 @@ Both draw `TrackerProjects`, so a change to one is a change to both.
 `?tool=yt-channel&project=<id>`, or `project=none` for No project. The
 header starts with an arrow, "Back to projects", which goes back to the
 table with this project picked, then two tabs, **Channels** and **New videos**
-([below](#new-videos)). The project's name was between them until Tyler, 24 Dec
+([below](#new-videos)). The arrow is the shell's `HeaderBack`
+(`channel-tracker/project-heading.tsx`), so it starts where the words of the
+table under it start, and the tabs are 4px after its button (Tyler, 1 Jan
+2027: "The padding is wrong here for the content app"). A tally's header,
+Compare's and the account trackers' draw the same arrow. The project's name was between them until Tyler, 24 Dec
 2026: "remove label". The list had a
 project dropdown until 2 Dec 2026; the Projects table took its place. The
 rest of this section is that list: a row per saved tally, with its long videos, Shorts, money
@@ -287,7 +291,7 @@ videos. What the tabs share is in `newest-list.tsx` and `project-reads.tsx`.
   is right even when only 60 show. A length not known yet goes last either way. The
   grid has no headings to show or undo a sort, so it is always newest first.
 - **Filter,** between the layout switch and Tally a channel (Tyler, 28 Dec 2026: "Add
-  a filter button here"), has Channel, Kind and Posted. They work together and with
+  a filter button here"), has Channel, Type and Posted. They work together and with
   the search, and stay in the address (`channel`, `vkind`, `since`). The button counts
   the ones set. Clear takes them off, and so does the button under a list they leave
   empty. In the list layout it also has Sort, the headings' own sort, because a
@@ -554,7 +558,11 @@ never runs again.
   be edge to edge and header should be sortable"). Its columns
   are as wide as their figures and every one showing is inside the panel:
   Read is the first to go as the middle narrows (under 1,024px), then
-  Subscribers (896px), then the two views columns (768px).
+  Subscribers (896px), then the two views columns (768px). The Months and
+  Runs tables go by the middle's own width, never the window's, so a column
+  also drops on a laptop whose middle is narrow. Each such column carries
+  `hidden md:hidden @…:table-cell`; without `md:hidden` the table's own rule
+  showed it on every window from 768px.
 - **The time dropdown:** Last month, Last 3 months, Last 6 months, Last year,
   All time or Custom dates, by posting date. It narrows every tab. The posting
   pace always counts the last 90 days.

@@ -109,7 +109,7 @@ describe("the List's free time (parts 136 and 137)", () => {
 
   it("takes a row let go on it, at its start and on its day", async () => {
     openPanel([BREAKFAST, LUNCH, card("Museum", 2, { durationMinutes: 60 })], list())
-    await click("Mass select")
+    await click("Select")
     const grip = listRow("Museum").querySelector('[aria-label^="Drag"]')!
     await drag(grip, () => middle(listRow("10:30 AM to 1:00 PM free")))
     expect(vi.mocked(placeActivity).mock.calls[0][0]).toMatchObject({ activityId: "Museum", day: 1, times: [{ activityId: "Museum", startTime: "10:30" }] })

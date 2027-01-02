@@ -34,6 +34,16 @@ describe("registration choice search", () => {
     })
   })
 
+  it("keeps the page to go back to, and only one inside the app", () => {
+    expect(readRegistrationChoice({ redirect: "/room/abc?x=1" })).toEqual({
+      redirect: "/room/abc?x=1",
+    })
+    expect(readRegistrationChoice({ redirect: "https://evil.com" })).toEqual({})
+    for (const redirect of ["//evil.com", "/\\evil.com", "/\t/evil.com", "/\n\\evil.com"])
+      // Named and empty: left out, the router puts the raw address back.
+      expect(readRegistrationChoice({ redirect })).toHaveProperty("redirect", undefined)
+  })
+
   it("drops an old invite link's code so the page opens as a plain signup", () => {
     expect(readRegistrationChoice({ ref: "a".repeat(32) })).toEqual({
       plan: undefined,

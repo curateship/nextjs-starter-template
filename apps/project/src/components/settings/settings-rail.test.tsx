@@ -63,7 +63,6 @@ describe("Settings rail", () => {
   it("lists SEO and Social with the admin's own rows, under no heading", () => {
     const html = markup("general")
     expect(html).toContain("Platform settings")
-    expect(html).toContain("App settings")
     // Tyler, 9 Nov 2026: "move the 2 settings in public into platform
     // settings and remove that subsection".
     expect(html).not.toContain(">Public<")
@@ -71,16 +70,15 @@ describe("Settings rail", () => {
     const order = [">General settings<", ">Email<", ">Payments<", ">AI<", ">SEO<", ">Social<"].map((label) => html.indexOf(label))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
-    expect(html.indexOf(">Social<")).toBeLessThan(html.indexOf("App settings"))
-    // The App settings card holds what this app added and nothing else, so
-    // what belongs in it depends on the app the test is running inside.
+    // The App settings card holds what this app added and nothing else, so it
+    // is there only in an app that added something.
     const ownRows = appSettingsTabs().filter(
       (tab) => !["member-navigation", "public-navigation", "public-styling", "public-seo", "public-social"].includes(tab.id)
     )
     if (ownRows.length === 0) {
-      expect(html).toContain("This app has no settings of its own.")
+      expect(html).not.toContain("App settings")
     } else {
-      expect(html).not.toContain("This app has no settings of its own.")
+      expect(html.indexOf(">Social<")).toBeLessThan(html.indexOf("App settings"))
       for (const tab of ownRows) expect(html).toContain(`>${tab.label}<`)
     }
     // AI provider keys has its own AI row since 8 Oct 2026.

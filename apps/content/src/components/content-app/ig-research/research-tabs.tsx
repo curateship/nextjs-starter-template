@@ -222,7 +222,7 @@ export function KeywordsTab({
         }),
       }}
       columns={[
-        { key: "kind", label: "Kind", className: "hidden md:hidden @md:table-cell", cell: (row) => KEYWORD_KIND_LABELS[row.kind] },
+        { key: "kind", label: "Type", className: "hidden md:hidden @md:table-cell", cell: (row) => KEYWORD_KIND_LABELS[row.kind] },
         { key: "found", label: "Found", className: "hidden md:hidden @lg:table-cell", cellClassName: "tabular-nums", cell: (row) => formatCount(row.found) },
         {
           key: "typical",
@@ -301,7 +301,7 @@ function KeywordRecord({ row, actions, onOpenFind }: { row: KeywordRow; actions:
           {keyword.status === "failed" ? <RecordNotice>{keyword.error ?? "The last read failed."}</RecordNotice> : null}
           <RecordDetails storageId="ig-keyword-reads">
             <PropertyRows>
-              <PropertyFact icon={<ShapesIcon />} label="Kind" value={KEYWORD_KIND_LABELS[row.kind]} />
+              <PropertyFact icon={<ShapesIcon />} label="Type" value={KEYWORD_KIND_LABELS[row.kind]} />
               <PropertyFact
                 icon={<ClockIcon />}
                 label="Last search"
@@ -554,7 +554,7 @@ function SoundRecord({ sound, reels, actions, onOpenFind }: { sound: SoundRow; r
           <RecordDetails storageId="ig-sound-numbers">
             <PropertyRows>
               <PropertyFact icon={<UserRoundIcon />} label="By" value={sound.artist || "None"} tone={sound.artist ? "plain" : "empty"} />
-              <PropertyFact icon={<ShapesIcon />} label="Kind" value={sound.original ? "Original audio" : "Music"} />
+              <PropertyFact icon={<ShapesIcon />} label="Type" value={sound.original ? "Original audio" : "Music"} />
               <PropertyFact icon={<FilmIcon />} label="Found reels" value={sound.reels.toLocaleString("en-US")} />
               <PropertyFact icon={<EyeIcon />} label="Their views" value={formatCount(sound.plays)} />
             </PropertyRows>

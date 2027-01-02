@@ -302,6 +302,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: DEFAULT_EVENT_SORT, direction: startsWith(DEFAULT_EVENT_SORT) }}
       actions={(event) => actionsOf({ ...event, laterDates: event.seriesDates.total })}
       bulk={bulk}
       empty={

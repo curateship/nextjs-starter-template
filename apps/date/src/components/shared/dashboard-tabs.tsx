@@ -2,7 +2,7 @@ import * as React from "react"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
 import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { FadingRow } from "@/components/shared/fading-row"
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   slidingPillMotionClassName,
@@ -55,6 +55,7 @@ export function DashboardTabs({
   after,
   style,
   className,
+  "aria-label": ariaLabel,
 }: {
   value: string
   onValueChange: (value: string) => void
@@ -62,6 +63,8 @@ export function DashboardTabs({
   after?: React.ReactNode
   style?: DashboardTabStyle
   className?: string
+  /** What the row of tabs is, for a screen reader: "Which chat". Needed where nothing around the row says it. */
+  "aria-label"?: string
 }) {
   const picked = useDashboardTabStyle()
   const shown = style ?? picked
@@ -74,11 +77,12 @@ export function DashboardTabs({
           tabs={tabs}
           after={after}
           className={className}
+          aria-label={ariaLabel}
         />
       ) : (
-        <ScrollArea className={cn("min-w-0 flex-1", className)}>
+        <FadingRow showing={value} className={cn("min-w-0 flex-1", className)}>
           <Tabs value={value} onValueChange={onValueChange} className="w-max">
-            <TabsList>
+            <TabsList aria-label={ariaLabel}>
               {tabs.map((tab) => (
                 <TabsTrigger
                   key={tab.value}
@@ -92,8 +96,7 @@ export function DashboardTabs({
               {after}
             </TabsList>
           </Tabs>
-          <ScrollBar orientation="horizontal" />
-        </ScrollArea>
+        </FadingRow>
       )}
     </TabStyle.Provider>
   )
@@ -111,12 +114,14 @@ function UnderlineTabs({
   tabs,
   after,
   className,
+  "aria-label": ariaLabel,
 }: {
   value: string
   onValueChange: (value: string) => void
   tabs: DashboardTab[]
   after?: React.ReactNode
   className?: string
+  "aria-label"?: string
 }) {
   return (
     <TabsPrimitive.Root
@@ -125,7 +130,7 @@ function UnderlineTabs({
       // Out to the header's top and bottom edges, so the line sits on its divider.
       className={cn("-my-3 flex min-w-0 flex-1 self-stretch", className)}
     >
-      <UnderlineTabsTrack after={after}>
+      <UnderlineTabsTrack showing={value} after={after} aria-label={ariaLabel}>
         {tabs.map((tab) => (
           <TabsPrimitive.Trigger
             key={tab.value}
@@ -154,9 +159,15 @@ function UnderlineTabs({
 export function UnderlineTabsTrack({
   children,
   after,
+  showing,
+  "aria-label": ariaLabel,
 }: {
   children: React.ReactNode
   after?: React.ReactNode
+  /** The tab that is open, which the row slides into sight. */
+  showing?: string
+  /** What the row of tabs is, for a screen reader. */
+  "aria-label"?: string
 }) {
   const { trackRef, trackProps, pillProps } = useSlidingPill<HTMLDivElement>({
     selected: '[data-slot="dashboard-tab"][data-state="active"]',
@@ -165,14 +176,15 @@ export function UnderlineTabsTrack({
     variant: "underline",
   })
   return (
-    <ScrollArea className="h-full min-w-0" viewportClassName="[&>div]:h-full">
+    <FadingRow showing={showing} className="h-full min-w-0" viewportClassName="[&>div]:h-full">
       <div ref={trackRef} {...trackProps} className="relative flex h-full w-max items-stretch gap-5 px-1">
         <span data-slot="dashboard-tab-line" {...pillProps} />
-        <TabsPrimitive.List className="flex items-stretch gap-5">{children}</TabsPrimitive.List>
+        <TabsPrimitive.List aria-label={ariaLabel} className="flex items-stretch gap-5">
+          {children}
+        </TabsPrimitive.List>
         {after}
       </div>
-      <ScrollBar orientation="horizontal" />
-    </ScrollArea>
+    </FadingRow>
   )
 }
 

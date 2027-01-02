@@ -119,6 +119,7 @@ export function TemplatesSection({ data, search, frame, onChanged }: PostsSectio
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: "title", direction: startsWith("title") }}
       actions={actionsOf}
       bulk={{
         actions: [deleteBulk(list, "Posts started from them stay as they are. This can't be undone.", () => removeTemplates(ticked))],

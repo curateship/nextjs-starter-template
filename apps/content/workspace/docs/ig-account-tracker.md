@@ -241,7 +241,9 @@ differs. Tyler ticked "New posts tab for IG and TikTok" on 25 Dec 2026
   likes, or the month's engagement as one bar. A table under the chart shows
   the same months.
 - **Months table widths:** each kind's count comes in from a 768px middle,
-  Likes from 512px. A phone shows Month, Views and Engagement.
+  Likes from 512px. A phone shows Month, Views and Engagement. These, and the
+  Runs table's, go by the middle's own width, as YT Channel Tracker's do
+  (`tools.md`, "Runs").
 - **Runs:** what changed since the run picked ("What changed since Nov 24",
   the day alone): posts, views, followers, and
   the profile's name, bio, link and category (Part 21). Then followers run by

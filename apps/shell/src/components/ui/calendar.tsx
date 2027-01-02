@@ -43,12 +43,14 @@ function Calendar({
   ...props
 }: React.ComponentProps<typeof DayPicker>) {
   const year = new Date().getFullYear()
+  // A day further off than the years offered still opens on its own month.
+  const shown = (props.month ?? props.defaultMonth)?.getFullYear() ?? year
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
       captionLayout="dropdown"
-      startMonth={new Date(year - YEARS_BACK, 0)}
-      endMonth={new Date(year + YEARS_ON, 11)}
+      startMonth={new Date(Math.min(year - YEARS_BACK, shown), 0)}
+      endMonth={new Date(Math.max(year + YEARS_ON, shown), 11)}
       className={cn("p-1", className)}
       classNames={{
         months: "relative flex flex-col gap-4",

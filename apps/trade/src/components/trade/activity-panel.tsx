@@ -888,7 +888,7 @@ export function ActivityPanel({
               variant={massOn ? "secondary" : "ghost"}
               size="icon"
               aria-pressed={massOn}
-              aria-label={massOn ? "Hide select" : "Mass select"}
+              aria-label={massOn ? "Hide select" : "Select"}
               className="rounded-lg"
               onClick={() => {
                 if (tab === "positions") togglePositionMass()
@@ -899,7 +899,7 @@ export function ActivityPanel({
               <ListChecksIcon className="size-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{massOn ? "Hide select" : "Mass select"}</TooltipContent>
+          <TooltipContent>{massOn ? "Hide select" : "Select"}</TooltipContent>
         </Tooltip>
         {tab === "journal" && onJournalViewChange ? (
           <CountedFilterPopover

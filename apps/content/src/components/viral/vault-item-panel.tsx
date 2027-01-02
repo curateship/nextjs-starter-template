@@ -1,5 +1,6 @@
 import * as React from "react"
 import {
+  AlignLeftIcon,
   AtSignIcon,
   CircleDotIcon,
   ClockIcon,
@@ -8,8 +9,8 @@ import {
   GaugeIcon,
   GlobeIcon,
   HardDriveDownloadIcon,
-  ImageIcon,
   LightbulbIcon,
+  LinkIcon,
   Loader2Icon,
   MessageSquareIcon,
   NotebookPenIcon,
@@ -19,14 +20,14 @@ import {
   ThumbsUpIcon,
   TimerIcon,
   TrendingUpIcon,
+  TypeIcon,
   UsersIcon,
 } from "lucide-react"
 
-import { TextLink } from "@/components/content-app/text-link"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
-import { PropertyDate, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { PROPERTY_LINK, PropertyDate, PropertyFact, PropertyLong, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
@@ -65,8 +66,8 @@ const FIGURE_ICONS = { views: EyeIcon, likes: ThumbsUpIcon, replies: MessageSqua
  *
  * The copy is the vault's own, so it still plays after the creator deletes the
  * original. Status, tags and notes each save as they change. An idea with no
- * video, a saved post or one you typed, has no player. A post adds The post,
- * with its words and link, and its numbers in its network's own words. Your
+ * video, a saved post or one you typed, has no player. A post adds a Post tab
+ * to Details, with its words and link, and its numbers in its network's own words. Your
  * own idea's script comes from Write a script.
  */
 export function VaultItemPanel({
@@ -188,6 +189,34 @@ export function VaultItemPanel({
                   </PropertyRows>
                 ),
               },
+              // A saved post's own words and link, in its network's words.
+              item.post
+                ? {
+                    key: "post",
+                    name: "Post",
+                    lines: (
+                      <PropertyRows>
+                        {item.post.community ? <PropertyFact icon={<UsersIcon />} label="Subreddit" value={`r/${item.post.community}`} /> : null}
+                        {item.post.title ? <PropertyLong icon={<TypeIcon />} label="Title">{item.post.title}</PropertyLong> : null}
+                        <PropertyLong icon={<AlignLeftIcon />} label="Words">
+                          {item.post.text || "This post has no words, only an image or a video."}
+                        </PropertyLong>
+                        {item.post.link ? (
+                          <PropertyFact
+                            icon={<LinkIcon />}
+                            label="Link"
+                            tip={item.post.link}
+                            value={
+                              <a href={item.post.link} target="_blank" rel="noreferrer" className={PROPERTY_LINK}>
+                                {item.post.link}
+                              </a>
+                            }
+                          />
+                        ) : null}
+                      </PropertyRows>
+                    ),
+                  }
+                : null,
             ]}
           />
 
@@ -205,21 +234,6 @@ export function VaultItemPanel({
               />
             </div>
           </PanelCard>
-
-          {item.post ? (
-            <PanelCard icon={<ImageIcon />} storageId="viral-vault-post" title="The post">
-              <div className="grid gap-2 text-sm break-words">
-                {item.post.community ? <p className="text-xs text-muted-foreground">r/{item.post.community}</p> : null}
-                {item.post.title ? <p className="font-medium">{item.post.title}</p> : null}
-                <p className="whitespace-pre-wrap">{item.post.text || "This post has no words, only an image or a video."}</p>
-                {item.post.link ? (
-                  <TextLink href={item.post.link} className="truncate">
-                    {item.post.link}
-                  </TextLink>
-                ) : null}
-              </div>
-            </PanelCard>
-          ) : null}
 
           {item.analysis ? (
             <AnalysisCards

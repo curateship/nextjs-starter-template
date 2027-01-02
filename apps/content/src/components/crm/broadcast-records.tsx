@@ -233,6 +233,8 @@ function OpenBroadcast({
       short: "Send",
       icon: SendIcon,
       primary: true,
+      // The button that finishes the job has no eye, so nobody can hide it.
+      pinned: true,
       // Saves what is typed first, so what goes out is what is on screen.
       act: () => void saveNow().then((saved) => saved && setSendOpen(true)),
     })
@@ -323,7 +325,7 @@ function OpenBroadcast({
             // sending summary in the right panel").
             above={
               broadcast.status === "sending" || broadcast.status === "paused" || broadcast.status === "sent" ? (
-                <div className="overflow-hidden rounded-lg bg-muted/40 ring-1 ring-border">
+                <div className="overflow-hidden rounded-lg bg-muted/50 ring-1 ring-border">
                   <BroadcastStatusPanel broadcast={broadcast} segmentNames={segmentNames} onUpdated={adopt} />
                 </div>
               ) : null

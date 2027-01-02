@@ -1,3 +1,4 @@
+import type * as React from "react"
 import { CalendarHeartIcon, CalendarIcon, CircleDotIcon, ClockIcon, GaugeIcon, GlobeIcon, HandIcon, ScanSearchIcon, SmartphoneIcon, UserIcon } from "lucide-react"
 
 import { PropertyButton, PropertyDate, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
@@ -36,9 +37,29 @@ function swipedByWords(lead: LeadListItem, profile: ProfileDetail | null): strin
 /**
  * The lead's facts as lines (section E of "Polish/01"). What can be changed in
  * the table is changed here with the same picks, and so are their time zone and
- * the date.
+ * the date. What their card says and their Instagram pictures are tabs of the
+ * same block (Tyler, 1 Jan 2027: "Consolidate them into as one blocks with 3
+ * tabs that make sense").
  */
-export function LeadDetails({ lead, profile, match, tools, asks }: { lead: LeadListItem; profile: ProfileDetail | null; match: MatchDetail | null; tools: LeadActionTools; asks: ChatAsks }) {
+export function LeadDetails({
+  lead,
+  profile,
+  match,
+  tools,
+  asks,
+  about,
+  instagram,
+}: {
+  lead: LeadListItem
+  profile: ProfileDetail | null
+  match: MatchDetail | null
+  tools: LeadActionTools
+  asks: ChatAsks
+  /** What the app showed on their card. Nothing for a lead with no card. */
+  about?: React.ReactNode
+  /** Their Instagram pictures, and how many. Nothing when the card had none. */
+  instagram?: { count: number; lines: React.ReactNode } | null
+}) {
   const { dating } = tools
   const start = (action: RecordAction) => asks.start(action)
   const statuses = statusPicks(tools, lead, start)
@@ -57,63 +78,71 @@ export function LeadDetails({ lead, profile, match, tools, asks }: { lead: LeadL
   const zones = match && !ZONE_CHOICES.includes(match.zone.zone) ? [match.zone.zone, ...ZONE_CHOICES] : ZONE_CHOICES
   const howItWent = match && (match.dateOutcome || asksHowItWent(match))
   const notSwiped = !lead.swipedBy && !profile?.pendingSwipe && profile && !profile.sample && !MATCHED_SOURCES.includes(profile.source)
+  const general = (
+    <PropertyRows>
+      <PropertyTextRow
+        icon={<UserIcon />}
+        label="Name"
+        name="Your name for them"
+        tip={nameTip(lead)}
+        value={lead.name}
+        placeholder={lead.nameOnApp}
+        maxLength={LEAD_NAME_MAX}
+        onCommit={(name) => void dating.act(`name:${lead.id}`, () => renameLead(recordsOf(lead), name))}
+      />
+      {lead.ownName ? <PropertyFact icon={<UserIcon />} label="Name on the app" value={lead.nameOnApp} /> : null}
+      {statuses.length ? <PropertyMenuRow {...status} options={statuses} selected="" onPick={pickOne(statuses)} /> : <PropertyFact {...status} />}
+      {apps.length ? <PropertyMenuRow {...app} options={apps} selected="" onPick={pickOne(apps)} /> : <PropertyFact {...app} />}
+      <PropertyTextRow
+        icon={<GaugeIcon />}
+        label="Score"
+        tip={SCORE_TIP}
+        value={lead.score === null ? "" : String(lead.score)}
+        shown={lead.score === null ? "" : `${lead.score} out of 100${lead.ownScore === null ? "" : ", yours"}`}
+        inputMode="numeric"
+        maxLength={3}
+        onCommit={(text) => commitScore(dating, lead, text)}
+      />
+      <PropertyFact
+        icon={<HandIcon />}
+        label="Swiped by"
+        value={swipedByWords(lead, profile)}
+        tone={lead.swipedBy || profile?.pendingSwipe ? "plain" : "empty"}
+        tip={notSwiped ? "Pass and Like are at the foot of this panel. The P and L keys do the same." : profile?.pendingSwipe ? `The phone swipes once it has checked ${lead.name} is still in front.` : undefined}
+      />
+      {profile ? <PropertyFact icon={<ScanSearchIcon />} label="Card read" value={<PropertyDate value={profile.readAt} time />} /> : null}
+      <PropertyFact icon={<CalendarIcon />} label="Last change" value={<PropertyDate value={lead.changedAt} time />} />
+      {lead.laterUntil ? <PropertyFact icon={<ClockIcon />} label="Put off until" value={<PropertyDate value={lead.laterUntil} time />} /> : null}
+      {match ? (
+        <PropertyMenuRow
+          icon={<GlobeIcon />}
+          label="Their time"
+          tip={`${ZONE_FROM_WORDS[match.zone.from]}. Nothing goes out by itself from 10:00 PM to 8:00 AM there.`}
+          value={clockThere(match.zone.zone)}
+          options={[...(match.zone.from === "picked" ? [{ value: WORKED_OUT, label: "Let Date work it out" }] : []), ...zones.map((zone) => ({ value: zone, label: zoneCity(zone) }))]}
+          selected={match.zone.zone}
+          onPick={(zone) => void dating.act("zone", () => saveLeadZone(match.id, zone === WORKED_OUT ? "" : zone))}
+        />
+      ) : null}
+      {match && (howItWent || match.dateAcceptedAt) ? (
+        <PropertyButton
+          icon={<CalendarHeartIcon />}
+          label="The date"
+          value={match.dateOutcome ? DATE_OUTCOME_WORDS[match.dateOutcome] : howItWent ? "How did it go?" : match.dateAt ? dateTimeWords(match.dateAt) : "-"}
+          tone={match.dateOutcome || match.dateAt ? "plain" : "empty"}
+          onClick={howItWent ? asks.outcome : asks.plan}
+        />
+      ) : null}
+    </PropertyRows>
+  )
   return (
-    <RecordDetails storageId="date-lead-details">
-      <PropertyRows>
-        <PropertyTextRow
-          icon={<UserIcon />}
-          label="Name"
-          name="Your name for them"
-          tip={nameTip(lead)}
-          value={lead.name}
-          placeholder={lead.nameOnApp}
-          maxLength={LEAD_NAME_MAX}
-          onCommit={(name) => void dating.act(`name:${lead.id}`, () => renameLead(recordsOf(lead), name))}
-        />
-        {lead.ownName ? <PropertyFact icon={<UserIcon />} label="Name on the app" value={lead.nameOnApp} /> : null}
-        {statuses.length ? <PropertyMenuRow {...status} options={statuses} selected="" onPick={pickOne(statuses)} /> : <PropertyFact {...status} />}
-        {apps.length ? <PropertyMenuRow {...app} options={apps} selected="" onPick={pickOne(apps)} /> : <PropertyFact {...app} />}
-        <PropertyTextRow
-          icon={<GaugeIcon />}
-          label="Score"
-          tip={SCORE_TIP}
-          value={lead.score === null ? "" : String(lead.score)}
-          shown={lead.score === null ? "" : `${lead.score} out of 100${lead.ownScore === null ? "" : ", yours"}`}
-          inputMode="numeric"
-          maxLength={3}
-          onCommit={(text) => commitScore(dating, lead, text)}
-        />
-        <PropertyFact
-          icon={<HandIcon />}
-          label="Swiped by"
-          value={swipedByWords(lead, profile)}
-          tone={lead.swipedBy || profile?.pendingSwipe ? "plain" : "empty"}
-          tip={notSwiped ? "Pass and Like are at the foot of this panel. The P and L keys do the same." : profile?.pendingSwipe ? `The phone swipes once it has checked ${lead.name} is still in front.` : undefined}
-        />
-        {profile ? <PropertyFact icon={<ScanSearchIcon />} label="Card read" value={<PropertyDate value={profile.readAt} time />} /> : null}
-        <PropertyFact icon={<CalendarIcon />} label="Last change" value={<PropertyDate value={lead.changedAt} time />} />
-        {lead.laterUntil ? <PropertyFact icon={<ClockIcon />} label="Put off until" value={<PropertyDate value={lead.laterUntil} time />} /> : null}
-        {match ? (
-          <PropertyMenuRow
-            icon={<GlobeIcon />}
-            label="Their time"
-            tip={`${ZONE_FROM_WORDS[match.zone.from]}. Nothing goes out by itself from 10:00 PM to 8:00 AM there.`}
-            value={clockThere(match.zone.zone)}
-            options={[...(match.zone.from === "picked" ? [{ value: WORKED_OUT, label: "Let Date work it out" }] : []), ...zones.map((zone) => ({ value: zone, label: zoneCity(zone) }))]}
-            selected={match.zone.zone}
-            onPick={(zone) => void dating.act("zone", () => saveLeadZone(match.id, zone === WORKED_OUT ? "" : zone))}
-          />
-        ) : null}
-        {match && (howItWent || match.dateAcceptedAt) ? (
-          <PropertyButton
-            icon={<CalendarHeartIcon />}
-            label="The date"
-            value={match.dateOutcome ? DATE_OUTCOME_WORDS[match.dateOutcome] : howItWent ? "How did it go?" : match.dateAt ? dateTimeWords(match.dateAt) : "-"}
-            tone={match.dateOutcome || match.dateAt ? "plain" : "empty"}
-            onClick={howItWent ? asks.outcome : asks.plan}
-          />
-        ) : null}
-      </PropertyRows>
-    </RecordDetails>
+    <RecordDetails
+      storageId="date-lead-details"
+      tabs={[
+        { key: "general", name: "General", lines: general },
+        { key: "about", name: "About", lines: about },
+        instagram ? { key: "instagram", name: "Instagram", ...instagram } : null,
+      ]}
+    />
   )
 }

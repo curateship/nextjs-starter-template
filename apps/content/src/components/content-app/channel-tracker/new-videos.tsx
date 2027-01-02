@@ -175,7 +175,7 @@ function NewVideoRecord({ video, projectId, projects, version, onOpenTally }: { 
   )
 }
 
-/** The tab's Filter (Tyler, 28 Dec 2026: "Add a filter button here"): Channel, Kind and Posted, kept in the address. */
+/** The tab's Filter (Tyler, 28 Dec 2026: "Add a filter button here"): Channel, Type and Posted, kept in the address. */
 function NewVideosFilter({
   filters,
   channels,
@@ -207,9 +207,9 @@ function NewVideosFilter({
       />
       <FilterPick
         id="new-videos-kind"
-        label="Kind"
+        label="Type"
         value={filters.kind}
-        any="All kinds"
+        any="All types"
         options={VIDEO_KINDS.map((each): [string, string] => [each, VIDEO_KIND_LABELS[each]])}
         onChange={(vkind) => onChange({ vkind })}
       />

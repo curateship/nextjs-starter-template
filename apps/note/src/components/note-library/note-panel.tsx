@@ -7,13 +7,18 @@ import {
   DownloadIcon,
   FileVideoIcon,
   FileTextIcon,
+  FlagIcon,
   LayoutTemplateIcon,
+  LibraryIcon,
+  Link2Icon,
   Loader2Icon,
   PencilLineIcon,
   PinIcon,
   PinOffIcon,
+  TagsIcon,
   Trash2Icon,
   Undo2Icon,
+  UserIcon,
 } from "lucide-react"
 
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
@@ -26,19 +31,22 @@ import { NoteEditor, type NoteEditorHandle } from "@/components/note-library/not
 import { usePlayerPlace } from "@/components/note-library/use-player-place"
 import { ContactTagsBox } from "@/components/broadcasts/contact-tags-box"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
+import { FormDropdown, QuestionDropdown } from "@/components/shared/clicked-dropdown"
+import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import {
   DashboardCardHeader,
   dashboardCardHeadingClassName,
 } from "@/components/shared/dashboard-card-header"
 import { SelectedMenuRow } from "@/components/shared/mass-select"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
-import { PickGroup, PickMenuRow, PickRow, RowButton } from "@/components/shared/notes/pick-rows"
+import { MenuActionRow, MenuChoiceRow } from "@/components/shared/notes/menu-views"
 import { MenuFooterButton, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { PropertyBoxRow, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   Dialog,
   DialogBody,
@@ -108,11 +116,12 @@ import { cn } from "@/lib/utils"
 const POLL_MS = 3000
 
 /**
- * The right panel: the open note, as Tyler drew it on 20 Oct 2026. The
- * header holds its folder and priority, then Outline, History, the menu and
- * the ×. Under the title sit its tags, its author, its own text in the Notes
- * card, and for an import, the Video or Post card and the AI's cards.
- * Everything saves by itself.
+ * The right panel: the open note. The header holds its name, typed in place,
+ * the pencil for the text toolbar and the ⋮. Details is the first card, with
+ * Priority, Tags, Author and Library as lines changed right there (Tyler, 30
+ * Dec 2026: "every panels must have a "Details" toggle"). Then the author,
+ * the note's own text edge to edge, and for an import the Video or Post card
+ * and the AI's cards. Everything saves by itself.
  */
 export function NotePanel({
   noteId,
@@ -269,7 +278,6 @@ function OpenNote({
   // The copy History opens on, picked in the ⋮'s Versions tab.
   const [historyAt, setHistoryAt] = React.useState<string | null>(null)
   const [templateOpen, setTemplateOpen] = React.useState(false)
-  const [authorOpen, setAuthorOpen] = React.useState(false)
   const [removing, setRemoving] = React.useState(false)
   const [deletingForGood, setDeletingForGood] = React.useState(false)
   const [resolving, setResolving] = React.useState(false)
@@ -410,6 +418,34 @@ function OpenNote({
     return true
   }
 
+  // The author's name and handle save one after the other, so a box left
+  // while the first save is on its way is never dropped.
+  const authorQueue = React.useRef<Promise<unknown>>(Promise.resolve())
+  function saveAuthor(name: string, handle: string) {
+    authorQueue.current = authorQueue.current.then(async () => {
+      try {
+        await saveNoteAuthor(detail.id, name, handle || null)
+        show(await loadNoteDetail(detail.id))
+        await actions.refreshPage()
+      } catch (error) {
+        showErrorToast(getLibraryErrorMessage(error))
+      }
+    })
+  }
+
+  function moveToLibrary(library: LibraryPage["otherLibraries"][number]) {
+    void run("move", async () => {
+      await autosave.flush()
+      const moved = await moveNotesToLibrary([detail.id], library.id)
+      if (moved.alreadyThere) {
+        showErrorToast(`${quoteOneLine(library.name)} already has this link, so the note stayed here.`)
+        return
+      }
+      actions.gone(detail.id)
+      onClose()
+    })
+  }
+
   // The plan saves one change at a time, each with the plan as it stands, so
   // the last one sent is the one kept.
   const planQueue = React.useRef<Promise<unknown>>(Promise.resolve())
@@ -518,12 +554,14 @@ function OpenNote({
   return (
     // The shell's right panel frame (`RecordFrame`), drawn here because the
     // name is typed in place: the left page's cover behind the header, its
-    // line see-through over it, and the collapse button at the edge (the
-    // Admin 3 panel design, "every right panel that is not a RecordFrame").
+    // line see-through over it, then the icon that folds every card and the
+    // collapse button at the edge (the Admin 3 panel design, "every right
+    // panel that is not a RecordFrame"). The gaps are `RecordFrame`'s.
+    <RecordCollapseAll>
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <RightPanelCover />
       <div>
-      <DashboardCardHeader className={cn("gap-1", cover && "border-b-transparent")}>
+      <DashboardCardHeader className={cn("gap-2", cover && "border-b-transparent")}>
         <span aria-hidden className="ml-1 flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
           {isImportSource(detail.source) ? <SourceIcon source={detail.source} /> : <FileTextIcon />}
         </span>
@@ -592,10 +630,6 @@ function OpenNote({
               page={page}
               detail={detail}
               headings={headings}
-              knownTags={page.tags.map((each) => each.tag)}
-              onPriority={(priority) => void changeOne({ change: "priority", priority })}
-              onAddTag={(tag) => saveTags([...detail.tags, tag.trim().toLowerCase()])}
-              onRemoveTag={(tag) => void saveTags(detail.tags.filter((each) => each !== tag))}
               onOutline={(index) => editorRef.current?.scrollToHeading(index)}
               onVersion={(versionId) => {
                 setHistoryAt(versionId)
@@ -608,19 +642,6 @@ function OpenNote({
                 void changeOne(
                   { change: "archive", on: !detail.archived }
                 )
-              }
-              onAuthor={() => setAuthorOpen(true)}
-              onMoveLibrary={(library) =>
-                void run("move", async () => {
-                  await autosave.flush()
-                  const moved = await moveNotesToLibrary([detail.id], library.id)
-                  if (moved.alreadyThere) {
-                    showErrorToast(`${quoteOneLine(library.name)} already has this link, so the note stayed here.`)
-                    return
-                  }
-                  actions.gone(detail.id)
-                  onClose()
-                })
               }
               onTemplate={() => setTemplateOpen(true)}
               onDownload={download}
@@ -637,10 +658,97 @@ function OpenNote({
             />
           </>
         )}
+        <RecordCollapseAllButton />
         <SidePanelCollapseButton side="right" label="Hide the note" />
       </DashboardCardHeader>
       </div>
       <ScrollArea className="min-h-0 flex-1">
+        {/* Details, the first card, straight under the header. Marked as the
+            side panel's body, so it follows Settings -> Styling -> Panel
+            cards -> Opacity (UI standard, "A side panel's body"). The text
+            under it brings its own space, so this box has none at its foot. */}
+        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "pb-0")}>
+          <RecordDetails storageId="note-library-details">
+            <PropertyRows>
+              {readOnly ? (
+                <PropertyFact icon={<FlagIcon />} label="Priority" value={PRIORITY_LABEL[detail.priority]} />
+              ) : (
+                <PropertyMenuRow
+                  icon={<FlagIcon />}
+                  label="Priority"
+                  value={PRIORITY_LABEL[detail.priority]}
+                  selected={detail.priority}
+                  options={NOTE_PRIORITIES.map((each) => ({ value: each, label: PRIORITY_LABEL[each] }))}
+                  onPick={(priority) => void changeOne({ change: "priority", priority: priority as NotePriority })}
+                />
+              )}
+              {readOnly ? (
+                <PropertyFact
+                  icon={<TagsIcon />}
+                  label="Tags"
+                  value={detail.tags.length ? detail.tags.join(", ") : "None"}
+                  tone={detail.tags.length ? "plain" : "empty"}
+                />
+              ) : (
+                <PropertyBoxRow
+                  icon={<TagsIcon />}
+                  label="Tags"
+                  value={detail.tags.length ? detail.tags.join(", ") : "None"}
+                  tone={detail.tags.length ? "plain" : "empty"}
+                >
+                  <ContactTagsBox
+                    id={`note-tags-${detail.id}`}
+                    tags={detail.tags}
+                    knownTags={page.tags.map((each) => each.tag)}
+                    onAdd={(tag) => saveTags([...detail.tags, tag.trim().toLowerCase()])}
+                    onRemove={(tag) => void saveTags(detail.tags.filter((each) => each !== tag))}
+                  />
+                </PropertyBoxRow>
+              )}
+              {readOnly ? (
+                <PropertyFact
+                  icon={<UserIcon />}
+                  label="Author"
+                  value={detail.authorName ?? "None"}
+                  tone={detail.authorName ? "plain" : "empty"}
+                />
+              ) : (
+                <PropertyBoxRow
+                  icon={<UserIcon />}
+                  label="Author"
+                  value={detail.authorName ?? "None"}
+                  tone={detail.authorName ? "plain" : "empty"}
+                >
+                  <AuthorFields
+                    noteId={detail.id}
+                    name={detail.authorName ?? ""}
+                    handle={detail.authorHandle ?? ""}
+                    onSave={saveAuthor}
+                  />
+                </PropertyBoxRow>
+              )}
+              {readOnly || !page.otherLibraries.length ? (
+                <PropertyFact icon={<LibraryIcon />} label="Library" value={page.library.name} />
+              ) : (
+                <PropertyMenuRow
+                  icon={<LibraryIcon />}
+                  label="Library"
+                  value={page.library.name}
+                  selected={page.library.id}
+                  options={[
+                    { value: page.library.id, label: page.library.name },
+                    ...page.otherLibraries.map((library) => ({ value: library.id, label: library.name })),
+                  ]}
+                  onPick={(id) => {
+                    const library = page.otherLibraries.find((each) => each.id === id)
+                    if (library) moveToLibrary(library)
+                  }}
+                />
+              )}
+            </PropertyRows>
+          </RecordDetails>
+        </div>
+
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3.75 pt-3 empty:hidden">
           {trashed ? (
             <p className="text-sm text-muted-foreground" role="status">
@@ -695,13 +803,11 @@ function OpenNote({
           />
         </div>
 
-        {/* Marked as the side panel's cards, so the first follows Settings ->
-            Styling -> Panel cards -> Opacity (UI standard, "A side panel's
-            body"). */}
         {/* The panel gutter, so the cards sit where Settings -> Styling ->
             Panel cards -> Edge to edge puts them, as every side panel's do
-            (the shell's rule reaches past `--panel-gutter`). */}
-        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] empty:hidden", PANEL_GUTTER, "gap-3.75")}>
+            (the shell's rule reaches past `--panel-gutter`). Not marked as
+            the side panel's body: Details above is the panel's first card. */}
+        <div className={cn("grid grid-cols-[minmax(0,1fr)] empty:hidden", PANEL_GUTTER, "gap-3.75")}>
           {isImport ? (
             <SourceCard
               detail={detail}
@@ -734,7 +840,7 @@ function OpenNote({
           ) : null}
 
           {opened.linkedFrom.length ? (
-            <PanelCard storageId="note-library-linked-from" title="Linked from">
+            <PanelCard storageId="note-library-linked-from" icon={<Link2Icon />} title="Linked from">
               <ul className="grid gap-1">
                 {opened.linkedFrom.map((link) => (
                   <li key={link.id}>
@@ -756,9 +862,11 @@ function OpenNote({
 
       {/* Analyse, pinned to the bottom of an imported note (Tyler, 15 Nov
           2026). No word count or reading time ("remove these labels"), and
-          the price is Analyse's tooltip, not a line beside it. */}
+          the price is Analyse's tooltip, not a line beside it. Light grey,
+          as every record's footer is (Tyler, 30 Dec 2026: "make sure all the
+          footer bg is light gray too"). */}
       {isImport && !trashed ? (
-        <div className={cn("flex shrink-0 flex-wrap items-center gap-2 border-t", PANEL_FOOTER_PADDING)}>
+        <div className={cn("flex shrink-0 flex-wrap items-center gap-2 border-t bg-muted/50", PANEL_FOOTER_PADDING)}>
           <AnalyseBox
             detail={detail}
             busy={busy}
@@ -784,41 +892,22 @@ function OpenNote({
           onReload(fresh)
         }}
       />
-      <NameDialog
-        open={templateOpen}
-        title="Save as template"
-        description="New notes in this library can start from this note's title and text."
-        label="Template name"
-        defaultName={shownTitle}
-        max={TEMPLATE_NAME_MAX}
-        submitLabel="Create template"
-        onClose={() => setTemplateOpen(false)}
-        onSave={async (name) => {
-          await autosave.flush()
-          const ok = await run("template", () => saveAsTemplate(opened.id, name))
-          if (ok) {
-            setTemplateOpen(false)
-            await actions.refreshPage()
-          }
-          return ok
-        }}
-      />
-      <AuthorDialog
-        open={authorOpen}
-        name={detail.authorName ?? ""}
-        handle={detail.authorHandle ?? ""}
-        onClose={() => setAuthorOpen(false)}
-        onSave={async (name, handle) => {
-          const ok = await run("author", async () => {
-            await saveNoteAuthor(detail.id, name, handle || null)
-            show(await loadNoteDetail(detail.id))
-            await actions.refreshPage()
-          })
-          if (ok) setAuthorOpen(false)
-          return ok
-        }}
-      />
-      <ConfirmDialog
+      {templateOpen ? (
+        <SaveTemplateForm
+          defaultName={shownTitle}
+          onClose={() => setTemplateOpen(false)}
+          onSave={async (name) => {
+            await autosave.flush()
+            const ok = await run("template", () => saveAsTemplate(opened.id, name))
+            if (ok) {
+              setTemplateOpen(false)
+              await actions.refreshPage()
+            }
+            return ok
+          }}
+        />
+      ) : null}
+      <QuestionDropdown
         open={removing}
         onOpenChange={setRemoving}
         title={isPostSource(detail.source) ? "Remove the post?" : "Remove the video?"}
@@ -834,7 +923,7 @@ function OpenNote({
           })
         }
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={deletingForGood}
         onOpenChange={setDeletingForGood}
         title={`Delete ${quoteOneLine(shownTitle)} for good?`}
@@ -903,34 +992,27 @@ function OpenNote({
         </DialogContent>
       </Dialog>
     </div>
+    </RecordCollapseAll>
   )
 }
 
 /**
- * The note's ⋮, the record ⋮ of the Admin 3 panel design (Tyler, 15 Nov
- * 2026: "We need to revamp the ui to the new shell 3 panel ui"): a tabbed
- * menu, 20.4rem wide.
+ * The note's ⋮: the shell's flat tabbed menu, 20.4rem wide. The note's fields
+ * are lines in its Details card, so none is here.
  *
- * - **General:** the grouped rows. Details (Priority, Tags), Author,
- *   and Place (Library, which moves the note). Then what is done to the note
- *   as a whole as ghost rows, Move to Trash in red under a line.
- * - **Outline:** the note's headings; one press scrolls to it.
- * - **Versions:** the earlier copies; one press opens History on it.
+ * - **General:** what is done to the note as a whole, a row each, with Move
+ *   to Trash in red at the foot, which stays in view.
+ * - **Outline:** the note's headings; one click scrolls to it.
+ * - **Versions:** the earlier copies; one click opens History on it.
  */
 function NoteMenu({
   page,
   detail,
   headings,
-  knownTags,
-  onPriority,
-  onAddTag,
-  onRemoveTag,
   onOutline,
   onVersion,
   onPin,
   onArchive,
-  onAuthor,
-  onMoveLibrary,
   onTemplate,
   onDownload,
   onDownloadVideo,
@@ -940,17 +1022,11 @@ function NoteMenu({
   page: LibraryPage
   detail: NoteDetail
   headings: { level: number; text: string; index: number }[]
-  knownTags: string[]
-  onPriority: (priority: NotePriority) => void
-  onAddTag: (tag: string) => boolean
-  onRemoveTag: (tag: string) => void
   onOutline: (index: number) => void
   /** Opens History on that copy, or on the newest with none. */
   onVersion: (versionId: string | null) => void
   onPin: () => void
   onArchive: () => void
-  onAuthor: () => void
-  onMoveLibrary: (library: LibraryPage["otherLibraries"][number]) => void
   onTemplate: () => void
   onDownload: () => void
   /** Absent when the note has no saved video or sound. */
@@ -968,6 +1044,7 @@ function NoteMenu({
 
   return (
     <TabbedMenu
+      flat
       label="Note menu"
       align="end"
       width="20.4rem"
@@ -978,88 +1055,44 @@ function NoteMenu({
           value: "general",
           label: "General",
           content: (
-            <div className="grid gap-3 p-3">
-              <PickGroup title="Details">
-                <PickMenuRow
-                  label="Priority"
-                  value={PRIORITY_LABEL[detail.priority]}
-                  selected={detail.priority}
-                  options={NOTE_PRIORITIES.map((each) => ({ value: each, label: PRIORITY_LABEL[each] }))}
-                  onPick={(value) => onPriority(value as NotePriority)}
-                />
-                <PickRow
-                  label="Tags"
-                  value={detail.tags.length ? detail.tags.join(", ") : "None"}
-                  empty={!detail.tags.length}
-                >
-                  <ContactTagsBox
-                    id={`note-tags-${detail.id}`}
-                    tags={detail.tags}
-                    knownTags={knownTags}
-                    onAdd={onAddTag}
-                    onRemove={onRemoveTag}
-                  />
-                </PickRow>
-              </PickGroup>
-              <PickGroup title="Author">
-                <RowButton
-                  label="Author"
-                  value={detail.authorName ?? "None"}
-                  empty={!detail.authorName}
-                  open={false}
-                  onClick={pick(onAuthor)}
-                />
-              </PickGroup>
-              <PickGroup title="Place">
-                <PickMenuRow
-                  label="Library"
-                  value={page.library.name}
-                  selected={page.library.id}
-                  disabled={!page.otherLibraries.length}
-                  options={[
-                    { value: page.library.id, label: page.library.name },
-                    ...page.otherLibraries.map((library) => ({ value: library.id, label: library.name })),
-                  ]}
+            <div className="grid p-1.5">
+              <MenuActionRow
+                id="note-pin"
+                icon={detail.pinned ? <PinOffIcon /> : <PinIcon />}
+                label={detail.pinned ? "Unpin" : "Pin to the top"}
+                onClick={pick(onPin)}
+              />
+              <MenuActionRow
+                id="note-archive"
+                icon={detail.archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+                label={detail.archived ? "Unarchive" : "Archive"}
+                onClick={pick(onArchive)}
+              />
+              <MenuActionRow id="note-duplicate" icon={<CopyIcon />} label="Duplicate" onClick={pick(() => onDuplicate())} />
+              {page.otherLibraries.length ? (
+                <MenuChoiceRow
+                  id="note-duplicate-to"
+                  icon={<CopyIcon />}
+                  label="Duplicate to library"
+                  value=""
+                  selected=""
+                  options={page.otherLibraries.map((library) => ({ value: library.id, label: library.name }))}
                   onPick={(id) => {
                     const library = page.otherLibraries.find((each) => each.id === id)
-                    if (library) pick(() => onMoveLibrary(library))()
+                    if (library) pick(() => onDuplicate(library))()
                   }}
                 />
-              </PickGroup>
-              <div className="grid">
-                <MenuFooterButton icon={detail.pinned ? <PinOffIcon /> : <PinIcon />} onClick={pick(onPin)}>
-                  {detail.pinned ? "Unpin" : "Pin to the top"}
-                </MenuFooterButton>
-                <MenuFooterButton icon={detail.archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />} onClick={pick(onArchive)}>
-                  {detail.archived ? "Unarchive" : "Archive"}
-                </MenuFooterButton>
-                <MenuFooterButton icon={<CopyIcon />} onClick={pick(() => onDuplicate())}>
-                  Duplicate
-                </MenuFooterButton>
-                {page.otherLibraries.length ? (
-                  <PickMenuRow
-                    label="Duplicate to library"
-                    value=""
-                    selected=""
-                    options={page.otherLibraries.map((library) => ({ value: library.id, label: library.name }))}
-                    onPick={(id) => {
-                      const library = page.otherLibraries.find((each) => each.id === id)
-                      if (library) pick(() => onDuplicate(library))()
-                    }}
-                  />
-                ) : null}
-                <MenuFooterButton icon={<LayoutTemplateIcon />} onClick={pick(onTemplate)}>
-                  Save as template…
-                </MenuFooterButton>
-                <MenuFooterButton icon={<DownloadIcon />} onClick={pick(onDownload)}>
-                  Download as Markdown
-                </MenuFooterButton>
-                {onDownloadVideo ? (
-                  <MenuFooterButton icon={<FileVideoIcon />} onClick={pick(onDownloadVideo)}>
-                    Download {detail.mediaKind === "audio" ? "sound" : "video"}
-                  </MenuFooterButton>
-                ) : null}
-              </div>
+              ) : null}
+              <MenuActionRow id="note-template" icon={<LayoutTemplateIcon />} label="Save as template…" onClick={pick(onTemplate)} />
+              <MenuActionRow id="note-download" icon={<DownloadIcon />} label="Download as Markdown" onClick={pick(onDownload)} />
+              {onDownloadVideo ? (
+                <MenuActionRow
+                  id="note-download-video"
+                  icon={<FileVideoIcon />}
+                  label={`Download ${detail.mediaKind === "audio" ? "sound" : "video"}`}
+                  onClick={pick(onDownloadVideo)}
+                />
+              ) : null}
             </div>
           ),
           footer: (
@@ -1148,43 +1181,27 @@ function VersionsList({ noteId, onPick }: { noteId: string; onPick: (versionId: 
   )
 }
 
-/** A window with one name to type, for Save as template. */
-function NameDialog({
-  open,
-  title,
-  description,
-  label,
+/**
+ * Save as template: one name to type, in a dropdown that hangs from the ⋮ it
+ * was picked in. It is mounted only while it is open, so it starts on the
+ * note's name each time.
+ */
+function SaveTemplateForm({
   defaultName,
-  max,
-  submitLabel,
   onClose,
   onSave,
 }: {
-  open: boolean
-  title: string
-  description: string
-  label: string
   defaultName: string
-  max: number
-  submitLabel: string
   onClose: () => void
   onSave: (name: string) => Promise<boolean>
 }) {
   const [name, setName] = React.useState(defaultName)
   const [invalid, setInvalid] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
-  const [wasOpen, setWasOpen] = React.useState(open)
-  if (wasOpen !== open) {
-    setWasOpen(open)
-    if (open) {
-      setName(defaultName)
-      setInvalid(false)
-    }
-  }
   async function save() {
     if (!name.trim()) {
       setInvalid(true)
-      showErrorToast(`Give the ${label.toLowerCase()} first`)
+      showErrorToast("Give the template name first")
       return
     }
     setSaving(true)
@@ -1193,134 +1210,99 @@ function NameDialog({
     if (!ok) setInvalid(true)
   }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && !saving) onClose()
-      }}
+    <FormDropdown
+      open
+      title="Save as template"
+      tip="New notes in this library can start from this note's title and text."
+      dirty={name !== defaultName}
+      busy={saving}
+      submitLabel="Create template"
+      onSubmit={() => void save()}
+      onClose={onClose}
     >
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <div className="grid gap-2">
-            <Label htmlFor="note-name-dialog">{label}</Label>
-            <Input
-              id="note-name-dialog"
-              value={name}
-              maxLength={max}
-              aria-invalid={invalid || undefined}
-              onChange={(event) => {
-                setName(event.target.value)
-                setInvalid(false)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                  void save()
-                }
-              }}
-            />
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="outline" size="lg" disabled={saving} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="button" size="lg" disabled={saving} onClick={() => void save()}>
-            {saving ? <Loader2Icon className="animate-spin" /> : null}
-            {submitLabel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <div className="grid gap-2">
+        <Label htmlFor="note-template-name">Template name</Label>
+        <Input
+          id="note-template-name"
+          autoFocus
+          value={name}
+          maxLength={TEMPLATE_NAME_MAX}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            setName(event.target.value)
+            setInvalid(false)
+          }}
+        />
+      </div>
+    </FormDropdown>
   )
 }
 
 /**
- * Edit author: read from the link and editable (Tyler, 20 Oct 2026: "Read
- * from link but I can edit it"). Notes group by the name, so typing the same
- * name on a channel and an X account puts them in one row of Authors. An
- * empty name takes the author off.
+ * The author's name and handle, in the box the Author line of Details opens:
+ * read from the link and editable (Tyler, 20 Oct 2026: "Read from link but I
+ * can edit it"). Each saves when it is left, and an unchanged one sends
+ * nothing. Notes group by the name, so the same name on a channel and an X
+ * account is one author. An empty name takes the author off.
  */
-function AuthorDialog({
-  open,
-  name: startName,
-  handle: startHandle,
-  onClose,
+function AuthorFields({
+  noteId,
+  name: savedName,
+  handle: savedHandle,
   onSave,
 }: {
-  open: boolean
+  noteId: string
   name: string
   handle: string
-  onClose: () => void
-  onSave: (name: string, handle: string) => Promise<boolean>
+  onSave: (name: string, handle: string) => void
 }) {
-  const [name, setName] = React.useState(startName)
-  const [handle, setHandle] = React.useState(startHandle)
-  const [saving, setSaving] = React.useState(false)
-  const [wasOpen, setWasOpen] = React.useState(open)
-  if (wasOpen !== open) {
-    setWasOpen(open)
-    if (open) {
-      setName(startName)
-      setHandle(startHandle)
-    }
+  const [name, setName] = React.useState(savedName)
+  const [handle, setHandle] = React.useState(savedHandle)
+  // What the server answered may be tidier than what was typed. Each box
+  // follows its own answer, so a name's save never wipes a handle being typed.
+  const [wasName, setWasName] = React.useState(savedName)
+  if (wasName !== savedName) {
+    setWasName(savedName)
+    setName(savedName)
   }
-  async function save() {
-    setSaving(true)
-    await onSave(name, handle)
-    setSaving(false)
+  const [wasHandle, setWasHandle] = React.useState(savedHandle)
+  if (wasHandle !== savedHandle) {
+    setWasHandle(savedHandle)
+    setHandle(savedHandle)
+  }
+  const save = () => {
+    if (name.trim() === savedName && handle.trim() === savedHandle) return
+    onSave(name, handle)
+  }
+  const leaveOnEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") event.currentTarget.blur()
   }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && !saving) onClose()
-      }}
-    >
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Edit author</DialogTitle>
-          <DialogDescription>
-            Notes with the same author name sit together in Authors, whichever site they came from.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="note-author-name">Name</Label>
-            <Input
-              id="note-author-name"
-              value={name}
-              maxLength={AUTHOR_NAME_MAX}
-              placeholder="Marques Brownlee"
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="note-author-handle">Handle</Label>
-            <Input
-              id="note-author-handle"
-              value={handle}
-              maxLength={AUTHOR_HANDLE_MAX}
-              placeholder="@mkbhd"
-              onChange={(event) => setHandle(event.target.value)}
-            />
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="outline" size="lg" disabled={saving} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="button" size="lg" disabled={saving} onClick={() => void save()}>
-            {saving ? <Loader2Icon className="animate-spin" /> : null}
-            Save changes
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <div className="grid gap-2">
+        <Label htmlFor={`note-author-name-${noteId}`}>Name</Label>
+        <Input
+          id={`note-author-name-${noteId}`}
+          value={name}
+          maxLength={AUTHOR_NAME_MAX}
+          placeholder="Marques Brownlee"
+          onChange={(event) => setName(event.target.value)}
+          onBlur={save}
+          onKeyDown={leaveOnEnter}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`note-author-handle-${noteId}`}>Handle</Label>
+        <Input
+          id={`note-author-handle-${noteId}`}
+          value={handle}
+          maxLength={AUTHOR_HANDLE_MAX}
+          placeholder="@mkbhd"
+          onChange={(event) => setHandle(event.target.value)}
+          onBlur={save}
+          onKeyDown={leaveOnEnter}
+        />
+      </div>
+    </>
   )
 }
-

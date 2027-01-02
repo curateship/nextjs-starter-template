@@ -40,7 +40,7 @@ import { CharacterCount } from "@/components/shared/character-count"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyBoxRow, PropertyFact, PropertyMenuRow, PropertyRows, PropertySaveRow } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordNotice } from "@/components/shared/record-status"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -102,8 +102,9 @@ type EventRecordProps = {
  * people on its list, cancelling it, and putting it in a festival ask first or
  * have a door of their own.
  *
- * Details holds every single value, the write-up included. Sign-ups, Later
- * dates and People are cards of their own, because they are lists.
+ * Details holds every single value, the write-up included, in three tabs:
+ * General, When and Page. Sign-ups, Later dates and People are cards of their
+ * own, because they are lists.
  */
 export function EventRecord({
   eventId,
@@ -410,7 +411,14 @@ function EventForm({ data, categories, work, actionsOf, onSaved, onOpenEvent }: 
                 </span>
               </RecordNotice>
             ) : null}
-            <RecordDetails storageId="event-details">
+            <RecordDetails
+              storageId="event-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  openWhen: openRow === "title" || openRow === "tickets",
+                  lines: (
               <PropertyRows>
                 <PropertyTextRow
                   {...rowState("title")}
@@ -594,8 +602,14 @@ function EventForm({ data, categories, work, actionsOf, onSaved, onOpenEvent }: 
                 />
                 <ListingPhotosRow name="Cover photo" main="cover photo" featuredImage={coverImage} gallery={[]} max={0} onFeaturedImage={setCoverImage} onGallery={() => undefined} />
               </PropertyRows>
-            </RecordDetails>
-            <RecordGroup storageId="event-when" icon={<CalendarDaysIcon />} title="When" openWhen={openRow === "start" || openRow === "end" || openRow === "repeat"}>
+                  ),
+                },
+                {
+                  key: "when",
+                  name: "When",
+                  openWhen: openRow === "start" || openRow === "end" || openRow === "repeat",
+                  lines: (
+              <PropertyRows>
               <EventScheduleRow
                 event={{ id: event.id, title, startDate, startTime }}
                 status={schedule}
@@ -666,8 +680,15 @@ function EventForm({ data, categories, work, actionsOf, onSaved, onOpenEvent }: 
                   <EventRepeatFields repeat={repeat} startDate={startDate} disabled={false} onChange={setRepeat} />
                 )}
               </PropertyBoxRow>
-            </RecordGroup>
-            <RecordGroup storageId="event-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
+              </PropertyRows>
+                  ),
+                },
+                {
+                  key: "page",
+                  name: "Page",
+                  openWhen: openRow === "page-address",
+                  lines: (
+              <PropertyRows>
               <PropertyTextRow
                 icon={<TextIcon />}
                 label="Summary"
@@ -699,7 +720,11 @@ function EventForm({ data, categories, work, actionsOf, onSaved, onOpenEvent }: 
                 title={title}
                 hint="The part after /events/ in the event's address. Changing it changes the address. Old links forward to the new one."
               />
-            </RecordGroup>
+              </PropertyRows>
+                  ),
+                },
+              ]}
+            />
             <PanelCard
               storageId="event-sign-ups"
               icon={<TicketCheckIcon />}

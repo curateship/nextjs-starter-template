@@ -23,9 +23,9 @@ import { BoardRight, DayMenu, DayMiddle, DayRight, StartWorkoutButton } from "@/
 import { NewWeighIn } from "@/components/fitness/progress/new-weigh-in"
 import { ProgressTools } from "@/components/fitness/progress/progress-tools"
 import { ProgressMiddle, ProgressRight } from "@/components/fitness/progress/progress-views"
-import { UnderlineTabs } from "@/components/fitness/underline-tabs"
 import { WorkoutMiddle, WorkoutRight } from "@/components/fitness/workout/logger-views"
 import { WorkoutBar } from "@/components/fitness/workout/workout-bar"
+import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { RightCoverProvider, RightPanelCover } from "@/components/shared/notes/page-cover"
 import { PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -211,8 +211,7 @@ export function ProgramDashboard({ page: loaded, search }: { page: ProgramPage; 
                   <PanelHeader className="px-5 @max-2xl:flex-wrap @max-2xl:gap-y-0 @max-2xl:pt-0">
                     <div className="flex min-w-0 flex-1 items-center self-stretch @max-2xl:min-h-12 @max-2xl:basis-full">
                       <PanelReopenButton side="left" label="Show the program" />
-                      <UnderlineTabs
-                        label="View"
+                      <DashboardTabs
                         value={coming ?? view}
                         onValueChange={(next) => switchView(next as ProgramView)}
                         tabs={PROGRAM_VIEWS.map((entry) => ({ value: entry, label: PROGRAM_VIEW_LABELS[entry] }))}

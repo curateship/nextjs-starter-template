@@ -95,7 +95,7 @@ describe("the columns", () => {
     const one = { ...video("one", null), channelName: "@deskfit" }
     const columns = findColumns([one])
     expect(columns.slice(0, 2).map((column) => column.label)).toEqual(["Creator", "Score"])
-    draw(columns[0].cell({ ...one, id: one.key }))
+    draw(columns[0].cell?.({ ...one, id: one.key }))
     expect(container.textContent).toBe("@deskfit")
     expect(columns.some((column) => column.key === "outlier")).toBe(false)
     expect(findColumns([{ ...one, outlier: { times: 12, typicalViews: 800 } }]).some((column) => column.key === "outlier")).toBe(true)

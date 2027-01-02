@@ -4,17 +4,29 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const drawn = vi.hoisted(() => ({ layoutKey: "", bare: false, right: false, panel: null as null | Record<string, unknown> }))
+const drawn = vi.hoisted(() => ({ layoutKey: "", bare: false, right: false, panel: null as null | Record<string, unknown>, tabs: null as null | DashboardListTabs }))
 vi.mock("@/components/shared/three-panels", () => ({
   middleGutterClassName: "",
-  ThreePanels: ({ layoutKey, left, middle, right }: { layoutKey: string; left: { content: React.ReactNode }; middle: { bare: boolean }; right?: unknown }) => {
+  ThreePanels: ({ layoutKey, left, middle, right }: { layoutKey: string; left: { content: React.ReactNode }; middle: { bare: boolean; content: React.ReactNode }; right?: unknown }) => {
     Object.assign(drawn, { layoutKey, bare: middle.bare, right: Boolean(right) })
-    return <>{left.content}</>
+    return (
+      <>
+        {left.content}
+        {middle.content}
+      </>
+    )
   },
 }))
 vi.mock("@/components/shared/three-panel/page-panel", () => ({
   DashboardPagePanel: (props: Record<string, unknown>) => {
     drawn.panel = props
+    return null
+  },
+}))
+
+vi.mock("@/components/shared/three-panel/list-tabs", () => ({
+  ListTabsProvider: ({ value }: { value: DashboardListTabs | null }) => {
+    drawn.tabs = value
     return null
   },
 }))
@@ -27,6 +39,7 @@ vi.mock("@tanstack/react-router", async (original) => ({
 
 import { ThreePanelDashboard, useDashboard } from "@/components/shared/three-panel/dashboard"
 import type { DashboardsBlockRows } from "@/components/shared/three-panel/dashboards-block"
+import type { DashboardListTabs } from "@/components/shared/three-panel/list-tabs"
 import { panelLayoutKey } from "@/lib/layout/panel-layout"
 
 /** What changes in the shared frame: own widths, no count on Overview, no signal, or a list that needs no card or no record beside it. */
@@ -112,6 +125,28 @@ it("draws a list on a card beside its record, unless the list says otherwise", a
   // With widths of its own, a list with no record beside it takes Overview's.
   const own = { lists: "own-1", overview: "own-overview-1" }
   expect(await frameOf("flows", { bare: true, hasRight: false }, own)).toEqual({ layoutKey: "own-overview-1", bare: true, right: false })
+})
+
+it("keeps the dragged tabs of every row, when more than one row has tabs", async () => {
+  const saved: unknown[] = []
+  const dash = {
+    section: "trips",
+    showing: true,
+    search: {},
+    api: { page: {} },
+    read: { page: { coverUrl: null }, sections: { hidden: [], order: [], tabs: ["sounds", "backgrounds", "past", "open"] } },
+    widgets: { layout: null, error: null, change: () => undefined, retry: () => undefined },
+    menu: { openAt: () => undefined },
+    place: null,
+    changeSections: (change: unknown) => saved.push(change),
+    setRightSpot: () => undefined,
+    recall: () => ({}),
+  } as never
+  const tabs = ["open", "past"].map((key) => ({ key, label: key }))
+  await draw({ dash, listTabs: { name: "Trips", tabs, shown: 2, onPick: () => undefined } })
+  expect(drawn.tabs!.tabs.map((tab) => tab.key)).toEqual(["past", "open"])
+  drawn.tabs!.onReorder!(["open", "past"])
+  expect(saved).toEqual([{ tabs: ["sounds", "backgrounds", "open", "past"] }])
 })
 
 it("hides and moves no row while it is read only", async () => {

@@ -111,7 +111,7 @@ export function AccountRecord({
             label: `Open on ${words.app}`,
             short: words.app,
             icon: ExternalLinkIcon,
-            act: () => void window.open(profileUrl(tally.handle, tally.network), "_blank", "noopener,noreferrer"),
+            href: profileUrl(tally.handle, tally.network),
           },
         ]),
     ...(waiting ? [] : [{ tick: "formats", label: "Find formats", icon: SparklesIcon, busy: finding, act: findFormats }]),

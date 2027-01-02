@@ -1,3 +1,4 @@
+// The rule is off for this file: the `useTheme` hook is exported beside the `ThemeProvider` whose context it reads.
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react"
 

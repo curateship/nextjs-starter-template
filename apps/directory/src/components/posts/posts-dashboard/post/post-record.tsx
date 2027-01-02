@@ -6,7 +6,6 @@ import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ViewsCard } from "@/components/directory/views-card"
 import { PostEditorWords, PostOutline, usePostEditor, wordsText } from "@/components/posts/post-document-editor"
-import { PostCoverCard } from "@/components/posts/posts-dashboard/post/post-cover-card"
 import { PostDetails, type PostRow, type PostRowState } from "@/components/posts/posts-dashboard/post/post-details"
 import { PostGoogleCard } from "@/components/posts/posts-dashboard/post/post-google-card"
 import { postLine, postStatus, PostNotices } from "@/components/posts/posts-dashboard/post/post-parts"
@@ -144,7 +143,8 @@ function PostSheet({
   }
   React.useEffect(() => {
     if (!startAt) return
-    if (startAt === "cover") document.getElementById("post-cover-photo")?.scrollIntoView({ block: "center" })
+    // A moment later, once its tab of Details is the one showing: a hidden line can't be scrolled to.
+    if (startAt === "cover") window.setTimeout(() => document.getElementById("post-cover-photo")?.scrollIntoView({ block: "center" }), 50)
     onStarted?.()
   }, [startAt, onStarted])
   const handle = usePostEditor({ value: data.working.body, onChange: (body) => set({ body }), disabled: locked })
@@ -303,7 +303,6 @@ function PostSheet({
   const details = <PostDetails form={form} categories={categories} rowState={rowState} onStage={moveTo} />
   const cards = (
     <>
-      <PostCoverCard form={form} rowState={rowState} />
       <PostPlaceCard form={form} />
       <PostGoogleCard form={form} />
       <ListingCustomCards noun="post" sections={data.sections} values={draft.customValues} onChange={(customValues) => set({ customValues })} />

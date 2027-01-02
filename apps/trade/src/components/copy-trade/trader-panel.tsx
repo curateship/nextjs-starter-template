@@ -11,7 +11,8 @@ import {
   TraderNotes,
   TraderPositions,
   TraderResults,
-  TraderWarnings,
+  resultsTab,
+  useWarningsTab,
 } from "@/components/copy-trade/trader-cards"
 import { useTrader } from "@/components/copy-trade/use-trader"
 import { useTraderCopies } from "@/components/copy-trade/use-trader-copies"
@@ -64,6 +65,7 @@ export function TraderPanel({
   onOpenCopy: (id: string) => void
 }) {
   const { detail, error, retry, positions, positionsError, retryPositions } = useTrader(address, refreshes)
+  const warnings = useWarningsTab({ trader: detail, period, positions })
   const mine = useTraderCopies(address, refreshes)
   const { retry: readCopiesAgain } = mine
   const changed = React.useCallback(async () => {
@@ -132,19 +134,24 @@ export function TraderPanel({
             {leftWinners && mine.copies?.running.length ? (
               <RecordNotice>{`You copy this trader, and they no longer pass Winners' rules. ${leftWinners}`}</RecordNotice>
             ) : null}
-            <TraderDetails trader={detail} filing={filing} />
-            <TraderResults trader={detail} period={period}>
-              {speed ? (
-                <PropertyFact
-                  icon={<HourglassIcon />}
-                  label="Copy speed"
-                  tip={`The typical of the ${speed.trades.toLocaleString("en-US")} ${speed.trades === 1 ? "trade" : "trades"} you copied: how long after the trader, and how far your price was from theirs. A plus is worse than theirs.`}
-                  value={`${speedText(speed.laterMs)} later, ${awayText(speed.priceAway)}`}
-                />
-              ) : null}
-            </TraderResults>
+            <TraderDetails
+              trader={detail}
+              filing={filing}
+              results={resultsTab(
+                <TraderResults trader={detail} period={period}>
+                  {speed ? (
+                    <PropertyFact
+                      icon={<HourglassIcon />}
+                      label="Copy speed"
+                      tip={`The typical of the ${speed.trades.toLocaleString("en-US")} ${speed.trades === 1 ? "trade" : "trades"} you copied: how long after the trader, and how far your price was from theirs. A plus is worse than theirs.`}
+                      value={`${speedText(speed.laterMs)} later, ${awayText(speed.priceAway)}`}
+                    />
+                  ) : null}
+                </TraderResults>
+              )}
+              warnings={warnings}
+            />
             <HadYouCopiedCard copies={mine} />
-            <TraderWarnings trader={detail} period={period} positions={positions} />
             <TraderPositions positions={positions} error={positionsError} onRetry={retryPositions} />
             <TraderLinkedWallets trader={detail} onOpen={onOpenTrader} />
             <TraderMonths key={address} trader={detail} day={day} onPickDay={onPickDay} />

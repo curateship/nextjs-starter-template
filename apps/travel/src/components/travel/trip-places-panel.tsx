@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeftIcon, BookmarkMinusIcon, BookmarkPlusIcon, CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-react"
+import { BookmarkMinusIcon, BookmarkPlusIcon, CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
@@ -7,6 +7,7 @@ import { CrmTable, CrmGroupRow, CrmTableRow, MainCell } from "@/components/crm/c
 import { dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
+import { HeaderBack } from "@/components/shared/header-back"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import type { RecordAction } from "@/components/shared/record-footer"
 import { useRowActions } from "@/components/shared/three-panel/row-actions"
@@ -15,7 +16,7 @@ import { AddToDay, addToDayAction } from "@/components/travel/add-to-day"
 import { addToAnotherTripAction } from "@/components/travel/add-to-trip"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { RenameCell } from "@/components/travel/cells"
-import { HoldRows, holdMark } from "@/components/travel/hold-rows"
+import { HoldRows, holdMark } from "@/components/shared/hold-rows"
 import { NewPlace } from "@/components/travel/new-place"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { NoSignalLine } from "@/components/travel/no-signal-line"
@@ -37,7 +38,6 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell, TableRow } from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { changeSavedPlaceList } from "@/lib/api/travel/saved-places"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
@@ -246,17 +246,10 @@ export function TripPlacesPanel() {
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
         tabs={
-          <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-center gap-1">
             <PanelReopenButton side="left" label="Show the trip details" />
             {/* The same arrow the trip's own header has (Tyler, 1 Jan 2027: "this should just be an arrow back"). */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" aria-label="Back to the trip" className="-ml-1 shrink-0 rounded-lg" onClick={() => list?.show(null)}>
-                  <ArrowLeftIcon className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Back to the trip</TooltipContent>
-            </Tooltip>
+            <HeaderBack label="Back to the trip" onClick={() => list?.show(null)} />
             <h2 className={cn(dashboardCardHeadingClassName, "truncate")}>{name}</h2>
           </span>
         }

@@ -21,6 +21,10 @@ import {
  * `short` writes the month as three letters, "Nov 10, 2026", for a narrow
  * place such as a widget's ⋮ (Tyler, 10 Nov 2026: "shorten the month text to
  * something like November to Nov").
+ *
+ * An app that writes its dates the other way round asks for it: `dayFirst`
+ * writes "4 Jan 2027", and `weekStartsOn` 1 puts Monday first. `from` and `to`
+ * grey the days outside them, and `month` is the one it opens on.
  */
 export function DatePicker({
   value,
@@ -32,6 +36,11 @@ export function DatePicker({
   defaultOpen = false,
   onOpenChange,
   short = false,
+  dayFirst = false,
+  weekStartsOn,
+  from,
+  to,
+  month,
   "aria-invalid": ariaInvalid,
 }: {
   value: Date | undefined
@@ -43,6 +52,11 @@ export function DatePicker({
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
   short?: boolean
+  dayFirst?: boolean
+  weekStartsOn?: 0 | 1
+  from?: Date
+  to?: Date
+  month?: Date
   "aria-invalid"?: boolean
 }) {
   const [open, setOpenState] = React.useState(defaultOpen)
@@ -67,13 +81,16 @@ export function DatePicker({
           )}
         >
           <CalendarIcon className="size-4 text-muted-foreground" />
-          {value ? format(value, short ? "MMM d, yyyy" : "PPP") : placeholder}
+          {value ? format(value, dayFirst ? "d MMM yyyy" : short ? "MMM d, yyyy" : "PPP") : placeholder}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
           autoFocus
+          weekStartsOn={weekStartsOn}
+          defaultMonth={month}
+          disabled={[...(from ? [{ before: from }] : []), ...(to ? [{ after: to }] : [])]}
           selected={value}
           onSelect={(date) => {
             onChange(date)

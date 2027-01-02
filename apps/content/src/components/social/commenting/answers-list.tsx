@@ -109,7 +109,7 @@ export function AnswersList<Box extends object>({
     const { opens, url } = row
     return [
       ...(opens ? [{ tick: "ours", label: "sent" in opens ? "Show what it answers" : "Show your post", short: "Yours", icon: MessageSquareTextIcon, primary: true, act: () => onOpen(opens, row.projectId) }] : []),
-      ...(url ? [{ tick: "open", label: `Open on ${networkName}`, short: "Open", icon: ExternalLinkIcon, act: () => void window.open(url, "_blank", "noopener,noreferrer") }] : []),
+      ...(url ? [{ tick: "open", label: `Open on ${networkName}`, short: "Open", icon: ExternalLinkIcon, href: url }] : []),
     ]
   }
   const shownRow = rows.find((row) => row.id === list.openId) ?? null

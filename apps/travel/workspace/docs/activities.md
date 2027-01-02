@@ -8,7 +8,7 @@ activity opens on arrival, and another opens when its card is clicked.
 The panel is drawn as every open record is (the shell's `RecordFrame`, [Three-panel
 pieces](../../../../docs/shell/three-panel-pieces.md)). The header holds the type's
 icon, the activity's name, and a dot for whether it is done. Under it, top to
-bottom: the Details card, the Contact card, the Quick notes card, then the
+bottom: the Details card, with Contact as a tab of it, the Quick notes card, then the
 footer with Mark done, Add tips and a ⋮. The details moved there out of the ⋮ on 20 Dec 2026 (task
 "Misc 3": "Move all these out of the 2 dot dropdown into the right panel"), and
 took the shared cards on 1 Jan 2027 (task "Trips 4"). The header has no ⋮.
@@ -139,7 +139,7 @@ the trip page.
 
 ## The details
 
-The activity's details sit in two cards above the notes, one line each, the same
+The activity's details sit in one Details card above the notes, one line each, the same
 lines every open record has (the shell's `property-rows.tsx`). Travel's own kinds
 of line are in `record-lines.tsx`, and the activity's are put together in
 `activity-details.tsx`.
@@ -153,10 +153,13 @@ of line are in `record-lines.tsx`, and the activity's are put together in
   on a 30-day trip, opens scrolled to the ticked row. A typed value opens a
   small box with its fields. Escape closes that box.
 - Every field saves itself. There is no Save button.
-- **The Contact card** holds Address, Website, Menu and Phone when at least three of
-  them show. With fewer they are lines in Details. Website, Menu and Phone show only
-  when they have something. Which of the two it is stays put until another activity
-  opens, so a line never moves while it is being typed in.
+- **The Contact tab** of Details holds Address, Website, Menu and Phone when at least three of
+  them show (Tyler, 1 Jan 2027: "Combine relevant blocks into one big block with horizontal
+  tabs"). The first tab is then General, with every other line. With fewer there are no tabs,
+  and they are lines among the rest. Website, Menu and Phone show only when they have
+  something. Which of the two it is stays put until another activity opens, so a line never
+  moves while it is being typed in. The tabs are pills or underlined, as Settings → Styling →
+  Dashboard tabs says, and the one picked last is the one the next activity opens on.
 - **With no signal** the lines still show what they hold, and nothing opens but
   Address. It opens to read when anything is saved about the place: the address,
   Google's rating, the opening hours, and the website, menu and phone as links,

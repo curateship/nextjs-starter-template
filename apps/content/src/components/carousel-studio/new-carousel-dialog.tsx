@@ -119,7 +119,7 @@ export function NewCarouselPopover({
       {/* A box of its own to sit under, since a menu's button may draw no element it can measure. */}
       <PopoverAnchor className="inline-flex">{children}</PopoverAnchor>
       {/* As wide as New project's and Create video's popovers (Tyler, 28 Nov 2026: "reduce popover width"). */}
-      <PopoverContent side="bottom" align={align} className="w-80 max-w-[calc(100vw-1rem)] p-3">
+      <PopoverContent side="bottom" align={align} className="w-80 max-w-[calc(100vw-1rem)]">
         {/* Mounted only while open, so each opening starts blank. */}
         {open ? (
           <NewCarouselForm
@@ -260,7 +260,7 @@ function NewCarouselForm({
   const dirty = Boolean(name.trim() || (words.trim() && words !== startTopic.slice(0, 300)) || link.trim() || videoId)
 
   const popover = frame === "popover"
-  // In a popover the tabs fill its width, as New video's Shape does.
+  // In a popover the tabs share its width: at their own widths the three of "Start from" are wider than it.
   const tabsClass = popover ? "w-full" : undefined
   // In the narrow popover every tab gives way rather than pushing the fields past its edge.
   const triggerClass = popover ? "min-w-0 flex-1 px-1.5" : undefined

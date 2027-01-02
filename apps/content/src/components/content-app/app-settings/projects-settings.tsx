@@ -126,7 +126,7 @@ export function ProjectsSettings({ ask, onAsked }: Asked) {
           icon={<KeyRoundIcon />}
           tip="Claude Code reads your video drafts with this key, and saves their cuts, subtitles, text, description and name. It can't export, post, archive or delete anything, and it waits while a draft is open in the editor."
         >
-          <Claude />
+          {(frame) => <Claude frame={frame} />}
         </SettingViewRow>
       </MenuBand>
       <MenuBand storageId="content-settings-research" icon={<SearchIcon />} title="Research" openWhen={asked("research")}>

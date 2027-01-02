@@ -31,11 +31,11 @@ import { OneLine } from "@/components/travel/one-line"
 import { NightsField } from "@/components/travel/place-choices"
 import { shortAddress } from "@/components/travel/place-details"
 import { LinkField, PhoneField } from "@/components/travel/place-link-fields"
-import { BoxLine, ChoiceLine, DayLine, DoneLine, TickLine, TypeLine, useContactCard, Value, VALUE_LINK } from "@/components/travel/record-lines"
+import { BoxLine, ChoiceLine, DayLine, DoneLine, generalTab, TickLine, TypeLine, useContactTab, Value, VALUE_LINK } from "@/components/travel/record-lines"
 import { SavingInput } from "@/components/travel/saving-fields"
 import { RatingValue } from "@/components/travel/stars"
 import { StartTimeField } from "@/components/travel/start-time-field"
-import { TodayChip } from "@/components/travel/today-chip"
+import { TodayChip } from "@/components/shared/today-chip"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDayPlan } from "@/components/travel/use-day-plan"
@@ -61,7 +61,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 const NO_PART = "any"
 
 /**
- * The open activity's Details and Contact cards, one line for each detail
+ * The open activity's Details, with Contact as a tab of it, one line for each detail
  * (task "Misc 3": "revamp ui"; the shared cards since Travel trips 4, part 6).
  * Status is first and the photos are last. A line with choices drops them in
  * one click; a typed value opens a small box. Every field saves itself. With
@@ -76,15 +76,17 @@ export function ActivityDetails({ activity, done, onDone }: { activity: Activity
   const mustDo = useShownValue(activity.mustDo, (next) => save({ mustDo: next }))
   const type = typeOf(activity, typesById)
   const rows = useShorterPanel(activity, type, canRate(activity, trip))
-  const contact = useContactCard(useContactLines(activity, { place: rows.place, closed: readOnly }))
+  const contact = useContactTab(useContactLines(activity, { place: rows.place, closed: readOnly }))
   const time = activity.startTime ? formatTime(activity.startTime) : null
   const length = activity.durationMinutes === null ? null : formatMinutes(activity.durationMinutes)
   const nights = activity.nights ? nightsWords(activity.nights) : null
   const timeMain = time ?? length ?? nights
 
   return (
-    <>
-      <RecordDetails storageId="travel-activity-details">
+    <RecordDetails
+      storageId="travel-activity-details"
+      tabs={[
+        generalTab(
         <PropertyRows>
           <DoneLine done={done} readOnly={readOnly} onPress={onDone} />
           <BeenHereLine activityId={activity.id} />
@@ -133,7 +135,7 @@ export function ActivityDetails({ activity, done, onDone }: { activity: Activity
             />
           ) : null}
           <DayFacts activity={activity} />
-          {contact.inDetails}
+          {contact.inGeneral}
           {rows.place && activity.place ? <InPlacesLine activity={activity} /> : null}
           <BoxLine
             icon={<BanknoteIcon />}
@@ -148,9 +150,10 @@ export function ActivityDetails({ activity, done, onDone }: { activity: Activity
           {rows.showMore ? <ShowMore onClick={rows.showMore} /> : null}
           <PhotosLine activity={activity} />
         </PropertyRows>
-      </RecordDetails>
-      {contact.card}
-    </>
+        ),
+        contact.tab,
+      ]}
+    />
   )
 }
 

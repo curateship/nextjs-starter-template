@@ -2,6 +2,7 @@ import * as React from "react"
 import { PauseIcon, PlayIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Meter } from "@/components/ui/meter"
 import {
   cancelUpload,
   pauseUpload,
@@ -105,19 +106,7 @@ function UploadRow({ upload }: { upload: QueuedUpload }) {
         ) : null}
       </div>
       {upload.pausable ? (
-        <div
-          className="h-1 overflow-hidden rounded-full bg-muted"
-          role="progressbar"
-          aria-label={`${upload.name} uploaded`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-        >
-          <div
-            className="h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
+        <Meter progress size="sm" value={percent} label={`${upload.name} uploaded`} />
       ) : null}
     </div>
   )

@@ -1,10 +1,11 @@
 import type * as React from "react"
-import { CalendarIcon, ClockIcon, MessageSquareTextIcon, ReplyIcon, TriangleAlertIcon } from "lucide-react"
+import { CalendarIcon, CircleDotIcon, CircleHelpIcon, ClockIcon, MessageSquareTextIcon, ReplyIcon, TriangleAlertIcon, VoteIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
-import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyDate, PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -86,6 +87,7 @@ export function PostedRecord({
   checkedAt,
   notice,
   words,
+  poll,
   children,
   replies,
   actions,
@@ -99,7 +101,9 @@ export function PostedRecord({
   notice?: React.ReactNode
   /** What it says and what went up with it. */
   words: React.ReactNode
-  /** Cards only some posts have, such as a poll's votes. */
+  /** A poll that went up with it: the second tab of The post. */
+  poll?: Poll | null
+  /** Cards only some posts have, such as an article's chart. */
   children?: React.ReactNode
   /** What people wrote under it, each with a box. Null until a check has read them. */
   replies: { title: string; rows: React.ReactNode[] | null; none: string } | null
@@ -128,9 +132,16 @@ export function PostedRecord({
               <PropertyFact icon={<ClockIcon />} label="Last check" value={checkedAt ? <PropertyDate value={checkedAt} time /> : "Never"} tone={checkedAt ? "plain" : "empty"} tip="Its numbers are read once a day." />
             </PropertyRows>
           </RecordDetails>
-          <PanelCard icon={<MessageSquareTextIcon />} storageId="content-own-post-words" title="The post">
-            <div className="grid gap-3">{words}</div>
-          </PanelCard>
+          {/* The words and the poll are one block, a tab each. A post without a poll has no row of tabs. */}
+          <RecordTabs
+            icon={<MessageSquareTextIcon />}
+            storageId="content-own-post-words"
+            title="The post"
+            tabs={[
+              { key: "words", name: "Words", lines: <div className="grid gap-3">{words}</div> },
+              poll ? { key: "poll", name: "Poll", lines: <PollLines {...poll} /> } : null,
+            ]}
+          />
           {children}
           {replies ? (
             <PanelCard icon={<ReplyIcon />} storageId="content-own-post-replies" title={replies.title} meta={toAnswerText(post.toAnswer) ?? undefined}>
@@ -150,21 +161,19 @@ export function PostedRecord({
   )
 }
 
-/** A poll's answers and what each got. */
-export function PollCard({ question, choices, votes }: { question?: string; choices: string[]; votes: number[] | null }) {
+type Poll = { question?: string; choices: string[]; votes: number[] | null }
+
+/** A poll's answers and what each got, then how many voted. */
+function PollLines({ question, choices, votes }: Poll) {
   const total = votes?.reduce((sum, each) => sum + each, 0) ?? 0
   return (
-    <PanelCard icon={<MessageSquareTextIcon />} storageId="content-own-post-poll" title="Poll" meta={votes ? `${total} ${total === 1 ? "vote" : "votes"}` : "Not read yet"}>
-      <div className="grid gap-1.5">
-        {question ? <p className="text-sm font-medium">{question}</p> : null}
-        {choices.map((choice, index) => (
-          <p key={index} className="flex items-center justify-between gap-2 text-sm">
-            <span className="min-w-0 truncate">{choice}</span>
-            <span className="shrink-0 text-muted-foreground tabular-nums">{votes ? (votes[index] ?? 0) : "Not read yet"}</span>
-          </p>
-        ))}
-      </div>
-    </PanelCard>
+    <PropertyRows>
+      {question ? <PropertyLong icon={<CircleHelpIcon />} label="Question">{question}</PropertyLong> : null}
+      {choices.map((choice, index) => (
+        <PropertyFact key={index} icon={<CircleDotIcon />} label={choice} value={votes ? (votes[index] ?? 0).toLocaleString("en-US") : "Not read yet"} tone={votes ? "plain" : "empty"} />
+      ))}
+      <PropertyFact icon={<VoteIcon />} label="Votes" value={votes ? total.toLocaleString("en-US") : "Not read yet"} tone={votes ? "plain" : "empty"} />
+    </PropertyRows>
   )
 }
 

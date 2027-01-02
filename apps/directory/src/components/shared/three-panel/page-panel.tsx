@@ -2,7 +2,7 @@ import * as React from "react"
 import { PlusIcon } from "lucide-react"
 
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
-import { LockedPageContext } from "@/components/shared/notes/block-card"
+import { HiddenBlocksContext, LockedPageContext } from "@/components/shared/notes/block-card"
 import { MenuPanelRow } from "@/components/shared/notes/menu-views"
 import type { AppBlock } from "@/components/shared/notes/note-block-nodes"
 import { PageCover } from "@/components/shared/notes/page-cover"
@@ -51,6 +51,8 @@ export type HeldWords = {
 /** The header's side space, its collapse button, the + and the ⋮, with the gaps between them. */
 const HEADER_BUTTONS_PX = 116
 
+const NO_BLOCKS: readonly string[] = []
+
 /** `?setting=settings` opens the ⋮ at its Settings tab and no row, for a link that means all of them. */
 const WHOLE_TAB = "settings"
 
@@ -90,6 +92,7 @@ export function DashboardPagePanel({
   blocks = (children) => children,
   readOnly = false,
   held,
+  hiddenBlocks = NO_BLOCKS,
   asked,
 }: {
   title: string
@@ -123,6 +126,8 @@ export function DashboardPagePanel({
   /** Nothing here can be changed for now, such as with no signal. */
   readOnly?: boolean
   held?: HeldWords
+  /** Blocks that stay on the page and are not drawn now, by their node's name (`HiddenBlocksContext`). */
+  hiddenBlocks?: readonly string[]
   /** The row of Settings the address names, or `settings` for the tab itself, which the ⋮ opens at, and what takes it out of the address as the ⋮ closes. */
   asked?: { setting: string; onClosed: () => void } | null
 }) {
@@ -176,7 +181,7 @@ export function DashboardPagePanel({
         // Unlocked just long enough to save the new order, then locked again
         // (Tyler, 15 Nov 2026: "Every block should have this function").
         moveBlock: async (nodeName: string, direction: -1 | 1) => {
-          const body = pageWithBlockMoved(written, nodeName, direction)
+          const body = pageWithBlockMoved(written, nodeName, direction, hiddenBlocks)
           if (body === written) return
           await change({ body }, async () => {
             await api.lock(false)
@@ -211,7 +216,7 @@ export function DashboardPagePanel({
       <div ref={rowRef} className="relative shrink-0">
         <DashboardCardHeader className={cn("gap-1 @max-[11rem]/left-panel:gap-0", page?.coverUrl && "border-b-transparent")}>
           <SidePanelCollapseButton side="left" label="Hide the menu" />
-          <span className={cn("min-w-0 flex-1 truncate pl-1 @max-[11rem]/left-panel:-ml-1 @max-[11rem]/left-panel:text-[0.8125rem]", dashboardCardHeadingClassName)}>
+          <span className={cn("min-w-0 flex-1 truncate pl-1 @max-[11rem]/left-panel:-ml-1 @max-[11rem]/left-panel:text-[0.8125rem] @max-[8.5rem]/left-panel:text-xs @max-[8.5rem]/left-panel:leading-tight @max-[8.5rem]/left-panel:whitespace-normal", dashboardCardHeadingClassName)}>
             {title}
           </span>
           {/* Unseen, it keeps its place, so its form still hangs from the header. */}
@@ -300,6 +305,7 @@ export function DashboardPagePanel({
             {page ? (
               blocks(
                 <LockedPageContext.Provider value={lockedPage}>
+                <HiddenBlocksContext.Provider value={hiddenBlocks}>
                   <SavingDocument
                     // A lock reads again from the start, so the editor and the
                     // lock always agree on what the page holds.
@@ -320,6 +326,7 @@ export function DashboardPagePanel({
                       }
                     }}
                   />
+                </HiddenBlocksContext.Provider>
                 </LockedPageContext.Provider>
               )
             ) : (

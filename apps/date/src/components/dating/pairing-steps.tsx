@@ -7,22 +7,33 @@ import { whenWords } from "./words"
 
 export type PairCode = { code: string; expiresAt: Date }
 
+/** True once the code's time is up, looked at every second. With no code yet, nothing has expired. */
+export function useCodeExpired(code: PairCode | null | undefined): boolean {
+  const now = useNow(1_000)
+  return code ? new Date(code.expiresAt) <= now : false
+}
+
+/** What takes an expired code's place, in the footer of the view that showed it. */
+export function NewCodeButton({ busy, onNew }: { busy: boolean; onNew: () => void }) {
+  return (
+    <Button type="button" size="sm" disabled={busy} onClick={onNew}>
+      {busy ? <Loader2Icon className="animate-spin" /> : <KeyRoundIcon />}
+      New code
+    </Button>
+  )
+}
+
 /**
  * The pair code and what to do on the phone, from putting the Date app on it
  * to switching it on, in the order of `android/README.md`. Once the code's time
- * is up it says so, with New code in its place.
+ * is up it says so, and the view it is in puts New code in its footer.
  */
-export function PairingSteps({ code, busy, onNew }: { code: PairCode; busy: boolean; onNew: () => void }) {
-  const now = useNow(1_000)
-  if (new Date(code.expiresAt) <= now) {
+export function PairingSteps({ code, expired }: { code: PairCode; expired: boolean }) {
+  if (expired) {
     return (
-      <div className="grid justify-items-start gap-2 rounded-lg border p-3 text-sm" role="status">
-        <p>This code has expired.</p>
-        <Button type="button" size="sm" disabled={busy} onClick={onNew}>
-          {busy ? <Loader2Icon className="animate-spin" /> : <KeyRoundIcon />}
-          New code
-        </Button>
-      </div>
+      <p className="text-sm" role="status">
+        This code has expired.
+      </p>
     )
   }
   const origin = typeof window === "undefined" ? "" : window.location.origin

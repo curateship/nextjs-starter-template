@@ -140,7 +140,7 @@ export function HandOverView({
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="hand-over-note" hint="It goes with every task.">
-          Note (optional)
+          Note
         </FieldLabel>
         <Input
           id="hand-over-note"

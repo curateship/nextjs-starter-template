@@ -63,7 +63,7 @@ describe("the list header", () => {
       />
     )
     expect(container.querySelector("input")?.getAttribute("aria-label")).toBe("Search things")
-    const order = ["Mass select", "Filter", "Which list", "New thing"].map((name) => labels().indexOf(name))
+    const order = ["Select", "Filter", "Which list", "New thing"].map((name) => labels().indexOf(name))
     expect(order[0]).toBeGreaterThan(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))
     // Nothing but the list's own rows would make a ⋮, and it has none.

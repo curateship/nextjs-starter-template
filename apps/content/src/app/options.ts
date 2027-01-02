@@ -1,3 +1,5 @@
+// The app's own text faces, on every page (`workspace/docs/text-fonts.md`).
+import "@/components/video-editor/text-fonts.css"
 import type { AppOptions } from "@/lib/app-options"
 import { describePromoNotice } from "@/lib/browser/notices"
 import { MOVED_SETTINGS } from "@/lib/content-app/app-settings"

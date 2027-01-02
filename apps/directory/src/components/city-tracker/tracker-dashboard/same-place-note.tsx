@@ -65,7 +65,7 @@ export function SamePlaceNote({
               {place.matched === "address" ? "Same street address, and a very close name." : "Same website."}
             </span>
             {onAdd ? (
-              <Button type="button" variant="secondary" size="sm" className="mt-1 w-fit" disabled={busy} onClick={() => onAdd(place)}>
+              <Button type="button" variant="outline" size="sm" className="mt-1 w-fit" disabled={busy} onClick={() => onAdd(place)}>
                 Add to this place
               </Button>
             ) : null}

@@ -18,6 +18,8 @@ export function useRowActions() {
 
   const start = async (action: RecordAction) => {
     if (action.refusal) return showErrorToast(action.refusal)
+    // A menu's row is no link, so a page outside the app is opened for it.
+    if (action.href) return void window.open(action.href, "_blank", "noopener,noreferrer")
     if (action.act) return action.act()
     if (action.before && !(await action.before())) return
     setAsking({ action, nth: ++opened.current })

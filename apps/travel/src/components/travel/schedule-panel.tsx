@@ -1,7 +1,5 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import {
-  ArrowLeftIcon,
   ArrowLeftRightIcon,
   BookmarkIcon,
   BookmarkPlusIcon,
@@ -17,7 +15,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
-import { SectionTabs } from "@/components/travel/section-tabs"
+import { SectionTabs } from "@/components/shared/section-tabs"
 import { SuggestTime, type SuggestAt } from "@/components/travel/suggest-time"
 import { useSelectedDays } from "@/components/travel/use-selected-days"
 import { BinDropdown } from "@/components/travel/bin-dropdown"
@@ -56,6 +54,7 @@ import { useKeepTodaysRain } from "@/components/travel/use-keep-todays-rain"
 import { StepArrow } from "@/components/travel/step-arrow"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { HeaderBack } from "@/components/shared/header-back"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
 import { BulkPickRows } from "@/components/shared/three-panel/records-list"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -392,16 +391,7 @@ export function SchedulePanel({
         {/* Back to Trips lives here, not on the left, so it stays with the left panel shut (Tyler, 19 Dec 2026:
             "move the arrow icon to the middle tab"). */}
         <PanelReopenButton side="left" label="Show the trip details" />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button asChild variant="ghost" size="icon" className="-ml-1 shrink-0 rounded-lg">
-              <Link to="/trips" aria-label="Back to trips">
-                <ArrowLeftIcon className="size-4" />
-              </Link>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Back to trips</TooltipContent>
-        </Tooltip>
+        <HeaderBack label="Back to trips" to="/trips" />
         {/* A dropdown when the header is narrow, as the Trips dashboard's sections, so Map and Photos
             stay in reach on a phone (Travel polish part 12). */}
         <SectionTabs
@@ -567,7 +557,7 @@ export function SchedulePanel({
               type="button"
               variant="outline"
               aria-pressed={selecting}
-              aria-label={selecting ? "Hide select" : "Mass select"}
+              aria-label={selecting ? "Hide select" : "Select"}
               className={cn("@max-4xl:w-8 @max-4xl:px-0", selecting && "bg-muted")}
               onClick={() => toggleMassSelect()}
             >

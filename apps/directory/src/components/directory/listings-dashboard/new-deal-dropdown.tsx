@@ -63,7 +63,7 @@ export function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Prom
             <NewText
               form={form}
               name="title"
-              label="Title"
+              label="Name"
               hint="It starts today as a draft."
               max={MAX_PROMOTION_TITLE}
               example="Two-for-one pasta Tuesdays"

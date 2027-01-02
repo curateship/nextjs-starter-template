@@ -55,3 +55,16 @@ it("has a row for its tabs between the header and the body, and no empty one wit
   expect(after(slot("dashboard-card-header")!, tabs)).toBe(true)
   expect(after(tabs, host.querySelector("[data-side-panel-body]")!)).toBe(true)
 })
+
+it("draws the shared back arrow in the avatar's place, and a click on it goes back", async () => {
+  const leave = vi.fn()
+  await draw({ back: { label: "Back to the emails", onClick: leave } })
+  const arrow = slot("header-back") as HTMLButtonElement
+  expect(arrow.getAttribute("aria-label")).toBe("Back to the emails")
+  expect(slot("avatar")).toBeNull()
+  await act(async () => arrow.click())
+  expect(leave).toHaveBeenCalledTimes(1)
+
+  await draw({})
+  expect(slot("header-back")).toBeNull()
+})

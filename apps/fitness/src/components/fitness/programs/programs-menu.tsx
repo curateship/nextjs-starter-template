@@ -112,7 +112,7 @@ const ON_OFF = [
   { value: "off", label: "Off" },
 ]
 const SEXES = [
-  { value: "none", label: "Not set" },
+  { value: "none", label: "None" },
   { value: "male", label: "Male" },
   { value: "female", label: "Female" },
 ]
@@ -140,7 +140,7 @@ function AdminRows() {
             id="fitness-sex"
             icon={<VenusAndMarsIcon />}
             label="Sex"
-            tip="For everybody on the site. Only used to compare an exercise with others of the same size and sex. Not set hides those comparisons."
+            tip="For everybody on the site. Only used to compare an exercise with others of the same size and sex. None hides those comparisons."
             value={SEXES.find((each) => each.value === (data.workouts.sex ?? "none"))?.label}
             empty={!data.workouts.sex}
             options={SEXES}
@@ -284,37 +284,42 @@ function CalendarFeedRow() {
         <DropdownView
           title="Calendar feed"
           tip="Your planned workouts in Google Calendar or Apple Calendar. It only goes one way: moving an event there doesn't move the workout. The address is yours alone."
+          // The buttons are in the grey footer, as in every dropdown (Tyler, 1 Jan 2027).
+          footer={
+            !read.data ? undefined : url ? (
+              <>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => change("off")}>
+                  Turn off
+                </Button>
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => change("reset")}>
+                  <RefreshCwIcon />
+                  New address
+                </Button>
+              </>
+            ) : (
+              <Button type="button" size="sm" disabled={busy} onClick={() => change("reset")}>
+                Turn on
+              </Button>
+            )
+          }
           onLeave={leave}
         >
           {!read.data ? (
             <Reading error={read.error} onRetry={read.retry} />
           ) : url ? (
-            <>
-              <div className="grid gap-2">
-                <FieldLabel htmlFor={addressId} hint="Paste it into Google Calendar, Other calendars, From URL.">
-                  Your address
-                </FieldLabel>
-                <div className="flex gap-2">
-                  <Input id={addressId} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
-                  <Button type="button" variant="outline" size="icon" aria-label="Copy the address" onClick={() => void copy()}>
-                    <CopyIcon />
-                  </Button>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => change("reset")}>
-                  <RefreshCwIcon />
-                  New address
-                </Button>
-                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => change("off")}>
-                  Turn off
+            <div className="grid gap-2">
+              <FieldLabel htmlFor={addressId} hint="Paste it into Google Calendar, Other calendars, From URL.">
+                Your address
+              </FieldLabel>
+              <div className="flex gap-2">
+                <Input id={addressId} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
+                <Button type="button" variant="outline" size="icon" aria-label="Copy the address" onClick={() => void copy()}>
+                  <CopyIcon />
                 </Button>
               </div>
-            </>
+            </div>
           ) : (
-            <Button type="button" size="sm" className="w-fit" disabled={busy} onClick={() => change("reset")}>
-              Turn on
-            </Button>
+            <p className="text-sm text-muted-foreground">The feed is off.</p>
           )}
         </DropdownView>
       )}

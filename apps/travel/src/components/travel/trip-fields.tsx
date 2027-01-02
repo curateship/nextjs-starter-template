@@ -29,7 +29,7 @@ import { daysThatGo, RemoveDaysView, type LostCards } from "@/components/travel/
 import { RepeatsList } from "@/components/travel/repeats-list"
 import { SavingInput } from "@/components/travel/saving-fields"
 import { useZoneRows, ZoneChoices } from "@/components/travel/time-zone-select"
-import { TripCover, coverWords } from "@/components/travel/trip-cover"
+import { coverWords, useTripCover } from "@/components/travel/trip-cover"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { useTrip } from "@/components/travel/trip-context"
 import { TagTicks } from "@/components/travel/trip-tags"
@@ -85,9 +85,22 @@ type TripField = {
       form?: boolean
       /** Has a lot in it, so in Trip settings it takes the dropdown's place under a back arrow. */
       panel?: boolean
-      /** `frame` puts the field's name over it where the dropdown has none of its own. */
-      view: (how: { leave: () => void; frame: (content: React.ReactNode) => React.ReactNode }) => React.ReactNode
+      /**
+       * `frame` puts the field's name over it where the dropdown has none of its own. A button that belongs at the
+       * foot is handed over as `footer`, which a view in Trip settings draws in its grey footer.
+       */
+      view: (how: { leave: () => void; frame: Frame }) => React.ReactNode
     }
+)
+
+type Frame = (content: React.ReactNode, footer?: React.ReactNode) => React.ReactNode
+
+/** Where the dropdown has no name or footer of its own: the field, then its button under it. */
+const bare: Frame = (content, footer) => (
+  <>
+    {content}
+    {footer}
+  </>
 )
 
 type FieldLook = { icon: React.ReactNode; label: string; value: React.ReactNode; empty?: boolean }
@@ -106,8 +119,8 @@ export function FieldMenuRow({ field }: { field: TripField }) {
       view={(leave) =>
         view({
           leave,
-          frame: (content) => (
-            <DropdownView title={field.label} scrolls={form} onLeave={leave}>
+          frame: (content, footer) => (
+            <DropdownView title={field.label} scrolls={form} footer={footer} onLeave={leave}>
               {content}
             </DropdownView>
           ),
@@ -154,9 +167,9 @@ function FieldDropdown({ field, children }: { field: TripField; children: (open:
         }}
       >
         {form ? (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-3">{view({ leave: () => setOpen(false), frame: (content) => content })}</div>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-3">{view({ leave: () => setOpen(false), frame: bare })}</div>
         ) : (
-          view({ leave: () => setOpen(false), frame: (content) => content })
+          view({ leave: () => setOpen(false), frame: bare })
         )}
       </DropdownViewsContent>
     </DropdownViews>
@@ -233,7 +246,7 @@ export function useTripFields() {
     empty: trip.coverUrl === null,
     form: true,
     panel: true,
-    view: ({ frame }) => frame(<TripCover />),
+    view: ({ frame }) => <CoverField frame={frame} />,
   }
 
   const startDate: TripField = {
@@ -448,6 +461,12 @@ function TextField({ label, ...props }: { label: string } & React.ComponentProps
   )
 }
 
+/** The cover's tiles, with Add a photo handed over as the footer. */
+function CoverField({ frame }: { frame: Frame }) {
+  const { tiles, add } = useTripCover()
+  return frame(tiles, add)
+}
+
 /** A month in the middle of a dropdown wider than it is. */
 function Month({ children }: { children: React.ReactNode }) {
   return <div className="grid [&>[data-slot=calendar]]:mx-auto">{children}</div>
@@ -461,7 +480,7 @@ function EndDate({
 }: {
   startDate: string
   onLeave: () => void
-  frame: (content: React.ReactNode) => React.ReactNode
+  frame: Frame
 }) {
   const { trip } = useTrip().page
   const last = lastDate(startDate, trip.days)

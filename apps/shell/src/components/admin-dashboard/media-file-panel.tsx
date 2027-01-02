@@ -158,7 +158,8 @@ export function MediaFilePanel({
               label: "Open in a new tab",
               short: "Open",
               icon: ExternalLinkIcon,
-              act: () => void window.open(item.url, "_blank", "noreferrer"),
+              // A real link, so it can be opened in the background or copied.
+              href: item.url,
             },
             {
               tick: "delete",

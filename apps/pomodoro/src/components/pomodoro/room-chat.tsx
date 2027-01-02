@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router"
 import {
   ArrowDownIcon,
   FlagIcon,
-  MoreVerticalIcon,
   SmilePlusIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -14,12 +13,7 @@ import { ReportDialog } from "@/components/pomodoro/report-dialog"
 import { NameTag } from "@/components/pomodoro/name-tag"
 import { CharactersLeft } from "@/components/pomodoro/characters-left"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -135,35 +129,42 @@ export function RoomMemberList({
                 <NameTag>You</NameTag>
               ) : null}
               {isHost && member.role !== "host" ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={busy}
-                      aria-label={`Moderate ${member.name}`}
-                    >
-                      <MoreVerticalIcon aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => onRemove(member)}>
-                      Remove from room
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => onBan(member)}
-                    >
-                      Ban from room
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <ModerateMenu member={member} busy={busy} onRemove={onRemove} onBan={onBan} />
               ) : null}
             </li>
           ))}
         </ul>
       </ScrollArea>
     </section>
+  )
+}
+
+/** The host's ⋮ beside somebody in the room. Each choice asks first, in the room's own window. */
+function ModerateMenu({
+  member,
+  busy,
+  onRemove,
+  onBan,
+}: {
+  member: RoomMember
+  busy: boolean
+  onRemove: (member: RoomMember) => void
+  onBan: (member: RoomMember) => void
+}) {
+  const [open, setOpen] = React.useState(false)
+  const pick = (job: (member: RoomMember) => void) => () => {
+    setOpen(false)
+    job(member)
+  }
+  return (
+    <FoldingMenu label={`Moderate ${member.name}`} fit open={open} onOpenChange={setOpen}>
+      <MenuAction icon={null} disabled={busy} onClick={pick(onRemove)}>
+        Remove from room
+      </MenuAction>
+      <MenuAction icon={null} destructive disabled={busy} onClick={pick(onBan)}>
+        Ban from room
+      </MenuAction>
+    </FoldingMenu>
   )
 }
 

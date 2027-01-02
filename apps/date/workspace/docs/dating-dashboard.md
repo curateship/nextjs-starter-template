@@ -134,12 +134,18 @@ What is kept: `own_name` and `own_score` on the card and the chat, `ended_by` an
 - **The header**: their photo, name and age, the apps they are on and when the card was read.
 - **The dot** has the status' colour and says it on hover. It turns orange when something needs a look: the AI's question, a flag, a new number that may be theirs, nobody reachable, somebody you met on your other app, or a draft the AI could not write. A click on what it says goes to the card that answers it.
 - **Tabs**: **Chat** first for a lead with a chat, then **Profile** and **AI analysis**. The tab picked stays while other leads open.
+- **A lead with more than one chat** has a tab for each over the chat, by the app's name. They follow Settings → Styling → Dashboard tabs, pills or underline, like every other row of tabs. When they don't fit they slide sideways.
 - **The footer** is one row on every tab. **Star** and **Later** are out to start with, and the rest is in its ⋮, each with an eye that puts it out. A card not swiped yet has **Pass** and **Like** at the end, and a chat has **Send later** and **Send**.
 - **In the ⋮**: Move to or Back on Tinder, Open in WhatsApp, Read the chat again, Have the AI read the card, **Wrong call** or **Undo wrong call** (`ai/swiping-and-scoring.md`), **Split into two leads** for a joined person, Unmatch, Block, and **Forget this person** (`chats/chat-apps.md`). A right-click on a row has the same, for that row's lead.
 
-**Profile**: **Before your date** or **Your date** once they said yes (`chats/dates-and-calendar.md`), the photos one at a time, **Details**, **About** with the bio, the prompts and every line the app showed, **What they told you**, **Jokes you share** and the photos they sent, three across. A fact or joke is clicked to change it and saves when you leave the box. Escape leaves it as it was, and a deleted one has **Undo**.
+**Profile**: **Before your date** or **Your date** once they said yes (`chats/dates-and-calendar.md`), the photos one at a time, then two blocks with tabs (Tyler, 1 Jan 2027: "Consolidate them into as one blocks with 3 tabs that make sense"). A tab with nothing in it isn't there.
 
-**AI analysis**: the AI's score with its reasons, flags and dealbreakers, then the chat's counts and whether it is warming up or cooling off, then the AI's question or flag.
+- **Details**: **General** has the lead's lines. **About** has the bio, the prompts and every line the app showed. **Instagram** has their Instagram pictures, three across.
+- **From your chat**: **Told you** has what they told you, **Jokes** the jokes you share, and **Photos** the photos they sent, three across. A fact or joke is clicked to change it and saves when you leave the box. Escape leaves it as it was, and a deleted one has **Undo**.
+
+Until 1 Jan 2027 each of these was a block of its own: About, From their Instagram, What they told you, Jokes you share and From your chat.
+
+**AI analysis**: one block with two tabs. **Score** has the AI's score with its reasons, flags and dealbreakers. **The chat** has the chat's counts and whether it is warming up or cooling off. The AI's question or flag is under it.
 
 **Chat**: a line for each day, "Today", "Yesterday" or "Sat, Oct 18". Messages sent together share one "You" and one time. A photo keeps its shape. What waits on you is a card at the bottom of the chat. `chats/chats-and-replies.md` says what the reply box does. The chat opens at its newest message and follows new ones only from the bottom.
 
@@ -150,7 +156,7 @@ What is kept: `own_name` and `own_score` on the card and the chat, `ended_by` an
 
 A row for each phone, then My Tinder profile once Tinder is set up (`devices-section.tsx`). **Pair a phone** is in the list's header, with "No phone yet" beside it until there is one. It asks which app, offers the phones already paired, and shows the code with the steps from installing the app on. Whether Date is in control is changed in the row.
 
-- **An open phone**: **Details**, with each app on it, both switches and Facebook Dating's break. Then **Swiping**, **Stops in the last 7 days**, **AI** and **What the phone did**, for the apps on that phone.
+- **An open phone**: **Details**, with each app on it, both switches, Facebook Dating's break, and two lines about the AI once a dating app runs on it: **AI spent this month** and **AI learning from**. Then **Swiping**, **Stops in the last 7 days** and **What the phone did**, for the apps on that phone. The two AI lines were a block of their own, AI, until 1 Jan 2027.
 - **The two switches**: "On the dashboard" is this one, and "On the phone itself" is the one in the phone's app. Each reads "Date is in control" or "Date is not in control".
 - **Its footer**: Screen window, Picture of the screen, New code, **Delete buttons** (the ones you showed Date, `tinder/stop-screens-and-limits.md`) and Unpair.
 - **Its dot** turns orange when an app on it stopped or a button is missing, and a click goes to that notice.

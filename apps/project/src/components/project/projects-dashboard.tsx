@@ -14,6 +14,7 @@ import { DayCellMenu } from "@/components/project/task-cell-menus"
 import { FilterRow } from "@/components/project/task-filter-popover"
 import { TeamStart } from "@/components/project/team-start"
 import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import type { ActionView, RecordAction } from "@/components/shared/record-footer"
 import { ChoiceCell, LinkCell, NoneCell } from "@/components/shared/table-cells"
@@ -24,7 +25,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { WorkspacePanel } from "@/components/ui/resizable"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   archiveProject,
   saveProject,
@@ -352,16 +352,14 @@ function ProjectsTable({
           list={{ ...state, open: (projectId) => void navigate({ to: "/projects/$projectId", params: { projectId } }) }}
           rows={rows}
           tabs={
-            <Tabs value={archived ? "archived" : "active"} onValueChange={(tab) => setListSearch({ tab: tab === "archived" ? tab : undefined, page: undefined })}>
-              <TabsList>
-                <TabsTrigger value="active">
-                  Active <TabsCount>{counts.active}</TabsCount>
-                </TabsTrigger>
-                <TabsTrigger value="archived">
-                  Archived <TabsCount>{counts.archived}</TabsCount>
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <DashboardTabs
+              value={archived ? "archived" : "active"}
+              onValueChange={(tab) => setListSearch({ tab: tab === "archived" ? tab : undefined, page: undefined })}
+              tabs={[
+                { value: "active", label: "Active", count: counts.active },
+                { value: "archived", label: "Archived", count: counts.archived },
+              ]}
+            />
           }
           search={{ value: q, label: "Search projects by name or client" }}
           // Team, Client and Category sit in one Filter, as on the other dashboards (Tyler, 16 Nov 2026:

@@ -1,7 +1,7 @@
 import * as React from "react"
 import { CopyIcon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react"
 
-import { HoldRows } from "@/components/travel/hold-rows"
+import { HoldRows } from "@/components/shared/hold-rows"
 import { useTrip } from "@/components/travel/trip-context"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { CrmRowMenu } from "@/components/crm/crm-row"

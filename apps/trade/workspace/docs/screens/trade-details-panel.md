@@ -80,14 +80,19 @@ the Ui so one change for one changes for all").
 
 ## What the panel shows
 
-Each part is a folding card, flush against the next with no gap (11 Nov
-2026), remembered open or shut in this browser, in
-this order: Details, Summary, Sales (or Grid sales), Earlier trades on the coin, then
-for a DCA ladder its steps, Rules you skipped on a finished trade, and Buys and
-sells last (Tyler, 11 Nov 2026: "Move sales card under summary. Move earlier
-trades under sales card").
+Two folding blocks, each with a row of tabs (Tyler, 1 Jan 2027: "Combine relevant
+blocks into one big block with horizontal tabs", "max 3 tabs"). Open or folded, and
+the tab picked last, are remembered in this browser.
 
-- **Details.** What the trade is: its status, side and leverage, wallet, who
+- **Details:** General, Summary, and a third only where there is one: DCA steps on an
+  open ladder, Rules you skipped on a finished trade.
+- **Trades:** Sales (or Grid sales), Buys and sells, then Earlier, each with its count.
+  A coin with nothing held has earlier trades alone, so its block is named for them
+  and has no tabs.
+
+What each holds:
+
+- **General.** What the trade is: its status, side and leverage, wallet, who
   placed it, and for a finished trade when it opened and closed.
 - **Summary.** For a position: what it is making or losing now, its value,
   fees and slippage. For a finished trade: made or lost, return, how it ended,
@@ -113,7 +118,7 @@ trades under sales card").
   and sell chip with just a red or green dot. Use this format for the date
   01/23/26 5:12 AM" and "Maybe try resize the font by 10%"). The text is
   10.8px. In a panel under 18rem wide Fee drops out, and under 13rem the coin
-  amount too, so nothing is cut short. The table reaches the card's edges.
+  amount too, so nothing is cut short. The table reaches the block's edges.
   The newest hundred show first, with Show all and the count under them
   ("Show all 240"). Once every row is showing the button reads Show fewer,
   which folds the list back to the newest hundred and brings its top back
@@ -173,20 +178,20 @@ to the trader's page.
   side, the money and the dates. With the hide-profit switch on, the money is
   left off the picture.
 
-## Right-click, Mass select and the Journal filter
+## Right-click, Select and the Journal filter
 
-- **Right-click a Positions row:** Mass select, then the same actions as the
+- **Right-click a Positions row:** Select, then the same actions as the
   footer. Both lists come from one place
   (`src/components/trade/trade-actions.tsx`).
-- **Right-click an Open orders row:** Mass select, Resume when the order is
+- **Right-click an Open orders row:** Select, Resume when the order is
   paused, then Cancel order in red.
-- **Right-click a Journal row:** Mass select, Show on chart, Share as a
+- **Right-click a Journal row:** Select, Show on chart, Share as a
   picture, then Delete in red, which asks first. A still-open row offers only
-  Mass select.
-- **Mass select** is also an icon in the middle header on Positions, Open
+  Select.
+- **Select** is also an icon in the middle header on Positions, Open
   orders and the Journal (Tyler, 15 Nov 2026: "add mass select here"). One press shows the
   tick boxes, which are hidden otherwise, and the icon stays pressed. The
-  same press hides them again and clears the ticks. While Mass select is on,
+  same press hides them again and clears the ticks. While Select is on,
   a press on a row, or its coin's name, ticks it. With something ticked, the
   header shows Close (n) on Positions, Cancel (n) on Open orders or Delete (n)
   on the Journal, left of Browse market. Each asks first. Close (n) closes only
@@ -197,7 +202,7 @@ to the trader's page.
   journal, move the filter button here"). It opens Placed by, with a count
   beside each choice, and a Hide practice trades switch. Both are kept on the
   account.
-- **The header's icons** on the three tables: Mass select, Filter (Journal
+- **The header's icons** on the three tables: Select, Filter (Journal
   only), View options, then the ⋮. The timeframe and Indicators show only on
   the chart, because neither one changes a table. These are icons rather than
   the shell's worded `MassSelectButton` because they sit in a row of icons.

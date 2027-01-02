@@ -124,6 +124,7 @@ function show({
                       open={id === open}
                       label={id}
                       onOpen={() => onOpen(id)}
+                      cog={{ label: `Open ${id}`, onPress: () => onOpen(id) }}
                       onDelete={() => undefined}
                       buttons={[{ label: `Copy ${id}`, icon: null, onPress: () => undefined }]}
                       tick={ticking ? { shown: true, ticked: false, onToggle: () => undefined } : null}

@@ -46,7 +46,7 @@ import {
   PropertySaveRow,
 } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordNotice } from "@/components/shared/record-status"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -240,7 +240,7 @@ function DealForm({ record, now, work, actionsOf, onSaved }: DealRecordProps & {
                 </span>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   className="w-fit"
                   disabled={work.busy}
@@ -255,230 +255,253 @@ function DealForm({ record, now, work, actionsOf, onSaved }: DealRecordProps & {
             ) : picked?.status === "closed" ? (
               <RecordNotice>Its listing is closed for good, so the deal stays off the Deals page.</RecordNotice>
             ) : null}
-            <RecordDetails storageId="deal-details">
-              <PropertyRows>
-                <PropertyTextRow
-                  {...rowState("title")}
-                  icon={<TagIcon />}
-                  label="Name"
-                  value={fields.title}
-                  shown={problems.title ? "Missing" : undefined}
-                  tone={problems.title ? "wrong" : "plain"}
-                  maxLength={MAX_PROMOTION_TITLE}
-                  counted
-                  onType={(title) => change({ title })}
-                />
-                <PropertyMenuRow
-                  icon={<CircleDotIcon />}
-                  label="Status"
-                  value={`${DEAL_STATUS_LABELS[fields.status]}${published && ended ? ", ended" : ""}`}
-                  options={DEAL_STATUS_OPTIONS}
-                  selected={fields.status}
-                  onPick={(next) => change({ status: next as DealStatus })}
-                />
-                <PropertyBoxRow
-                  {...rowState("headline")}
-                  icon={<BadgePercentIcon />}
-                  label="Headline"
-                  value={wrongHeadline ? (promotion.dealType || fields.dealType ? "Not finished" : shownHeadline("")) : headline}
-                  tone={wrongHeadline ? "wrong" : "plain"}
-                >
-                  <DealHeadlineFields
-                    idPrefix="deal"
-                    fields={fields}
-                    update={update}
-                    disabled={false}
-                    problems={problems}
-                    oldDeal={!promotion.dealType}
-                  />
-                </PropertyBoxRow>
-                <PropertyBoxRow icon={<StoreIcon />} label="Listing" value={picked?.title ?? "None"} tone={picked ? "plain" : "empty"}>
-                  <p className="text-sm text-muted-foreground">
-                    The deal is at {picked?.title ?? "no listing"}, and its page links there. Deleting the listing deletes its deals.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <ListingPicker
-                      label="Change the listing"
-                      changes
-                      inputId="deal-listing-search"
-                      size="sm"
-                      onPick={(listing) => {
-                        setPicked(listing)
-                        change({ listingId: listing.id })
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void navigate({ to: "/admin/listings", search: { open: fields.listingId } })}
-                    >
-                      Open the listing
-                    </Button>
-                  </div>
-                </PropertyBoxRow>
-                <PropertyTextRow
-                  icon={<ScanLineIcon />}
-                  label="Code"
-                  value={fields.code}
-                  tip="What a visitor says or types to get the deal. The page hides it once the deal has ended, and while visitors claim it."
-                  placeholder="PASTA2FOR1"
-                  maxLength={CODE_MAX}
-                  onType={(code) => change({ code })}
-                />
-                <PropertyBoxRow
-                  {...rowState("claims")}
-                  icon={<TicketIcon />}
-                  label="Claims"
-                  value={
-                    problems.claimLimit ? "Not a number" : !fields.takesClaims ? "Off" : limit ? `The first ${limit.toLocaleString("en-US")}` : "Anyone"
-                  }
-                  tone={problems.claimLimit ? "wrong" : fields.takesClaims ? "plain" : "empty"}
-                >
-                  <p className="text-sm text-muted-foreground">
-                    Visitors claim the deal with a name and an email, and each gets their own code, shown once and sent by email. The deal&apos;s own Code
-                    is then never shown.
-                  </p>
-                  <DealClaimsFields idPrefix="deal" fields={fields} update={update} disabled={false} problems={problems} />
-                </PropertyBoxRow>
-                {/* Hidden while the site sells no paid plan, unless the deal is
-                    already kept for members, so it can be opened up again. */}
-                {record.sellsMemberships || fields.membersOnly ? (
-                  <PropertyMenuRow
-                    icon={<LockIcon />}
-                    label="Open to"
-                    value={fields.membersOnly ? "Paying members" : "Everyone"}
-                    tip="Kept for paying members, everyone else sees the deal with Join to unlock, which opens the plans."
-                    options={[
-                      { value: "everyone", label: "Everyone" },
-                      { value: "members", label: "Paying members" },
-                    ]}
-                    selected={fields.membersOnly ? "members" : "everyone"}
-                    onPick={(next) => change({ membersOnly: next === "members" })}
-                  />
-                ) : null}
-                <PropertyMenuRow
-                  icon={<StarIcon />}
-                  label="Featured"
-                  value={fields.featured ? "Featured" : record.paidSpot ? `Paid for until ${formatDate(record.paidSpot.endsAt)}` : "Not featured"}
-                  tone={fields.featured || record.paidSpot ? "plain" : "empty"}
-                  tip={
-                    record.paidSpot
-                      ? `${record.paidSpot.buyerEmail} paid to feature it until ${formatDate(record.paidSpot.endsAt)}, or until the deal ends if sooner, so it stays featured whatever is picked here. Stop it in Featured listings.`
-                      : "A featured deal is at the top of the Deals page until it ends. It is free when picked here."
-                  }
-                  options={[
-                    { value: "yes", label: "Featured" },
-                    { value: "no", label: "Not featured" },
-                  ]}
-                  selected={fields.featured ? "yes" : "no"}
-                  onPick={(next) => change({ featured: next === "yes" })}
-                />
-                <PropertyFact
-                  icon={<UserIcon />}
-                  label="Made by"
-                  value={`${record.createdBy ?? "An account that is gone"}, ${formatDate(promotion.createdAt)}`}
-                />
-                <NewsletterPickLine kind="deals" id={promotion.id} />
-                <PropertySaveRow
-                  state={address.saving ? "saving" : auto.state}
-                  stopped={blocked ? { words: blocked.words, fix: () => setOpenRow(blocked.row) } : null}
-                />
-                <ListingPhotosRow
-                  name="Cover photo"
-                  main="cover photo"
-                  tip="Shown on the deal's card and at the top of its page. With none, the listing's own photo is used."
-                  featuredImage={fields.coverImage}
-                  gallery={[]}
-                  max={0}
-                  onFeaturedImage={(url) => change({ coverImage: url })}
-                  onGallery={() => undefined}
-                />
-              </PropertyRows>
-            </RecordDetails>
-            <RecordGroup storageId="deal-when" icon={<CalendarDaysIcon />} title="When" openWhen={openRow === "start" || openRow === "end" || openRow === "times"}>
-              <PropertyDayRow
-                {...rowState("start")}
-                icon={<CalendarDaysIcon />}
-                label="Starts"
-                value={fields.startDate ? dealAdminDaysText({ startDate: fields.startDate, endDate: fields.startDate }) : "None"}
-                tone={fields.startDate ? "plain" : "wrong"}
-                day={dayForPicker(fields.startDate) ?? null}
-                onPick={(day) => change({ startDate: dayFromPicker(day ?? undefined) })}
-              />
-              <PropertyDayRow
-                {...rowState("end")}
-                icon={<CalendarOffIcon />}
-                label="Ends"
-                tip={`The last day it is on, in ${record.zone}. The deal leaves the Deals page the morning after. With none, it runs until you end it.`}
-                value={fields.endDate ? dealAdminDaysText({ startDate: fields.endDate, endDate: fields.endDate }) : "None"}
-                tone={problems.endDate ? "wrong" : fields.endDate ? "plain" : "empty"}
-                day={dayForPicker(fields.endDate) ?? null}
-                clearLabel="No end day"
-                onPick={(day) => change({ endDate: dayFromPicker(day ?? undefined) })}
-              />
-              <PropertyBoxRow
-                {...rowState("times")}
-                wide
-                icon={<ClockIcon />}
-                label="Times"
-                value={problems.times ? "Not finished" : times.join(" · ") || "All day, every day"}
-                tone={problems.times ? "wrong" : "plain"}
-              >
-                <p className="text-sm text-muted-foreground">
-                  With every day off it runs all day, every day. An end earlier than the start runs past midnight.
-                </p>
-                <DealTimesFields
-                  idPrefix="deal"
-                  fields={fields}
-                  update={update}
-                  disabled={false}
-                  problems={problems}
-                  copying={copyingHours}
-                  onCopyHours={copyListingHours}
-                />
-              </PropertyBoxRow>
-            </RecordGroup>
-            <RecordGroup storageId="deal-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
-              <PropertyBoxRow
-                icon={<FileTextIcon />}
-                label="Description"
-                value={fields.description.trim().slice(0, 200) || "None"}
-                tone={fields.description.trim() ? "plain" : "empty"}
-                wide="writing"
-              >
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="deal-description">Description</FieldLabel>
-                    <CharacterCount value={fields.description} max={DESCRIPTION_MAX} />
-                  </div>
-                  <Textarea
-                    id="deal-description"
-                    autoFocus
-                    className="min-h-40"
-                    maxLength={DESCRIPTION_MAX}
-                    value={fields.description}
-                    onChange={(event) => change({ description: event.target.value })}
-                  />
-                </div>
-              </PropertyBoxRow>
-              <PropertyTextRow
-                icon={<ScaleIcon />}
-                label="Small print"
-                value={fields.smallPrint}
-                placeholder="Dine-in only. Not with other offers."
-                multiline
-                maxLength={SMALL_PRINT_MAX}
-                counted
-                onType={(smallPrint) => change({ smallPrint })}
-              />
-              <PageAddressRow
-                {...rowState("page-address")}
-                part={address}
-                title={fields.title}
-                hint="The part after /deals/ in the deal's address. Changing it changes the address. Old links forward to the new one."
-              />
-            </RecordGroup>
+            <RecordDetails
+              storageId="deal-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  lines: (
+                    <PropertyRows>
+                      <PropertyTextRow
+                        {...rowState("title")}
+                        icon={<TagIcon />}
+                        label="Name"
+                        value={fields.title}
+                        shown={problems.title ? "Missing" : undefined}
+                        tone={problems.title ? "wrong" : "plain"}
+                        maxLength={MAX_PROMOTION_TITLE}
+                        counted
+                        onType={(title) => change({ title })}
+                      />
+                      <PropertyMenuRow
+                        icon={<CircleDotIcon />}
+                        label="Status"
+                        value={`${DEAL_STATUS_LABELS[fields.status]}${published && ended ? ", ended" : ""}`}
+                        options={DEAL_STATUS_OPTIONS}
+                        selected={fields.status}
+                        onPick={(next) => change({ status: next as DealStatus })}
+                      />
+                      <PropertyBoxRow
+                        {...rowState("headline")}
+                        icon={<BadgePercentIcon />}
+                        label="Headline"
+                        value={wrongHeadline ? (promotion.dealType || fields.dealType ? "Not finished" : shownHeadline("")) : headline}
+                        tone={wrongHeadline ? "wrong" : "plain"}
+                      >
+                        <DealHeadlineFields
+                          idPrefix="deal"
+                          fields={fields}
+                          update={update}
+                          disabled={false}
+                          problems={problems}
+                          oldDeal={!promotion.dealType}
+                        />
+                      </PropertyBoxRow>
+                      <PropertyBoxRow icon={<StoreIcon />} label="Listing" value={picked?.title ?? "None"} tone={picked ? "plain" : "empty"}>
+                        <p className="text-sm text-muted-foreground">
+                          The deal is at {picked?.title ?? "no listing"}, and its page links there. Deleting the listing deletes its deals.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <ListingPicker
+                            label="Change the listing"
+                            changes
+                            inputId="deal-listing-search"
+                            size="sm"
+                            onPick={(listing) => {
+                              setPicked(listing)
+                              change({ listingId: listing.id })
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void navigate({ to: "/admin/listings", search: { open: fields.listingId } })}
+                          >
+                            Open the listing
+                          </Button>
+                        </div>
+                      </PropertyBoxRow>
+                      <PropertyTextRow
+                        icon={<ScanLineIcon />}
+                        label="Code"
+                        value={fields.code}
+                        tip="What a visitor says or types to get the deal. The page hides it once the deal has ended, and while visitors claim it."
+                        placeholder="PASTA2FOR1"
+                        maxLength={CODE_MAX}
+                        onType={(code) => change({ code })}
+                      />
+                      <PropertyBoxRow
+                        {...rowState("claims")}
+                        icon={<TicketIcon />}
+                        label="Claims"
+                        value={
+                          problems.claimLimit ? "Not a number" : !fields.takesClaims ? "Off" : limit ? `The first ${limit.toLocaleString("en-US")}` : "Anyone"
+                        }
+                        tone={problems.claimLimit ? "wrong" : fields.takesClaims ? "plain" : "empty"}
+                      >
+                        <p className="text-sm text-muted-foreground">
+                          Visitors claim the deal with a name and an email, and each gets their own code, shown once and sent by email. The deal&apos;s own Code
+                          is then never shown.
+                        </p>
+                        <DealClaimsFields idPrefix="deal" fields={fields} update={update} disabled={false} problems={problems} />
+                      </PropertyBoxRow>
+                      {/* Hidden while the site sells no paid plan, unless the deal is
+                          already kept for members, so it can be opened up again. */}
+                      {record.sellsMemberships || fields.membersOnly ? (
+                        <PropertyMenuRow
+                          icon={<LockIcon />}
+                          label="Open to"
+                          value={fields.membersOnly ? "Paying members" : "Everyone"}
+                          tip="Kept for paying members, everyone else sees the deal with Join to unlock, which opens the plans."
+                          options={[
+                            { value: "everyone", label: "Everyone" },
+                            { value: "members", label: "Paying members" },
+                          ]}
+                          selected={fields.membersOnly ? "members" : "everyone"}
+                          onPick={(next) => change({ membersOnly: next === "members" })}
+                        />
+                      ) : null}
+                      <PropertyMenuRow
+                        icon={<StarIcon />}
+                        label="Featured"
+                        value={fields.featured ? "Featured" : record.paidSpot ? `Paid for until ${formatDate(record.paidSpot.endsAt)}` : "Not featured"}
+                        tone={fields.featured || record.paidSpot ? "plain" : "empty"}
+                        tip={
+                          record.paidSpot
+                            ? `${record.paidSpot.buyerEmail} paid to feature it until ${formatDate(record.paidSpot.endsAt)}, or until the deal ends if sooner, so it stays featured whatever is picked here. Stop it in Featured listings.`
+                            : "A featured deal is at the top of the Deals page until it ends. It is free when picked here."
+                        }
+                        options={[
+                          { value: "yes", label: "Featured" },
+                          { value: "no", label: "Not featured" },
+                        ]}
+                        selected={fields.featured ? "yes" : "no"}
+                        onPick={(next) => change({ featured: next === "yes" })}
+                      />
+                      <PropertyFact
+                        icon={<UserIcon />}
+                        label="Made by"
+                        value={`${record.createdBy ?? "An account that is gone"}, ${formatDate(promotion.createdAt)}`}
+                      />
+                      <NewsletterPickLine kind="deals" id={promotion.id} />
+                      <PropertySaveRow
+                        state={address.saving ? "saving" : auto.state}
+                        stopped={blocked ? { words: blocked.words, fix: () => setOpenRow(blocked.row) } : null}
+                      />
+                      <ListingPhotosRow
+                        name="Cover photo"
+                        main="cover photo"
+                        tip="Shown on the deal's card and at the top of its page. With none, the listing's own photo is used."
+                        featuredImage={fields.coverImage}
+                        gallery={[]}
+                        max={0}
+                        onFeaturedImage={(url) => change({ coverImage: url })}
+                        onGallery={() => undefined}
+                      />
+                    </PropertyRows>
+                  ),
+                },
+                {
+                  key: "when",
+                  name: "When",
+                  openWhen: openRow === "start" || openRow === "end" || openRow === "times",
+                  lines: (
+                    <PropertyRows>
+                      <PropertyDayRow
+                        {...rowState("start")}
+                        icon={<CalendarDaysIcon />}
+                        label="Starts"
+                        value={fields.startDate ? dealAdminDaysText({ startDate: fields.startDate, endDate: fields.startDate }) : "None"}
+                        tone={fields.startDate ? "plain" : "wrong"}
+                        day={dayForPicker(fields.startDate) ?? null}
+                        onPick={(day) => change({ startDate: dayFromPicker(day ?? undefined) })}
+                      />
+                      <PropertyDayRow
+                        {...rowState("end")}
+                        icon={<CalendarOffIcon />}
+                        label="Ends"
+                        tip={`The last day it is on, in ${record.zone}. The deal leaves the Deals page the morning after. With none, it runs until you end it.`}
+                        value={fields.endDate ? dealAdminDaysText({ startDate: fields.endDate, endDate: fields.endDate }) : "None"}
+                        tone={problems.endDate ? "wrong" : fields.endDate ? "plain" : "empty"}
+                        day={dayForPicker(fields.endDate) ?? null}
+                        clearLabel="No end day"
+                        onPick={(day) => change({ endDate: dayFromPicker(day ?? undefined) })}
+                      />
+                      <PropertyBoxRow
+                        {...rowState("times")}
+                        wide
+                        icon={<ClockIcon />}
+                        label="Times"
+                        value={problems.times ? "Not finished" : times.join(" · ") || "All day, every day"}
+                        tone={problems.times ? "wrong" : "plain"}
+                      >
+                        <p className="text-sm text-muted-foreground">
+                          With every day off it runs all day, every day. An end earlier than the start runs past midnight.
+                        </p>
+                        <DealTimesFields
+                          idPrefix="deal"
+                          fields={fields}
+                          update={update}
+                          disabled={false}
+                          problems={problems}
+                          copying={copyingHours}
+                          onCopyHours={copyListingHours}
+                        />
+                      </PropertyBoxRow>
+                    </PropertyRows>
+                  ),
+                },
+                {
+                  key: "page",
+                  name: "Page",
+                  openWhen: openRow === "page-address",
+                  lines: (
+                    <PropertyRows>
+                      <PropertyBoxRow
+                        icon={<FileTextIcon />}
+                        label="Description"
+                        value={fields.description.trim().slice(0, 200) || "None"}
+                        tone={fields.description.trim() ? "plain" : "empty"}
+                        wide="writing"
+                      >
+                        <div className="grid gap-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <FieldLabel htmlFor="deal-description">Description</FieldLabel>
+                            <CharacterCount value={fields.description} max={DESCRIPTION_MAX} />
+                          </div>
+                          <Textarea
+                            id="deal-description"
+                            autoFocus
+                            className="min-h-40"
+                            maxLength={DESCRIPTION_MAX}
+                            value={fields.description}
+                            onChange={(event) => change({ description: event.target.value })}
+                          />
+                        </div>
+                      </PropertyBoxRow>
+                      <PropertyTextRow
+                        icon={<ScaleIcon />}
+                        label="Small print"
+                        value={fields.smallPrint}
+                        placeholder="Dine-in only. Not with other offers."
+                        multiline
+                        maxLength={SMALL_PRINT_MAX}
+                        counted
+                        onType={(smallPrint) => change({ smallPrint })}
+                      />
+                      <PageAddressRow
+                        {...rowState("page-address")}
+                        part={address}
+                        title={fields.title}
+                        hint="The part after /deals/ in the deal's address. Changing it changes the address. Old links forward to the new one."
+                      />
+                    </PropertyRows>
+                  ),
+                },
+              ]}
+            />
             {/* The fields as they are now, not as last read, so switching claims on or changing the limit shows here at once. */}
             {fields.takesClaims ? (
               <>

@@ -19,7 +19,7 @@ import { useLoad } from "@/lib/hooks/use-load"
 
 import { AppRules } from "./app-rules"
 import { CHAT_APPS_TOGGLE, ChatAppsToggle } from "./chat-apps-toggle"
-import { PairingSteps, type PairCode } from "./pairing-steps"
+import { NewCodeButton, PairingSteps, useCodeExpired, type PairCode } from "./pairing-steps"
 import { PauseRow, pauseWords, type Changed } from "./pause-row"
 import { appList, appsToAdd } from "./phone-apps"
 import { ActionRow, appRow, DropRow, FieldRow, LimitField, RowWarning, useOpenRow } from "./settings-rows"
@@ -237,13 +237,7 @@ function AddAppView({ data, onLeave, onChanged }: { data: DatingDashboard; onLea
       setMade({ app, ...(await make()) })
       await onChanged()
     })
-  if (made) {
-    return (
-      <DropdownView title={`Pair a phone for ${appName(made.app)}`} tip="Pair its phone now, or later from Phone and profile." busy={busy} onLeave={onLeave}>
-        <PairingSteps code={made} busy={busy} onNew={() => show(made.app, () => makePairCode(made.app))} />
-      </DropdownView>
-    )
-  }
+  if (made) return <NewAppCodeView made={made} busy={busy} onNew={() => show(made.app, () => makePairCode(made.app))} onLeave={onLeave} />
   const [oldest] = data.apps
   return (
     <DropdownView
@@ -262,6 +256,22 @@ function AddAppView({ data, onLeave, onChanged }: { data: DatingDashboard; onLea
           <ActionRow key={app} icon={busy ? <Loader2Icon className="animate-spin" /> : <PlusIcon />} label={appName(app)} disabled={busy} onClick={() => show(app, () => addDatingApp(app))} />
         ))}
       </div>
+    </DropdownView>
+  )
+}
+
+/** The new app's pair code with its steps. Once the code's time is up, New code is in the footer. */
+function NewAppCodeView({ made, busy, onNew, onLeave }: { made: PairCode & { app: DatingApp }; busy: boolean; onNew: () => void; onLeave: () => void }) {
+  const expired = useCodeExpired(made)
+  return (
+    <DropdownView
+      title={`Pair a phone for ${appName(made.app)}`}
+      tip="Pair its phone now, or later from Phone and profile."
+      busy={busy}
+      footer={expired ? <NewCodeButton busy={busy} onNew={onNew} /> : undefined}
+      onLeave={onLeave}
+    >
+      <PairingSteps code={made} expired={expired} />
     </DropdownView>
   )
 }

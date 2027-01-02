@@ -21,7 +21,7 @@ import { RecordDetails } from "@/components/shared/record-details"
 import { CityField, LinkField, MapsLinkField, PhoneField } from "@/components/travel/place-link-fields"
 import { PlacePhoto } from "@/components/travel/place-photo"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
-import { BoxLine, TickLine, TypeLine, useContactCard, VALUE_LINK } from "@/components/travel/record-lines"
+import { BoxLine, generalTab, TickLine, TypeLine, useContactTab, VALUE_LINK } from "@/components/travel/record-lines"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { StarPicker } from "@/components/travel/star-picker"
 import { useSavedPlaceSaving } from "@/components/travel/use-saved-place-saving"
@@ -45,8 +45,8 @@ import { placeFacts, type PlaceRow } from "@/lib/travel/trips-lists"
 export const shortAddress = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")
 
 /**
- * A saved place, whole: its Details and Contact cards, then its notes
- * (Travel trips 4, part 5). One line for each detail, as an open activity has
+ * A saved place, whole: its Details, with Contact as a tab of it, then its
+ * notes (Travel trips 4, part 5). One line for each detail, as an open activity has
  * (Travel features 11, part 1): an icon and the name in grey, then the value,
  * or a grey "None". Type drops the types, Been here is a tick, and the others
  * open a small box. Each saves itself (`use-saved-place-saving.ts`). Menu
@@ -71,7 +71,7 @@ export function SavedPlaceDetails({
   const type = types.find((each) => each.id === place.typeId) ?? null
   const words = place.place?.name || place.title
   const city = cityOf(place)
-  const contact = useContactCard([
+  const contact = useContactTab([
     <BoxLine key="address" icon={<MapPinIcon />} label="Address" field="place" empty={!place.place} value={place.place?.address || place.place?.name || "None"}>
       <div className="grid gap-2">
         <Label htmlFor={`${idBase}-place`} className="sr-only">
@@ -119,12 +119,15 @@ export function SavedPlaceDetails({
   ])
   return (
     <>
-      <RecordDetails storageId="travel-place-details">
+      <RecordDetails
+        storageId="travel-place-details"
+        tabs={[
+          generalTab(
         <PropertyRows>
           <TypeLine type={type} types={types} onPick={(typeId) => void save({ typeId })} />
           <TickLine id={`${idBase}-been`} icon={<MapPinCheckIcon />} label="Been here" checked={been.value} onChange={been.set} />
           <GoogleRatingLine place={place.place} />
-          {contact.inDetails}
+          {contact.inGeneral}
           <PropertyLong icon={<ImageIcon />} label="Photo" stacked>
             <PlacePhoto
               url={place.photoUrl}
@@ -135,8 +138,10 @@ export function SavedPlaceDetails({
             />
           </PropertyLong>
         </PropertyRows>
-      </RecordDetails>
-      {contact.card}
+          ),
+          contact.tab,
+        ]}
+      />
       <RecordNotes writing={writing}>
         <SavingDocument
           name={place.id}
@@ -175,7 +180,7 @@ function GoogleRatingLine({ place }: { place: SavedPlace["place"] }) {
 }
 
 /**
- * The same cards only to read: a place from a trip, one in the Bin, or any
+ * The same lines only to read: a place from a trip, one in the Bin, or any
  * with no signal. A line with nothing saved is left out, and the website, menu
  * and phone are links. A place from a trip has its rating and Would go again,
  * which save on the trip's card, and the trip it was on.
@@ -185,12 +190,15 @@ export function PlaceReadDetails({
   type,
   readOnly,
   addHint,
+  visits,
   onCardChange,
 }: {
   row: PlaceRow
   type: ActivityType | null
   readOnly: boolean
   addHint: boolean
+  /** Every visit to a place he has been to more than once, as the last tab, with how many after its name. */
+  visits?: { count: number; lines: React.ReactNode }
   onCardChange: (card: TripPlace) => void
 }) {
   const facts = placeFacts(row)
@@ -202,7 +210,7 @@ export function PlaceReadDetails({
       {words}
     </a>
   )
-  const contact = useContactCard([
+  const contact = useContactTab([
     address ? <PropertyFact key="address" icon={<MapPinIcon />} label="Address" value={address} /> : null,
     city ? <PropertyFact key="city" icon={<Building2Icon />} label="City" value={city.name} /> : null,
     website ? <PropertyFact key="website" icon={<GlobeIcon />} label="Website" value={link(website, shortAddress(website))} /> : null,
@@ -210,8 +218,10 @@ export function PlaceReadDetails({
     phone ? <PropertyFact key="phone" icon={<PhoneIcon />} label="Phone" value={link(phoneLink(phone), phone)} /> : null,
   ])
   return (
-    <>
-      <RecordDetails storageId="travel-place-details">
+    <RecordDetails
+      storageId="travel-place-details"
+      tabs={[
+        generalTab(
         <PropertyRows>
           <TypeLine type={type} types={[]} readOnly onPick={() => undefined} />
           {row.kind === "saved" ? (
@@ -227,16 +237,18 @@ export function PlaceReadDetails({
             <TripCardLines key={row.card.id} card={row.card} readOnly={readOnly} addHint={addHint} onChange={onCardChange} />
           )}
           <GoogleRatingLine place={place} />
-          {contact.inDetails}
+          {contact.inGeneral}
           {facts.photoUrl ? (
             <PropertyLong icon={<ImageIcon />} label="Photo" stacked>
               <PlacePhoto url={facts.photoUrl} credit={facts.photoCredit} type={type} searchWords={facts.title} />
             </PropertyLong>
           ) : null}
         </PropertyRows>
-      </RecordDetails>
-      {contact.card}
-    </>
+        ),
+        contact.tab,
+        visits ? { key: "visits", name: "Visits", ...visits } : null,
+      ]}
+    />
   )
 }
 

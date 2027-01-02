@@ -71,7 +71,7 @@ export function PostGoogleCard({ form }: { form: PostForm }) {
           </div>
           <Textarea
             id="post-seo-description"
-            rows={3}
+            rows={1}
             value={draft.seoDescription}
             maxLength={MAX_POST_SEO_DESCRIPTION}
             placeholder={summary}

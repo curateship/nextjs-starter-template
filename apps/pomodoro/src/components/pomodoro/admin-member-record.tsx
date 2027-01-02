@@ -35,6 +35,7 @@ import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyRows } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -77,7 +78,7 @@ const countLine = (count: number, one: string, many: string) => `${count.toLocal
  * One member on the Flowfly dashboard's right panel (Tyler's picks of
  * 13 Nov 2026: "Member on the right", "One record per person"). A name clicked
  * on any list opens them here (`?member=<userId>`), and the list keeps its
- * place. Four cards: Profile, Activity and Safety, each with tabs, then Admin
+ * place. Four cards: Details, Activity and Safety, each with tabs, then Admin
  * notes. Warn and Suspend are buttons in the footer, and its ⋮ has the rest.
  *
  * It reads its own person by id, so it is the same wherever it opens. See
@@ -240,7 +241,7 @@ export function AdminMemberRecord({ userId }: { userId: string }) {
             </RecordNotice>
           ) : null}
           {person.paused ? <RecordNotice>This made-up member is paused.</RecordNotice> : null}
-          <ProfileCard data={data} madeUp={madeUp} refresh={onChanged} />
+          <DetailsCard data={data} madeUp={madeUp} refresh={onChanged} />
           <ActivityCard data={data} />
           <SafetyCard data={data} />
           <PanelCard storageId="pomodoro-member-notes" icon={<NotebookPenIcon />} title="Admin notes">
@@ -326,7 +327,7 @@ function Body({ children }: { children: React.ReactNode }) {
 }
 const Quiet = ({ children }: { children: React.ReactNode }) => <p className="text-xs text-muted-foreground">{children}</p>
 
-function ProfileCard({ data, madeUp, refresh }: { data: MemberWindow; madeUp: boolean; refresh: () => Promise<unknown> }) {
+function DetailsCard({ data, madeUp, refresh }: { data: MemberWindow; madeUp: boolean; refresh: () => Promise<unknown> }) {
   const { person, totals } = data
   const [picked, setPicked] = useCardTab("profile", "account")
   const tab = picked === "voice" && !madeUp ? "account" : picked
@@ -354,9 +355,9 @@ function ProfileCard({ data, madeUp, refresh }: { data: MemberWindow; madeUp: bo
   }
 
   return (
-    <PanelCard storageId="pomodoro-member-profile" icon={<UserIcon />} title="Profile">
+    <RecordDetails storageId="pomodoro-member-profile">
       <CardTabs
-        name="Profile"
+        name="Details"
         value={tab}
         onPick={setPicked}
         tabs={[
@@ -449,7 +450,7 @@ function ProfileCard({ data, madeUp, refresh }: { data: MemberWindow; madeUp: bo
           <MemberVoice userId={person.id} />
         </div>
       ) : null}
-    </PanelCard>
+    </RecordDetails>
   )
 }
 

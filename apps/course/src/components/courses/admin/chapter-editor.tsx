@@ -297,7 +297,7 @@ function ChapterToolbar({
           <BlockMenuItem
             icon={ClipboardCopyIcon}
             label="Prompt"
-            hint="Text readers copy with one press"
+            hint="Text readers copy with one click"
             onSelect={() => insert({ type: "codeBlock" }, true)}
           />
           <BlockMenuItem

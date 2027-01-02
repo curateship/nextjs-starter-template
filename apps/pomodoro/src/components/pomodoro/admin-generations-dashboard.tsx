@@ -64,7 +64,7 @@ export function AdminGenerationsDashboard({ data }: { data: FlowflyDataOf<"gener
       filters={[
         {
           key: "kind",
-          label: "Kind",
+          label: "Type",
           options: [
             { value: "background", label: "Background" },
             { value: "soundscape", label: "Sound" },
@@ -112,7 +112,7 @@ export function AdminGenerationsDashboard({ data }: { data: FlowflyDataOf<"gener
           <Fact icon={<CircleDotIcon />} label="Result" value={<StatusLabel tone={resultOf(row).tone}>{resultOf(row).label}</StatusLabel>} />
           {row.status === "failed" ? <Fact icon={<CircleAlertIcon />} label="Why it failed" value={row.failureReason} /> : null}
           <PersonFact label="Asked by" id={row.userId} name={row.ownerName} email={row.ownerEmail} />
-          <Fact icon={<ShapesIcon />} label="Kind" value={kindOf(row)} />
+          <Fact icon={<ShapesIcon />} label="Type" value={kindOf(row)} />
           <Fact icon={<CpuIcon />} label="Made with" value={madeWith(row)} />
           <DateFact value={row.createdAt} />
         </FlowflyRecord>

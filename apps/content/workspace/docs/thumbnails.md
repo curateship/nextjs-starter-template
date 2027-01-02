@@ -54,8 +54,9 @@ a thumbnail for something off project". The first task and his answers are in
 - **The left panel** has For video first, then Versions, the AI ideas and
   other languages.
 - **The ⋮ beside the + in its header** opens the settings menu, drawn as
-  every record ⋮ in Content is (`record-menu.md`): a General tab with the
-  Thumbnail group's rows, How many to make, Picture model, Check it (with an
+  every record ⋮ in Content is (`record-menu.md`): a Settings tab (called
+  General until 1 Jan 2027) with the
+  Thumbnail group's rows, How many to make, Image model, Check it (with an
   open thumbnail), Templates and Copy a style. Each row shows what it holds now
   on the right; the first two pick from a list, the rest open a small box.
   Under the group, small grey words say what each AI button makes and

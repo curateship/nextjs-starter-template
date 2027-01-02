@@ -251,8 +251,8 @@ function PlanForm({ name, match, back, onLeave, onClose, onSaved }: DateView & {
   )
 }
 
-/** "How did it go?", asked three hours after the date and from its Change button: an answer with what to remember, kept half typed for both. */
-export function OutcomeForm({ match, onSaved }: { match: MatchDetail; onSaved?: () => void }) {
+/** "How did it go?": the note to remember, and a button for each answer. Kept half typed until it is answered. */
+function useOutcome(match: MatchDetail, onSaved?: () => void) {
   const { busy, fetchIt, reload } = useDating()
   const noteId = React.useId()
   const [note, setNote] = useKeptWords(`date-unsent-note:${match.id}`, match.dateNote)
@@ -264,8 +264,8 @@ export function OutcomeForm({ match, onSaved }: { match: MatchDetail; onSaved?: 
     await reload().catch(() => {})
     onSaved?.()
   }
-  return (
-    <div className="grid gap-3">
+  return {
+    field: (
       <div className="grid gap-1.5">
         <span className="flex items-center justify-between gap-2">
           <Label htmlFor={noteId}>Anything to remember?</Label>
@@ -273,23 +273,53 @@ export function OutcomeForm({ match, onSaved }: { match: MatchDetail; onSaved?: 
         </span>
         <Textarea id={noteId} value={note} rows={1} maxLength={NOTE_MAX} placeholder="Sister is getting married in May." onChange={(event) => setNote(event.target.value)} />
       </div>
+    ),
+    answers: DATE_OUTCOMES.map((outcome) => (
+      <Button
+        key={outcome}
+        type="button"
+        variant={outcome === match.dateOutcome ? "secondary" : "outline"}
+        size="sm"
+        aria-pressed={outcome === match.dateOutcome}
+        disabled={busy === `outcome:${outcome}`}
+        onClick={() => void answer(outcome)}
+      >
+        {busy === `outcome:${outcome}` ? <Loader2Icon className="animate-spin" /> : null}
+        {DATE_OUTCOME_WORDS[outcome]}
+      </Button>
+    )),
+  }
+}
+
+/** "How did it go?" in the lead's own card, asked three hours after the date: what to remember, then the answers. */
+export function OutcomeForm({ match, onSaved }: { match: MatchDetail; onSaved?: () => void }) {
+  const { field, answers } = useOutcome(match, onSaved)
+  return (
+    <div className="grid gap-3">
+      {field}
       <div className="flex flex-wrap gap-2" role="group" aria-label="How did it go?">
-        {DATE_OUTCOMES.map((outcome) => (
-          <Button
-            key={outcome}
-            type="button"
-            variant={outcome === match.dateOutcome ? "secondary" : "outline"}
-            size="sm"
-            aria-pressed={outcome === match.dateOutcome}
-            disabled={busy === `outcome:${outcome}`}
-            onClick={() => void answer(outcome)}
-          >
-            {busy === `outcome:${outcome}` ? <Loader2Icon className="animate-spin" /> : null}
-            {DATE_OUTCOME_WORDS[outcome]}
-          </Button>
-        ))}
+        {answers}
       </div>
     </div>
+  )
+}
+
+/** The same in a dropdown, from Change or the lead's Status. The answers are its footer. */
+function OutcomeAsked({ match, title, back, onLeave, onClose }: ActionView & { match: MatchDetail; title: string }) {
+  const { field, answers } = useOutcome(match, onClose)
+  return (
+    <DropdownView
+      title={title}
+      back={back}
+      onLeave={onLeave}
+      footer={
+        <div className="contents" role="group" aria-label="How did it go?">
+          {answers}
+        </div>
+      }
+    >
+      {field}
+    </DropdownView>
   )
 }
 
@@ -297,11 +327,7 @@ export function OutcomeView(props: DateView) {
   const title = `How did it go with ${props.name}?`
   return (
     <WithMatch {...props} title={title}>
-      {(match) => (
-        <DropdownView title={title} back={props.back} onLeave={props.onLeave}>
-          <OutcomeForm match={match} onSaved={props.onClose} />
-        </DropdownView>
-      )}
+      {(match) => <OutcomeAsked match={match} title={title} back={props.back} onLeave={props.onLeave} onClose={props.onClose} />}
     </WithMatch>
   )
 }

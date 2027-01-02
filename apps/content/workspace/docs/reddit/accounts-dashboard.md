@@ -78,10 +78,10 @@ Tyler picked all four on 4 Dec 2026
   person's press is not removed.
 - **On the list:** Reddit's tab has a **Comments** column, "3 sent, 2
   removed", sortable by how many were sent. The other tabs leave it out.
-- **On the right:** an **Its comments** card under the account's other cards
-  with Sent, Checked, Upvotes, Replies, Removed, each subreddit that took its
-  comments down ("r/officeworkers, 2 of 3 removed"), and **Open its
-  comments**.
+- **On the right:** **Its comments**, the third tab of the account's On Reddit
+  block, with Sent, Checked, Upvotes, Replies, Removed, each subreddit that took
+  its comments down ("r/officeworkers, 2 of 3 removed"), and **Open its
+  comments**. An account with no results has no such tab.
 - **The warning on its row:** once two or more of its checked comments are
   gone in one subreddit, the status's line says "2 of 3 checked comments
   removed in r/officeworkers", with "and in 1 more" when another subreddit
@@ -245,9 +245,11 @@ tabs is a line, a tab or a card on the panel ([record-menu.md](../record-menu.md
 - **Sign-in:** its Email, which saves itself (an empty box takes the account off its email),
   its password and its authenticator with the code it shows now
   ([Account passwords](../accounts/passwords.md)).
-- **Its network's own cards** are below Details: the app's Profile, On X, On LinkedIn and How
-  Reddit sees it.
-- **Last read** is the block under Details: its age or joined date, karma or followers, last comment or post,
+- **Its network's own cards** are below Details: the app's Profile, On X and On LinkedIn.
+- **A Reddit account's block under Details is On Reddit,** with a tab each for Last read, How Reddit
+  sees it and Its comments (Tyler, 1 Jan 2027: "Consolidate them into as one blocks with 3 tabs that
+  make sense"). Every other network's block is Last read alone, with no tabs.
+- **Last read** holds its age or joined date, karma or followers, last comment or post,
   shadowbanned or not, X's reach, LinkedIn's comments look and Premium, what it goes online through, and for YouTube
   whether it is signed in, its subscribers and its last upload.
 - **History** is the last tab: added, moved, banned, appealed, let run again, retired and cleaned

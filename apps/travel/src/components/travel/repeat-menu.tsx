@@ -58,6 +58,7 @@ function RepeatMenu({ card, at, actions, onClose }: { card: RepeatCard; at: At; 
       key={action.tick}
       variant={action.destructive ? "destructive" : "default"}
       onSelect={(event) => {
+        if (action.href) return void window.open(action.href, "_blank", "noopener,noreferrer")
         if (action.act) return action.act()
         event.preventDefault()
         setAsking(action)

@@ -90,7 +90,7 @@ export function shareActions(
                   label: "Open its page",
                   short: "Page",
                   icon: SquareArrowOutUpRightIcon,
-                  act: () => void window.open(sharedFilePath(handle, file.mediaId), "_blank", "noopener"),
+                  href: sharedFilePath(handle, file.mediaId),
                 },
               ]
             : []),
@@ -163,7 +163,7 @@ function UnshareView({ count, work, back, onLeave, onClose }: ActionView & { cou
         </Select>
       </div>
       <div className="grid gap-1.5">
-        <FieldLabel htmlFor={noteId}>A line for the owner (optional)</FieldLabel>
+        <FieldLabel htmlFor={noteId}>A line for the owner</FieldLabel>
         <Textarea id={noteId} value={note} maxLength={UNSHARE_NOTE_MAX} onChange={(event) => setNote(event.target.value)} />
       </div>
     </DropdownView>

@@ -89,7 +89,7 @@ export function SiteTypesSection<Row extends SiteType>({
             short: "Page",
             icon: ExternalLinkIcon,
             refusal: page.isUp(row) ? null : page.why,
-            act: () => void window.open(`${page.under}${row.slug}`, "_blank", "noopener"),
+            href: `${page.under}${row.slug}`,
           },
         ]
       : []),

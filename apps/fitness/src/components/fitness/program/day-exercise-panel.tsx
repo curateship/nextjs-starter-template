@@ -1,8 +1,7 @@
 import type * as React from "react"
-import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, HistoryIcon, Link2Icon, TrendingUpIcon, TriangleAlertIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, HistoryIcon, Link2Icon, TriangleAlertIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFooter } from "@/components/shared/record-footer"
@@ -66,10 +65,10 @@ function RulesOff({ canChange, button, children }: { canChange: boolean; button:
 
 /**
  * An exercise of the week, opened on the right from the Board, List or Day, in the one
- * shape every open record has (Tyler, 1 Jan 2027, part 5): Details first, with
- * its sets, reps, weight and rest changing with a click and saving themselves;
- * then what happens to it next time, in numbers; then a grey footer with what
- * can be done to it.
+ * shape every open record has (Tyler, 1 Jan 2027, part 5): Details, with two
+ * tabs. General has its sets, reps, weight and rest, changing with a click and
+ * saving themselves. Next time says what happens to it next, in numbers. Then a
+ * grey footer with what can be done to it.
  *
  * A Calisthenics move has a rep range instead of a weight, and Next time says
  * which harder version it steps up to (Tyler, 21 Oct 2026). One's own exercise
@@ -105,39 +104,50 @@ export function DayExercisePanel({
         hideLabel="Hide the exercise"
         body={
           <>
-            <RecordDetails storageId="fitness-exercise-details">
-              <PropertyRows>
-                <PlanRows
-                  row={row}
-                  exercise={exercise}
-                  page={page}
-                  readOnly={!canChange}
-                  weekLine={light === null ? null : `${formatWeight(light, unit)} this week`}
-                  onChange={change}
-                />
-                <PropertyFact
-                  icon={<HistoryIcon />}
-                  label="Last time"
-                  value={last ? setWords(last, unit, exercise?.isBodyweight, measure) : NONE}
-                  tone={last ? "plain" : "empty"}
-                />
-                {row.groupKey ? <PropertyFact icon={<Link2Icon />} label="Superset" value="Yes" tip="Done back to back with the exercises beside it, with one rest after the last of them." /> : null}
-                {exercise?.avoided ? (
-                  <PropertyFact icon={<TriangleAlertIcon />} label="Painful" value={exercise.avoidNote || "Yes"} tone="missing" />
-                ) : null}
-                <PropertyFact icon={<CalendarIcon />} label="Day" value={day.name} />
-              </PropertyRows>
-            </RecordDetails>
+            <RecordDetails
+              storageId="fitness-exercise-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  lines: (
+                    <PropertyRows>
+                      <PlanRows
+                        row={row}
+                        exercise={exercise}
+                        page={page}
+                        readOnly={!canChange}
+                        weekLine={light === null ? null : `${formatWeight(light, unit)} this week`}
+                        onChange={change}
+                      />
+                      <PropertyFact
+                        icon={<HistoryIcon />}
+                        label="Last time"
+                        value={last ? setWords(last, unit, exercise?.isBodyweight, measure) : NONE}
+                        tone={last ? "plain" : "empty"}
+                      />
+                      {row.groupKey ? <PropertyFact icon={<Link2Icon />} label="Superset" value="Yes" tip="Done back to back with the exercises beside it, with one rest after the last of them." /> : null}
+                      {exercise?.avoided ? (
+                        <PropertyFact icon={<TriangleAlertIcon />} label="Painful" value={exercise.avoidNote || "Yes"} tone="missing" />
+                      ) : null}
+                      <PropertyFact icon={<CalendarIcon />} label="Day" value={day.name} />
+                    </PropertyRows>
+                  ),
+                },
+                {
+                  key: "next",
+                  name: "Next time",
+                  lines: calisthenics ? (
+                    <CalisthenicsNext page={page} row={row} canChange={canChange} />
+                  ) : (
+                    <WeightNext page={page} row={row} isBodyweight={exercise?.isBodyweight ?? false} canChange={canChange} />
+                  ),
+                },
+              ]}
+            />
             {exercise?.avoided ? (
               <RecordNotice>{name} is on {page.program.mine ? "your" : "their"} pain list. Swaps leave it out.</RecordNotice>
             ) : null}
-            <PanelCard icon={<TrendingUpIcon />} storageId="fitness-right-exercise-next" title="Next time">
-              {calisthenics ? (
-                <CalisthenicsNext page={page} row={row} canChange={canChange} />
-              ) : (
-                <WeightNext page={page} row={row} isBodyweight={exercise?.isBodyweight ?? false} canChange={canChange} />
-              )}
-            </PanelCard>
           </>
         }
         footer={

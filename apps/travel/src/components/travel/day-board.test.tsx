@@ -117,7 +117,8 @@ it.each([["open", []], ["folded", ["day-2", "day-3"]]])("today's heading has a g
   draw(start, null, 5, folded)
   const heading = (day: number) => host.querySelector(`[data-day-column="day-${day}"] h3`)!
   expect(heading(3).textContent).toBe("Day 3Today")
-  expect(heading(3).querySelector('[data-slot="badge"]')!.className).toContain("bg-green-600/15")
+  // The shell's chip, in the green every live status has.
+  expect(heading(3).querySelector('[data-slot="badge"]')!.getAttribute("data-tone")).toBe("live")
   expect(heading(2).textContent).toMatch(/^Day 2\s?· \w+ \d+ \w+$/)
   expect(heading(2).querySelector('[data-slot="badge"]')).toBeNull()
 })

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ChevronDownIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 
+import { useCellTip } from "@/components/shared/cell-tip"
 import type { RowDrag } from "@/components/shared/drag-rows"
 import {
   SelectAllTableHead,
@@ -23,8 +24,12 @@ import {
   type TableSortDirection,
 } from "@/components/ui/table"
 import { initialsFor } from "@/lib/crm/inbox-time"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
+import { columnsThatFit } from "@/lib/layout/column-fit"
+import { HOVER_ARROW } from "@/lib/layout/hover-arrow"
 import { pressSlideClassName } from "@/lib/layout/press-motion"
 import { SHOWS_RECORD, TICKS_ROW } from "@/lib/layout/right-panel-opens"
+import { CELL, cellBelow, ROW } from "@/lib/layout/table-stops"
 import { cn } from "@/lib/utils"
 
 /** What the table tells its rows: whether they end in buttons, and which of their cells show, in order. */
@@ -33,7 +38,17 @@ const CrmTableRows = React.createContext<{
   /** The end column stands with nothing in it, under the ⋮ in the headings. */
   dots: boolean
   cells: { count: number; shown: number[] } | null
-}>({ actions: true, dots: false, cells: null })
+  /** The columns the table has no room for, by their place among its own. */
+  noRoom: number[]
+  /** The columns drawn now, by their place in the table. */
+  drawn: number[]
+}>({ actions: true, dots: false, cells: null, noRoom: [], drawn: [] })
+
+/** The end column's side space, and each icon in it with the gap after it. */
+const END_SPACE = 20
+const END_ICON = 32
+/** The tick boxes' column. */
+const TICKS = 32
 
 /**
  * The CRM's lists as tables, laid out the way Project's middle panel lays out
@@ -48,18 +63,22 @@ const CrmTableRows = React.createContext<{
  *   fold the rows under them when pressed.
  * - **One line per row**, a little tighter than the shell's: the main cell
  *   holds a dot and the name with its small badges, and each other fact is a
- *   chip in its own column. Columns drop out as the panel narrows.
- * - **Actions** last: the open button, then a bin on a row that can be
- *   deleted, as Project's rows have (Tyler, 7 Nov 2026: "missing a trashcan
- *   icon").
- * - **Mass select** adds a tick column only as wide as the box. Shift and a
+ *   chip in its own column. Columns drop out as the panel narrows: where
+ *   each says its `width`, the name keeps 220px and the rest show in order
+ *   for as long as there is room (`column-fit.ts`).
+ * - **Actions** last: copy and a bin, shown while the row is pointed at or has
+ *   the keyboard (Tyler's polish picks, 1 Jan 2027). A cog stands before them
+ *   only where it does something a click on the row doesn't.
+ * - **Select** adds a tick column only as wide as the box. Shift and a
  *   tick takes every row between.
  * - **The ⋮ in the headings** hides, shows and moves the columns
  *   (`table-columns.tsx`), on a table with a `name`. Each row then draws one
  *   cell for every column, in the columns' own order.
  * - **The keyboard** stops at one row. Up and down move between rows, Enter
  *   opens one, and Tab goes on through that row's own buttons (Tyler's polish
- *   pick, 31 Dec 2026).
+ *   pick, 31 Dec 2026). Right and left go through the values that can be
+ *   changed, and from one of them up and down keep to its column.
+ * - **Pointing at a value** that is cut shows the whole of it (`cell-tip.tsx`).
  */
 export function CrmTable<Column extends string>({
   name,
@@ -67,6 +86,7 @@ export function CrmTable<Column extends string>({
   sort,
   direction,
   onSort,
+  usualSort,
   onSortReset,
   listKey,
   select,
@@ -81,7 +101,9 @@ export function CrmTable<Column extends string>({
   sort: Column
   direction: TableSortDirection
   onSort: (column: Column) => void
-  /** Back to the list's usual order, when the column it is sorted by is hidden. */
+  /** The order the list has before anybody sorts it. In any other, the sorted heading has an × that calls `onSortReset`. */
+  usualSort?: { sort: Column; direction: TableSortDirection }
+  /** Back to the list's usual order: the ×, or the column it is sorted by was hidden. */
   onSortReset?: () => void
   /** The page, search, filters and sort the rows answer to. A new one starts at the first row. */
   listKey?: string
@@ -97,25 +119,37 @@ export function CrmTable<Column extends string>({
   /** Under the table, inside the scroller: Load more. */
   after?: React.ReactNode
   /**
-   * The column at the end with each row's open button (and bin). Off where a
-   * row only opens and the cog says nothing a press does not (Tyler, 9 Nov
-   * 2026, of System emails: "remove the action col").
+   * The column at the end with each row's icons, and how many it has room for:
+   * two, unless it says. Off where a row only opens (Tyler, 9 Nov 2026, of
+   * System emails: "remove the action col").
    */
-  actions?: boolean
+  actions?: boolean | number
   children: React.ReactNode
 }) {
+  const unusual = usualSort && (sort !== usualSort.sort || direction !== usualSort.direction)
   const arranged = useTableColumns(name, allColumns)
-  const columns = arranged.shown.map((index) => allColumns[index])
   const dots = name !== undefined && arranged.save !== undefined && allColumns.length > 1
-  const ends = actions || dots
-  const colSpan = columns.length + (select ? 1 : 0) + (ends ? 1 : 0)
-  const shownCells = arranged.shown.join()
-  const count = allColumns.length
-  const rows = React.useMemo(
-    () => ({ actions, dots, cells: name ? { count, shown: shownCells.split(",").map(Number) } : null }),
-    [actions, dots, name, count, shownCells]
-  )
+  const ends = Boolean(actions) || dots
+  const endWidth = END_SPACE + END_ICON * (actions === true ? 2 : Math.max(1, Number(actions)))
+  // A table fits its columns itself once each of them says how wide it is.
+  const fits = allColumns.length > 1 && allColumns.slice(1).every((column) => column.width)
   const { bodyRef, bodyProps } = useRowKeys()
+  const { tip, tipProps } = useCellTip()
+  const { fitting: room, guessed } = useRoom(
+    bodyRef,
+    fits ? arranged.shown.slice(1).map((index) => allColumns[index].width ?? 0) : null,
+    (ends ? endWidth : 0) + (select ? TICKS : 0),
+    arranged.shown.slice(1).findIndex((index) => allColumns[index].key === sort)
+  )
+  const drawn = arranged.shown.filter((_, at) => at === 0 || !room || room.includes(at - 1))
+  const noRoom = arranged.shown.filter((index) => !drawn.includes(index))
+  const rows = useRowCells({ actions: Boolean(actions), dots, arranges: name !== undefined || fits, count: allColumns.length, drawn: drawn.join(), noRoom: noRoom.join() })
+  const columns = drawn.map((index) =>
+    fits && (index === 0 || allColumns[index].grows) ? { ...allColumns[index], className: "w-auto min-w-0" } : allColumns[index]
+  )
+  const phone = usePhone()
+  // A heading that spans a hidden column makes the table draw an empty one in its place.
+  const colSpan = columns.length + (select ? 1 : 0) + (ends && !phone ? 1 : 0)
   useTopOfNewList(bodyRef, listKey)
   const [pressed, setPressed] = React.useState<object | null>(null)
   // The one record waiting to open: a new press cancels it, and so does the
@@ -139,13 +173,21 @@ export function CrmTable<Column extends string>({
     <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
       <Table
         containerClassName="overflow-visible"
-        className={`[&_td:first-child]:pl-4 [&_td:last-child]:pr-3 [&_th:first-child]:pl-4 [&_th:last-child]:pr-3 [&_[data-column=select]]:w-8 [&_[data-column=select]]:min-w-8 [&_[data-column=select]+*]:pl-2 ${GROUP_EDGES}`}
+        className={cn(
+          "[&_td:first-child]:pl-4 [&_td:last-child]:pr-3 [&_th:first-child]:pl-4 [&_th:last-child]:pr-3 [&_[data-column=select]]:w-8 [&_[data-column=select]]:min-w-8 [&_[data-column=select]+*]:pl-2",
+          GROUP_EDGES,
+          fits && FITTED,
+          // The server's guess is a laptop's, so a phone shows the name alone until it has measured.
+          guessed && "max-sm:[&_tr>:nth-child(n+2)]:hidden"
+        )}
+
       >
         <SortableTableHeader
           columns={columns}
           sort={sort}
           direction={direction}
           onSort={onSort}
+          onClearSort={unusual ? onSortReset : undefined}
           leading={
             select ? (
               <SelectAllTableHead
@@ -158,12 +200,22 @@ export function CrmTable<Column extends string>({
           }
           trailing={
             ends ? (
-              <TableHead column="meta" className={cn("text-right", PHONE_HIDES)}>
+              <TableHead column="meta" className={cn("text-right", PHONE_HIDES)} style={fits ? { width: endWidth } : undefined}>
                 {dots ? (
                   <TableColumnsMenu
                     name={name}
                     columns={allColumns}
                     arranged={arranged}
+                    noRoom={fits ? noRoom.map((index) => allColumns[index].key) : undefined}
+                    sorting={{
+                      by: sort,
+                      direction,
+                      onSort: (key) => {
+                        const column = allColumns.find((each) => each.key === key)
+                        if (column && column.sortable !== false) onSort(column.key)
+                      },
+                      onReset: unusual ? onSortReset : undefined,
+                    }}
                     onHide={(key) => {
                       if (key === sort) onSortReset?.()
                     }}
@@ -175,7 +227,7 @@ export function CrmTable<Column extends string>({
             ) : null
           }
         />
-        <TableBody ref={bodyRef} {...bodyProps}>
+        <TableBody ref={bodyRef} {...bodyProps} {...tipProps}>
           {empty ? (
             <TableRow>
               <TableCell colSpan={colSpan} className="py-8 text-center text-sm text-muted-foreground">
@@ -189,6 +241,7 @@ export function CrmTable<Column extends string>({
           )}
         </TableBody>
       </Table>
+      {tip}
       {after ? <div className="grid justify-items-center p-2">{after}</div> : null}
       <ScrollBar orientation="horizontal" />
     </ScrollArea>
@@ -202,6 +255,17 @@ export function CrmTable<Column extends string>({
  */
 const PHONE_HIDES = "max-sm:hidden"
 
+/** Whether the window is as narrow as `PHONE_HIDES` says. The server draws the wide one. */
+function usePhone() {
+  return React.useSyncExternalStore(watchPhone, () => phoneQuery()?.matches ?? false, () => false)
+}
+const phoneQuery = () => window.matchMedia?.("not all and (min-width: 40rem)")
+const watchPhone = (changed: () => void) => {
+  const query = phoneQuery()
+  query?.addEventListener("change", changed)
+  return () => query?.removeEventListener("change", changed)
+}
+
 /** A new page, search, filter or sort starts at the first row. Opening a record moves nothing. */
 function useTopOfNewList(bodyRef: React.RefObject<HTMLTableSectionElement | null>, listKey: string | undefined) {
   const shown = React.useRef(listKey)
@@ -212,7 +276,51 @@ function useTopOfNewList(bodyRef: React.RefObject<HTMLTableSectionElement | null
   }, [bodyRef, listKey])
 }
 
-const ROW = "tr[data-list-row]"
+const numbers = (joined: string) => (joined ? joined.split(",").map(Number) : [])
+
+/** What a row needs to know to draw its cells, the same object until one of them changes, so dragging the panel redraws no row for nothing. */
+function useRowCells({ actions, dots, arranges, count, drawn, noRoom }: { actions: boolean; dots: boolean; arranges: boolean; count: number; drawn: string; noRoom: string }) {
+  return React.useMemo(() => {
+    const shown = numbers(drawn)
+    return { actions, dots, cells: arranges ? { count, shown } : null, noRoom: numbers(noRoom), drawn: shown }
+  }, [actions, dots, arranges, count, drawn, noRoom])
+}
+
+/**
+ * A table that gives every column its own width: what doesn't fit its cell is
+ * cut with "…". The 20px after a value is where a changeable one keeps its
+ * arrow (`CellButton`), so the value itself gets the rest.
+ */
+const FITTED =
+  "table-fixed [&_td]:pl-2.5 [&_th]:pl-2.5 [&_[data-list-row]>td]:overflow-hidden [&_[data-list-row]>td]:text-ellipsis [&_td[data-column=main]]:min-w-0 [&_td[data-column=actions]]:pl-2 [&_th[data-column=meta]:last-child]:pl-2"
+
+/** The middle panel at 1440px. The server cannot measure, and drawing every column until the browser has would squeeze the names first and move them after. */
+const ROOM_BEFORE_MEASURING = 888
+
+/** Which of these columns there is room for, as the panel is dragged wider and narrower. Null is all of them. */
+function useRoom(bodyRef: React.RefObject<HTMLElement | null>, widths: number[] | null, taken: number, sorted: number) {
+  const [room, setRoom] = React.useState<string | null>(null)
+  const asked = widths?.join()
+  useEffectBeforePaint(() => {
+    // The box the table scrolls in, never the table, whose width answers to what is measured here.
+    const box = bodyRef.current?.closest<HTMLElement>("[data-slot=scroll-area-viewport]")
+    if (asked === undefined || !box) return
+    const measure = () => {
+      // Nothing to measure where nothing is laid out, as in a test: every column is drawn.
+      setRoom(box.clientWidth ? columnsThatFit(numbers(asked), box.clientWidth, taken, sorted).join() : "all")
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const watch = new ResizeObserver(measure)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [bodyRef, asked, taken, sorted])
+  if (!widths || room === "all") return { fitting: null, guessed: false }
+  return room === null
+    ? { fitting: columnsThatFit(widths, ROOM_BEFORE_MEASURING, taken, sorted), guessed: true }
+    : { fitting: numbers(room), guessed: false }
+}
+
 /** Where the arrow keys already mean something. */
 const TYPES = "input, textarea, select, [contenteditable=true], [role=combobox], [role=slider]"
 
@@ -244,6 +352,22 @@ function useRowKeys() {
         if (!row || row === used.current) return
         used.current = row
         settle()
+      },
+      // Before the cell hears it: a cell's dropdown would open on the down arrow.
+      onKeyDownCapture: (event: React.KeyboardEvent<HTMLTableSectionElement>) => {
+        const { key, target, currentTarget } = event
+        const down = key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0
+        const along = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0
+        if ((!down && !along) || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+        if (!(target instanceof Element) || !currentTarget.contains(target)) return
+        const cell = target.closest(CELL)
+        const row = target.closest(ROW)
+        if (!row || (!cell && target !== row) || (down && !cell)) return
+        const stops = [row, ...row.querySelectorAll(CELL)]
+        const next = down ? cell && cellBelow(cell, down) : stops[stops.indexOf(cell ?? row) + along]
+        event.preventDefault()
+        event.stopPropagation()
+        if (next instanceof HTMLElement) next.focus()
       },
       onKeyDown: (event: React.KeyboardEvent<HTMLTableSectionElement>) => {
         const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
@@ -289,10 +413,11 @@ const GROUP_EDGES = [
 
 /** How many columns a group heading spans, handed down from the table. */
 const CrmTableSpan = React.createContext(1)
+export const useTableSpan = () => React.useContext(CrmTableSpan)
 
 /** One row across the whole table, for something that is not one of its records yet. */
 export function CrmWideRow({ children }: { children: React.ReactNode }) {
-  const colSpan = React.useContext(CrmTableSpan)
+  const colSpan = useTableSpan()
   return (
     <TableRow>
       <TableCell colSpan={colSpan} className="px-4">
@@ -317,7 +442,7 @@ export function CrmGroupRow({
   folded: boolean
   onToggle: () => void
 }) {
-  const colSpan = React.useContext(CrmTableSpan)
+  const colSpan = useTableSpan()
   return (
     <TableGroupRow
       colSpan={colSpan}
@@ -413,13 +538,10 @@ export function CrmTableRow({
   /** The row drags into order, by a grip its main cell draws (`drag-rows.tsx`). */
   drag?: RowDrag
   /**
-   * What the cog does in place of opening the row, and what it is called:
-   * a Pages row's cog opens its page in the builder (Tyler, 9 Nov 2026: "in
-   * pages table clicking on the cog should go to the editor"). `icon` draws
-   * something other than the cog, as Trade's Backtests rows draw a chart
-   * (11 Nov 2026). `false` draws no cog, where a press on the row is the only
-   * way in (Subscribers; Tyler, 16 Nov 2026: "remove the settings cog icon
-   * and link").
+   * A cog, for a row whose click goes somewhere else: a Pages row's opens the
+   * page's own panel. A row whose click opens its record has none (Tyler's
+   * polish pick, 1 Jan 2027). `icon` draws something other than the cog, as
+   * Trade's Backtests rows draw a chart (11 Nov 2026).
    */
   cog?: { label: string; onPress: () => void; icon?: React.ReactNode } | false
   /** More icon buttons after the cog and before the bin, each with its name. */
@@ -488,7 +610,7 @@ export function CrmTableRow({
       // and says so to a screen reader.
       aria-current={open ? "true" : undefined}
       className={cn(
-        "group [&>td]:py-1",
+        "group group/arrow [&>td]:py-1",
         // As tall as a row whose cog sets its height, so a table with no
         // cog column keeps the same spacing (Tyler, 9 Nov 2026: "the items
         // sit too close together").
@@ -545,19 +667,19 @@ export function CrmTableRow({
       <RowOpen.Provider value={shownOpen}>{arrangedCells(children, cells)}</RowOpen.Provider>
       {withActions ? (
       <TableCell column="actions" className={PHONE_HIDES}>
-        {cog === false ? null : (
+        {cog ? (
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={cog?.label ?? `Open ${label}`}
-            onClick={cog ? cog.onPress : press}
+            aria-label={cog.label}
+            onClick={cog.onPress}
             // The cog itself shows the row on the right; another picture in its place has a job of its own.
-            {...(cog?.icon ? null : SHOWS_RECORD)}
+            {...(cog.icon ? null : SHOWS_RECORD)}
           >
-            {cog?.icon ?? <SettingsIcon className="size-4" />}
+            {cog.icon ?? <SettingsIcon className="size-4" />}
           </Button>
-        )}
+        ) : null}
         {buttons?.map((button) => (
           <Button
             key={button.label}
@@ -565,6 +687,7 @@ export function CrmTableRow({
             variant="ghost"
             size="icon-sm"
             aria-label={button.label}
+            className={HOVER_ARROW}
             onClick={button.onPress}
           >
             {button.icon}
@@ -576,7 +699,7 @@ export function CrmTableRow({
             variant="ghost"
             size="icon-sm"
             aria-label={`Delete ${label}`}
-            className="hover:text-destructive"
+            className={cn(HOVER_ARROW, "hover:text-destructive")}
             onClick={(event) => onDelete(event.currentTarget)}
           >
             <Trash2Icon className="size-4" />
@@ -594,8 +717,10 @@ export function CrmTableRow({
 export function MainCell({
   lead,
   name,
-  line,
-  narrow,
+  line: lineFact,
+  narrow: narrowFact,
+  narrowFor,
+  lineFor,
   avatar,
   strong = false,
   oneLine = false,
@@ -606,7 +731,11 @@ export function MainCell({
   /** A muted second line under the name, such as a subscriber's address. */
   line?: React.ReactNode
   /** On a narrow table, the fact its column has no room for, before the line: an event's day, a job's pay. */
-  narrow?: string
+  narrow?: React.ReactNode
+  /** Which column `narrow` stands in for, by its place in the table: it then shows for as long as that one has no room. */
+  narrowFor?: number
+  /** Which column says the same as `line`, by its place in the table: the line goes while that one shows. */
+  lineFor?: number
   /**
    * A person's row: their initials in a small round avatar between the dot
    * and the name (Tyler, 9 Nov 2026: "Users, inbox, subscribers and leads
@@ -627,6 +756,10 @@ export function MainCell({
   oneLine?: boolean
   children?: React.ReactNode
 }) {
+  const { noRoom, drawn } = React.useContext(CrmTableRows)
+  const line = lineFor !== undefined && drawn.includes(lineFor) ? null : lineFact
+  const narrow = narrowFor === undefined || noRoom.includes(narrowFor) ? narrowFact : null
+  const narrowOnly = narrowFor === undefined && "@md:hidden"
   const wrap = cn(
     "line-clamp-1 break-all whitespace-normal",
     oneLine && "@2xl:block @2xl:max-w-40 @2xl:truncate @2xl:break-normal"
@@ -658,15 +791,24 @@ export function MainCell({
             <span data-row-name="" className={cn("min-w-0", wrap, strong ? "font-semibold" : "font-medium")}>
               {name}
             </span>
-            <span className={cn("min-w-0 text-xs text-muted-foreground", wrap, !line && "@md:hidden")}>
-              {narrow ? (
-                <span className="@md:hidden">
-                  {narrow}
-                  {line ? " · " : null}
-                </span>
-              ) : null}
-              {line}
-            </span>
+            {narrow && typeof narrow !== "string" ? (
+              // A value to tap, beside the line and never inside it, so only the value takes the tap.
+              <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                {/* The line gives way first, so a price or a day is read whole. */}
+                <span data-row-line="" className={cn("min-w-0 truncate has-data-[cell]:overflow-visible", line && "max-w-3/4 shrink-0")}>{narrow}</span>
+                {line ? <span className={cn("min-w-0", wrap)}>· {line}</span> : null}
+              </span>
+            ) : (
+              <span className={cn("min-w-0 text-xs text-muted-foreground", wrap, !line && narrowOnly)}>
+                {narrow ? (
+                  <span className={cn(narrowOnly)}>
+                    {narrow}
+                    {line ? " · " : null}
+                  </span>
+                ) : null}
+                {line}
+              </span>
+            )}
           </span>
         ) : (
           <span data-row-name="" className={cn("min-w-0", wrap, strong ? "font-semibold" : "font-medium")}>

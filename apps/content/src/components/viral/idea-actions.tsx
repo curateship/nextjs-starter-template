@@ -79,7 +79,7 @@ export function useDraftActions({
   const draftUrl = copying ? null : (item?.sentEditUrl ?? null)
   return [
     ...(draftUrl
-      ? [{ tick: "open-draft", label: "Open draft", short: "Draft", icon: ClapperboardIcon, primary: true, act: () => void window.open(draftUrl, "_blank", "noopener,noreferrer") }]
+      ? [{ tick: "open-draft", label: "Open draft", short: "Draft", icon: ClapperboardIcon, primary: true, href: draftUrl }]
       : []),
     {
       tick: "draft",
@@ -283,5 +283,5 @@ export function useCopyAction({ tick, label, short = "Copy", icon = CopyIcon, wo
 /** Open on its network, and Copy link. None for what has no link. */
 export function useLinkActions(url: string | null | undefined, where: string): RecordAction[] {
   const copy = useCopyAction({ tick: "copy-link", label: "Copy link", icon: LinkIcon, words: url ?? "", failed: "The link could not be copied." })
-  return url ? [{ tick: "open-on", label: `Open on ${where}`, short: "Open", icon: ExternalLinkIcon, act: () => void window.open(url, "_blank", "noopener,noreferrer") }, copy] : []
+  return url ? [{ tick: "open-on", label: `Open on ${where}`, short: "Open", icon: ExternalLinkIcon, href: url }, copy] : []
 }

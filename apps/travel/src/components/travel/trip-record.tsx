@@ -1,17 +1,14 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import {
-  CalendarClockIcon,
   CalendarDaysIcon,
   ChevronRightIcon,
   CircleDotIcon,
-  Clock3Icon,
+  FolderOpenIcon,
   HourglassIcon,
-  ImagesIcon,
   LockIcon,
   LockOpenIcon,
   MapPinIcon,
-  NotebookPenIcon,
   PinIcon,
   PlaneTakeoffIcon,
   StarIcon,
@@ -22,14 +19,15 @@ import {
 import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { RecordStatusDot, RecordStatusProvider } from "@/components/shared/record-status"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { RepeatMark } from "@/components/travel/activity-card"
 import { RatingValue, STAR_ON } from "@/components/travel/stars"
 import { FewRows } from "@/components/travel/few-rows"
-import { holdMark } from "@/components/travel/hold-rows"
+import { holdMark } from "@/components/shared/hold-rows"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { CoverImage } from "@/components/travel/cover-image"
 import { RateTrip } from "@/components/travel/rate-trip"
@@ -40,7 +38,7 @@ import { TripProvider, typeOf, useTrip, type TripContextValue } from "@/componen
 import { FieldLine, StatusWords, useTripFields } from "@/components/travel/trip-fields"
 import { TripItinerary } from "@/components/travel/trip-itinerary"
 import { useLockBlocks } from "@/components/travel/trip-menu"
-import { TripPlacesCard } from "@/components/travel/trip-places-card"
+import { TripPlaceRows, useTripPlaceLines } from "@/components/travel/trip-places-card"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { useTypesRound } from "@/components/travel/use-types-round"
@@ -78,10 +76,11 @@ const NO_TYPES: TripContextValue["typesById"] = new Map()
  *   its name, which is written in place, the dot that says its status, and its
  *   destination, then the two buttons every record has. It is Travel's own, for
  *   the sky and the picture, so it brings what `RecordFrame` would.
- * - **Cards:** Details, Dates and Hours hold everything Trip settings does, a
- *   line each, which changes there. Then Itinerary, a week at a time
- *   (`trip-itinerary.tsx`), Places, Photos and Notes. An activity, Open day
- *   plan, a photo or a note opens the trip there.
+ * - **Cards:** Details holds everything Trip settings does, a line each, which
+ *   changes there, under three tabs: General, Dates and Hours. Then Itinerary,
+ *   a week at a time (`trip-itinerary.tsx`), and On this trip, whose tabs are
+ *   Places, Photos and Notes. An activity, Open day plan, a photo or a note
+ *   opens the trip there.
  * - **Foot:** the shell's: Open trip, and a ⋮ with everything else.
  *
  * A trip in the Bin doesn't open until it is put back, so it shows its Details
@@ -225,13 +224,7 @@ export function TripRecord({
                     <TripItinerary key={today} days={contents.days} startDate={contents.startDate} today={today} onOpen={openAt} />
                   </PanelCard>
                   {/* His places come a moment after the trip, and a number that is about to change is no answer. */}
-                  {yours.data || yours.error ? <TripPlacesCard row={ROW} onOpen={(list) => openAt({ list })} /> : null}
-                  <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
-                    <Photos photos={contents.photos} typesById={typesById} onOpen={openAt} />
-                  </PanelCard>
-                  <PanelCard icon={<NotebookPenIcon />} storageId="trip-record-notes" title="Notes" meta={contents.notes.length}>
-                    <Notes notes={contents.notes} onOpen={openAt} />
-                  </PanelCard>
+                  <OnTheTrip contents={contents} typesById={typesById} places={Boolean(yours.data || yours.error)} onOpen={openAt} />
                 </>
               ) : binned || read.error ? null : (
                 <LoadingRow label="Loading the trip…" />
@@ -289,34 +282,56 @@ function TripName() {
   )
 }
 
-/** Everything about the trip that can be changed, a line each, in the cards Trip settings folds them in. */
+/**
+ * Everything about the trip that can be changed, a line each, in one Details block whose tabs are the groups Trip
+ * settings folds them in (Tyler, 1 Jan 2027: "Combine relevant blocks into one big block with horizontal tabs").
+ */
 function TripLines({ rating }: { rating: number | null }) {
   const { trip } = useTrip().page
   const fields = useTripFields()
   const repeats = fields.repeats()
   return (
-    <>
-      <RecordDetails storageId="trip-record-details">
-        <PropertyRows>
-          {[fields.status, fields.destination, fields.tags, fields.currency, fields.travelMode, ...(repeats ? [repeats] : [])].map((field) => (
-            <FieldLine key={field.id} field={field} />
-          ))}
-          <RatingLine rating={rating} />
-          <FieldLine field={fields.cover} />
-        </PropertyRows>
-      </RecordDetails>
-      <RecordGroup storageId="trip-record-dates" icon={<CalendarClockIcon />} title="Dates">
-        {fields.dates.map((field) => (
-          <FieldLine key={field.id} field={field} />
-        ))}
-        {trip.startDate ? <PropertyFact icon={<HourglassIcon />} label="Countdown" value={countdown(trip) ?? "None"} /> : null}
-      </RecordGroup>
-      <RecordGroup storageId="trip-record-hours" icon={<Clock3Icon />} title="Hours">
-        {fields.hours.map((field) => (
-          <FieldLine key={field.id} field={field} />
-        ))}
-      </RecordGroup>
-    </>
+    <RecordDetails
+      storageId="trip-record-details"
+      tabs={[
+        {
+          key: "general",
+          name: "General",
+          lines: (
+            <PropertyRows>
+              {[fields.status, fields.destination, fields.tags, fields.currency, fields.travelMode, ...(repeats ? [repeats] : [])].map((field) => (
+                <FieldLine key={field.id} field={field} />
+              ))}
+              <RatingLine rating={rating} />
+              <FieldLine field={fields.cover} />
+            </PropertyRows>
+          ),
+        },
+        {
+          key: "dates",
+          name: "Dates",
+          lines: (
+            <PropertyRows>
+              {fields.dates.map((field) => (
+                <FieldLine key={field.id} field={field} />
+              ))}
+              {trip.startDate ? <PropertyFact icon={<HourglassIcon />} label="Countdown" value={countdown(trip) ?? "None"} /> : null}
+            </PropertyRows>
+          ),
+        },
+        {
+          key: "hours",
+          name: "Hours",
+          lines: (
+            <PropertyRows>
+              {fields.hours.map((field) => (
+                <FieldLine key={field.id} field={field} />
+              ))}
+            </PropertyRows>
+          ),
+        },
+      ]}
+    />
   )
 }
 
@@ -402,6 +417,37 @@ function RepeatRows() {
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * What the trip holds, as one block with a tab each: its places by type, its photos and its notes (Tyler,
+ * 1 Jan 2027: "Consolidate them into as one blocks with 3 tabs that make sense"). Photos and Notes say how many
+ * after their names, as their own cards did. Places is left out until his places are read, and on a trip with none.
+ */
+function OnTheTrip({
+  contents,
+  typesById,
+  places,
+  onOpen,
+}: {
+  contents: Contents
+  typesById: ReadonlyMap<string, ActivityType>
+  places: boolean
+  onOpen: (search: Pick<TripSearch, "open" | "note" | "list">) => void
+}) {
+  const lines = useTripPlaceLines()
+  return (
+    <RecordTabs
+      icon={<FolderOpenIcon />}
+      storageId="trip-record-on-the-trip"
+      title="On this trip"
+      tabs={[
+        places && lines.length ? { key: "places", name: "Places", lines: <TripPlaceRows lines={lines} row={ROW} onOpen={(list) => onOpen({ list })} /> } : null,
+        { key: "photos", name: "Photos", count: contents.photos.length, lines: <Photos photos={contents.photos} typesById={typesById} onOpen={onOpen} /> },
+        { key: "notes", name: "Notes", count: contents.notes.length, lines: <Notes notes={contents.notes} onOpen={onOpen} /> },
+      ]}
+    />
   )
 }
 

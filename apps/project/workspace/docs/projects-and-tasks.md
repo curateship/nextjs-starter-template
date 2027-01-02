@@ -39,7 +39,9 @@
   Clear forgets them. A remembered client or category no project has any
   more still shows as picked, so it can be cleared, and an empty table then
   says "No projects match that search or filter." The search box, the
-  Active/Archived tab and the sort are not remembered. The code is
+  Active/Archived tab and the sort are not remembered. Active and Archived
+  are the shell's dashboard tabs, so they follow Settings → Styling →
+  Dashboard tabs. The code is
   `src/lib/project/projects-filter.ts`, the same shape as the shell's
   `dashboard-place.ts`, which also opens a first record that a table has
   none of.

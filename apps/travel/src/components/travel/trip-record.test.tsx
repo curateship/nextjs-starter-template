@@ -74,27 +74,32 @@ async function draw(trip: TripListRow) {
 }
 const cards = () => [...host.querySelectorAll<HTMLElement>('[data-side-panel-body] > [data-slot="panel-card"]')]
 const titles = () => cards().map((card) => card.querySelector("h2")!.textContent)
+/** The tabs of a card, by their keys, shown or not. */
+const tabsOf = (card: number) => [...cards()[card].querySelectorAll<HTMLElement>("[data-record-tab]")].map((each) => each.dataset.recordTab)
 const press = (words: string) =>
   act(() => [...host.querySelectorAll("button")].find((each) => each.textContent?.includes(words))!.click())
 
 describe("the picked trip's cards", () => {
-  it("draws each part as a standard card straight in the panel's body, with its count", async () => {
+  it("draws three standard cards straight in the panel's body, two of them with tabs (Misc, 1 Jan 2027)", async () => {
     vi.mocked(loadTrip).mockResolvedValue(page)
     await draw(row())
-    expect(titles()).toEqual(["Details", "Dates", "Hours", "Itinerary", "Photos · 1", "Notes · 1"])
-    expect(cards()[3].textContent).toContain("2 days")
+    expect(titles()).toEqual(["Details", "Itinerary", "On this trip"])
+    expect(cards()[1].textContent).toContain("2 days")
     expect(cards()[0].textContent).toContain("Booked")
     expect(cards()[0].textContent).toContain("family")
-    expect(host.querySelector('[role="tab"]')).toBeNull()
+    expect(tabsOf(0)).toEqual(["general", "dates", "hours"])
+    // Places is left out until his places are read, and on a trip with none.
+    expect(tabsOf(2)).toEqual(["photos", "notes"])
   })
 
   it("has a line for everything Trip settings holds, and a status picked there saves", async () => {
     vi.mocked(loadTrip).mockResolvedValue(page)
     await draw(row())
-    const lines = (card: number) => [...cards()[card].querySelectorAll('[data-slot="property-rows"] > *')].map((each) => each.querySelector("span > span")?.textContent)
-    expect(lines(0)).toEqual(["Status", "Destination", "Tags", "Currency", "Getting around", "Rating", "Cover photo"])
-    expect(lines(1)).toEqual(["Start date", "End date", "Time zone", "Countdown"])
-    expect(lines(2)).toEqual(["Available time", "Weekends", "Show times every", "Time between activities"])
+    const lines = (tab: string) =>
+      [...cards()[0].querySelectorAll(`[data-record-tab="${tab}"] [data-slot="property-rows"] > *`)].map((each) => each.querySelector("span > span")?.textContent)
+    expect(lines("general")).toEqual(["Status", "Destination", "Tags", "Currency", "Getting around", "Rating", "Cover photo"])
+    expect(lines("dates")).toEqual(["Start date", "End date", "Time zone", "Countdown"])
+    expect(lines("hours")).toEqual(["Available time", "Weekends", "Show times every", "Time between activities"])
     const status = [...host.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Status"))!
     await act(async () => status.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 })))
     await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === "Done")!.click())
@@ -136,7 +141,7 @@ describe("the picked trip's cards", () => {
     await draw(row({ id: "trip-2" }))
     expect(titles()).toEqual(["Details"])
     await act(async () => [...host.querySelectorAll("button")].find((each) => each.textContent?.includes("Try again"))!.click())
-    expect(titles()).toHaveLength(6)
+    expect(titles()).toHaveLength(3)
   })
 
   it("reads the trip again once a tag is renamed, so Trip settings can't put the old one back (Travel features 8, part 9)", async () => {

@@ -1,7 +1,5 @@
 import * as React from "react"
-import { SlidersHorizontalIcon } from "lucide-react"
 
-import { PanelCard } from "@/components/shared/panel-card"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -28,8 +26,10 @@ type MakingKind = "ai-clip" | "ai-music" | "ai-sound"
  * the clip's model, size, length, loop and sound; the music's service, how
  * many tracks and how long each; the sound's length and loop. Under them,
  * what it costs a run, the price each run shows again before paying.
+ *
+ * They are the "What it makes" tab of the node's Details (`flow-node-panel.tsx`).
  */
-export function FlowMakingCard({
+export function FlowMakingFields({
   nodeId,
   kind,
   settings,
@@ -43,16 +43,14 @@ export function FlowMakingCard({
   const id = (field: string) => `flow-node-${field}-${nodeId}`
   const cents = flowNodeMakingCents(kind, settings)
   return (
-    <PanelCard storageId="video-flow-node-making" icon={<SlidersHorizontalIcon />} title="What it makes">
-      <div className="@container grid gap-4">
-        {kind === "ai-clip" ? <ClipFields id={id} settings={settings} set={set} /> : null}
-        {kind === "ai-music" ? <MusicFields id={id} settings={settings} set={set} /> : null}
-        {kind === "ai-sound" ? <SoundFields id={id} settings={settings} set={set} /> : null}
-        <p className="text-xs text-muted-foreground">
-          {formatAiEstimate(cents).replace(/^about/, "About")} a run. Each run shows the price and waits for your OK before paying.
-        </p>
-      </div>
-    </PanelCard>
+    <div className="@container grid gap-4">
+      {kind === "ai-clip" ? <ClipFields id={id} settings={settings} set={set} /> : null}
+      {kind === "ai-music" ? <MusicFields id={id} settings={settings} set={set} /> : null}
+      {kind === "ai-sound" ? <SoundFields id={id} settings={settings} set={set} /> : null}
+      <p className="text-xs text-muted-foreground">
+        {formatAiEstimate(cents).replace(/^about/, "About")} a run. Each run shows the price and waits for your OK before paying.
+      </p>
+    </div>
   )
 }
 

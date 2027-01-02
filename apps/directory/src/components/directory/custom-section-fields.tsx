@@ -30,6 +30,7 @@ import {
   type CustomSimpleFieldType,
 } from "@/lib/directory/custom-fields"
 import { choiceProblems } from "@/lib/directory/custom-fields-draft"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { CharacterCount } from "@/components/shared/character-count"
 
 /**
@@ -300,11 +301,7 @@ function OptionsEditor({
             </Button>
           </div>
           <NearlyFull value={option.label} />
-          {problems.has(option.id) ? (
-            <p id={`custom-choice-${option.id}-problem`} className="text-xs text-destructive">
-              {problems.get(option.id)}
-            </p>
-          ) : null}
+          <BoxProblem id={`custom-choice-${option.id}`} words={problems.get(option.id)} />
         </div>
       ))}
       <div>

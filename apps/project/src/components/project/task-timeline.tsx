@@ -15,6 +15,7 @@ import { TASK_STATUS_LABEL, type TaskStatus } from "@/lib/project/rules"
 import { byPosition } from "@/lib/project/task-order"
 import { useKeptDates } from "@/lib/project/use-kept-dates"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 /** One day's width, and how many days show at once: six weeks. */
 const DAY_PX = 32
@@ -260,7 +261,8 @@ export function TaskTimeline({
                                 aria-current={task.id === openTaskId ? "true" : undefined}
                                 {...SHOWS_RECORD}
                                 className={cn(
-                                  "absolute flex h-7 items-center gap-1 overflow-hidden rounded-md px-1.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                                  "absolute flex h-7 items-center gap-1 overflow-hidden rounded-md px-1.5 text-xs",
+                                  focusRing,
                                   STATUS_BAR[task.status],
                                   !readOnly && "cursor-grab touch-none",
                                   drag?.taskId === task.id && "cursor-grabbing shadow-md"

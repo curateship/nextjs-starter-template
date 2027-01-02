@@ -12,6 +12,15 @@ piece of it the shell has is the shell's own copy, imported.
 
 ## Tyler's rules
 
+### 30 Dec 2026 and 1 Jan 2027, said of every app
+
+- The open note's first card is Details. ("every panels must have a "Details"
+  toggle")
+- Questions and small forms are dropdowns, not windows. ("I want all modals to
+  be dropdowns")
+- Cards that show facts about the same thing are one block with up to three
+  tabs. ("Combine relevant blocks into one big block with horizontal tabs")
+
 ### 15 Nov 2026
 
 - The libraries live in the left panel as a dashboard block, one row per
@@ -77,6 +86,12 @@ piece of it the shell has is the shell's own copy, imported.
 - `?q=` is the search, and `?source=`, `?priority=`, `?tag=`, `?author=`,
   `?analysed=`, `?progress=` are the Filter picks. `?view=` is the saved view
   applied. `?open=` is the open note.
+- `?setting=` opens the left panel's ⋮: `settings` for the tab, or a row's own
+  name (`about-you`, `save-to-note`, `save-from-iphone`) to open that row. It
+  is taken out of the address when the ⋮ closes and is never part of the place
+  remembered. `/library?setting=…` carries it on to the library opened last.
+  The old Settings address, `/admin/settings/library`, lands on
+  `/library?setting=settings` (`settings.moved` in `src/app/options.ts`).
 - **The dashboard remembers where it was** in this browser, one place per
   library, person and site. Opened at its bare address it goes back there.
   Once that place's list has arrived, the first row opens when no note is open,
@@ -93,8 +108,20 @@ piece of it the shell has is the shell's own copy, imported.
 `src/components/note-library/library-left-panel.tsx`, its blocks in
 `library-blocks.tsx`, the library menus in `library-menus.tsx`.
 
-- **The header** is the collapse button, "Library", and the ⋮: General holds
-  the page's Cover photo, and its footer holds Lock the notes.
+- **The header** is the collapse button, "Library", and the ⋮, the shell's
+  flat menu at the width every dashboard's left ⋮ has. Its one tab, Settings,
+  holds Cover photo, which opens in the same box, then Note's own settings:
+  About you, Save to Note and Save from your iPhone
+  (`library-settings-rows.tsx`). Its grey footer holds Lock blocks.
+- **About you** is the one line every imported note's plan is written for
+  (`analysing-a-note.md`). Its row shows the line, and a click drops one box
+  that saves itself as it is typed, with "Changes: Saved" at its foot. It
+  changes the plans for everybody on the site, so only an admin sees the row
+  and the server refuses anybody else. **Save to Note** and **Save from your
+  iPhone** each take the menu's place under a back arrow
+  (`importing-a-note.md`), and the Save to Note button is in that view's grey
+  footer. These three were Settings → App settings → Library
+  until 1 Jan 2027; Note has no page of its own in Settings now.
 - **The page** is the person's own, one per person in `note_library_pages`
   (`drizzle/0122_note_library_page.sql`). It saves itself 700ms after typing
   stops, cleaned on the server by `LIBRARY_PAGE_BLOCK_TYPES`
@@ -110,15 +137,17 @@ piece of it the shell has is the shell's own copy, imported.
   refuses to take it off, the server puts it back at the top of a page saved
   without it, and its ⋮ only moves it up or down. Each library is a row with
   its colour dot and note count, pinned ones first, the picked one dark with
-  the sliding bar. Its ⋮ holds New library, which opens a window with the
+  the sliding bar. Its ⋮ holds New library, which opens a dropdown with the
   name and colour, then Create library, which opens it. No block has a + in
   its heading; every "New …" is in the block's ⋮ (Tyler, 15 Nov 2026: "all the
   + icon must move into the dotted icon dropdown"). While the page is read, the
   Libraries block is drawn on its own, since it is the only way between
   libraries.
-- **A library row's ⋮** is a tabbed menu. General holds Name and Colour, the
-  two things the block shows, each saving itself, then Pin to the top and
-  Delete library. Templates lists the library's templates, each with a bin.
+- **A library row's ⋮** is the shell's flat tabbed menu. Settings holds Name
+  and Colour, the two things the block shows, a row each: Name drops a box
+  that saves when it is left, and Colour a list. Its grey footer holds Pin to
+  the top, then Delete library last, whose question opens in the same box.
+  Templates lists the library's templates, each with a bin.
   A description and a picture showed only on the old `/library` table, so they
   left the ⋮ and New library (Tyler, 15 Nov 2026: "most of the options here do
   not apply anymore since we merge the library as one dashboard"). Both stay
@@ -127,11 +156,11 @@ piece of it the shell has is the shell's own copy, imported.
   pressing it again takes the filter off. A row's ⋮ has Rename and Delete tag.
 - **Renaming a tag** changes it on every note of the library, Archived and
   Trash included, and in the saved views that filter on it. A name another tag
-  already has merges the two: the window says "hooks is already a tag here, so
-  the two become one" and its button reads Merge. Renaming an author for the
-  whole library went with the Authors block; Edit author in a note's ⋮ changes
-  one note.
-  Deleting a tag asks first and takes it off every note.
+  already has merges the two: the dropdown says "hooks is already a tag here,
+  so the two become one" and its button reads Merge. Renaming an author for
+  the whole library went with the Authors block; the Author line of a note's
+  Details changes one note.
+  Deleting a tag asks first, in a dropdown, and takes it off every note.
 - **The cover photo** lies behind the left header, and the right panel carries
   the same picture behind the open note's header.
 - `note_libraries.banner_url` stays stored and is no longer shown anywhere.
@@ -152,7 +181,8 @@ piece of it the shell has is the shell's own copy, imported.
   note of each, opening the last; it was a folder's ⋮ until folders went.
 - **Filter** has Show first (All notes, Archived, Trash), then the
   filters above, then Clear and Save as view. A saved view keeps the filters,
-  not Show.
+  not Show. Save as view is a dropdown with the name to type, and its "i" says
+  which filters it keeps, as the shell's own Save view does.
 - **The table** is the shell's: Note, Source, Priority, Edited, then each
   row's cog and bin. On All notes the pinned notes are grouped first under
   "Pinned", the rest under "Notes", each heading folding its rows. The Pinned
@@ -160,9 +190,9 @@ piece of it the shell has is the shell's own copy, imported.
   pointed at and while open, and the open row has the sliding bar. Columns
   drop out as the panel narrows.
 - **A row's cog** opens the note. **Its bin** moves the note to Trash.
-  **A right-click** opens Mass select, Pin, Archive, Duplicate, then Move to
+  **A right-click** opens Select, Pin, Archive, Duplicate, then Move to
   Trash under a line. In Trash the row has Restore and a bin that deletes for
-  good, asking first.
+  good, asking first in a dropdown, as Empty trash does.
 - **Every column heading sorts the table.** The first click puts names A to Z,
   High first and the newest first; a second click turns it round. Trash keeps
   its own order, newest trashed first.
@@ -173,7 +203,7 @@ piece of it the shell has is the shell's own copy, imported.
 - **No matches** says so with a Clear filters button.
 - **Search** reads the title, the note's own text, the post's words, the
   transcript, the summary, the tags and the author.
-- **Mass select**: Select shows the tick boxes, and the "N selected" menu holds
+- **Ticking many**: Select shows the tick boxes, and the "N selected" menu holds
   Tyler's list above. Analyse many takes up to 10 imported notes with the price
   first. One plan from many takes two to ten notes with a plan and makes a new
   note in the library that links to them.
@@ -195,25 +225,37 @@ piece of it the shell has is the shell's own copy, imported.
 
 - **The frame** is the shell's right panel: the left page's cover behind the
   header, then the source's icon, the note's name typed in place to rename it,
-  the pencil that shows or hides the text toolbar, the ⋮, and the collapse
-  button at the edge. A note in Trash shows Restore and Delete for good in
-  place of the pencil and ⋮.
-- **The ⋮** is a tabbed menu. General has Details (Priority, Tags),
-  Author (opens Edit author) and Place (Library, which moves the note), then
+  the pencil that shows or hides the text toolbar, the ⋮, the icon that folds
+  or opens every card, and the collapse button at the edge. A note in Trash
+  shows Restore and Delete for good in place of the pencil and ⋮.
+- **Details is the first card**, straight under the header. Its lines are
+  Priority, Tags, Author and Library, each changed right there: Priority and
+  Library drop a list, Tags and Author drop a box. Author has a Name and a
+  Handle, and each saves when it is left; an empty name takes the author off.
+  Picking another library moves the note there at once. A note in Trash shows
+  the four as plain facts.
+- **The ⋮** is the shell's flat tabbed menu and holds no fields. General has
   Pin, Archive, Duplicate, Duplicate to library, Save as template, Download as
-  Markdown and Download video, and Move to Trash in its footer. Outline lists
-  the headings; one press scrolls there. Versions lists the earlier copies;
-  one press opens History on it (`note-editor.md`).
-- **The body**: the author with their picture, the text edge to edge, then for
-  an import the Video or Post card and the Summary, Action plan, Quotes and
-  Transcript cards (`importing-a-note.md`, `analysing-a-note.md`), then
-  Linked from.
+  Markdown and Download video, a row each, and Move to Trash in red in its
+  grey footer. Save as template asks for the name in a dropdown. Outline lists
+  the headings; one click scrolls there. Versions lists the earlier copies;
+  one click opens History on it (`note-editor.md`).
+- **The body** under Details: the author with their picture, the text edge to
+  edge, then for an import the Video or Post card, the Analysis block and the
+  Action plan (`importing-a-note.md`, `analysing-a-note.md`), then Linked
+  from. Every card has an icon.
+- **Questions are dropdowns.** Remove video or Remove post, and Delete for
+  good, ask where they were clicked. History, and the choice shown when a note
+  was changed somewhere else, are still windows.
 - **The cards sit in the panel gutter**, so Settings → Styling → Panel cards →
   Edge to edge moves them as it moves every side panel's cards (Tyler, 15 Nov
   2026: "right panel outer padding is not wired to settings"). The author line
   and the text sit 15px in, on the same gutter.
-- **The footer** is on an imported note only. It holds Analyse, whose price
-  shows when it is pointed at, or where an import or analysis has got to.
+- **The footer** is on an imported note only, light grey as every record's
+  footer is. It holds Analyse, whose price shows when it is pointed at, or
+  where an import or analysis has got to. It is Note's own and not the shell's
+  shared footer, which has no way yet to show a price on hover or to say
+  where an import has got to.
 - **Under the player**: "Add time to note" and the speed, 1x, 1.25x, 1.5x or 2x,
   remembered in this browser.
 - **The video starts where it was stopped.** Its place is saved on pause, every
@@ -228,7 +270,8 @@ piece of it the shell has is the shell's own copy, imported.
 ## Duplicate
 
 `duplicateNote` in `src/server/note/library/notes.ts`. Duplicate in the note's ⋮
-or a row's right-click menu makes "Copy of <title>" and opens it. Duplicate
+or a row's right-click menu makes "<title> (copy)" and opens it. A title too
+long to fit gives way, so "(copy)" is never cut off. Duplicate
 to library makes it in another library, where its "[[" links become plain
 text, as a move does.
 

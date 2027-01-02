@@ -94,7 +94,7 @@ export function UploadRecord({ row, actions }: { row: AdminUploadRow; actions: R
       actions={actions}
     >
       <PersonFact label="Owner" id={row.userId} name={row.ownerName} email={row.ownerEmail} />
-      <Fact icon={<ShapesIcon />} label="Kind" value={row.purpose === "background" ? "Background" : "Sound"} />
+      <Fact icon={<ShapesIcon />} label="Type" value={row.purpose === "background" ? "Background" : "Sound"} />
       <Fact icon={<WandSparklesIcon />} label="Made by" value={row.generated ? "AI" : "The member"} />
       <Fact icon={<HardDriveIcon />} label="Size" value={formatBytes(row.fileSize)} />
       <Fact icon={<FolderUpIcon />} label="In use" value={row.usedAs.join(", ")} />

@@ -19,7 +19,7 @@ export function NewAwardDropdown({ onCreated }: { onCreated: (id: string) => Pro
         <NewText
           form={form}
           name="title"
-          label="Title"
+          label="Name"
           hint="It starts as a draft, with voting a week from today for four weeks."
           max={MAX_AWARD_TITLE}
           example="Best of Toronto 2026"

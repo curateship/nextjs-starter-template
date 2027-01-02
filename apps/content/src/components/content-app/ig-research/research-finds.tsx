@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeftIcon, CopyIcon, DownloadIcon, EyeOffIcon, SearchIcon, SparklesIcon } from "lucide-react"
+import { CopyIcon, DownloadIcon, EyeOffIcon, SearchIcon, SparklesIcon } from "lucide-react"
 
 import { SettingsWords } from "@/components/content-app/settings-words"
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
@@ -7,12 +7,11 @@ import { useResearchFilters } from "@/components/content-app/ig-research/researc
 import { type ResearchTabProps, settingsItem } from "@/components/content-app/ig-research/research-tabs"
 import { useLocalList } from "@/components/content-app/local-list"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { HeaderBack } from "@/components/shared/header-back"
 import type { RecordAction } from "@/components/shared/record-footer"
 import { useListLayout } from "@/components/shared/three-panel/list-cards"
 import { NoMatches } from "@/components/shared/three-panel/list-parts"
 import { RecordsList } from "@/components/shared/three-panel/records-list"
-import { Hint } from "@/components/social/hint"
-import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { deleteSavedVideosAction } from "@/components/viral/delete-saved-videos"
@@ -204,7 +203,8 @@ export function FindsTab({
         cell: (video) =>
           hooks && video.hook
             ? { name: `"${video.hook.text}"`, lead: <FindThumb video={video} />, line: `${findCreator(video)} · ${formatTimecode(video.hook.startMs)} to ${formatTimecode(video.hook.endMs)}` }
-            : findCell(video),
+            : // `findCell` is typed as the row's whole cell, where `lineFor` is a number the list works out. A find names no column.
+              { ...findCell(video), lineFor: undefined },
       }}
       columns={findColumns(rows)}
       sort={sort}
@@ -253,11 +253,7 @@ export function FindsEmpty({ line, onAdd }: { line: string; onAdd?: () => void }
 function SameIdeaHeading({ title, onBack }: { title: string | undefined; onBack: () => void }) {
   return (
     <span className="flex min-w-0 items-center gap-1">
-      <Hint label="Back to the finds">
-        <Button type="button" variant="ghost" size="icon" aria-label="Back to the finds" onClick={onBack}>
-          <ArrowLeftIcon className="size-4" />
-        </Button>
-      </Hint>
+      <HeaderBack label="Back to the finds" onClick={onBack} />
       <span className="grid min-w-0 leading-tight">
         <span className="truncate text-sm font-medium">Same idea</span>
         {title ? <span className="truncate text-xs text-muted-foreground">{title}</span> : null}

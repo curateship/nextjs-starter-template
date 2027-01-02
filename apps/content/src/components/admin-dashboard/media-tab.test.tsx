@@ -17,6 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   getRouteApi: () => ({ useLoaderData: () => ({}) }),
   Link: () => null,
+  createLink: () => () => null,
   useRouter: () => ({ invalidate: vi.fn() }),
 }))
 vi.mock("sonner", () => ({ toast: toasts.toast }))

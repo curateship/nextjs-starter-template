@@ -1,9 +1,9 @@
 import * as React from "react"
 import { Loader2Icon, Trash2Icon } from "lucide-react"
 
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -112,9 +112,12 @@ export function CourseQuestionsTab({
           </ul>
         )
       ) : null}
-      <ConfirmDialog
+      {/* Asked where the bin was clicked, in a dropdown and not a window (UI standard). */}
+      <QuestionDropdown
         open={pendingDelete !== null}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
         title="Delete this question?"
         description="It goes for good, with your answer, for every reader of the chapter."
         confirmLabel="Delete question"

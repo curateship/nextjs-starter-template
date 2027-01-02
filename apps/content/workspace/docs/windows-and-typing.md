@@ -15,8 +15,10 @@ this way.
 When a value is refused, the reason shows in red right under the box, and
 the box points at it (`aria-describedby`) so a screen reader reads the two
 together. The error message still says it too, as the UI rules ask; the line
-under the box is what stays once that message has gone. The piece is
-`FieldError` in `src/components/video-assets/field-error.tsx`. Like the red
+under the box is what stays once that message has gone. The piece is the
+shell's `BoxProblem` (`src/components/shared/box-problem.tsx`), the same line
+every other app draws, in 12px words. Content had its own, `FieldError`, in
+14px until 1 Jan 2027. Like the red
 boxes, it waits: it shows after the button was pressed, or for a box that
 saves itself, once the box is left.
 

@@ -117,18 +117,18 @@ export type MediaLoaded = {
 // Users' do.
 const mediaColumns: TableHeaderColumn<AdminMediaSort>[] = [
   { key: "file", label: "File", column: "main", className: "min-w-40" },
-  { key: "owner", label: "Owner", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
-  { key: "type", label: "Type", column: "preview" },
-  { key: "size", label: "Size", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-  { key: "created", label: "Added", column: "meta" },
+  { key: "owner", label: "Owner", column: "meta", width: 140 },
+  { key: "type", label: "Type", column: "meta", width: 110 },
+  { key: "size", label: "Size", column: "meta", width: 90 },
+  { key: "created", label: "Added", column: "meta", width: 120 },
 ]
 
 const orphanColumns: TableHeaderColumn<OrphanSort>[] = [
   { key: "file", label: "File", column: "main", className: "min-w-40" },
-  { key: "problem", label: "Problem", column: "preview" },
-  { key: "owner", label: "Owner", column: "preview", className: "hidden md:hidden @3xl:table-cell" },
-  { key: "size", label: "Size", column: "meta" },
-  { key: "created", label: "Uploaded", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
+  { key: "problem", label: "Problem", column: "meta", width: 170 },
+  { key: "owner", label: "Owner", column: "meta", width: 140 },
+  { key: "size", label: "Size", column: "meta", width: 90 },
+  { key: "created", label: "Uploaded", column: "meta", width: 120 },
 ]
 
 /** Date and size read as numbers, so they start newest- and biggest-first. */
@@ -225,7 +225,7 @@ export function MediaTab({
   const [pageSize, setPageSize] = React.useState(loaded.pageSize)
   // List or gallery is a habit, not a per-visit decision.
   const [viewMode, setViewMode] = useRememberedChoice(MEDIA_VIEW_STORAGE_KEY, "gallery", viewModes)
-  const { sort, direction, toggleSort: sortBy } = useTableSort<AdminMediaSort>("created", "desc", mediaSortDirection)
+  const { sort, direction, toggleSort: sortBy, usualSort, resetSort } = useTableSort<AdminMediaSort>("created", "desc", mediaSortDirection)
   const [upload, setUpload] = React.useState<UploadState | null>(null)
   const uploadStopRef = React.useRef<AbortController | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
@@ -248,7 +248,13 @@ export function MediaTab({
   const [rescanning, setRescanning] = React.useState(false)
   const [orphanError, setOrphanError] = React.useState<string | null>(null)
   const scanning = rescanning || (showOrphans && !orphanData && !orphanError)
-  const { sort: orphanSort, direction: orphanDirection, toggleSort: toggleOrphanSort } = useTableSort<OrphanSort>(
+  const {
+    sort: orphanSort,
+    direction: orphanDirection,
+    toggleSort: toggleOrphanSort,
+    usualSort: usualOrphanSort,
+    resetSort: resetOrphanSort,
+  } = useTableSort<OrphanSort>(
     "size",
     "desc",
     orphanSortDirection
@@ -826,6 +832,8 @@ export function MediaTab({
         sort={orphanSort}
         direction={orphanDirection}
         onSort={toggleOrphanSort}
+        usualSort={usualOrphanSort}
+        onSortReset={resetOrphanSort}
         select={
           massSelect
             ? {
@@ -853,14 +861,14 @@ export function MediaTab({
             <FileCell name={row.name} line={row.storagePath}>
               <OrphanPreview row={row} className="size-8 shrink-0 rounded-md border bg-muted" compact />
             </FileCell>
-            <TableCell column="preview">
+            <TableCell column="mutedMeta">
               <Chip muted={row.kind !== "unlinked_object"}>{problemLabel(row.kind)}</Chip>
             </TableCell>
-            <TableCell column="preview" className="hidden md:hidden @3xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="block max-w-48 truncate text-muted-foreground">{row.ownerName ?? "Unknown"}</span>
             </TableCell>
             <TableCell column="mutedMeta">{formatFileSize(row.bytes)}</TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
+            <TableCell column="mutedMeta">
               {row.createdAt ? formatDate(row.createdAt) : "Not known"}
             </TableCell>
           </CrmTableRow>
@@ -870,7 +878,11 @@ export function MediaTab({
       <CrmTable<AdminMediaSort>
         name="media"
         listKey={`${typeFilter}|${listKey}`}
-        onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+        usualSort={usualSort}
+        onSortReset={() => {
+          resetSort()
+          setPage(1)
+        }}
         columns={mediaColumns}
         sort={sort}
         direction={direction}
@@ -906,13 +918,13 @@ export function MediaTab({
                 compact
               />
             </FileCell>
-            <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="block max-w-48 truncate text-muted-foreground">{item.owner_name}</span>
             </TableCell>
-            <TableCell column="preview">
+            <TableCell column="mutedMeta">
               <Chip muted>{TYPE_LABELS[item.file_type as AdminMediaTypeFilter] ?? item.file_type}</Chip>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
+            <TableCell column="mutedMeta">
               {formatFileSize(item.file_size)}
             </TableCell>
             <TableCell column="mutedMeta">{formatDate(item.created_at)}</TableCell>

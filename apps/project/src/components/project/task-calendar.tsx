@@ -28,6 +28,7 @@ import { TASK_STATUS_LABEL, type TaskStatus } from "@/lib/project/rules"
 import { byPosition } from "@/lib/project/task-order"
 import { useKeptDates } from "@/lib/project/use-kept-dates"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 const NO_DATE = "no-date"
 const DAY_PREFIX = "day:"
@@ -322,7 +323,8 @@ function TaskChip({
           aria-roledescription={readOnly ? undefined : "draggable task"}
           aria-current={open ? "true" : undefined}
           className={cn(
-            "block w-full rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            "block w-full rounded",
+            focusRing,
             isDragging && "opacity-40"
           )}
         >

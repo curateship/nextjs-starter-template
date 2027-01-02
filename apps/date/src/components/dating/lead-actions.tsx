@@ -162,7 +162,7 @@ export function leadActions(tools: LeadActionTools, lead: LeadListItem, shown?: 
     if (canMoveChat(chat)) actions.push(moveAction(tools, lead, chat))
     if (place.open && isChatApp(place.app) && OPENS_ON_COMPUTER.includes(place.app)) {
       const href = chatLink(place.app, place.address)
-      actions.push({ tick: "open-chat", label: `Open in ${appName(place.app)}`, short: "Open", icon: ExternalLinkIcon, act: () => void window.open(href, "_blank", "noopener,noreferrer") })
+      actions.push({ tick: "open-chat", label: `Open in ${appName(place.app)}`, short: "Open", icon: ExternalLinkIcon, href })
     }
     if (place.open && !chat.sample) {
       actions.push({ tick: "read-chat", label: `Read the chat again${onApp(place.app)}`, short: "Read chat", icon: RefreshCwIcon, act: () => void act(`refresh:${matchId}`, () => refreshConversation(matchId, place.chatId)) })

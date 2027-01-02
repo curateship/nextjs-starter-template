@@ -151,11 +151,16 @@ Since 1 Jan 2027 a meeting opens in the Team dashboard's right panel, where a
 task does. It was a window. Everyone on the team opens it, invited or not, and
 it shows one date of the meeting. `?meeting=` in the address keeps it.
 
-- **Details:** the day, the time in the viewer's own time, how it repeats, and
-  where the times are set.
-- **Who's coming:** each invited person with Going, Not going or "No answer
-  yet", and the count in the card's title.
-- **Notes:** that date's notes.
+- **Details** is one block with two tabs (Tyler, 1 Jan 2027: "Consolidate them
+  into as one blocks with 3 tabs that make sense"). It was two blocks before.
+  - **General:** the day, the time in the viewer's own time, how it repeats,
+    and where the times are set. On a meeting that repeats, the "i" after
+    Repeats says an answer counts for every time it repeats.
+  - **Who's coming:** each invited person with Going, Not going or "No answer
+    yet". The tab has no count of who is going, because the shell's tabs
+    can't show one yet.
+- **Notes:** that date's notes, in a block of their own, since they are
+  written there.
 - **The footer:** Join when there is a link, Going and Not going for those
   invited, Add to my calendar, and Change meeting and Delete for the maker and
   the site admin.

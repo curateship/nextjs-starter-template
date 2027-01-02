@@ -82,7 +82,8 @@ export function FoldHeading({
     // in the bottom here").
     // data-fold-heading: found by Panel cards → Lines around the heading on a side panel's blocks.
     <div data-fold-heading="" className={cn("group/fold flex items-center gap-2", band && "py-2.5 pr-2.5 pl-4", className)}>
-      {icon ? <span className="flex shrink-0 text-muted-foreground [&>svg]:size-4">{icon}</span> : null}
+      {/* In a left panel at its narrowest there is no room for both, and the name says more. */}
+      {icon ? <span className="flex shrink-0 text-muted-foreground @max-[11rem]/left-panel:hidden [&_svg]:size-4">{icon}</span> : null}
       <h2 id={id} className="min-w-0 flex-1 text-base leading-tight font-semibold">
         <CollapsibleTrigger asChild>
           <button type="button" className={cn("grid w-full cursor-pointer gap-0.5 rounded-md text-left select-none", focusRingInset)}>

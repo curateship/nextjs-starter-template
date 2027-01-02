@@ -40,7 +40,7 @@ export function PostNotices({ form, busy, onStillRight }: { form: PostForm; busy
       {timeToCheck ? (
         <RecordNotice>
           <span>Time to check again. Read it, and say whether it still holds.</span>
-          <Button type="button" variant="secondary" size="sm" className="justify-self-start" disabled={busy} onClick={onStillRight}>
+          <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={busy} onClick={onStillRight}>
             <CheckIcon className="size-4" />
             Still right
           </Button>

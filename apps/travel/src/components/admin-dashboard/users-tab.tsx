@@ -232,35 +232,16 @@ export function UsersTab({
     column === "created" ? "desc" : "asc"
   )
   const columns: TableHeaderColumn<UserSortColumn>[] = [
-    // Name only as wide as it needs and Email takes the rest, as the CRM's
-    // Inbox lays out From and Email (Tyler, 8 Nov 2026: "there is a lot more
-    // space for the email to show more").
-    { key: "name", label: "Name", column: "main", className: "w-px min-w-40" },
-    {
-      key: "email",
-      label: "Email",
-      column: "preview",
-      // Right-aligned, so the address sits beside the next column rather
-      // than leaving the gap after it (Tyler, 8 Nov 2026: "align email to
-      // right").
-      // The sort button sits at the right edge with its arrow before the word,
-      // so "Email" ends where the addresses do. Its floor is 6rem, not 10rem,
-      // so a name as long as MainCell's 10rem cap still fits beside Status,
-      // Plan and Joined in a 908px middle without running the row's buttons
-      // off the edge (Tyler, 25 Nov 2026: "users col got cut off").
-      className:
-        "hidden w-full max-w-none min-w-24 text-right md:hidden @2xl:table-cell [&_button]:ml-auto [&_button]:w-fit [&_button]:flex-row-reverse",
-    },
-    // Role and Plan show only once there is room for whole names beside
-    // them, as the Inbox's columns do: at @4xl and @3xl a 908px middle left
-    // the names 160px and a long one ran the row's buttons off the edge
-    // (Tyler, 25 Nov 2026: "users col got cut off"). The role tabs above and
-    // the right panel still say both.
-    { key: "role", label: "Role", column: "preview", className: "hidden md:hidden @5xl:table-cell" },
-    { key: "status", label: "Status", column: "preview" },
-    { key: "plan", label: "Plan", column: "preview", className: "hidden md:hidden @4xl:table-cell" },
-    { key: "tags", label: "Tags", sortable: false, column: "preview", className: "hidden md:hidden @6xl:table-cell" },
-    { key: "created", label: "Joined", column: "meta" },
+    // The address is the name's second line, which leaves Role, Plan and Tags
+    // their room at 1440px (Tyler's polish pick, 1 Jan 2027). Switched on in
+    // the ⋮, it has a column again and the line goes.
+    { key: "name", label: "Name", column: "main", className: "min-w-40" },
+    { key: "email", label: "Email", column: "meta", width: 220, startsHidden: true },
+    { key: "role", label: "Role", column: "meta", width: 105 },
+    { key: "status", label: "Status", column: "meta", width: 120 },
+    { key: "plan", label: "Plan", column: "meta", width: 115 },
+    { key: "tags", label: "Tags", sortable: false, column: "meta", width: 125 },
+    { key: "created", label: "Joined", column: "meta", width: 115 },
   ]
 
   /** What a row offers, in its right-click menu: View as member, Restore, then Delete. */
@@ -423,7 +404,8 @@ export function UsersTab({
         <CrmTable<UserSortColumn>
           name="users"
           listKey={listKey}
-          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+          usualSort={{ sort: "created", direction: "desc" }}
+          onSortReset={() => setListSearch({ sort: undefined, direction: undefined, page: undefined })}
           columns={columns}
           sort={sort}
           direction={direction}
@@ -488,13 +470,13 @@ export function UsersTab({
                 onDelete={own ? undefined : (bin) => ask({ kind: "delete", account: targetOfRow(account) }, bin)}
                 onRightClick={(x, y) => setRightClick({ id: account.id, x, y })}
               >
-                <MainCell oneLine name={account.name} avatar={{ name: account.name, email: account.email }} lead={<Dot className={STANDING_DOT[words.standing]} label={words.label} />}>
+                <MainCell name={account.name} line={account.email} lineFor={1} avatar={{ name: account.name, email: account.email }} lead={<Dot className={STANDING_DOT[words.standing]} label={words.label} />}>
                   {own ? <Chip muted>You</Chip> : null}
                 </MainCell>
-                <TableCell column="preview" className="hidden w-full max-w-0 min-w-24 text-right md:hidden @2xl:table-cell">
+                <TableCell column="mutedMeta">
                   <span className="block truncate text-muted-foreground">{account.email}</span>
                 </TableCell>
-                <TableCell column="preview" className="hidden md:hidden @5xl:table-cell">
+                <TableCell column="mutedMeta">
                   {/* Your own role and status are plain words here: one wrong
                       click would shut you out of Admin. Details still has them. */}
                   {own ? (
@@ -510,7 +492,7 @@ export function UsersTab({
                     </ChoiceCell>
                   )}
                 </TableCell>
-                <TableCell column="preview">
+                <TableCell column="mutedMeta">
                   {/* Grey, as every chip in the list but an admin's role (Tyler, 8 Nov 2026: "the status col and these are not gray"). */}
                   {own || isPendingDeletion(account) ? (
                     <Chip muted>{words.label}</Chip>
@@ -527,10 +509,10 @@ export function UsersTab({
                 </TableCell>
                 {/* The plan's name alone: whether it was granted or is ending
                     is on the right panel. */}
-                <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
+                <TableCell column="mutedMeta">
                   <GrantedPlanCell account={account} save={saveCell} />
                 </TableCell>
-                <TableCell column="preview" className="hidden md:hidden @6xl:table-cell">
+                <TableCell column="mutedMeta">
                   <BoxCell
                     label={`Tags of ${account.name}: ${account.tags.join(", ") || "none"}`}
                     box={

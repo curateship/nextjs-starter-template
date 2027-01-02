@@ -78,6 +78,8 @@ export function FlowflyNeeds({ data }: { data: FlowflyDataOf<"needs"> }) {
         tick: "release",
         label: "Let through",
         icon: CheckIcon,
+        // The answer a held line waits for, so it always has its button.
+        pinned: true,
         primary: true,
         act: () =>
           answer(need, async () => {

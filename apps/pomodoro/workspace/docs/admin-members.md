@@ -39,7 +39,15 @@ draws Today and History, so they follow Settings → Styling → Dashboard tabs.
 Every card opens on its first tab for every member, because the record is
 drawn fresh for each person.
 
-- **Profile**, with three tabs:
+The first card is Details, as on every record (Tyler, 30 Dec 2026: "every
+panels must have a "Details" toggle"). It was called Profile until 1 Jan 2027.
+
+These tabs are still the member record's own. The shell's tabs for a record
+(`RecordTabs`) hold three at most, show no count, and open on the tab picked
+last, so Activity's four tabs, the counts and "Always the first tab" wait for
+Tyler's answer before the record moves onto them.
+
+- **Details**, with three tabs:
   - **Account:** Handle, Display name and Bio, each changed on its line and
     saved by itself, then the plan, joined date, whether the public profile is public,
     turned off or hidden, whether they are on the leaderboard, and how many

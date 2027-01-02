@@ -7,7 +7,7 @@ import { PageList } from "@/components/content-app/page-list"
 import { When } from "@/components/content-app/when"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
-import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyDate, PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
@@ -213,11 +213,12 @@ function FailureRecord({ row, actions }: { row: FailureRow; actions: RecordActio
               {row.subreddit ? <PropertyFact icon={<MapPinIcon />} label="Where" value={`r/${row.subreddit}`} /> : null}
               <PropertyFact icon={<UserIcon />} label="Account" value={accountOf(row)} />
               <PropertyFact icon={<CalendarIcon />} label="Failed" value={<PropertyDate value={row.failedAt} time />} />
+              {/* The reason is a fact about the failure, so it is a line of Details, read whole. */}
+              <PropertyLong icon={<AlertTriangleIcon />} label="Why">
+                {row.reason}
+              </PropertyLong>
             </PropertyRows>
           </RecordDetails>
-          <PanelCard icon={<AlertTriangleIcon />} storageId="content-failed-comment-why" title="Why">
-            <p className="text-sm wrap-anywhere">{row.reason}</p>
-          </PanelCard>
           {row.text ? (
             <PanelCard icon={<MessageSquareTextIcon />} storageId="content-failed-comment-words" title="The words tried">
               <p className="text-sm whitespace-pre-wrap wrap-anywhere">{row.text}</p>

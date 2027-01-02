@@ -12,6 +12,7 @@ import { ContactImportDialog } from "@/components/broadcasts/contact-import"
 import { NewContactDropdown } from "@/components/broadcasts/new-contact-dropdown"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { SubscriberTags } from "@/components/broadcasts/contact-panel"
+import { SubscriberStatus } from "@/components/broadcasts/subscriber-values"
 import { BoxCell, ChoiceCell } from "@/components/shared/table-cells"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
@@ -33,9 +34,7 @@ import { addSubscriberToLeads } from "@/lib/api/crm/leads"
 import type { SegmentItem } from "@/lib/api/people/contact-segments"
 import {
   CONTACT_SEGMENT_STATUSES,
-  segmentStatusDotClassName,
   segmentStatusLabels,
-  segmentStatusPillClassName,
   tagDotClassName,
   type SegmentRules,
 } from "@/lib/contacts/contact-segments"
@@ -53,7 +52,7 @@ import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 const TAGS_SHOWN = 1
 
 /** Each tag a chip with its own coloured dot, then "+N" for the rest. */
-function TagChips({ tags }: { tags: string[] }) {
+export function TagChips({ tags }: { tags: string[] }) {
   if (tags.length === 0) return <span className="text-muted-foreground">None</span>
   return (
     <span className="flex items-center gap-1 whitespace-nowrap">
@@ -197,15 +196,11 @@ export function CrmPeopleList({
     },
     // The address is the person's second line, so it has no column of its
     // own, and Status, Tags and Opened fit a laptop's middle panel (Tyler,
-    // 16 Nov 2026, pasting the table he wanted). Each column shows only once
-    // the middle is wide enough for every one before it as well, so the
-    // table never runs past the panel. `md:hidden` takes away a preview
-    // column's own `md:table-cell`, which would show it on any laptop
-    // otherwise, as on the Admin lists.
-    { key: "status", label: "Status", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-    { key: "tags", label: "Tags", sortable: false, column: "preview", className: "hidden md:hidden @3xl:table-cell" },
-    { key: "opened", label: "Opened", sortable: false, column: "meta", className: "hidden @4xl:table-cell" },
-    { key: "created", label: "Added", column: "meta" },
+    // 16 Nov 2026, pasting the table he wanted).
+    { key: "status", label: "Status", column: "meta", width: 130 },
+    { key: "tags", label: "Tags", sortable: false, column: "meta", width: 150 },
+    { key: "opened", label: "Opened", sortable: false, column: "meta", width: 150 },
+    { key: "created", label: "Added", column: "meta", width: 100 },
   ]
   const contactById = new Map(data.contacts.map((contact) => [contact.id, contact]))
   const visibleIds = data.contacts.map((contact) => contact.id)
@@ -387,7 +382,7 @@ export function CrmPeopleList({
               onRightClick={(x, y) => setRightClick({ id: contact.id, x, y })}
             >
               <MainCell name={name} line={line} avatar={{ name: fullName(contact), email: contact.email }} />
-              <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+              <TableCell column="mutedMeta">
                 <ChoiceCell
                   label={`Status of ${name}: ${segmentStatusLabels[contact.status]}`}
                   value={contact.status}
@@ -399,20 +394,10 @@ export function CrmPeopleList({
                     })
                   }
                 >
-                  {(status) => (
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-                        segmentStatusPillClassName[status]
-                      )}
-                    >
-                      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", segmentStatusDotClassName[status])} />
-                      {segmentStatusLabels[status]}
-                    </span>
-                  )}
+                  {(status) => <SubscriberStatus status={status} />}
                 </ChoiceCell>
               </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @3xl:table-cell">
+              <TableCell column="mutedMeta">
                 <BoxCell
                   label={`Tags of ${name}: ${contact.tags.join(", ") || "none"}`}
                   box={
@@ -428,7 +413,7 @@ export function CrmPeopleList({
                   <TagChips tags={contact.tags} />
                 </BoxCell>
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden @4xl:table-cell">
+              <TableCell column="mutedMeta">
                 {contact.emailsSent ? `Opened ${contact.emailsOpened} of ${contact.emailsSent}` : "No sends yet"}
               </TableCell>
               <TableCell column="mutedMeta">{formatInboxTime(contact.created_at)}</TableCell>

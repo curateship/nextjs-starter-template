@@ -5,10 +5,10 @@ import {
   ExternalLinkIcon,
   EyeIcon,
   FolderIcon,
+  HistoryIcon,
   InfoIcon,
   MessageSquareTextIcon,
   SettingsIcon,
-  QuoteIcon,
   RefreshCwIcon,
   ReplyIcon,
   TagIcon,
@@ -26,8 +26,9 @@ import { When } from "@/components/content-app/when"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
-import { PROPERTY_LINK, PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PROPERTY_LINK, PropertyDate, PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
 import { STATUS_DOT, StatusLabel } from "@/components/shared/status-label"
@@ -288,7 +289,7 @@ function sentRowActions<Box extends object>({ def, row, work, dismiss }: { def: 
   }
   const page = row.url || row.target.url
   const open: RecordAction[] = page
-    ? [{ tick: "open", label: row.url || row.status !== "failed" ? `Open on ${def.name}` : `Open the post on ${def.name}`, short: "Open", icon: ExternalLinkIcon, act: () => void window.open(page, "_blank", "noopener,noreferrer") }]
+    ? [{ tick: "open", label: row.url || row.status !== "failed" ? `Open on ${def.name}` : `Open the post on ${def.name}`, short: "Open", icon: ExternalLinkIcon, href: page }]
     : []
   if (row.status === "failed") {
     return [
@@ -404,21 +405,27 @@ function SentRecord<Box extends object>({ def, row, work, actions, onChanged }: 
                 <PropertyFact icon={<EyeIcon />} label="Last check" value={row.checkedAt ? <PropertyDate value={row.checkedAt} time /> : "Never"} tone={row.checkedAt ? "plain" : "empty"} />
               )}
               {SentLines ? <SentLines row={row} work={work} /> : null}
+              {row.editedAt ? <PropertyFact icon={<HistoryIcon />} label="Last edited" value={<PropertyDate value={row.editedAt} time />} /> : null}
+              {/* The reason is a fact about the failure, so it is a line of Details, read whole. */}
+              {failed && row.lastError ? (
+                <PropertyLong icon={<AlertTriangleIcon />} label="Why">
+                  {row.lastError}
+                </PropertyLong>
+              ) : null}
             </PropertyRows>
           </RecordDetails>
-          {failed && row.lastError ? (
-            <PanelCard icon={<AlertTriangleIcon />} storageId="content-failed-comment-why" title="Why">
-              <p className="text-sm wrap-anywhere">{row.lastError}</p>
-            </PanelCard>
-          ) : null}
-          <PanelCard icon={<MessageSquareTextIcon />} storageId="content-sent-comment-words" title={failed ? "The words tried" : `Your ${def.reply.one}`} meta={row.editedAt ? "Edited" : undefined}>
-            <p className="text-sm whitespace-pre-wrap wrap-anywhere">{row.text || "No words were saved."}</p>
-          </PanelCard>
-          {row.target.words ? (
-            <PanelCard icon={<QuoteIcon />} storageId="content-sent-comment-target" title="What it answers">
-              <p className="text-sm whitespace-pre-wrap wrap-anywhere text-muted-foreground">{row.target.words}</p>
-            </PanelCard>
-          ) : null}
+          {/* The words and what they answer are one block, a tab each. With nothing answered there is no row of tabs. */}
+          <RecordTabs
+            icon={<MessageSquareTextIcon />}
+            storageId="content-sent-comment-words"
+            title={failed ? "The words tried" : `Your ${def.reply.one}`}
+            tabs={[
+              { key: "words", name: "Words", lines: <p className="text-sm whitespace-pre-wrap wrap-anywhere">{row.text || "No words were saved."}</p> },
+              row.target.words
+                ? { key: "target", name: "What it answers", lines: <p className="text-sm whitespace-pre-wrap wrap-anywhere text-muted-foreground">{row.target.words}</p> }
+                : null,
+            ]}
+          />
           {failed ? null : (
             <PanelCard icon={<ReplyIcon />} storageId="content-sent-comment-replies" title="Replies under it" meta={toAnswerText(row.toAnswer) ?? undefined}>
               {row.answers === null ? (

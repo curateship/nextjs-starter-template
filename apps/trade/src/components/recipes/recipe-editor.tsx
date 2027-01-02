@@ -11,7 +11,7 @@
  * does it and copy its design pattern").
  */
 import * as React from "react"
-import { ArrowLeftIcon, FlaskConicalIcon, PanelLeftCloseIcon, PanelLeftDashedIcon } from "lucide-react"
+import { FlaskConicalIcon, PanelLeftCloseIcon, PanelLeftDashedIcon } from "lucide-react"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
 import BacktestCanvasPanel from "@/components/recipes/backtest-canvas-panel"
@@ -21,6 +21,7 @@ import { RecipeInspector } from "@/components/recipes/recipe-inspector"
 import { RecipeOverviewPanel } from "@/components/recipes/recipe-overview-panel"
 import { RecipePalette } from "@/components/recipes/recipe-palette"
 import { PanelReopenButton, SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { HeaderBack } from "@/components/shared/header-back"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { Button } from "@/components/ui/button"
@@ -398,9 +399,7 @@ export function RecipeEditor({
       {wide && stepsState.collapsed ? (
         <StepsToggle shut label="Show the steps" onClick={toggleSteps} className="first:-ml-[13px]" />
       ) : null}
-      <Button type="button" variant="ghost" size="icon" aria-label="Back to recipes" className="-ml-1 shrink-0" onClick={onBack}>
-        <ArrowLeftIcon className="size-4" />
-      </Button>
+      <HeaderBack label="Back to recipes" onClick={onBack} />
       <h2 className={cn("min-w-0 truncate", dashboardCardHeadingClassName)}>{name}</h2>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <FlowStatusHeader automationId={initial.id} beforeRun={saveNow} />

@@ -203,7 +203,7 @@ function SimpleFieldControl({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">Not set</SelectItem>
+              <SelectItem value="none">None</SelectItem>
               {field.options.map((option) => (
                 <SelectItem key={option.id} value={option.value}>
                   {option.label}

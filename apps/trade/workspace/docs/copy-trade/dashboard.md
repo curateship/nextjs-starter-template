@@ -105,8 +105,10 @@ where it is.
 - **Hyperliquid keeps old points far apart.** Past about a month there is one every
   week or two, so a fall and a recovery in between don't show, and the tab says from
   which day. With no history at all there is a sentence in place of a line.
-- **The right panel** has Details, Results, If you had copied, Warning signs,
-  Open positions, Other wallets, Months and Notes, and one footer.
+- **The right panel** has Details, If you had copied, Open positions, Other wallets,
+  Months and Notes, and one footer. Details has three tabs: General, Results and
+  Warning signs, which shows how many there are (Tyler, 1 Jan 2027: "Combine relevant
+  blocks into one big block with horizontal tabs", "max 3 tabs").
 - **A figure is said shorter while the panel is at its narrowest**, in place of
   being cut: "76%" for "76 of 100", "456d" for "456 days". Pointing at it says the
   whole.

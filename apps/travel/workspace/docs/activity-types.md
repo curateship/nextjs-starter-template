@@ -8,6 +8,8 @@ of that type.
 - **Where:** the left ⋮ on Trips, Settings → Activity types (Tyler, 1 Jan 2027:
   "move this to trips 3 dot dropdown"). The row says how many types there are, and
   opens the list in the same box under a back arrow. It isn't in Settings any more.
+  An old link to `/admin/settings/activity-types` opens Trips with that list showing
+  (`settings.moved` in `src/app/options.ts`, and `?setting=activity-types` on `/trips`).
 - **Saving:** a name saves 700ms after the last letter or when the field is
   left. An icon, a colour or a new order saves the moment it's picked. A refused
   save puts the list back and says why. Escape in a name throws away what hasn't

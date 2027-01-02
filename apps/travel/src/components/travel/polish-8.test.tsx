@@ -1197,7 +1197,7 @@ describe("Hide past days, in the header's ⋮ (Tyler, 27 Dec 2026)", () => {
   it("lets go of ticked cards on the days it hides", async () => {
     middle([card("Tea", { day: 3 }), card("Shrine", { day: 12 })], { view: "list" }, onNow)
     await settle()
-    await click("Mass select")
+    await click("Select")
     for (const name of ["Select Tea", "Select Shrine"]) await click(name)
     expect(host.textContent).toContain("2 selected")
     await pick("Hide past days")

@@ -474,7 +474,7 @@ describe("the app's own Settings tabs", () => {
   })
 
   it("sends a row that left Settings to its new place, and refuses one that is still there", () => {
-    const moved = { engine: "/admin/trade?settings=engine" } as const
+    const moved = { engine: { to: "/admin/trade", search: { setting: "engine" } } }
     expect(movedAppSettingsTab("engine", { settings: { moved } })).toBe(moved.engine)
     expect(movedAppSettingsTab("toString", { settings: { moved } })).toBeNull()
     expect(movedAppSettingsTab("engine", {})).toBeNull()

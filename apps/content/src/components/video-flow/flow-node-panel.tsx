@@ -2,10 +2,10 @@ import * as React from "react"
 import { closestCenter, DndContext } from "@dnd-kit/core"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import {
-  ArrowRightLeftIcon,
+  ArrowDownToLineIcon,
+  ArrowUpFromLineIcon,
   GripVerticalIcon,
   InboxIcon,
-  ListOrderedIcon,
   PlusIcon,
   SettingsIcon,
   Trash2Icon,
@@ -16,7 +16,9 @@ import { HintTrigger } from "@/components/content-app/hint-trigger"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DRAG_HANDLE_CLASS, reorderByDrag, useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
-import { PanelCard } from "@/components/shared/panel-card"
+import { PanelCard, PanelHeading } from "@/components/shared/panel-card"
+import { PropertyLong, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -47,7 +49,7 @@ import {
   type FlowNodeSettings,
 } from "@/lib/video/flow/node-kinds"
 
-import { FlowMakingCard } from "./flow-making-card"
+import { FlowMakingFields } from "./flow-making-card"
 import { FlowDetailsFields } from "./flow-panel"
 
 const HIDE_LABEL = "Hide the node"
@@ -55,17 +57,20 @@ const HIDE_LABEL = "Hide the node"
 /**
  * The builder's right panel with a node picked.
  *
- * - **Node:** its title, prompt, "Wait for my OK" and about what it costs.
- * - **What it makes:** for an AI clip, music or sound node, how it is made,
- *   and its price a run (`flow-making-card.tsx`).
+ * - **Details** is one block with up to three tabs (Tyler, 1 Jan 2027:
+ *   "Consolidate them into as one blocks with 3 tabs that make sense"):
+ *   - **General:** its title, prompt, "Wait for my OK" and about what it
+ *     costs, then Lines, what it reads from and hands on to.
+ *   - **What it makes:** for an AI clip, music or sound node, how it is made,
+ *     and its price a run (`flow-making-card.tsx`).
+ *   - **Guide:** the step's words in a run's stepped guide.
  * - **Asks you for:** the boxes the node asks for on its step of a run, such
  *   as a Transcript or a Raw video, each named here. They are part of the
  *   node, as an automation's Send email holds its own email (Tyler,
  *   14 Nov 2026: "even the other canvas dashboard does not have nodes for a
  *   single use like you did here"). The card's + adds one; each row's grip
- *   drags it into a new order.
- * - **Guide:** the step's words in a run's stepped guide.
- * - **Lines:** what it reads from and hands on to.
+ *   drags it into a new order. Boxes are added, dragged and removed there, so
+ *   it stays a card of its own.
  *
  * Every change is saved with the canvas.
  */
@@ -97,6 +102,56 @@ export function FlowNodePanel({
   const problems = errors.filter((error) => error.nodeId === node.id)
   const [addOpen, setAddOpen] = React.useState(false)
   const sensors = useNavSensors()
+  /** The Guide tab: the step's words in a run's stepped guide. */
+  const guide = (of: FlowKind) => (
+    <>
+      <p className="text-xs text-muted-foreground">What this step shows in a run's stepped guide. An empty one doesn't show.</p>
+      <GuideField
+        id={`flow-node-heading-${node.id}`}
+        label="Heading"
+        hint="The big words over the step. Empty uses the title."
+        value={settings.heading}
+        max={FLOW_TITLE_MAX}
+        placeholder={flowNodeName(node)}
+        onChange={(heading) => set({ heading })}
+      />
+      <GuideField
+        id={`flow-node-line-${node.id}`}
+        label="Short line"
+        hint="Under the heading, in grey."
+        value={settings.line}
+        max={FLOW_GUIDE_LINE_MAX}
+        onChange={(line) => set({ line })}
+      />
+      <GuideField
+        id={`flow-node-explanation-${node.id}`}
+        label="Explanation"
+        hint="Under the step's card: what to do and why."
+        value={settings.explanation}
+        max={FLOW_GUIDE_TEXT_MAX}
+        long
+        onChange={(explanation) => set({ explanation })}
+      />
+      <GuideField
+        id={`flow-node-tip-${node.id}`}
+        label="Tip"
+        hint="In a grey box on the right, under the step's boxes."
+        value={settings.tip}
+        max={FLOW_GUIDE_TEXT_MAX}
+        long
+        onChange={(tip) => set({ tip })}
+      />
+      <GuideField
+        id={`flow-node-button-${node.id}`}
+        label="Button"
+        hint="The button that has the AI make this step."
+        value={settings.button}
+        max={FLOW_TITLE_MAX}
+        placeholder={FLOW_KIND_INFO[of].button}
+        onChange={(button) => set({ button })}
+      />
+    </>
+  )
 
   return (
     <RecordFrame
@@ -106,82 +161,107 @@ export function FlowNodePanel({
       hideLabel={HIDE_LABEL}
       body={
         <>
-          <PanelCard storageId="video-flow-node" icon={<SettingsIcon />} title="Node">
-            <div className="grid gap-4">
-              {problems.map((problem) => (
-                <p key={problem.message} className="text-sm text-destructive">
-                  {problem.message}
-                </p>
-              ))}
-              <div className="grid gap-2">
-                <FieldLabel htmlFor={`flow-node-title-${node.id}`} hint="The name on the canvas and on the run's step.">
-                  Title
-                </FieldLabel>
-                <Input
-                  id={`flow-node-title-${node.id}`}
-                  value={settings.title}
-                  maxLength={FLOW_TITLE_MAX}
-                  placeholder={kind ? FLOW_KIND_INFO[kind].name : ""}
-                  onChange={(event) => set({ title: event.target.value })}
-                />
-              </div>
-              {kind ? (
-                <>
-                  <div className="grid gap-2">
-                    <FieldLabel
-                      htmlFor={`flow-node-prompt-${node.id}`}
-                      hint="How every video of this flow is built at this step, never what is in one video. Each run adds that video's own prompt, then what its boxes hold and what each line into it made."
-                    >
-                      Prompt
-                    </FieldLabel>
-                    <Textarea
-                      id={`flow-node-prompt-${node.id}`}
-                      rows={4}
-                      value={settings.prompt}
-                      maxLength={FLOW_PROMPT_MAX}
-                      aria-invalid={!settings.prompt.trim() || undefined}
-                      placeholder="Say how every video is built at this step."
-                      onChange={(event) => set({ prompt: event.target.value })}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <FieldLabel
-                      htmlFor={`flow-node-ok-${node.id}`}
-                      hint="On, the run stops after this node so you can read what it made, change it, or make it again."
-                    >
-                      Wait for my OK
-                    </FieldLabel>
-                    <Switch
-                      id={`flow-node-ok-${node.id}`}
-                      checked={settings.waitForOk}
-                      onCheckedChange={(checked) => set({ waitForOk: checked })}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <FieldLabel
-                      htmlFor={`flow-node-idea-${node.id}`}
-                      hint="On, each run opens this step with an idea from the AI for that video's prompt, different from the flow's earlier videos. You can edit it or ask for a new one."
-                    >
-                      AI suggests each video's prompt
-                    </FieldLabel>
-                    <Switch
-                      id={`flow-node-idea-${node.id}`}
-                      checked={settings.suggestPrompt}
-                      onCheckedChange={(checked) => set({ suggestPrompt: checked })}
-                    />
-                  </div>
-                  {prices && !PRICE_FIRST_KINDS.has(kind) ? (
-                    <p className="text-xs text-muted-foreground">
-                      From {formatAiEstimate(prices[kind])} a run. The run works it out again once it knows what it reads.
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
-            </div>
-          </PanelCard>
-          {kind === "ai-clip" || kind === "ai-music" || kind === "ai-sound" ? (
-            <FlowMakingCard nodeId={node.id} kind={kind} settings={settings} set={set} />
-          ) : null}
+          <RecordDetails
+            storageId="video-flow-node"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <>
+                    {problems.map((problem) => (
+                      <p key={problem.message} className="text-sm text-destructive">
+                        {problem.message}
+                      </p>
+                    ))}
+                    <div className="grid gap-2">
+                      <FieldLabel htmlFor={`flow-node-title-${node.id}`} hint="The name on the canvas and on the run's step.">
+                        Title
+                      </FieldLabel>
+                      <Input
+                        id={`flow-node-title-${node.id}`}
+                        value={settings.title}
+                        maxLength={FLOW_TITLE_MAX}
+                        placeholder={kind ? FLOW_KIND_INFO[kind].name : ""}
+                        onChange={(event) => set({ title: event.target.value })}
+                      />
+                    </div>
+                    {kind ? (
+                      <>
+                        <div className="grid gap-2">
+                          <FieldLabel
+                            htmlFor={`flow-node-prompt-${node.id}`}
+                            hint="How every video of this flow is built at this step, never what is in one video. Each run adds that video's own prompt, then what its boxes hold and what each line into it made."
+                          >
+                            Prompt
+                          </FieldLabel>
+                          <Textarea
+                            id={`flow-node-prompt-${node.id}`}
+                            rows={4}
+                            value={settings.prompt}
+                            maxLength={FLOW_PROMPT_MAX}
+                            aria-invalid={!settings.prompt.trim() || undefined}
+                            placeholder="Say how every video is built at this step."
+                            onChange={(event) => set({ prompt: event.target.value })}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <FieldLabel
+                            htmlFor={`flow-node-ok-${node.id}`}
+                            hint="On, the run stops after this node so you can read what it made, change it, or make it again."
+                          >
+                            Wait for my OK
+                          </FieldLabel>
+                          <Switch
+                            id={`flow-node-ok-${node.id}`}
+                            checked={settings.waitForOk}
+                            onCheckedChange={(checked) => set({ waitForOk: checked })}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <FieldLabel
+                            htmlFor={`flow-node-idea-${node.id}`}
+                            hint="On, each run opens this step with an idea from the AI for that video's prompt, different from the flow's earlier videos. You can edit it or ask for a new one."
+                          >
+                            AI suggests each video's prompt
+                          </FieldLabel>
+                          <Switch
+                            id={`flow-node-idea-${node.id}`}
+                            checked={settings.suggestPrompt}
+                            onCheckedChange={(checked) => set({ suggestPrompt: checked })}
+                          />
+                        </div>
+                        {prices && !PRICE_FIRST_KINDS.has(kind) ? (
+                          <p className="text-xs text-muted-foreground">
+                            From {formatAiEstimate(prices[kind])} a run. The run works it out again once it knows what it reads.
+                          </p>
+                        ) : null}
+                      </>
+                    ) : null}
+                    <div className="grid gap-1">
+                      <PanelHeading>Lines</PanelHeading>
+                      <PropertyRows>
+                        <PropertyLong icon={<ArrowDownToLineIcon />} label="Reads from">
+                          {from.length ? from.join(", ") : "Nothing. It can start as soon as the run does."}
+                        </PropertyLong>
+                        <PropertyLong icon={<ArrowUpFromLineIcon />} label="Hands on to">
+                          {onAdd ? "Not on the canvas yet. Add node puts it there." : to.length ? to.join(", ") : "Nothing yet. Drag from its dot to another node."}
+                        </PropertyLong>
+                      </PropertyRows>
+                    </div>
+                  </>
+                ),
+              },
+              kind === "ai-clip" || kind === "ai-music" || kind === "ai-sound"
+                ? {
+                    key: "making",
+                    name: "What it makes",
+                    lines: <FlowMakingFields nodeId={node.id} kind={kind} settings={settings} set={set} />,
+                  }
+                : null,
+              kind ? { key: "guide", name: "Guide", lines: guide(kind) } : null,
+            ]}
+          />
           {kind ? (
             <PanelCard
               storageId="video-flow-node-asks"
@@ -264,71 +344,6 @@ export function FlowNodePanel({
               )}
             </PanelCard>
           ) : null}
-          {kind ? (
-            <PanelCard storageId="video-flow-node-guide" icon={<ListOrderedIcon />} title="Guide">
-              <div className="grid gap-4">
-                <p className="text-xs text-muted-foreground">What this step shows in a run's stepped guide. An empty one doesn't show.</p>
-                <GuideField
-                  id={`flow-node-heading-${node.id}`}
-                  label="Heading"
-                  hint="The big words over the step. Empty uses the title."
-                  value={settings.heading}
-                  max={FLOW_TITLE_MAX}
-                  placeholder={flowNodeName(node)}
-                  onChange={(heading) => set({ heading })}
-                />
-                <GuideField
-                  id={`flow-node-line-${node.id}`}
-                  label="Short line"
-                  hint="Under the heading, in grey."
-                  value={settings.line}
-                  max={FLOW_GUIDE_LINE_MAX}
-                  onChange={(line) => set({ line })}
-                />
-                <GuideField
-                  id={`flow-node-explanation-${node.id}`}
-                  label="Explanation"
-                  hint="Under the step's card: what to do and why."
-                  value={settings.explanation}
-                  max={FLOW_GUIDE_TEXT_MAX}
-                  long
-                  onChange={(explanation) => set({ explanation })}
-                />
-                <GuideField
-                  id={`flow-node-tip-${node.id}`}
-                  label="Tip"
-                  hint="In a grey box on the right, under the step's boxes."
-                  value={settings.tip}
-                  max={FLOW_GUIDE_TEXT_MAX}
-                  long
-                  onChange={(tip) => set({ tip })}
-                />
-                <GuideField
-                  id={`flow-node-button-${node.id}`}
-                  label="Button"
-                  hint="The button that has the AI make this step."
-                  value={settings.button}
-                  max={FLOW_TITLE_MAX}
-                  placeholder={FLOW_KIND_INFO[kind].button}
-                  onChange={(button) => set({ button })}
-                />
-              </div>
-            </PanelCard>
-          ) : null}
-          <PanelCard storageId="video-flow-node-lines" icon={<ArrowRightLeftIcon />} title="Lines">
-            <div className="grid gap-3 text-sm">
-              <div className="grid gap-0.5">
-                <span className="text-xs text-muted-foreground">Reads from</span>
-                <span>{from.length ? from.join(", ") : "Nothing. It can start as soon as the run does."}</span>
-              </div>
-              <div className="grid gap-0.5">
-                <span className="text-xs text-muted-foreground">Hands on to</span>
-                <span>
-                  {onAdd ? "Not on the canvas yet. Add node puts it there." : to.length ? to.join(", ") : "Nothing yet. Drag from its dot to another node."}
-                </span>
-              </div>
-            </div>
-          </PanelCard>
         </>
       }
       footer={
@@ -358,9 +373,9 @@ export function FlowSettingsPanel({ flow, errors }: { flow: FlowDetail; errors: 
       hideLabel="Hide the flow"
       body={
         <>
-          <PanelCard storageId="video-flow-builder-details" icon={<WorkflowIcon />} title="The flow">
+          <RecordDetails storageId="video-flow-builder-details">
             <FlowDetailsFields flow={flow} />
-          </PanelCard>
+          </RecordDetails>
           <PanelCard storageId="video-flow-builder-problems" icon={<SettingsIcon />} title="Before it can run">
             {errors.length ? (
               <ul className="grid gap-2 text-sm text-destructive">

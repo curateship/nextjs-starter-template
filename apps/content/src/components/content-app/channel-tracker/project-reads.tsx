@@ -5,6 +5,7 @@ import { FormDropdown } from "@/components/shared/clicked-dropdown"
 import { Hint } from "@/components/social/hint"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { InlineError } from "@/components/ui/inline-error"
 import { Switch } from "@/components/ui/switch"
 import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
@@ -120,7 +121,7 @@ export function useReadsMenu(reads: ProjectReads) {
     ],
     window: (
       <FormDropdown open={timing} title={`New ${posts} every day`} onClose={() => setTiming(false)}>
-        {reads.state ? <DailyRead words={reads.words} daily={daily} onSave={reads.saveDaily} /> : reads.error ? <InlineError>{reads.error}</InlineError> : <p className="text-sm text-muted-foreground">Loading…</p>}
+        {reads.state ? <DailyRead words={reads.words} daily={daily} onSave={reads.saveDaily} /> : reads.error ? <InlineError>{reads.error}</InlineError> : <LoadingRow label="Reading the time" />}
       </FormDropdown>
     ),
   }

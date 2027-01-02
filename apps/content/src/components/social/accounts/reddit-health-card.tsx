@@ -2,7 +2,6 @@ import * as React from "react"
 import { CalendarCheckIcon, KeyRoundIcon, ScanEyeIcon } from "lucide-react"
 
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { RecordNotice } from "@/components/shared/record-status"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -22,8 +21,11 @@ const POLL_MS = 3_000
  *
  * One never taken says so in words, because a blank would read as an answer.
  * A reading is taken once a day by itself, and by Check now in the footer.
+ *
+ * These are the lines of a tab in the account's On Reddit block, beside Last
+ * read and Its comments (`account-record.tsx`).
  */
-export function RedditHealthCard({ account }: { account: RedditAccountRow }) {
+export function RedditHealthLines({ account }: { account: RedditAccountRow }) {
   const [health, setHealth] = React.useState<AccountHealth | null>(null)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -52,7 +54,8 @@ export function RedditHealthCard({ account }: { account: RedditAccountRow }) {
 
   const seen = health?.profileCheck ? profileCheckWords(health.profileCheck) : null
   return (
-    <PanelCard icon={<ScanEyeIcon />} storageId="promo-reddit-health" title="How Reddit sees it" meta={checking ? "Checking" : undefined}>
+    <>
+      {checking ? <DetailNote>Checking</DetailNote> : null}
       {error ? (
         <ErrorRow
           message={error}
@@ -97,6 +100,6 @@ export function RedditHealthCard({ account }: { account: RedditAccountRow }) {
           {health.lastError && !checking ? <DetailNote>The last check did not finish. {health.lastError}</DetailNote> : null}
         </>
       )}
-    </PanelCard>
+    </>
   )
 }

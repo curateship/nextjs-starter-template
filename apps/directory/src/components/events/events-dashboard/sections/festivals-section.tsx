@@ -210,6 +210,7 @@ export function FestivalsSection({ data, search, frame, onChanged }: EventsSecti
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: "dates", direction: festivalSortDirection("dates") }}
       actions={actionsOf}
       bulk={{
         actions: [

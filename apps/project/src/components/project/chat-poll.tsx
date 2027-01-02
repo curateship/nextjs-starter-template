@@ -13,6 +13,7 @@ import { plural } from "@/lib/format/plural"
 import { namesLine } from "@/lib/project/names-line"
 import { LIMITS } from "@/lib/project/rules"
 import { cn } from "@/lib/utils"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 type Change = (work: () => Promise<unknown>) => Promise<boolean>
 
@@ -60,7 +61,8 @@ export function PollChoices({
                     onClick={() => void vote(choice.mine ? null : index)}
                     className={cn(
                       "relative flex h-8 w-full max-w-md items-center gap-2 overflow-hidden rounded-md border px-2 text-left text-sm",
-                      "hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent",
+                      "hover:bg-accent/40 disabled:cursor-default disabled:hover:bg-transparent",
+                      focusRing,
                       choice.mine && "border-primary"
                     )}
                   >

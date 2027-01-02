@@ -629,6 +629,9 @@ export async function purgeOldTrash(limit = 50): Promise<number> {
 // ---------------------------------------------------------------------------
 // Duplicate
 
+/** What a copy's title ends with. */
+const COPY_MARK = " (copy)"
+
 /**
  * A copy of the note, in this library or another (Tyler's task 02, part 12).
  * It has the text, tags, priority, author, the import and the AI's cards with
@@ -662,7 +665,9 @@ export async function duplicateNote(ownerId: string, id: string, libraryId?: str
       ...row,
       id: copyId,
       libraryId: target,
-      title: `Copy of ${noteTitle(row.title)}`.slice(0, NOTE_TITLE_MAX),
+      // "Name (copy)", as every copy in the apps is named. A long title gives
+      // way, so the words that say it is a copy are never cut off.
+      title: `${noteTitle(row.title).slice(0, NOTE_TITLE_MAX - COPY_MARK.length)}${COPY_MARK}`,
       ...bodyColumns(body),
       platformId: twin ? null : row.platformId,
       leaseToken: null,

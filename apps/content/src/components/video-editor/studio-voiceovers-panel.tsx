@@ -176,7 +176,7 @@ export function VoiceoversPanel() {
               </Button>
             </PopoverTrigger>
           </Hint>
-          <PopoverContent align="start" className="w-60 p-2">
+          <PopoverContent align="start" className="w-60">
             <Input
               autoFocus
               type="search"

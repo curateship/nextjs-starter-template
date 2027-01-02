@@ -68,9 +68,9 @@ describe("the trip's search, in the header instead of the ⋮", () => {
     const menu = menus.slice(menus.indexOf("function ScheduleMenu"))
     expect(menu).toContain("onBin()")
     expect(menu).not.toContain("Search activities")
-    expect(menu).not.toContain("Mass select")
+    expect(menu).not.toContain("Select")
     const header = source.slice(source.indexOf("<HeaderSearch"), source.indexOf("<ScheduleMenu"))
-    expect(header).toContain('aria-label={selecting ? "Hide select" : "Mass select"}')
+    expect(header).toContain('aria-label={selecting ? "Hide select" : "Select"}')
   })
 })
 

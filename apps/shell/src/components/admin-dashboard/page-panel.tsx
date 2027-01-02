@@ -6,7 +6,7 @@ import {
   EyeIcon,
   LinkIcon,
   PanelsTopLeftIcon,
-  PencilIcon,
+  SettingsIcon,
   Trash2Icon,
   TypeIcon,
   WrenchIcon,
@@ -100,7 +100,8 @@ export function PagePanel({
       label: "Open in a new tab",
       short: "Open",
       icon: ExternalLinkIcon,
-      act: () => void window.open(href, "_blank", "noreferrer"),
+      // A real link, so it can be opened in the background or copied.
+      href,
     },
   ]
   if (page.blocks) {
@@ -108,7 +109,7 @@ export function PagePanel({
       tick: "edit",
       label: "Edit page",
       short: "Edit",
-      icon: PencilIcon,
+      icon: SettingsIcon,
       primary: true,
       act: () => void navigate({ to: "/admin/dashboard", search: pageEditSearch(page.path) }),
     })

@@ -191,7 +191,7 @@ export function SelectedTasksMenu({
                 description={
                   count === 1 ? "They are asked to accept it." : `They are asked to accept each. The same note goes with all ${tasks}.`
                 }
-                label="Note (optional)"
+                label="Note"
                 confirmLabel="Hand over"
                 maxLength={LIMITS.handoverNote}
                 busy={busy}

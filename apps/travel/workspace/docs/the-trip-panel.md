@@ -9,7 +9,8 @@ opens Trip settings.
   header starts with the same icon, which brings it back.
 - **The back arrow to Trips** is in the middle header, before the tabs (Tyler,
   19 Dec 2026: "move the arrow icon to the middle tab"), so it stays in reach
-  with the left panel hidden.
+  with the left panel hidden. It is the shell's arrow (`HeaderBack`), the same
+  one every app's header has, and so is the one on a trip's list of places.
 - **The trip's name** is in the header, written in place as an activity's is.
   Click it and type: Enter or leaving it saves, Escape puts it back, and an
   emptied name goes back to the saved one. A refused save keeps what was typed
@@ -176,6 +177,10 @@ the one every dashboard's left panel has.
   then one button, Add a photo, which offers Upload or Unsplash. With no
   Unsplash key it opens the media library straight away
   (`src/components/travel/photo-source.tsx`, also an activity's and a place's).
+  In Trip settings the button is in the view's grey footer, under the tiles
+  (Tyler, 1 Jan 2027: "make sure bottom buttons in the 3 dot dropdown are in the
+  footer"). In the picked trip's Cover photo line on Trips it is still under the
+  tiles, since that small box has no footer.
 - **Tags are ticked.** The list is every tag on the person's trips outside the
   Bin, this trip's first, under a box that finds one or adds a new one on Enter.
   Each tick saves by itself. Until 1 Jan 2027 it was a box with commas.

@@ -332,8 +332,8 @@ describe("the Projects dashboard", () => {
     expect(html).not.toContain(">Stuck<")
     expect(html).not.toContain(">Members<")
     expect(html).toContain(`aria-label="Pin Website"`)
-    // Each row ends with the shell's open and copy buttons. Settings is in its right-click.
-    expect(html).toContain(`aria-label="Open Website"`)
+    // A click on the row opens it, so the shell draws no open button (Tyler's polish pick, 1 Jan 2027). Settings is in its right-click.
+    expect(html).not.toContain(`aria-label="Open Website"`)
     expect(html).toContain(`aria-label="Duplicate Website"`)
     // Team, Client and Category sit in one Filter button, not three dropdowns (Tyler, 16 Nov 2026).
     expect(html).toContain(`aria-label="Filter"`)

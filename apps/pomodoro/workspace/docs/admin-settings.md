@@ -16,6 +16,9 @@ but prefferbly everything". The Settings page now holds only the shell's.
 | Room chat | Blocked words, A message with one, Messages a minute |
 | New accounts | Focus, Short break, Long break, Long break after, Daily goal |
 
+- **A setting that is only on or off flips with one click on its row,** and the
+  same click puts it back. What it does is behind its "i". It is the shell's
+  row (`MenuSwitchRow`), the same one every app's left ⋮ has.
 - **A simple field changes on its row** or in a small box under it. Only the two
   with a lot in them open a view (Tyler: "Simple fields in the 3 dot dropdown
   does not need open its own panel. Those are reserved for settings with a lot of
@@ -25,14 +28,12 @@ but prefferbly everything". The Settings page now holds only the shell's.
 - **A link can open one:** `/admin/flowfly?settings=pomodoro-seasons`. The ids are
   `POMODORO_SETTINGS_TABS` in `src/lib/pomodoro/app-settings.ts`, the same ones
   the old pages had.
-- **The old addresses, `/admin/settings/pomodoro-<name>`, open the shell's
-  General settings for now.** Sending them to the right setting needs
-  `settings.moved` in `src/app/options.ts`, a shell change that workspace 29
-  built and that has not reached `develop`. When it has, add each id there.
+- **The old addresses, `/admin/settings/pomodoro-<name>`, open the same setting
+  on the Flowfly dashboard** (`settings.moved` in `src/app/options.ts`).
 
 The code is `src/components/pomodoro/flowfly/`: `flowfly-settings.tsx` (the
 rows and groups), `seasons-settings.tsx`, `made-up-settings.tsx`,
-`setting-rows.tsx` (the kinds of row) and `app-setting-saves.ts` (reading and
+`setting-rows.tsx` (the rows with a box or a list of answers) and `app-setting-saves.ts` (reading and
 saving). Every save writes one `pomodoro_audit_logs` row with the resource
 `settings`.
 

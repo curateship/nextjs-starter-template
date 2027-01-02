@@ -1,3 +1,4 @@
+// The rule is off for this file: the `useSidebar` hook is exported beside the components that share its context.
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -340,7 +341,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Resize or toggle sidebar"
+      aria-label="Resize, show or hide the left menu"
       tabIndex={0}
       onPointerDown={(event) => {
         if (state === "collapsed" || event.button !== 0) return

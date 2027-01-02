@@ -8,7 +8,6 @@ import { RecordNotice } from "@/components/shared/record-status"
 import { useRowActions } from "@/components/shared/three-panel/row-actions"
 import { ErrorRow } from "@/components/ui/error-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
 import { LEAD_OVER_WORDS, LEAD_STATUS_WORDS, leadApps, leadHalves, type LeadListItem } from "@/lib/dating/leads"
 import { ANY_APPS, appName, MATCH_FLAG_WORDS } from "@/lib/dating/options"
@@ -163,24 +162,26 @@ export function LeadRecord({ lead, open, tools, sending, tab, onTab }: { lead: L
                 {onChat && chatShows && (places.length > 1 || match.messages.length) ? (
                   <CatchUp key={`catch-up:${match.id}`} match={match}>
                     {places.length > 1 ? (
-                      <Tabs
+                      // The same tabs as every other row, so they follow Settings → Styling → Dashboard tabs.
+                      <DashboardTabs
+                        className="my-0"
                         value={placeKey(match.id, chat.id)}
                         onValueChange={(next) => {
                           const place = places.find((each) => placeKey(each.matchId, each.chatId) === next)
                           if (place) open.setPick({ leadId: lead.id, matchId: place.matchId, chatId: place.chatId, jumpTo: null })
                         }}
-                      >
-                        <TabsList aria-label="Which chat">
-                          {places.map((place) => (
-                            <TabsTrigger key={placeKey(place.matchId, place.chatId)} value={placeKey(place.matchId, place.chatId)}>
+                        tabs={places.map((place) => ({
+                          value: placeKey(place.matchId, place.chatId),
+                          label: (
+                            <>
                               {appName(place.app)}
                               {place.matchId === match.id && place.chatId !== chat.id && match.chats.some((each) => each.id === place.chatId && each.unread) ? (
                                 <span className="size-1.5 shrink-0 rounded-full bg-foreground" role="img" aria-label="unread" />
                               ) : null}
-                            </TabsTrigger>
-                          ))}
-                        </TabsList>
-                      </Tabs>
+                            </>
+                          ),
+                        }))}
+                      />
                     ) : null}
                   </CatchUp>
                 ) : null}

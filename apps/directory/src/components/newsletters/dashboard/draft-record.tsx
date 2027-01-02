@@ -234,7 +234,8 @@ function OpenDraft({
   }
 
   const actions: RecordAction[] = []
-  if (draft) actions.push({ tick: "review", label: "Review and send", short: "Send", icon: SendIcon, primary: true, act: () => void review() })
+  // Send is the button that finishes the job, so nobody can hide it.
+  if (draft) actions.push({ tick: "review", label: "Review and send", short: "Send", icon: SendIcon, primary: true, pinned: true, act: () => void review() })
   if (broadcast.status === "scheduled") {
     actions.push({
       tick: "review",

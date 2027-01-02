@@ -3,7 +3,7 @@ import { ImagesIcon } from "lucide-react"
 
 import { useCardMenu } from "@/components/travel/card-menu"
 import { HiddenByFilter } from "@/components/travel/hidden-line"
-import { HoldRows } from "@/components/travel/hold-rows"
+import { HoldRows } from "@/components/shared/hold-rows"
 import { PicturesHeading, PlacePictures } from "@/components/travel/place-pictures"
 import { useRepeatMenu } from "@/components/travel/repeat-menu"
 import { typeOf, useTrip } from "@/components/travel/trip-context"

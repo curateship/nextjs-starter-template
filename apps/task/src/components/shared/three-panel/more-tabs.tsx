@@ -16,14 +16,13 @@ export type MoreTab<Key extends string> = { key: Key; label: string; count?: num
 const DOTS_PX = 40
 
 /**
- * How many of the tabs have room, and always the one showing: the rest are in
- * the ⋮, so no tab is ever cut in half. Measured on unseen copies, since the
- * counts and the site's font change.
+ * How wide a row of tabs may be and how wide each tab is, measured on unseen
+ * copies, since the counts and the site's font change. Null before that.
  */
-function useTabsThatFit(contents: string) {
+export function useTabWidths(contents: string) {
   const roomRef = React.useRef<HTMLDivElement>(null)
   const rulerRef = React.useRef<HTMLDivElement>(null)
-  const [fits, setFits] = React.useState<number[] | null>(null)
+  const [widths, setWidths] = React.useState<{ room: number; tabs: number[] } | null>(null)
   useEffectBeforePaint(() => {
     const room = roomRef.current
     const ruler = rulerRef.current
@@ -31,7 +30,7 @@ function useTabsThatFit(contents: string) {
     const measure = () => {
       // Shut away, such as the other tab on a phone.
       if (room.clientWidth === 0) return
-      setFits([room.clientWidth - DOTS_PX, ...[...ruler.children].map((copy) => (copy as HTMLElement).offsetWidth)])
+      setWidths({ room: room.clientWidth, tabs: [...ruler.children].map((copy) => (copy as HTMLElement).offsetWidth) })
     }
     measure()
     const watch = new ResizeObserver(measure)
@@ -39,7 +38,25 @@ function useTabsThatFit(contents: string) {
     watch.observe(ruler)
     return () => watch.disconnect()
   }, [contents])
-  return { roomRef, rulerRef, fits }
+  return { roomRef, rulerRef, widths }
+}
+
+/**
+ * The first of the `wanted` tabs that have room, and always the one showing:
+ * the rest are in the ⋮, so no tab is ever cut in half.
+ */
+export function tabsThatFit<Tab>(
+  tabs: readonly Tab[],
+  wanted: readonly Tab[],
+  current: Tab | undefined,
+  measured: { room: number; tabs: number[] } | null
+): readonly Tab[] {
+  const withCurrent = (list: readonly Tab[]) => (current && !list.includes(current) ? [...list, current] : list)
+  if (!measured) return withCurrent(wanted)
+  const total = (list: readonly Tab[]) => list.reduce((sum, tab) => sum + (measured.tabs[tabs.indexOf(tab)] ?? 0), 0)
+  let drawn = wanted
+  while (drawn.length > 0 && total(withCurrent(drawn)) > measured.room) drawn = drawn.slice(0, -1)
+  return withCurrent(drawn)
 }
 
 /**
@@ -80,22 +97,10 @@ export function MoreTabs<Key extends string>({
 }) {
   const [open, setOpen] = React.useState(false)
   const underline = useDashboardTabStyle() === "underline"
-  const { roomRef, rulerRef, fits } = useTabsThatFit(tabs.map((tab) => `${tab.label}${tab.count ?? ""}`).join("|"))
+  const { roomRef, rulerRef, widths } = useTabWidths(tabs.map((tab) => `${tab.label}${tab.count ?? ""}`).join("|"))
 
-  const wanted = tabs.slice(0, shown)
   const current = tabs.find((tab) => tab.key === value)
-  let drawn = wanted
-  if (fits) {
-    const [room, ...widths] = fits
-    const widthOf = (tab: MoreTab<Key>) => widths[tabs.indexOf(tab)] ?? 0
-    const total = (list: readonly MoreTab<Key>[]) => list.reduce((sum, tab) => sum + widthOf(tab), 0)
-    while (drawn.length > 0) {
-      const all = current && !drawn.includes(current) ? [...drawn, current] : drawn
-      if (total(all) <= room) break
-      drawn = drawn.slice(0, -1)
-    }
-  }
-  if (current && !drawn.includes(current)) drawn = [...drawn, current]
+  const drawn = tabsThatFit(tabs, tabs.slice(0, shown), current, widths && { ...widths, room: widths.room - DOTS_PX })
 
   const pick = (key: Key) => {
     setOpen(false)

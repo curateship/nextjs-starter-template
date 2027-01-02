@@ -32,10 +32,10 @@ import {
 import { useAppSettings, useAutoSave, useSettingSave, type SettingSave } from "@/components/pomodoro/flowfly/app-setting-saves"
 import { MadeUpView } from "@/components/pomodoro/flowfly/made-up-settings"
 import { SeasonsView } from "@/components/pomodoro/flowfly/seasons-settings"
-import { BoxRow, NumberRow, OnOffRow, PickRow, WordsRow } from "@/components/pomodoro/flowfly/setting-rows"
+import { BoxRow, NumberRow, PickRow, WordsRow } from "@/components/pomodoro/flowfly/setting-rows"
 import { useShowLeftPanel } from "@/components/shared/three-panels"
 import { MenuViewsContext } from "@/components/shared/notes/menu-views-context"
-import { MenuBand, MenuViewRow } from "@/components/shared/notes/menu-views"
+import { MenuBand, MenuSwitchRow, MenuViewRow } from "@/components/shared/notes/menu-views"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -102,14 +102,16 @@ export function FlowflySettings({ ask }: { ask: SettingsAsk }) {
   const madeUp = settings["simulated.accounts"]
   return (
     <>
-      <OnOffRow
+      <MenuSwitchRow
+        id="Pause new rooms"
         icon={<ShieldAlertIcon />}
         label="Pause new rooms"
         tip={'For a spam wave. Opening or booking a room says "New rooms are paused for a little while." Rooms already open carry on. It works at once and stays on until you turn it off.'}
         on={pauses.newRooms}
         onChange={(newRooms) => void save.now("safety.pause", { ...pauses, newRooms })}
       />
-      <OnOffRow
+      <MenuSwitchRow
+        id="Pause all chat"
         icon={<MessageSquareOffIcon />}
         label="Pause all chat"
         tip={'For a spam wave. Every room\'s message box says "Chat is paused for a little while." and nothing can be sent. It works at once and stays on until you turn it off.'}
@@ -139,14 +141,16 @@ export function FlowflySettings({ ask }: { ask: SettingsAsk }) {
         }}
         onLeave={() => save.flush("break.look")}
       />
-      <OnOffRow
+      <MenuSwitchRow
+        id="Notion timer"
         icon={<TimerIcon />}
         label="Notion timer"
         tip="The timer people paste into a Notion embed block, at /embed/timer on this site. Off, every Notion page holding it shows one line saying the timer is turned off, with a link to the full site. It always runs as a guest, so its focuses never reach anybody's Stats."
         on={settings["embed.notionTimer"]}
         onChange={(on) => void save.now("embed.notionTimer", on)}
       />
-      <OnOffRow
+      <MenuSwitchRow
+        id="AI generation"
         icon={<SparklesIcon />}
         label="AI generation"
         tip="AI backgrounds and sounds, the Pro perk on My uploads. Off, nobody sees them, admins included. The plans page and Settings → Plan leave them out, My uploads has no generator, and nobody can make one or buy AI credits. Files already made stay where they are."
@@ -195,7 +199,8 @@ export function FlowflySettingGroups({ ask }: { ask: SettingsAsk }) {
         tip="What guests, and members who never picked their own, see and hear."
         openWhen={ask === POMODORO_SETTINGS_TABS.media}
       >
-        <OnOffRow
+        <MenuSwitchRow
+          id="Shuffle"
           icon={<ShuffleIcon />}
           label="Shuffle"
           tip="For guests, and members who haven't picked their own. A new sound and background come each time the sound ends, from the free ones for guests. Off, they get the two defaults below."
@@ -225,7 +230,8 @@ export function FlowflySettingGroups({ ask }: { ask: SettingsAsk }) {
         title="Uploads and sharing"
         tip="What members upload, and what stops a shared file reaching strangers before anybody has looked at it."
       >
-        <OnOffRow
+        <MenuSwitchRow
+          id="Check first shares"
           icon={<ShieldCheckIcon />}
           label="Check first shares"
           tip={'A member\'s first shared file waits in Needs you until an admin approves it. After one approval, that member\'s shares go straight out. Off, every share goes out at once.'}
@@ -242,7 +248,8 @@ export function FlowflySettingGroups({ ask }: { ask: SettingsAsk }) {
           onChange={(dailyLimit) => save.soon("sharing.rules", { ...sharing, dailyLimit })}
           onLeave={() => save.flush("sharing.rules")}
         />
-        <OnOffRow
+        <MenuSwitchRow
+          id="AI names and tags"
           icon={<TagsIcon />}
           label="AI names and tags"
           tip="Suggests a name and tags in the upload window. One small call per file from its file name, a fraction of a cent each, shown on the AI usage page as pomodoro upload labels. Needs the Anthropic key in Settings → AI."
@@ -284,7 +291,8 @@ function RoomRows({ limits, save, openWhen }: { limits: AppSettingValue<"rooms.l
       tip="How big a room can get, and how much one host can set up. Lowering a limit never takes anybody out of a room; it only refuses the next one."
       openWhen={openWhen}
     >
-      <OnOffRow
+      <MenuSwitchRow
+        id="Limit room size"
         icon={<UsersIcon />}
         label="Limit room size"
         tip={'Off, a room holds any number of people. The host can always come back into their own room. Someone turned away is told "This room is full."'}

@@ -9,7 +9,6 @@ import {
   GraduationCapIcon,
   HeartIcon,
   HouseIcon,
-  LaughIcon,
   MapPinIcon,
   MessageCircleHeartIcon,
   MessageSquareTextIcon,
@@ -17,13 +16,12 @@ import {
   ScanSearchIcon,
   TextIcon,
   Undo2Icon,
-  UserRoundIcon,
   UsersIcon,
 } from "lucide-react"
 
 import { ActionQuestion } from "@/components/shared/action-question"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { deletePhotoFromChat } from "@/lib/api/dating/chats"
@@ -57,9 +55,17 @@ function noCardWords(name: string, match: MatchDetail | null): string {
     : `Date did not read ${name}'s card, so there is only the chat, on the Chat tab.`
 }
 
+/** The photos they sent in the chat, with the message each came in. */
+function photosFromChat(match: MatchDetail) {
+  return match.messages.flatMap((message) => (message.direction === "in" && message.photoId ? [{ messageId: message.id, id: message.photoId }] : []))
+}
+
 /**
- * The Profile tab, in cards: the date when there is one, their photos, Details,
- * what their card says, and what they told you. A card with nothing in it isn't
+ * The Profile tab: the date when there is one, their photos, then two blocks
+ * (Tyler, 1 Jan 2027: "Consolidate them into as one blocks with 3 tabs that
+ * make sense"). Details holds what the card says, with About and their
+ * Instagram pictures as its tabs. From your chat holds what they told you, the
+ * jokes you share and the photos they sent. A tab with nothing in it isn't
  * drawn.
  */
 export function LeadProfile({
@@ -81,6 +87,10 @@ export function LeadProfile({
 }) {
   const { openPicture } = useDating()
   const photos = profile?.photoIds.length ? profile.photoIds : match?.profile?.photoIds.length ? match.profile.photoIds : match?.photoId ? [match.photoId] : []
+  const instagram = profile?.instagramPhotoIds ?? []
+  const sent = match ? photosFromChat(match) : []
+  // A joke goes back to its own chat, and a person on two apps has jokes in each.
+  const jokesGone = match ? jokes.deleted.filter((joke) => joke.matchId === match.id) : []
   return (
     <>
       {match ? <DateCard match={match} asks={asks} /> : null}
@@ -92,25 +102,28 @@ export function LeadProfile({
       ) : null}
       {profile?.before ? <LeadCard words={beforeWords(profile, profile.before)} /> : null}
       {profile ? <SeenElsewhere name={lead.name} profile={profile} joined={lead.halves.length > 0} /> : null}
-      <LeadDetails lead={lead} profile={profile} match={match} tools={tools} asks={asks} />
-      {profile ? <About profile={profile} photosGone={!photos.length} /> : <LeadCard words={noCardWords(lead.name, match)} />}
-      {profile?.instagramPhotoIds.length ? (
-        <PanelCard icon={<CameraIcon />} storageId="date-lead-instagram" title="From their Instagram" meta={String(profile.instagramPhotoIds.length)}>
-          <PhotoGrid title={`${lead.name}'s Instagram pictures`} ids={profile.instagramPhotoIds} shape="square" onOpen={openPicture} />
-        </PanelCard>
-      ) : null}
+      <LeadDetails
+        lead={lead}
+        profile={profile}
+        match={match}
+        tools={tools}
+        asks={asks}
+        about={profile ? <About profile={profile} photosGone={!photos.length} /> : null}
+        instagram={instagram.length ? { count: instagram.length, lines: <PhotoGrid title={`${lead.name}'s Instagram pictures`} ids={instagram} shape="square" onOpen={openPicture} /> } : null}
+      />
+      {profile ? null : <LeadCard words={noCardWords(lead.name, match)} />}
       {match ? (
-        <PanelCard icon={<MessageSquareTextIcon />} storageId="date-lead-facts" title="What they told you">
-          <FactTags key={`facts:${match.id}`} match={match} {...facts} />
-        </PanelCard>
+        <RecordTabs
+          storageId="date-lead-facts"
+          icon={<MessageSquareTextIcon />}
+          title="From your chat"
+          tabs={[
+            { key: "facts", name: "Told you", lines: <FactTags key={`facts:${match.id}`} match={match} {...facts} /> },
+            match.jokes.length || jokesGone.length ? { key: "jokes", name: "Jokes", lines: <JokeTags key={`jokes:${match.id}`} match={match} deleted={jokesGone} setDeleted={jokes.setDeleted} /> } : null,
+            sent.length ? { key: "photos", name: "Photos", count: sent.length, lines: <ChatPhotos match={match} photos={sent} asks={asks} /> } : null,
+          ]}
+        />
       ) : null}
-      {/* A joke goes back to its own chat, and a person on two apps has jokes in each. */}
-      {match && (match.jokes.length || jokes.deleted.some((joke) => joke.matchId === match.id)) ? (
-        <PanelCard icon={<LaughIcon />} storageId="date-lead-jokes" title="Jokes you share">
-          <JokeTags key={`jokes:${match.id}`} match={match} deleted={jokes.deleted.filter((joke) => joke.matchId === match.id)} setDeleted={jokes.setDeleted} />
-        </PanelCard>
-      ) : null}
-      {match ? <ChatPhotos match={match} asks={asks} /> : null}
     </>
   )
 }
@@ -148,7 +161,7 @@ function Photos({ name, ids }: { name: string; ids: string[] }) {
   )
 }
 
-/** What the app showed on their card, as lines: the bio first, their own prompts, then where the card came from. */
+/** What the app showed on their card, as the About tab of Details: the bio first, their own prompts, then where the card came from. */
 function About({ profile, photosGone }: { profile: ProfileDetail; photosGone: boolean }) {
   const { handles } = profile
   const facts: Array<{ icon: React.ReactNode; label: string; value: string }> = [
@@ -163,31 +176,29 @@ function About({ profile, photosGone }: { profile: ProfileDetail; photosGone: bo
     ...howTheyCame(profile),
   ].filter((fact) => fact.value)
   return (
-    <PanelCard icon={<UserRoundIcon />} storageId="date-lead-about" title="About">
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 text-sm">
-        {profile.verified ? (
-          <Badge variant="secondary" className="justify-self-start">
-            <BadgeCheckIcon /> Photo verified
-          </Badge>
-        ) : null}
-        {photosGone ? <p className="text-muted-foreground">{profile.photosForgotten ? "Photos deleted after 30 days." : "No photos were kept."}</p> : null}
-        {profile.bio ? <p className="leading-relaxed wrap-anywhere whitespace-pre-line">{profile.bio}</p> : <p className="text-muted-foreground">No bio.</p>}
-        {facts.length ? (
-          <PropertyRows>
-            {facts.map(({ icon, label, value }, index) =>
-              // A short answer is a line; one to be read whole wraps.
-              value.length > 32 ? (
-                <PropertyLong key={`${label}:${index}`} icon={icon} label={label}>
-                  {value}
-                </PropertyLong>
-              ) : (
-                <PropertyFact key={`${label}:${index}`} icon={icon} label={label} value={value} />
-              )
-            )}
-          </PropertyRows>
-        ) : null}
-      </div>
-    </PanelCard>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 text-sm">
+      {profile.verified ? (
+        <Badge variant="secondary" className="justify-self-start">
+          <BadgeCheckIcon /> Photo verified
+        </Badge>
+      ) : null}
+      {photosGone ? <p className="text-muted-foreground">{profile.photosForgotten ? "Photos deleted after 30 days." : "No photos were kept."}</p> : null}
+      {profile.bio ? <p className="leading-relaxed wrap-anywhere whitespace-pre-line">{profile.bio}</p> : <p className="text-muted-foreground">No bio.</p>}
+      {facts.length ? (
+        <PropertyRows>
+          {facts.map(({ icon, label, value }, index) =>
+            // A short answer is a line; one to be read whole wraps.
+            value.length > 32 ? (
+              <PropertyLong key={`${label}:${index}`} icon={icon} label={label}>
+                {value}
+              </PropertyLong>
+            ) : (
+              <PropertyFact key={`${label}:${index}`} icon={icon} label={label} value={value} />
+            )
+          )}
+        </PropertyRows>
+      ) : null}
+    </div>
   )
 }
 
@@ -257,10 +268,8 @@ function SeenElsewhere({ name, profile, joined }: { name: string; profile: Profi
 }
 
 /** The photos they sent in the chat (part 60 of "features/12"), each opened full size by a click and deleted for good by its ×. */
-function ChatPhotos({ match, asks }: { match: MatchDetail; asks: ChatAsks }) {
+function ChatPhotos({ match, photos, asks }: { match: MatchDetail; photos: ReturnType<typeof photosFromChat>; asks: ChatAsks }) {
   const { act, openPicture } = useDating()
-  const photos = match.messages.flatMap((message) => (message.direction === "in" && message.photoId ? [{ messageId: message.id, id: message.photoId }] : []))
-  if (!photos.length) return null
   const remove = (index: number) =>
     asks.start({
       tick: "delete-photo",
@@ -279,9 +288,5 @@ function ChatPhotos({ match, asks }: { match: MatchDetail; asks: ChatAsks }) {
         />
       ),
     })
-  return (
-    <PanelCard icon={<CameraIcon />} storageId="date-lead-chat-photos" title="From your chat" meta={String(photos.length)}>
-      <PhotoGrid title={`Photos ${match.theirName} sent`} ids={photos.map((photo) => photo.id)} shape="square" onOpen={openPicture} onDelete={remove} />
-    </PanelCard>
-  )
+  return <PhotoGrid title={`Photos ${match.theirName} sent`} ids={photos.map((photo) => photo.id)} shape="square" onOpen={openPicture} onDelete={remove} />
 }

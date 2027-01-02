@@ -209,6 +209,7 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: DEFAULT_PROMOTION_SORT, direction: promotionSortDirection(DEFAULT_PROMOTION_SORT) }}
       actions={actionsOf}
       bulk={{
         picks: [newsletters.pick(ticked)],

@@ -20,6 +20,9 @@ key at most, and it reaches only that admin's videos.
 - **After that** it says when the key was made and when it was last used.
 - **Make a new key** and **Switch off** ask first, because the key Claude holds
   stops working at once.
+- **The buttons are in the view's grey footer,** under the words and the key
+  (Tyler, 1 Jan 2027: "make sure bottom buttons in the 3 dot dropdown are in
+  the footer"). While the key is read there is no footer.
 - **Where it goes:** Tyler pastes it into `apps/content/.env.local.claude`
   himself. Git ignores that file. Claude never types it, prints it or asks for
   it in a chat.

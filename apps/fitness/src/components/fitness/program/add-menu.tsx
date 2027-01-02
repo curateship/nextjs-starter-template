@@ -43,7 +43,7 @@ function NewWorkoutView({ page, go, weekday: start, ...dropdown }: ActionView & 
       {...dropdown}
       title="New workout"
       label="Workout name"
-      placeholder="Push, Pull, Legs..."
+      placeholder="Push, Pull, Legs…"
       maxLength={60}
       submitLabel="Create workout"
       suggestions={WORKOUT_NAMES}

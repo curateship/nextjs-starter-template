@@ -406,7 +406,7 @@ describe("racks", () => {
     it("puts the ticked phones on a rack from the N selected menu", async () => {
       api.changePhones.mockResolvedValue({ done: ["p1"], skipped: [] })
       await phones(PAGE, {}, null)
-      await click("Mass select")
+      await click("Select")
       await click("Tick Pixel 8a")
       await click("1 selected")
       await click("Put on a rack")
@@ -417,7 +417,7 @@ describe("racks", () => {
     it("holds the ticked phones from the N selected menu, in one request", async () => {
       api.changePhones.mockResolvedValue({ done: ["p1", "p2"], skipped: [] })
       await phones(PAGE)
-      await click("Mass select")
+      await click("Select")
       for (const name of ["Tick Galaxy A15", "Tick Pixel 8a"]) await click(name)
       await click("2 selected")
       await click("Hold")

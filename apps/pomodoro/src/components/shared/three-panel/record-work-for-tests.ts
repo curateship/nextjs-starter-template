@@ -7,6 +7,7 @@ export function recordWorkForTests(changes: Partial<RecordWork> = {}): RecordWor
     openForm: { current: null },
     version: 0,
     busy: false,
+    changed: new Map(),
     refresh: nothing,
     readAgain: nothing,
     work: (_id, job) => job(),

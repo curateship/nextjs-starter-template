@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { ExternalLinkIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
 import { useNewPageForm } from "@/components/admin-dashboard/new-page-form"
@@ -151,7 +151,7 @@ export function PagesTab({
       ? [
           {
             label: "Edit page",
-            icon: <PencilIcon className="size-4" />,
+            icon: <SettingsIcon className="size-4" />,
             onSelect: () => void router.navigate({ to: "/admin/dashboard", search: pageEditSearch(row.path) }),
           },
         ]

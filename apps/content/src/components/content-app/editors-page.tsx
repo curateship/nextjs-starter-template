@@ -1,7 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
-  ArrowLeftIcon,
   ClockIcon,
   FilmIcon,
   FolderIcon,
@@ -31,8 +30,10 @@ import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { When } from "@/components/content-app/when"
 import { useCrmFrame, type CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
+import { HeaderBack } from "@/components/shared/header-back"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
@@ -41,8 +42,6 @@ import { useListLayout } from "@/components/shared/three-panel/list-cards"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { RecordsList } from "@/components/shared/three-panel/records-list"
-import { Hint } from "@/components/social/hint"
-import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
@@ -613,19 +612,9 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
         tabs={
           // The name takes what the controls leave, so on a phone it shortens and the buttons stay in reach.
           <span className="flex min-w-0 flex-1 basis-0 items-center gap-1">
-            <Hint label={backLabel}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={backLabel}
-                // Back on the table with this project picked.
-                onClick={() => void navigate({ to: "/admin/projects", search: { editor, open: project } })}
-              >
-                <ArrowLeftIcon className="size-4" />
-              </Button>
-            </Hint>
-            <h2 className="min-w-0 truncate text-[0.891rem] font-medium">{read.data?.name ?? EDITOR_LABELS[editor]}</h2>
+            {/* Back on the table with this project picked. */}
+            <HeaderBack label={backLabel} onClick={() => void navigate({ to: "/admin/projects", search: { editor, open: project } })} />
+            <h2 className={cn("min-w-0 truncate", dashboardCardHeadingClassName)}>{read.data?.name ?? EDITOR_LABELS[editor]}</h2>
           </span>
         }
         search={{ value: q, label: `Search ${words.many} by name` }}

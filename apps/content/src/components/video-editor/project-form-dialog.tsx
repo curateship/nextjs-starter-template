@@ -1,11 +1,11 @@
 import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
+import { BoxProblem } from "@/components/shared/box-problem"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { SettingsFoldCard } from "@/components/video-assets/settings-fold-card"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { FieldError } from "@/components/video-assets/field-error"
 import {
   DialogBody,
   DialogContent,
@@ -372,13 +372,13 @@ export function ProjectFormDialog({
                       value={draft.spendLimit}
                       placeholder="No limit"
                       aria-invalid={limitInvalid || undefined}
-                      aria-describedby={limitInvalid ? "project-spend-limit-error" : undefined}
+                      aria-describedby={limitInvalid ? "project-spend-limit-problem" : undefined}
                       onChange={(event) => {
                         setDraft({ ...draft, spendLimit: event.target.value })
                         setLimitError(null)
                       }}
                     />
-                    <FieldError id="project-spend-limit-error" message={limitError} />
+                    <BoxProblem id="project-spend-limit" words={limitError ?? undefined} />
                   </div>
                 </SettingsFoldCard>
               ) : null}

@@ -257,6 +257,7 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: "updated", direction: "desc" }}
       actions={actionsOf}
       bulk={{
         actions: [

@@ -2,11 +2,9 @@ import * as React from "react"
 import {
   CalendarIcon,
   CandlestickChartIcon,
-  ChartLineIcon,
   CirclePlayIcon,
   FlaskConicalIcon,
   ListChecksIcon,
-  SlidersHorizontalIcon,
   WorkflowIcon,
 } from "lucide-react"
 
@@ -16,9 +14,9 @@ import { useBacktestFigures } from "@/components/backtest/use-backtest-figures"
 import { NameRow } from "@/components/bots/bots-record"
 import { RecipeSavedResults } from "@/components/bots/recipe-saved-results"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -78,81 +76,105 @@ export function RecipeOverviewPanel({
       }
       body={
         <>
-      {record ? (
-        <RecordDetails storageId="recipe-details">
-          <PropertyRows>
-            <NameRow value={record.row.name} onCommit={record.onRename} />
-            <PropertyFact icon={<CirclePlayIcon />} label="Status" value={record.status} />
-            <PropertyFact icon={<ListChecksIcon />} label="Steps" value={record.row.nodeCount.toLocaleString("en-US")} />
-            <PropertyFact
-              icon={<CalendarIcon />}
-              label="Updated"
-              value={<PropertyDate value={new Date(record.row.updated_at)} time />}
-            />
-          </PropertyRows>
-        </RecordDetails>
-      ) : null}
-      <PanelCard
-        storageId="recipe-last-result"
-        icon={<ChartLineIcon />}
-        title="Last result"
-      >
-        {last.state === "loading" ? (
-          <LoadingRow label="Reading the last backtest" />
-        ) : last.state === "error" ? (
-          <ErrorRow message={last.message} onRetry={last.retry} />
-        ) : last.state === "none" ? (
-          <p className="text-sm text-muted-foreground">No backtest yet. Run one with Backtest on the recipe's canvas.</p>
-        ) : (
-          <div className="grid gap-4">
-            <p className="grid gap-0.5">
-              <span className="truncate text-sm font-medium">{backtestName(last.run)}</span>
-              <span className="text-xs text-muted-foreground">
-                {formatRelativeTime(new Date(last.run.createdAt), formatDateTime)}
-              </span>
-            </p>
-            <LastResultFigures run={last.run} coins={last.coins} />
-            <Button type="button" variant="outline" onClick={() => onOpenBacktest(last.run.id)}>
-              <CandlestickChartIcon className="size-4" />
-              Open chart
-            </Button>
-          </div>
-        )}
-      </PanelCard>
-      <PanelCard storageId="recipe-parameters" icon={<SlidersHorizontalIcon />} title="Parameters">
-        {steps.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No steps yet. Add them from the list on the left.</p>
-        ) : (
-          <ul className="-mx-2 grid gap-1">
-            {steps.map((node) => {
-              const Icon = recipeNodeIcon(node)
-              return (
-                <li key={node.id}>
-                  <button
-                    type="button"
-                    data-recipe-parameter=""
-                    className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                    onClick={() => onPickStep(node.id)}
-                  >
-                    <Icon className="mt-0.5 size-4 text-muted-foreground" aria-hidden />
-                    <span className="grid gap-0.5">
-                      <span className="text-sm font-semibold">{recipeNodeName(node)}</span>
-                      <span className="text-[13px] leading-5 text-foreground/75">{recipeNodeDescription(node)}</span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </PanelCard>
-      {record ? (
-        <PanelCard storageId="recipe-saved-results" icon={<FlaskConicalIcon />} title="Saved results">
-          <div className="-mx-2.5">
-            <RecipeSavedResults recipeId={recipeId} onOpen={onOpenBacktest} />
-          </div>
-        </PanelCard>
-      ) : null}
+      <RecordDetails
+        storageId="recipe-details"
+        tabs={[
+          record && {
+            key: "general",
+            name: "General",
+            lines: (
+              <PropertyRows>
+                <NameRow value={record.row.name} onCommit={record.onRename} />
+                <PropertyFact icon={<CirclePlayIcon />} label="Status" value={record.status} />
+                <PropertyFact icon={<ListChecksIcon />} label="Steps" value={record.row.nodeCount.toLocaleString("en-US")} />
+                <PropertyFact
+                  icon={<CalendarIcon />}
+                  label="Updated"
+                  value={<PropertyDate value={new Date(record.row.updated_at)} time />}
+                />
+              </PropertyRows>
+            ),
+          },
+          {
+            key: "parameters",
+            name: "Parameters",
+            lines: (
+              <>
+                {steps.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No steps yet. Add them from the list on the left.</p>
+                ) : (
+                  <ul className="-mx-2 grid gap-1">
+                    {steps.map((node) => {
+                      const Icon = recipeNodeIcon(node)
+                      return (
+                        <li key={node.id}>
+                          <button
+                            type="button"
+                            data-recipe-parameter=""
+                            className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                            onClick={() => onPickStep(node.id)}
+                          >
+                            <Icon className="mt-0.5 size-4 text-muted-foreground" aria-hidden />
+                            <span className="grid gap-0.5">
+                              <span className="text-sm font-semibold">{recipeNodeName(node)}</span>
+                              <span className="text-[13px] leading-5 text-foreground/75">{recipeNodeDescription(node)}</span>
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </>
+            ),
+          },
+        ]}
+      />
+      <RecordTabs
+        storageId="recipe-backtests"
+        icon={<FlaskConicalIcon />}
+        title="Backtests"
+        tabs={[
+          {
+            key: "last",
+            name: "Last result",
+            lines: (
+              <>
+                {last.state === "loading" ? (
+                  <LoadingRow label="Reading the last backtest" />
+                ) : last.state === "error" ? (
+                  <ErrorRow message={last.message} onRetry={last.retry} />
+                ) : last.state === "none" ? (
+                  <p className="text-sm text-muted-foreground">No backtest yet. Run one with Backtest on the recipe's canvas.</p>
+                ) : (
+                  <div className="grid gap-4">
+                    <p className="grid gap-0.5">
+                      <span className="truncate text-sm font-medium">{backtestName(last.run)}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {formatRelativeTime(new Date(last.run.createdAt), formatDateTime)}
+                      </span>
+                    </p>
+                    <LastResultFigures run={last.run} coins={last.coins} />
+                    <Button type="button" variant="outline" onClick={() => onOpenBacktest(last.run.id)}>
+                      <CandlestickChartIcon className="size-4" />
+                      Open chart
+                    </Button>
+                  </div>
+                )}
+              </>
+            ),
+          },
+          record && {
+            key: "saved",
+            name: "Saved results",
+            lines: (
+              <div className="-mx-2.5">
+                <RecipeSavedResults recipeId={recipeId} onOpen={onOpenBacktest} />
+              </div>
+            ),
+          },
+        ]}
+      />
         </>
       }
     />

@@ -53,17 +53,20 @@ export function pageWithoutBlock(stored: string, nodeName: string): string {
  * The stored page with an app block swapped with the line or block above it
  * (-1) or below it (1). Used for Move up and Move down on a locked page, whose
  * editor cannot change itself (Tyler, 15 Nov 2026: "Every block should have
- * this function"). The page comes back unchanged when there is nothing on
+ * this function"). It goes past the blocks named in `hidden`, which are on the
+ * page but not drawn. The page comes back unchanged when there is nothing on
  * that side.
  */
-export function pageWithBlockMoved(stored: string, nodeName: string, direction: -1 | 1): string {
+export function pageWithBlockMoved(stored: string, nodeName: string, direction: -1 | 1, hidden: readonly string[] = []): string {
   try {
     const doc = JSON.parse(stored) as { content?: { type?: string }[] }
     const content = [...(doc.content ?? [])]
     const index = content.findIndex((node) => node.type === nodeName)
-    const other = index + direction
-    if (index === -1 || other < 0 || other >= content.length) return stored
-    ;[content[index], content[other]] = [content[other], content[index]]
+    if (index === -1) return stored
+    let other = index + direction
+    while (hidden.includes(content[other]?.type ?? "")) other += direction
+    if (other < 0 || other >= content.length) return stored
+    content.splice(other, 0, ...content.splice(index, 1))
     return JSON.stringify({ ...doc, content })
   } catch {
     return stored

@@ -36,8 +36,28 @@ const readWideCookie = createIsomorphicFn()
     () => !document.cookie.split("; ").some((entry) => entry === `${COOKIE_NAME}=0`)
   )
 
+/**
+ * The answer the server drew the page with. Parts of a page start up at
+ * different moments, and the first to measure the window rewrites the cookie.
+ * A later part that read it then drew something else than the server had, and
+ * React threw that part away and drew it again. So the cookie as it was before
+ * any of them measured is kept here. In the browser only: a server answers for
+ * many people.
+ */
+let servedWide: boolean | undefined
+const readServedWide = createIsomorphicFn()
+  .server(readWideCookie)
+  .client(() => (servedWide ??= readWideCookie()))
+
+const neverChanges = () => () => {}
+
 export function useWideScreen() {
-  const [wide, setWide] = React.useState(readWideCookie)
+  // True only while this part takes over what the server drew.
+  const takingOver = React.useSyncExternalStore(neverChanges, () => false, () => true)
+  const [wide, setWide] = React.useState(() => {
+    const served = readServedWide()
+    return takingOver ? served : readWideCookie()
+  })
 
   useEffectBeforePaint(() => {
     const media = window.matchMedia(WIDE_QUERY)

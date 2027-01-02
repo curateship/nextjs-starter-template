@@ -8,7 +8,7 @@ import {
   CONTEXT_MENU_DESTRUCTIVE_ITEM_CLASS,
   CONTEXT_MENU_ITEM_CLASS,
 } from "@/components/shared/editor-media-context-menu"
-import { FieldError } from "@/components/video-assets/field-error"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -136,7 +136,7 @@ export function LinkImportDialog({
   }
 
   const refusedText = refused.map((line) => line.link).join("\n")
-  const describedBy = boxError || refused.length ? "link-import-error" : undefined
+  const describedBy = boxError || refused.length ? "link-import-links-problem" : undefined
 
   return (
     <FormDialog
@@ -182,9 +182,9 @@ export function LinkImportDialog({
                       setRefused([])
                     }}
                   />
-                  <FieldError id="link-import-error" message={boxError} />
+                  <BoxProblem id="link-import-links" words={boxError ?? undefined} />
                   {refused.length ? (
-                    <ul id="link-import-error" className="grid gap-1 text-sm text-destructive">
+                    <ul id="link-import-links-problem" className="grid gap-1 text-sm text-destructive">
                       {refused.map((line) => (
                         <li key={line.link}>
                           <span className="block break-all text-foreground">{line.link}</span>

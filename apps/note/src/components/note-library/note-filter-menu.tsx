@@ -1,11 +1,10 @@
 import * as React from "react"
 import { BookmarkIcon, CheckIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 
+import { FormDropdown } from "@/components/shared/clicked-dropdown"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -377,55 +375,31 @@ function SaveViewDialog({
 
   const picked = FILTER_KEYS.filter((key) => filters[key] !== undefined).length
   return (
-    <FormDialog open={open} dirty={Boolean(name.trim())} busy={busy} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>Save as view</DialogTitle>
-            <DialogDescription>
-              The {picked === 1 ? "filter" : `${picked} filters`} picked now, under a name, in this library's Views.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>{describeFilters(filters)}</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="note-view-name">View name</Label>
-                  <Input
-                    id="note-view-name"
-                    autoFocus
-                    value={name}
-                    maxLength={VIEW_NAME_MAX}
-                    aria-invalid={invalid || undefined}
-                    onChange={(event) => {
-                      setName(event.target.value)
-                      setInvalid(false)
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault()
-                        void save()
-                      }
-                    }}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" size="lg" disabled={busy} onClick={requestClose}>
-              Cancel
-            </Button>
-            <Button type="button" size="lg" disabled={busy} onClick={() => void save()}>
-              {busy ? <Loader2Icon className="animate-spin" /> : null}
-              Create view
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      )}
-    </FormDialog>
+    // A dropdown from Filter, as the shell's own Save view is (`shared/saved-views.tsx`).
+    <FormDropdown
+      open={open}
+      title="Save as view"
+      tip={`The ${picked === 1 ? "filter" : `${picked} filters`} picked now, under a name, in this library's Views: ${describeFilters(filters)}.`}
+      dirty={Boolean(name.trim())}
+      busy={busy}
+      submitLabel="Create view"
+      onSubmit={() => void save()}
+      onClose={onClose}
+    >
+      <div className="grid gap-2">
+        <Label htmlFor="note-view-name">View name</Label>
+        <Input
+          id="note-view-name"
+          autoFocus
+          value={name}
+          maxLength={VIEW_NAME_MAX}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            setName(event.target.value)
+            setInvalid(false)
+          }}
+        />
+      </div>
+    </FormDropdown>
   )
 }

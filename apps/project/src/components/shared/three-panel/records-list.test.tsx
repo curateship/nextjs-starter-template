@@ -170,7 +170,7 @@ it("opens the open row's own page on a click only where the record is in sight",
   opened.mockClear()
   nav.open.mockClear()
   const beside = vi.fn(() => true)
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width") && beside() }))
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width: 1000px") && beside(), addEventListener: () => {}, removeEventListener: () => {} }))
   await drawTrips()
   const rows = () => document.querySelectorAll<HTMLElement>("tr[data-list-row]")
   await act(async () => rows()[0].click())
@@ -292,4 +292,34 @@ it("clears a sort with the × on its heading, and has no × in the usual order",
   await act(async () => cross()!.click())
   expect(nav.search).toHaveBeenCalledWith({ sort: undefined, direction: undefined, page: undefined })
   expect(document.activeElement?.textContent).toBe("City")
+})
+
+it("has Select only where there is something to tick, and keeps it while a search finds nothing", async () => {
+  function None({ words, rows = [] }: { words: string; rows?: typeof ROWS }) {
+    const work = useRecordWork({ describeError: String, refresh: async () => undefined })
+    const list = useRecordsList({ noun: { one: "type", many: "types" }, rows, openId: undefined, filterKey: words, listKey: "", work, describeError: String })
+    return (
+      <RecordsList
+        name="types"
+        list={list}
+        rows={rows}
+        search={{ value: words, label: "Search types" }}
+        main={{ key: "name", label: "Name", sortable: false, cell: (row) => ({ name: row.name }) }}
+        columns={[]}
+        sort="name"
+        direction="asc"
+        onSort={() => undefined}
+        bulk={{ actions: [] }}
+        empty="None yet."
+      />
+    )
+  }
+  const show = (ui: React.ReactNode) => act(async () => root.render(<TooltipProvider>{ui}</TooltipProvider>))
+  const select = () => [...document.querySelectorAll("button")].some((each) => /select/i.test(each.getAttribute("aria-label") ?? each.textContent ?? ""))
+  await show(<None words="" rows={ROWS} />)
+  expect(select()).toBe(true)
+  await show(<None words="" />)
+  expect(select()).toBe(false)
+  await show(<None words="zoo" />)
+  expect(select()).toBe(true)
 })

@@ -17,8 +17,9 @@ went with the Chat page.
 
 The Chat card shows the room's newest 500 lines, oldest at the top. Removed
 lines stay, greyed and struck through, with "Removed by the host" or "Removed
-by an admin". A held line has Let through, and each line's menu has Warn and
-Suspend for its writer, then Delete.
+by an admin". A held line has Let through, and each line's ⋮ has Warn and
+Suspend for its writer, then Delete. The ⋮ is the shell's `FoldingMenu`, as the
+dashboard's + and the New button on Backgrounds and Sounds are.
 
 - **Deleting a line** works like a host's Delete: the room shows "Message
   removed" in its place within a few seconds, and the words stay on record

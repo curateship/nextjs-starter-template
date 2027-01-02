@@ -15,11 +15,16 @@ import {
   verifyEmail,
 } from "@/lib/api/auth/auth"
 import { authTokenExpiryText } from "@/lib/email/auth-token-expiry"
+import { safeRedirectPath } from "@/lib/nav/redirect-path"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 
 export const Route = createFileRoute("/verify-email")({
-  validateSearch: z.object({ token: z.string().optional() }),
+  validateSearch: z.object({
+    token: z.string().optional(),
+    /** The page the sign-up started from. Anything outside the app is dropped. */
+    redirect: z.unknown().transform(safeRedirectPath).optional(),
+  }),
   // Somebody already signed in still has their link read. An admin testing a
   // sign-up from their own browser used to be sent to their dashboard with the
   // new account left unverified (Tyler, 14 Dec 2026).
@@ -31,7 +36,7 @@ export const Route = createFileRoute("/verify-email")({
 type VerifyState = "verifying" | "verified" | "already-verified" | "failed"
 
 function VerifyEmailRoute() {
-  const { token } = Route.useSearch()
+  const { token, redirect: redirectTo } = Route.useSearch()
   const [state, setState] = React.useState<VerifyState>(
     token ? "verifying" : "failed"
   )
@@ -77,7 +82,7 @@ function VerifyEmailRoute() {
         description="Your account is ready."
         footer={
           <p>
-            <Link to="/login" className={authLinkClassName}>
+            <Link to="/login" search={{ redirect: redirectTo }} className={authLinkClassName}>
               Sign in
             </Link>
           </p>
@@ -94,7 +99,7 @@ function VerifyEmailRoute() {
     return (
       <AuthShell title="Email already verified">
         <p className="text-sm">
-          <Link to="/login" className={authLinkClassName}>
+          <Link to="/login" search={{ redirect: redirectTo }} className={authLinkClassName}>
             Sign in
           </Link>
         </p>
@@ -102,7 +107,7 @@ function VerifyEmailRoute() {
     )
   }
 
-  return <RequestNewLink />
+  return <RequestNewLink redirectTo={redirectTo} />
 }
 
 /**
@@ -110,7 +115,7 @@ function VerifyEmailRoute() {
  * hunt for a resend elsewhere — the link carries no address, so this form is
  * where it gets one.
  */
-function RequestNewLink() {
+function RequestNewLink({ redirectTo }: { redirectTo?: string }) {
   const { linkExpiry } = Route.useLoaderData()
   const [email, setEmail] = React.useState("")
   const [sent, setSent] = React.useState(false)
@@ -119,9 +124,9 @@ function RequestNewLink() {
   const handleSubmit = React.useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault()
-      setSent(await run(() => resendVerification(email)))
+      setSent(await run(() => resendVerification(email, redirectTo)))
     },
-    [email, run]
+    [email, redirectTo, run]
   )
 
   return (
@@ -135,7 +140,7 @@ function RequestNewLink() {
       onSubmit={handleSubmit}
       footer={
         <p>
-          <Link to="/login" className={authLinkClassName}>
+          <Link to="/login" search={{ redirect: redirectTo }} className={authLinkClassName}>
             Back to sign in
           </Link>
         </p>
